@@ -1,0 +1,72 @@
+# IMPLEMENTATION_PROTOCOL.md — How Arshida Is Built
+
+This protocol defines the workflow every implementation task must follow. It operationalizes the rules in `AGENTS.md`.
+
+## 1. Implementation workflow
+
+1. **Context first.** Read `MASTER_CONTEXT.md`, this protocol, and the relevant `docs/` file before writing code.
+2. **Vertical slices.** Work context-by-context, one slice at a time (rules 19–20). Never scaffold all bounded contexts in parallel.
+3. **Application layer entry points.** Every use case is exposed through an application service (or command/handler) owned by its context. Controllers, console commands, queue jobs, and the AI agent all enter the domain through the same application layer.
+4. **Contracts are public APIs.** Another context may only call your context through your published application contracts. Changing a contract is a breaking change requiring review and, when applicable, an ADR.
+5. **Events carry facts.** Domain events state what happened (`OrderConfirmed`), never what should happen next. Reactions live in the owning context.
+6. **Transactions.** State changes that publish events use the Transactional Outbox: domain state and `outbox_messages` rows are written in the same database transaction. A relay publishes them to the Event Bus.
+
+## 2. Layering inside a module (backend)
+
+```
+Controller / Job / Console / AI Tool
+        │
+Application layer (services, DTOs, orchestration)
+        │
+Domain layer (entities, value objects, aggregates, domain services, domain events)
+        │
+Infrastructure (Eloquent models, mappers, repositories, Event Bus, Outbox)
+```
+
+- Controllers: validate, authorize, translate HTTP ↔ DTO, call application services, format responses. No business logic (rule 10).
+- Repositories: persist and reconstitute aggregate roots (rule 6). No business decisions (rule 11).
+- Eloquent models live in infrastructure and are never passed across context boundaries (rule 2).
+- Cross-context access: application contracts and events only (rules 3–5). No shared tables, no joins (rules 3–4).
+
+## 3. Tenancy rules in code
+
+- Every tenant-owned table carries a `tenant_id` and appropriate constraints/indexes.
+- Tenant context is resolved from the authenticated membership and bound into the request/application context. Middleware and repository scoping enforce it.
+- Client-supplied tenant identifiers are treated as untrusted hints at most; they never drive data access on their own (rule 9).
+- Tests must include tenant-isolation cases: user A can never read or mutate tenant B's data, including through IDs leaked from elsewhere.
+
+## 4. AI integration rules
+
+- The AI agent (Arshida Copilot) acts exclusively through registered, permission-gated tools that map to application contracts.
+- Every AI action is authenticated, authorized, permission-checked, and written to an audit trail (AI context).
+- No tool exposes raw SQL, table scans, connection strings, or unrestricted query surfaces (rules 13–14).
+- AI-suggested migrations or destructive operations require human approval (rules 15–16).
+
+## 5. Data and migrations
+
+- Schema changes only via Laravel Migrations, committed with the code that needs them (rule 17).
+- Migrations are reviewed for tenant scoping, constraints, indexes, and reversibility.
+- Production database changes happen only through the application's migration path (rule 16). No console access to mutate production data.
+
+## 6. Testing requirements
+
+| Level | Scope | Required for |
+|---|---|---|
+| Unit | Domain objects, value objects, domain services | All domain logic |
+| Feature / integration | Application contracts, HTTP endpoints, event dispatch, outbox | All use cases |
+| Cross-context contract | Provider/consumer contract tests for each public contract | Every published contract |
+| Tenant isolation | Cross-tenant access attempts | Every tenant-owned endpoint/operation |
+| E2E | Critical business flows | Roadmap-defined critical paths |
+
+Rule 18 applies at all times: critical tests are never deleted, skipped, or weakened to make CI pass. A red critical test blocks the pipeline.
+
+## 7. Git and CI discipline
+
+- Small, focused commits; conventional commit messages (`feat:`, `fix:`, `refactor:`, `chore:`, `docs:`, `test:`).
+- CI (GitHub Actions) runs lint, static analysis, unit + feature tests, and contract tests on every push.
+- Deployment to production requires explicit human approval (rule 15).
+- Any architectural decision that changes this protocol requires an ADR in `docs/adr/` using the template `NNNN-title.md` with Status / Context / Decision / Consequences.
+
+## 8. Definition of done (recap)
+
+Compliant with Section 2 of `AGENTS.md`; tested per Section 6 here; migrations included; docs/contracts updated; CI green.

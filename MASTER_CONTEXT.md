@@ -1,0 +1,91 @@
+# MASTER_CONTEXT.md — Arshida Project Truth
+
+This document is the single source of truth for what Arshida is and how it is built. It was restored after a workspace crash (2026-09). If any other document disagrees with this one, this document wins until a human updates it via an ADR.
+
+## 1. What Arshida is
+
+Arshida is an **AI-Native Business Operating System**: a multi-tenant platform that runs the core operations of a business — content, commerce, CRM, inventory, logistics, payments, documents, messaging, scheduling, automation, analytics — with AI acting as a permission-controlled Copilot/Agent inside the same operational model as human users.
+
+"AI-native" means AI is not a bolt-on chatbot. AI capabilities are designed into the architecture: the AI agent observes and acts through the same application contracts and events as every other actor, under explicit permissions.
+
+## 2. Architectural style
+
+| Decision | Value |
+|---|---|
+| Domain approach | Domain-Driven Design (DDD) |
+| Integration style | Event-Driven Architecture |
+| Deployment topology (V1) | **Modular Monolith** — explicitly not microservices |
+| AI role | Permission-controlled Copilot/Agent |
+
+Rationale in brief: a modular monolith gives us strong module boundaries (DDD bounded contexts) without the operational cost of distributed systems while the domain model is still being discovered. Event-driven integration keeps modules decoupled so the monolith can later be split if ever justified — but nothing in V1 is built assuming that split.
+
+## 3. Technology stack
+
+| Layer | Technology |
+|---|---|
+| Backend | **Laravel 13** (current stable; PHP 8.3–8.5) |
+| Database | PostgreSQL |
+| ORM / persistence | Eloquent — as persistence infrastructure only |
+| Schema changes | Laravel Migrations exclusively |
+| Cache / queues broker | Redis |
+| Async work | Laravel Queue |
+| Time-based work | Laravel Scheduler |
+| In-process events | Laravel Events |
+| Cross-module event propagation | Custom Event Bus abstraction |
+| Reliability pattern | Transactional Outbox |
+| Admin UI | React + TypeScript |
+| Public web | Next.js |
+| Packaging | Docker |
+| CI/CD | GitHub Actions |
+
+Laravel version policy: use the current stable major release at implementation time; never hardcode an outdated version. Constraint form: `^13.0`.
+
+## 4. Bounded contexts
+
+The platform is partitioned into the following bounded contexts. Each owns its data, invariants, and public contracts.
+
+1. **Identity** — users, memberships, roles, authentication/session concerns, tenant membership.
+2. **Content** — editorial/content objects and their lifecycle.
+3. **Experience** — customer-facing experiential offerings and their configuration.
+4. **Commerce** — carts, orders, pricing application, checkout orchestration.
+5. **CRM** — parties, relationships, leads, customer records.
+6. **Inventory** — stock, reservations, availability.
+7. **Logistics** — shipments, fulfillment, delivery orchestration.
+8. **Business Rules** — declarative rules engine input/evaluation owned as an explicit context.
+9. **Workflow** — state machines / workflow definitions and executions.
+10. **Automation** — triggers, flows, automated actions across contexts (via contracts/events only).
+11. **Payment** — payment intents, providers, reconciliation.
+12. **Document** — document generation, storage metadata, rendering.
+13. **Notification** — notification templates and dispatch across channels.
+14. **Messaging** — conversations and messages (internal and external channels).
+15. **Asset** — media/assets, derivatives, storage abstraction.
+16. **Search** — indexing and querying across published/read-model data.
+17. **Analytics** — events, metrics, reporting read models.
+18. **AI** — agent runtime, prompts/tools registry, AI audit trail.
+19. **Scheduling** — calendars, availability, appointments.
+20. **Integration** — third-party connectors, webhooks, external API clients.
+21. **Subscription** — tenant subscription plans, entitlements, billing of tenants.
+22. **Platform** — cross-cutting platform concerns not owned by any other context.
+
+## 5. Non-negotiable rules
+
+The canonical numbered list lives in `AGENTS.md` and `IMPLEMENTATION_PROTOCOL.md`. Summary:
+
+- Domain richness lives in the domain layer; controllers and repositories stay thin (rules 1, 2, 10, 11).
+- Contexts are strictly encapsulated: no shared tables, no cross-context joins; integration via public contracts and domain events through the Event Bus (rules 3–6).
+- `OutboxMessage` is infrastructure, not a domain aggregate (rule 7).
+- Tenant isolation is mandatory; tenant identity comes from authenticated membership, never from client input (rules 8, 9).
+- AI is permission-controlled, with no unrestricted DB access and no arbitrary SQL (rules 12–14).
+- Production changes require human approval and flow only through application migrations (rules 15–17).
+- Critical tests are never deleted or weakened (rule 18).
+- Architecture is validated with a vertical slice before scaling to all contexts; V1 stays a modular monolith (rules 19, 20).
+
+## 6. Current state
+
+- Repository foundation restored (this commit). Documentation complete.
+- **Not yet implemented:** backend application, frontend, public web, infrastructure, tests, CI workflows, database schema, Identity, authentication, API endpoints.
+- Next step per `docs/roadmap.md`: bootstrap the Laravel modular monolith skeleton and implement the Identity vertical slice as the architectural validation vehicle.
+
+## 7. How to evolve this document
+
+Changes to scope, stack, bounded contexts, or the rules require an ADR in `docs/adr/` plus an update here. Silence or drift is not an option: if reality and this document diverge, fix the document or fix reality before continuing.

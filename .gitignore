@@ -1,0 +1,28 @@
+# Dependencies
+vendor/
+node_modules/
+
+# Environment
+.env
+.env.*
+!.env.example
+
+# Build artifacts
+dist/
+build/
+coverage/
+
+# Tooling caches
+.phpunit.cache/
+.php-cs-fixer.cache
+.idea/
+.vscode/
+*.log
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Infrastructure state
+*.tfstate
+*.tfstate.*
