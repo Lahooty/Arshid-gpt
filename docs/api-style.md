@@ -18,7 +18,7 @@ Conventions for the HTTP APIs exposed by the Laravel backend to the React admin 
 
 ## 3. Request/response conventions
 
-- Field names: `camelCase` or `snake_case` — pick one per surface and document it; default is `snake_case` to match the backend.
+- Field names: **`snake_case` everywhere** (finalized in ADR 0004).
 - Date/time: ISO 8601 UTC.
 - Money: integer minor units + currency code (`{ "amount": 1299, "currency": "USD" }`), never floats.
 - Enums: lowercase strings.

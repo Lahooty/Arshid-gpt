@@ -74,19 +74,38 @@ Why a monolith: the domain is still being discovered. Boundaries are enforced by
 
 ## 5. Frontend topology
 
-- **Admin (`frontend/`)**: React + TypeScript SPA consuming backend JSON APIs.
-- **Public web (`public-web/`)**: Next.js SSR/SSG site consuming published/read-model APIs.
+- **Admin (`frontend/`)**: React + TypeScript SPA (Vite build, TanStack Query for server state) consuming backend JSON APIs. React Admin is not used (ADR 0006).
+- **Public web (`public-web/`)**: Next.js SSR/SSG site consuming published/read-model APIs — the **public rendering layer** for CMS/Website Builder output.
 - Both talk to the backend only through versioned HTTP APIs — never directly to the database.
+- **Authentication:** Laravel Sanctum issues tokens for the Admin/API surface (ADR 0003); the AI agent authenticates through the same mechanism.
 
-## 6. Cross-cutting concerns
+## 6. CMS & Website Builder
+
+CMS and Website Builder are core capabilities (ADR 0007). **Content is not the same thing as Page Builder**: Content owns editorial objects and their lifecycle; Website Builder owns page composition and presentation structure.
+
+The canonical page representation is **structured data (JSON)** — pages, sections/blocks/components, reusable components, page configuration, theme/template configuration, SEO metadata. **Arbitrary generated HTML is never the source of truth.**
+
+```
+Admin Builder → Page/Component Model → structured page representation
+              → API / published read model → Next.js Renderer (public web)
+```
+
+- The **backend is the source of truth** for all builder data.
+- **Published read models** serve the public site; **preview** renders authoritative draft state.
+- The model supports responsive presentation, themes, SEO metadata, media/asset integration, and **preview vs published state** from the start.
+- Evolution path (documented, not scheduled): V1 block-based editor → V2 drag & drop + responsive controls → V3 developer mode / custom components / SDK / marketplace.
+
+## 7. Cross-cutting concerns
 
 - **Tenancy:** enforced at the application/repository layer; see `security.md`.
 - **Audit:** domain-significant actions emit events; AI actions additionally write to the AI audit trail.
 - **Observability:** structured logs, correlation/trace ids propagated into outbox rows and queue jobs.
 
-## 7. What this architecture deliberately excludes (V1)
+## 8. What this architecture deliberately excludes (V1)
 
 - Microservices / separate deployables per context.
 - Shared database access between contexts.
 - AI direct database access or arbitrary SQL (see `security.md`).
 - Production database changes outside application migrations.
+- Arbitrary HTML as the canonical page representation (see §6).
+- Pre-built admin generators (React Admin) as the product foundation (ADR 0006).

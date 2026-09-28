@@ -28,8 +28,18 @@ Each context exclusively owns its tables, invariants, and public contracts.
 | 18 | AI | Agent runtime, tool registry, permissions, prompts, AI audit trail |
 | 19 | Scheduling | Calendars, availability, appointments, bookings |
 | 20 | Integration | Third-party connectors, inbound webhooks, outbound API clients |
+| 23 | Website Builder | Page composition and presentation structure: pages, sections/blocks/components, reusable components, page configuration as structured JSON, themes/templates, SEO metadata, preview vs published state (ADR 0007) |
+
+> **Content ≠ Website Builder.** Content owns editorial objects and their lifecycle; Website Builder owns page composition/presentation structure and treats structured page data (JSON) as the source of truth — arbitrary HTML is never the canonical representation. Public rendering is Next.js' job; the backend stays the source of truth (see `architecture.md` §6).
+
+> **Long-term domain map.** This table (23 contexts) maps the full domain. Code for a context is created only when the current vertical slice requires it — no speculative modules or tables.
 | 21 | Subscription | Tenant plans, entitlements, tenant billing |
 | 22 | Platform | Cross-cutting platform settings and utilities not owned elsewhere |
+| 23 | Website Builder | Page composition and presentation structure: pages, sections/blocks/components, reusable components, page configuration as structured JSON, themes/templates, SEO metadata, preview vs published state (ADR 0007) |
+
+> **Content ≠ Website Builder.** Content owns editorial objects and their lifecycle; Website Builder owns page composition/presentation structure and treats structured page data (JSON) as the source of truth — arbitrary HTML is never the canonical representation. Public rendering is Next.js' job; the backend stays the source of truth (see `architecture.md` §6).
+
+> **Long-term domain map.** This table (23 contexts) maps the full domain. Code for a context is created only when the current vertical slice requires it — no speculative modules or tables.
 
 ## 2. Modeling conventions
 

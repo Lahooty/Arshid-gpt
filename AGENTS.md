@@ -65,7 +65,7 @@ Before changing anything, read in this order:
 ## 4. Prohibited without explicit human approval
 
 - Adding dependencies (Composer/npm packages, Docker images).
-- Creating a new bounded context or merging existing ones.
+- Creating a new bounded context or merging existing ones — including speculative scaffolding for contexts not required by the current vertical slice.
 - Changing the public API shape of an application contract.
 - Touching anything under `infrastructure/` related to production.
 - Deleting or skipping tests, loosening assertions, or widening type checks.

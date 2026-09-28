@@ -50,13 +50,16 @@ Infrastructure (Eloquent models, mappers, repositories, Event Bus, Outbox)
 
 ## 6. Testing requirements
 
-| Level | Scope | Required for |
-|---|---|---|
-| Unit | Domain objects, value objects, domain services | All domain logic |
-| Feature / integration | Application contracts, HTTP endpoints, event dispatch, outbox | All use cases |
-| Cross-context contract | Provider/consumer contract tests for each public contract | Every published contract |
-| Tenant isolation | Cross-tenant access attempts | Every tenant-owned endpoint/operation |
-| E2E | Critical business flows | Roadmap-defined critical paths |
+| Level | Scope | Location | Required for |
+|---|---|---|---|
+| Unit | Domain objects, value objects, domain services | Module-local (`backend/tests` / module boundary) | All domain logic |
+| Feature / integration | Application contracts, HTTP endpoints, event dispatch, outbox | Module-local | All use cases |
+| Cross-context contract | Provider/consumer contract tests for each public contract | Module-local (consumer side may live in root suite) | Every published contract |
+| Tenant isolation | Cross-tenant access attempts | Module-local | Every tenant-owned endpoint/operation |
+| Architecture / boundary | Module dependency rules (no cross-context imports) | Root `tests/` | Every module, in CI |
+| Full integration / E2E | Concerns genuinely spanning modules; critical business flows | Root `tests/` | Roadmap-defined critical paths |
+
+**Test organization (ADR 0005):** module-local tests prove module correctness and live with the module; root `tests/` is reserved for cross-cutting concerns that genuinely span modules. Module-scoped logic is never tested only from the root.
 
 Rule 18 applies at all times: critical tests are never deleted, skipped, or weakened to make CI pass. A red critical test blocks the pipeline.
 

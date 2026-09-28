@@ -12,7 +12,7 @@ Security model for Arshida: tenancy, authorization, AI containment, and change c
 
 ## 2. Authentication & authorization
 
-- Identity context owns authentication (scheme finalized during Identity slice; token-based per `api-style.md`).
+- Identity context owns authentication via **Laravel Sanctum** (ADR 0003); token lifecycle is designed during the Identity vertical slice.
 - Authorization is permission-based, checked at the application layer entry points (services/handlers), not only at controllers.
 - Permissions are explicit, named, and auditable. The AI agent operates under its own explicit permission set (see §3).
 

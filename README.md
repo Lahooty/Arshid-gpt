@@ -16,7 +16,7 @@ AI is a first-class but **permission-controlled** participant: a Copilot/Agent t
 
 - **Style:** Domain-Driven Design, Event-Driven Architecture, Modular Monolith (V1)
 - **Backend:** Laravel 13 (PHP 8.3+), PostgreSQL, Redis
-- **Admin:** React + TypeScript
+- **Admin:** React + TypeScript + Vite + TanStack Query (no React Admin)
 - **Public web:** Next.js
 - **Infrastructure:** Docker, GitHub Actions
 - **Integration between modules:** public application contracts + domain events via a custom Event Bus abstraction with a Transactional Outbox

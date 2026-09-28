@@ -6,7 +6,8 @@ Delivery plan for Arshida. Sequencing follows rules 19–20: validate the archit
 
 - [x] Repository structure restored
 - [x] Engineering documentation (this docs set, AGENTS.md, MASTER_CONTEXT.md, IMPLEMENTATION_PROTOCOL.md)
-- [ ] Laravel 13 modular monolith skeleton (module layout per `architecture.md`)
+- [x] Architecture decisions recorded as ADRs 0001–0007 (module strategy, tenancy, auth, API naming, tests, admin frontend, CMS/Website Builder boundary)
+- [ ] Laravel 13 modular monolith skeleton (custom module layout per ADR 0001; enforced by architecture tests)
 - [ ] Docker dev environment (backend + PostgreSQL + Redis + frontend)
 - [ ] GitHub Actions CI (lint, static analysis, unit + feature tests)
 - [ ] Module boundary enforcement tooling (architecture tests, e.g. dependency rules between contexts)
@@ -15,11 +16,10 @@ Delivery plan for Arshida. Sequencing follows rules 19–20: validate the archit
 
 Goal: prove every pattern end-to-end before replicating (rule 19).
 
-- [ ] Identity context: users, memberships, roles/permissions, token auth
+- [ ] Identity context: users, memberships, roles/permissions, Sanctum token auth (ADR 0003)
 - [ ] Event Bus abstraction + Transactional Outbox (relay via Queue)
 - [ ] Contract test harness for one public application contract
-- [ ] Tenant isolation enforced and tested end-to-end
-- [ ] First ADRs recorded (module layout, event bus, outbox, tenancy approach)
+- [ ] Tenant isolation enforced and tested end-to-end (ADR 0002 strategy)
 - [ ] CI green including architecture/boundary tests
 
 ## Phase 2 — Core operating loop
@@ -31,9 +31,9 @@ Priorities informed by business needs; default order:
 3. Inventory + Logistics (stock, reservations, shipments)
 4. Notification + Messaging (templates, dispatch, conversations)
 
-## Phase 3 — Content, Experience, Scheduling, Asset, Document, Search
+## Phase 3 — Content, Website Builder, Experience, Scheduling, Asset, Document, Search
 
-Content lifecycle, experiential offerings, calendars/bookings, media assets, document generation, and search projections.
+Content lifecycle, **CMS + Website Builder V1 (block-based editor: structured page model, preview/published, themes, SEO metadata, published read models)** per ADR 0007, experiential offerings, calendars/bookings, media assets, document generation, and search projections. V2 (drag & drop + responsive controls) and V3 (developer mode / SDK / marketplace) follow the same ADR's evolution path.
 
 ## Phase 4 — Intelligence and automation
 
@@ -52,6 +52,7 @@ Content lifecycle, experiential offerings, calendars/bookings, media assets, doc
 ## Standing rules during delivery
 
 - One vertical slice at a time; no context scaffolding en masse (rule 19).
+- No speculative work: a bounded context, service, interface, event, or table is created only when the current slice requires it — presence in the long-term domain map is not a reason to build it.
 - No microservice extraction during V1 (rule 20).
 - Every new contract ships with contract tests; every tenant-owned operation ships with isolation tests.
 - Deviations from documented decisions require an ADR first.

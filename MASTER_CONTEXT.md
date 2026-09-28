@@ -6,6 +6,8 @@ This document is the single source of truth for what Arshida is and how it is bu
 
 Arshida is an **AI-Native Business Operating System**: a multi-tenant platform that runs the core operations of a business — content, commerce, CRM, inventory, logistics, payments, documents, messaging, scheduling, automation, analytics — with AI acting as a permission-controlled Copilot/Agent inside the same operational model as human users.
 
+CMS and **Website Builder** are core product capabilities, not optional add-ons: page composition as structured data (never arbitrary HTML as the source of truth), rendered publicly through Next.js. See ADR 0007.
+
 "AI-native" means AI is not a bolt-on chatbot. AI capabilities are designed into the architecture: the AI agent observes and acts through the same application contracts and events as every other actor, under explicit permissions.
 
 ## 2. Architectural style
@@ -33,8 +35,9 @@ Rationale in brief: a modular monolith gives us strong module boundaries (DDD bo
 | In-process events | Laravel Events |
 | Cross-module event propagation | Custom Event Bus abstraction |
 | Reliability pattern | Transactional Outbox |
-| Admin UI | React + TypeScript |
-| Public web | Next.js |
+| Admin UI | React + TypeScript + Vite + TanStack Query (no React Admin) |
+| Authentication | Laravel Sanctum |
+| Public web | Next.js (public rendering layer for CMS/Website Builder) |
 | Packaging | Docker |
 | CI/CD | GitHub Actions |
 
@@ -45,7 +48,7 @@ Laravel version policy: use the current stable major release at implementation t
 The platform is partitioned into the following bounded contexts. Each owns its data, invariants, and public contracts.
 
 1. **Identity** — users, memberships, roles, authentication/session concerns, tenant membership.
-2. **Content** — editorial/content objects and their lifecycle.
+2. **Content** — editorial/content objects and their lifecycle (Content ≠ Website Builder; see ADR 0007).
 3. **Experience** — customer-facing experiential offerings and their configuration.
 4. **Commerce** — carts, orders, pricing application, checkout orchestration.
 5. **CRM** — parties, relationships, leads, customer records.
@@ -83,6 +86,7 @@ The canonical numbered list lives in `AGENTS.md` and `IMPLEMENTATION_PROTOCOL.md
 ## 6. Current state
 
 - Repository foundation restored (this commit). Documentation complete.
+- Architecture decisions recorded as ADRs: 0001 modular architecture (custom, no nwidart), 0002 multi-tenancy (shared DB + `tenant_id`, RLS deferred), 0003 authentication (Sanctum), 0004 API naming (snake_case), 0005 test organization (module-local + root cross-cutting), 0006 admin frontend (React + TS + Vite + TanStack Query), 0007 CMS/Website Builder boundary.
 - **Not yet implemented:** backend application, frontend, public web, infrastructure, tests, CI workflows, database schema, Identity, authentication, API endpoints.
 - Next step per `docs/roadmap.md`: bootstrap the Laravel modular monolith skeleton and implement the Identity vertical slice as the architectural validation vehicle.
 
