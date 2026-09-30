@@ -22,7 +22,7 @@
         "nunomaduro/collision": "^8.6",
         "phpunit/phpunit": "^12.5.12",
         "larastan/larastan": "^3.0",
-        "phpat/phpat": "^0.11"
+        "phpat/phpat": "^0.12"
     },
     "autoload": {
         "psr-4": {
