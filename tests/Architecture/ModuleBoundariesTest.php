@@ -23,7 +23,7 @@ final class ModuleBoundariesTest extends TestCase
     public function domain_layer_does_not_depend_on_eloquent(): Rule
     {
         return PHPat::rule()
-            ->classes(Selector::inNamespace('Modules\'))
+            ->classes(Selector::inNamespace('App\Modules'))
             ->shouldNotDependOn()
             ->classes(
                 Selector::inNamespace('Illuminate\Database'),
