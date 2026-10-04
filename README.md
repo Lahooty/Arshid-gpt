@@ -37,12 +37,13 @@ ARSHIDA/
 │   ├── security.md
 │   ├── roadmap.md
 │   └── adr/                   # Architecture Decision Records
-├── backend/                   # Laravel modular monolith (empty — not yet implemented)
+├── backend/                   # Laravel 13 modular monolith foundation
 ├── frontend/                  # React + TypeScript admin (empty — not yet implemented)
 ├── public-web/                # Next.js public web (empty — not yet implemented)
-├── infrastructure/            # Docker, deployment, IaC (empty — not yet implemented)
-├── tests/                     # Cross-cutting test suites (empty — not yet implemented)
-└── .github/workflows/         # CI/CD (empty — not yet implemented)
+├── infrastructure/            # Docker, deployment, IaC (nginx config)
+├── scripts/                   # Development tooling (bootstrap.sh)
+├── tests/                     # Cross-cutting suites (architecture, bootstrap tooling)
+└── .github/workflows/         # CI/CD (CI workflow)
 ```
 
 ## Non-negotiable engineering rules
