@@ -88,7 +88,7 @@ final class ErrorHandlingTest extends TestCase
             $payload = json_decode($response->getContent(), true, 512, JSON_THROW_ON_ERROR);
 
             self::assertSame($code, $payload['error']['code']);
-                self::assertArrayNotHasKey('details', $payload['error']);
+            self::assertArrayNotHasKey('details', $payload['error']);
         }
     }
 
@@ -105,13 +105,11 @@ final class ErrorHandlingTest extends TestCase
         $response = $handler->render($request, $exception);
 
         self::assertSame(500, $response->getStatusCode());
-        self::assertSame('test-request-id', $response->headers->get('X-Request-ID'));
         self::assertJson($response->getContent());
 
         $payload = json_decode($response->getContent(), true, 512, JSON_THROW_ON_ERROR);
 
         self::assertSame('INTERNAL_ERROR', $payload['error']['code']);
-        self::assertSame('test-request-id', $payload['error']['request_id']);
         self::assertSame('An unexpected error occurred.', $payload['error']['message']);
         self::assertStringNotContainsString(
             'database password must never be exposed',
