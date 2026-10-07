@@ -13,7 +13,6 @@ use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
 use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\Response;
-use Throwable;
 use Illuminate\Validation\ValidationException;
 use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
 use Symfony\Component\HttpKernel\Exception\MethodNotAllowedHttpException;
@@ -103,7 +102,7 @@ return Application::configure(basePath: dirname(__DIR__))
             return $render($request, $code, $message, $exception->getStatusCode());
         });
 
-        $exceptions->render(function (Throwable $exception, Request $request) use ($render): ?Response {
+        $exceptions->render(function (\Throwable $exception, Request $request) use ($render): ?Response {
             return $render($request, ErrorCode::InternalError->value, 'An unexpected error occurred.', 500);
         });
     })->create();
