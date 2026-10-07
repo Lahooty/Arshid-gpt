@@ -76,6 +76,7 @@ return Application::configure(basePath: dirname(__DIR__))
                 $status = $exception->getStatusCode();
 
                 [$code, $message] = match ($status) {
+                    400 => [ErrorCode::BadRequest, 'The request is invalid.'],
                     403 => [ErrorCode::AccessDenied, 'You do not have permission to perform this action.'],
                     404 => [ErrorCode::ResourceNotFound, 'The requested resource was not found.'],
                     409 => [ErrorCode::Conflict, 'The request conflicts with the current resource state.'],
