@@ -30,7 +30,18 @@ final readonly class TimeSettings
 
     public function toUtc(DateTimeImmutable $localDateTime): DateTimeImmutable
     {
-        return $localDateTime->setTimezone(new DateTimeZone('UTC'));
+        $wallTime = $localDateTime->format('Y-m-d H:i:s.u');
+        $local = DateTimeImmutable::createFromFormat(
+            'Y-m-d H:i:s.u',
+            $wallTime,
+            new DateTimeZone($this->timezone),
+        );
+
+        if ($local === false) {
+            throw new InvalidArgumentException('Invalid local date-time.');
+        }
+
+        return $local->setTimezone(new DateTimeZone('UTC'));
     }
 
     public function toLocal(DateTimeImmutable $utcDateTime): DateTimeImmutable
