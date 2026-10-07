@@ -12,7 +12,7 @@ final class ErrorHandlingTest extends TestCase
 {
     public function test_not_found_uses_the_standard_json_error_contract(): void
     {
-        $response = $this->getJson('/this-route-does-not-exist');
+        $response = $this->withHeader('X-Tenant-ID', 'test-tenant')->getJson('/this-route-does-not-exist');
 
         $response
             ->assertStatus(404)
