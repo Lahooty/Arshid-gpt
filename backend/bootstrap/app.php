@@ -13,8 +13,8 @@ use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
 use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\Response;
-use Throwable;
 use Illuminate\Validation\ValidationException;
+use Throwable;
 use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
 use Symfony\Component\HttpKernel\Exception\MethodNotAllowedHttpException;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
@@ -41,7 +41,7 @@ return Application::configure(basePath: dirname(__DIR__))
             int $status,
             ?array $details = null,
         ): ?Response {
-            if (! $request->is('api/*') && ! $request->expectsJson()) {
+            if ($request->is('api/*') === false && $request->expectsJson() === false) {
                 return null;
             }
 
