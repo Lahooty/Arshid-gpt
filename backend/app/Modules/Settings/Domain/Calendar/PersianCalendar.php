@@ -109,7 +109,7 @@ final class PersianCalendar
 
     private static function positiveMod(int $value, int $modulus): int
     {
-        
+
         return (($value % $modulus) + $modulus) % $modulus;
     }
 }
