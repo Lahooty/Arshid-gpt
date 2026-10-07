@@ -7,4 +7,5 @@ namespace App\Support\Exceptions;
 use RuntimeException;
 
 final class ResourceNotFoundException extends RuntimeException
-{}
+{
+}
