@@ -12,10 +12,17 @@ final class EloquentPermissionAssignmentRepository implements PermissionAssignme
     {
         $rows = DB::table('identity_role_permissions')
             ->join('identity_permissions', 'identity_permissions.id', '=', 'identity_role_permissions.permission_id')
-            ->join('identity_group_roles', 'identity_group_roles.role_id', '=', 'identity_role_permissions.role_id')
+            ->join('identity_roles', 'identity_roles.id', '=', 'identity_role_permissions.role_id')
+            ->join('identity_group_roles', function ($join) {
+                $join->on('identity_group_roles.role_id', '=', 'identity_role_permissions.role_id')
+                    ->on('identity_group_roles.role_id', '=', 'identity_roles.id');
+            })
+            ->join('identity_groups', 'identity_groups.id', '=', 'identity_group_roles.group_id')
             ->join('identity_user_groups', 'identity_user_groups.group_id', '=', 'identity_group_roles.group_id')
             ->join('identity_memberships', 'identity_memberships.id', '=', 'identity_user_groups.membership_id')
             ->where('identity_memberships.tenant_id', $tenantId)
+            ->where('identity_roles.tenant_id', $tenantId)
+            ->where('identity_groups.tenant_id', $tenantId)
             ->where('identity_memberships.user_id', $userId)
             ->where('identity_memberships.status', 'active')
             ->select('identity_permissions.key', 'identity_role_permissions.effect')
