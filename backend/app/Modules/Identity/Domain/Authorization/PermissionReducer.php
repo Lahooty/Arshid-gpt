@@ -5,8 +5,8 @@ namespace Modules\Identity\Domain\Authorization;
 final class PermissionReducer
 {
     /**
-     * @param array<string, PermissionDecision> $roleDecisions
-     * @param array<string, PermissionDecision> $userOverrides
+     * @param array<string, PermissionDecision>  $roleDecisions
+     * @param array<string, PermissionDecision>  $userOverrides
      */
     public function decide(
         PermissionIdentifier $permission,

@@ -56,7 +56,7 @@ final class AuthorizationServiceTest extends TestCase
 
         $service = new AuthorizationService(
             new EloquentPermissionAssignmentRepository(),
-            new PermissionReducer,
+            new PermissionReducer(),
         );
 
         self::assertTrue($service->allows('tenant-a', $userId, 'content.publish'));
@@ -120,7 +120,7 @@ final class AuthorizationServiceTest extends TestCase
 
         $service = new AuthorizationService(
             new EloquentPermissionAssignmentRepository(),
-            new PermissionReducer,
+            new PermissionReducer(),
         );
 
         self::assertFalse($service->allows('tenant-a', $userId, 'content.publish'));
@@ -168,7 +168,7 @@ final class AuthorizationServiceTest extends TestCase
 
         $service = new AuthorizationService(
             new EloquentPermissionAssignmentRepository(),
-            new PermissionReducer,
+            new PermissionReducer(),
         );
 
         self::assertFalse($service->allows('tenant-a', $userId, 'content.publish'));
@@ -222,7 +222,7 @@ final class AuthorizationServiceTest extends TestCase
 
         $service = new AuthorizationService(
             new EloquentPermissionAssignmentRepository(),
-            new PermissionReducer,
+            new PermissionReducer(),
         );
 
         self::assertFalse($service->allows('tenant-a', $userId, 'content.publish'));

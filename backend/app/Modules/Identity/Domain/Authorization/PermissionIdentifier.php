@@ -31,6 +31,6 @@ final readonly class PermissionIdentifier
 
     public function key(): string
     {
-        return $this->resource . '.' . $this->action;
+        return $this->resource.'.'.$this->action;
     }
 }
