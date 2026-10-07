@@ -8,74 +8,59 @@ use InvalidArgumentException;
 
 final class PersianCalendar
 {
-    private const PERSIAN_EPOCH = 1948321;
+    /** @var list<int> */
+    private const BREAKS = [
+        -61, 9, 38, 199, 426, 686, 756, 818, 1111, 1181,
+        1210, 1635, 2060, 2097, 2192, 2262, 2324, 2394, 2456, 3178,
+    ];
 
     /** @return array{0:int,1:int,2:int} */
     public static function toGregorian(int $year, int $month, int $day): array
     {
         self::validate($year, $month, $day);
 
-        return GregorianCalendar::fromJulianDay(self::toJulianDay($year, $month, $day));
+        $calibration = self::jalaliYear($year);
+        $start = GregorianCalendar::toJulianDay($calibration['gy'], 3, $calibration['march']);
+        $offset = $month <= 7
+            ? ($month - 1) * 31 + ($day - 1)
+            : 186 + ($month - 7) * 30 + ($day - 1);
+
+        return GregorianCalendar::fromJulianDay($start + $offset);
     }
 
     /** @return array{0:int,1:int,2:int} */
     public static function fromGregorian(int $year, int $month, int $day): array
     {
         $jdn = GregorianCalendar::toJulianDay($year, $month, $day);
+        $persianYear = $year - 621;
+        $calibration = self::jalaliYear($persianYear);
+        $start = GregorianCalendar::toJulianDay($calibration['gy'], 3, $calibration['march']);
 
-        if ($jdn < self::PERSIAN_EPOCH) {
-            throw new InvalidArgumentException('Gregorian date is outside the supported Persian calendar range.');
+        if ($jdn < $start) {
+            $persianYear--;
+            $calibration = self::jalaliYear($persianYear);
+            $start = GregorianCalendar::toJulianDay($calibration['gy'], 3, $calibration['march']);
         }
 
-        // Locate the Persian year whose first day contains the requested JDN.
-        $estimatedYear = intdiv($jdn - self::PERSIAN_EPOCH, 365) + 1;
-        $low = max(1, $estimatedYear - 2);
-        $high = $estimatedYear + 2;
+        $dayOfYear = $jdn - $start;
 
-        while (self::toJulianDay($high, 1, 1) <= $jdn) {
-            $high *= 2;
+        if ($dayOfYear <= 185) {
+            $month = intdiv($dayOfYear, 31) + 1;
+            $day = ($dayOfYear % 31) + 1;
+        } else {
+            $remaining = $dayOfYear - 186;
+            $month = intdiv($remaining, 30) + 7;
+            $day = ($remaining % 30) + 1;
         }
 
-        while ($low <= $high) {
-            $year = intdiv($low + $high, 2);
-            $start = self::toJulianDay($year, 1, 1);
-            $next = self::toJulianDay($year + 1, 1, 1);
-
-            if ($jdn < $start) {
-                $high = $year - 1;
-
-                continue;
-            }
-
-            if ($jdn >= $next) {
-                $low = $year + 1;
-
-                continue;
-            }
-
-            $dayOfYear = $jdn - $start + 1;
-            $month = $dayOfYear <= 186
-                ? intdiv($dayOfYear - 1, 31) + 1
-                : intdiv($dayOfYear - 187, 30) + 7;
-
-            $monthStart = self::toJulianDay($year, $month, 1);
-
-            return [$year, $month, $jdn - $monthStart + 1];
-        }
-
-        throw new InvalidArgumentException('Unable to convert Gregorian date to Persian date.');
+        return [$persianYear, $month, $day];
     }
 
     public static function isLeapYear(int $year): bool
     {
-        if ($year < 1) {
-            throw new InvalidArgumentException('Invalid Persian year.');
-        }
+        self::assertSupportedYear($year);
 
-        $current = self::toJulianDay($year, 1, 1);
-        $next = self::toJulianDay($year + 1, 1, 1);
-
-        return ($next - $current) === 366;
+        return self::jalaliYear($year)['leap'] === 0;
     }
 
     public static function daysInMonth(int $year, int $month): int
@@ -94,24 +79,55 @@ final class PersianCalendar
         }
     }
 
-    private static function toJulianDay(int $year, int $month, int $day): int
+    /** @return array{leap:int,gy:int,march:int} */
+    private static function jalaliYear(int $year): array
     {
-        $epBase = $year - 474;
-        $epYear = 474 + self::positiveMod($epBase, 2820);
+        self::assertSupportedYear($year);
 
-        return self::PERSIAN_EPOCH - 1
-            + $day
-            + ($month <= 7
-                ? ($month - 1) * 31
-                : ($month - 1) * 30 + 6)
-            + intdiv(682 * $epYear - 110, 2816)
-            + ($epYear - 1) * 365
-            + intdiv($epBase, 2820) * 1029983;
+        $breaks = self::BREAKS;
+        $gy = $year + 621;
+        $leapJ = -14;
+        $jp = $breaks[0];
+        $jump = 0;
+
+        foreach (array_slice($breaks, 1) as $jm) {
+            $jump = $jm - $jp;
+
+            if ($year < $jm) {
+                break;
+            }
+
+            $leapJ += intdiv($jump, 33) * 8 + intdiv($jump % 33, 4);
+            $jp = $jm;
+        }
+
+        $n = $year - $jp;
+        $leapJ += intdiv($n, 33) * 8 + intdiv(($n % 33) + 3, 4);
+
+        if ($jump % 33 === 4 && $jump - $n === 4) {
+            $leapJ++;
+        }
+
+        $leapG = intdiv($gy, 4) - intdiv((intdiv($gy, 100) + 1) * 3, 4) - 150;
+        $march = 20 + $leapJ - $leapG;
+
+        if ($jump - $n < 6) {
+            $n = $n - $jump + intdiv($jump + 4, 33) * 33;
+        }
+
+        $leap = ((($n + 1) % 33) - 1) % 4;
+
+        if ($leap === -1) {
+            $leap = 4;
+        }
+
+        return ['leap' => $leap, 'gy' => $gy, 'march' => $march];
     }
 
-    private static function positiveMod(int $value, int $modulus): int
+    private static function assertSupportedYear(int $year): void
     {
-
-        return (($value % $modulus) + $modulus) % $modulus;
+        if ($year < 1 || $year >= self::BREAKS[array_key_last(self::BREAKS)]) {
+            throw new InvalidArgumentException('Persian year is outside the supported calendar range.');
+        }
     }
 }
