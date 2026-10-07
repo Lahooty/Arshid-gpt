@@ -15,7 +15,4 @@ class AppServiceProvider extends ServiceProvider
         $this->app->bind(PermissionAssignmentRepository::class, EloquentPermissionAssignmentRepository::class);
     }
 
-    public function boot(): void
-    {
-    }
 }
