@@ -9,9 +9,9 @@ use App\Support\Http\ErrorCode;
 use Illuminate\Auth\AuthenticationException;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
+use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Foundation\Configuration\Middleware;
 use Illuminate\Http\Request;
-use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Validation\ValidationException;
 use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
 use Symfony\Component\HttpKernel\Exception\MethodNotAllowedHttpException;
@@ -48,7 +48,10 @@ return Application::configure(basePath: dirname(__DIR__))
                 $code = ErrorCode::ValidationFailed;
                 $message = 'The given data was invalid.';
                 $details = ['fields' => $exception->errors()];
-            } elseif ($exception instanceof AuthenticationException || $exception instanceof UnauthorizedHttpException) {
+            } elseif (
+                $exception instanceof AuthenticationException
+                || $exception instanceof UnauthorizedHttpException
+            ) {
                 $status = 401;
                 $code = ErrorCode::AuthenticationRequired;
                 $message = 'Authentication is required.';
