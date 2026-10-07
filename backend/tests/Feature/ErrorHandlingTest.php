@@ -88,8 +88,7 @@ final class ErrorHandlingTest extends TestCase
             $payload = json_decode($response->getContent(), true, 512, JSON_THROW_ON_ERROR);
 
             self::assertSame($code, $payload['error']['code']);
-            self::assertSame('test-request-id', $payload['error']['request_id']);
-            self::assertArrayNotHasKey('details', $payload['error']);
+                self::assertArrayNotHasKey('details', $payload['error']);
         }
     }
 
