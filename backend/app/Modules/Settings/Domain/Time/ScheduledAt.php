@@ -6,6 +6,7 @@ namespace Modules\Settings\Domain\Time;
 
 use DateTimeImmutable;
 use DateTimeZone;
+use InvalidArgumentException;
 
 final readonly class ScheduledAt
 {
@@ -13,9 +14,20 @@ final readonly class ScheduledAt
 
     public static function fromLocal(DateTimeImmutable $local, string $timezone): self
     {
-        $zone = new DateTimeZone($timezone);
+        try {
+            $zone = new DateTimeZone($timezone);
+        } catch (\Exception $exception) {
+            throw new InvalidArgumentException('Invalid IANA timezone.', 0, $exception);
+        }
 
-        return new self($local->setTimezone($zone)->setTimezone(new DateTimeZone('UTC')));
+        $wallTime = $local->format('Y-m-d H:i:s.u');
+        $interpreted = DateTimeImmutable::createFromFormat('Y-m-d H:i:s.u', $wallTime, $zone);
+
+        if ($interpreted === false) {
+            throw new InvalidArgumentException('Invalid local scheduled date-time.');
+        }
+
+        return new self($interpreted->setTimezone(new DateTimeZone('UTC')));
     }
 
     public function toLocal(string $timezone): DateTimeImmutable
