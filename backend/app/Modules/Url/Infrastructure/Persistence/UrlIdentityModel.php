@@ -25,6 +25,7 @@ final class UrlIdentityModel extends Model
             'is_indexable' => 'boolean',
             'last_modified_at' => 'immutable_datetime',
             'schema_json' => 'array',
+            'components_json' => 'array',
         ];
     }
 }

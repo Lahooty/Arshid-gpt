@@ -11,6 +11,7 @@ use Modules\Url\Domain\Redirect\RedirectRepository;
 use Modules\Url\Domain\Url\Slug;
 use Modules\Url\Domain\Url\UrlIdentity;
 use Modules\Url\Domain\Url\UrlIdentityRepository;
+use Modules\Url\Domain\Url\UrlPattern;
 
 final readonly class UrlIdentityService
 {
@@ -20,6 +21,7 @@ final readonly class UrlIdentityService
     ) {}
 
     /** @param array<string, mixed>|null $schema */
+    /** @param array<string, string> $components */
     public function register(
         string $tenantId,
         string $contentType,
@@ -32,11 +34,14 @@ final readonly class UrlIdentityService
         ?string $ogTitle = null,
         ?string $ogDescription = null,
         ?array $schema = null,
+        ?string $urlPattern = null,
+        array $components = [],
     ): UrlIdentity {
         if ($this->identities->findByContentIdentity($tenantId, $contentType, $contentId) !== null) {
             throw new \DomainException('URL identity already exists for this content identity.');
         }
 
+        $pattern = UrlPattern::fromString($urlPattern ?? UrlPattern::default()->template);
         $identity = new UrlIdentity(
             id: (string) Str::uuid(),
             tenantId: $tenantId,
@@ -52,6 +57,8 @@ final readonly class UrlIdentityService
             ogTitle: $ogTitle,
             ogDescription: $ogDescription,
             schema: $schema,
+            urlPattern: $pattern,
+            components: $components,
         );
 
         $this->identities->save($identity);
@@ -74,30 +81,70 @@ final readonly class UrlIdentityService
             $oldPath = $identity->changeSlug(Slug::fromString($newSlug));
             $newPath = $identity->canonicalPath();
 
-            if ($oldPath !== $newPath) {
-                $existing = $this->redirects->findBySourcePath($tenantId, $oldPath);
-
-                if ($existing === null) {
-                    $this->redirects->save(
-                        new Redirect(
-                            (string) Str::uuid(),
-                            $tenantId,
-                            $oldPath,
-                            $newPath,
-                            301,
-                            $identity->id,
-                        ),
-                    );
-                } elseif ($existing->destinationPath !== $newPath) {
-                    throw new \DomainException(
-                        'Redirect conflict detected; existing redirect history was not overwritten.',
-                    );
-                }
-            }
-
+            $this->recordRedirect($tenantId, $identity, $oldPath, $newPath);
             $this->identities->save($identity);
 
             return $identity;
         });
+    }
+
+    /** @param array<string, string> $components */
+    public function changePattern(
+        string $tenantId,
+        string $id,
+        string $newPattern,
+        array $components = [],
+    ): UrlIdentity {
+        return DB::transaction(function () use ($tenantId, $id, $newPattern, $components): UrlIdentity {
+            $identity = $this->identities->findById($tenantId, $id);
+
+            if ($identity === null) {
+                throw new \DomainException('URL identity not found.');
+            }
+
+            $oldPath = $identity->canonicalPath();
+            $identity->changePattern(UrlPattern::fromString($newPattern), $components);
+            $newPath = $identity->canonicalPath();
+
+            $this->recordRedirect($tenantId, $identity, $oldPath, $newPath);
+            $identity->lastModifiedAt = new \DateTimeImmutable;
+            $this->identities->save($identity);
+
+            return $identity;
+        });
+    }
+
+    private function recordRedirect(
+        string $tenantId,
+        UrlIdentity $identity,
+        string $oldPath,
+        string $newPath,
+    ): void {
+        if ($oldPath === $newPath) {
+            return;
+        }
+
+        $existing = $this->redirects->findBySourcePath($tenantId, $oldPath);
+
+        if ($existing === null) {
+            $this->redirects->save(
+                new Redirect(
+                    (string) Str::uuid(),
+                    $tenantId,
+                    $oldPath,
+                    $newPath,
+                    301,
+                    $identity->id,
+                ),
+            );
+
+            return;
+        }
+
+        if ($existing->destinationPath !== $newPath) {
+            throw new \DomainException(
+                'Redirect conflict detected; existing redirect history was not overwritten.',
+            );
+        }
     }
 }

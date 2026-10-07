@@ -36,3 +36,7 @@ Route::get('/{contentType}/{publicId}', [UrlResolutionController::class, 'fallba
         'publicId' => '[0-9A-HJKMNP-TV-Z]{26}',
     ])
     ->name('url.fallback');
+
+Route::get('/{path}', [UrlResolutionController::class, 'path'])
+    ->where('path', '.*')
+    ->name('url.pattern');

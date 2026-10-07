@@ -20,8 +20,29 @@ final readonly class UrlResolutionController
         string $slug,
         string $publicId,
     ): Response {
+        return $this->resolvePath(sprintf('/%s/%s/%s', $contentType, $slug, $publicId));
+    }
+
+    public function fallback(string $contentType, string $publicId): Response
+    {
         $tenantId = TenantId::fromRequest(request());
-        $path = sprintf('/%s/%s/%s', $contentType, $slug, $publicId);
+        $identity = $this->identities->findByPublicId($tenantId, $contentType, $publicId);
+
+        if ($identity !== null) {
+            return redirect($identity->canonicalPath(), 301);
+        }
+
+        return $this->resolvePath(sprintf('/%s/%s', $contentType, $publicId));
+    }
+
+    public function path(string $path): Response
+    {
+        return $this->resolvePath('/'.trim($path, '/'));
+    }
+
+    private function resolvePath(string $path): Response
+    {
+        $tenantId = TenantId::fromRequest(request());
         $identity = $this->identities->findByCanonicalPath($tenantId, $path);
 
         if ($identity !== null) {
@@ -47,16 +68,15 @@ final readonly class UrlResolutionController
             return redirect($redirect->destinationPath, $redirect->statusCode);
         }
 
-        abort(404);
-    }
+        $segments = array_values(array_filter(explode('/', trim($path, '/'))));
+        $publicId = end($segments);
 
-    public function fallback(string $contentType, string $publicId): Response
-    {
-        $tenantId = TenantId::fromRequest(request());
-        $identity = $this->identities->findByPublicId($tenantId, $contentType, $publicId);
+        if (is_string($publicId) && preg_match('/^[0-9A-HJKMNP-TV-Z]{26}$/', $publicId)) {
+            $identity = $this->identities->findByPublicIdAnyType($tenantId, $publicId);
 
-        if ($identity !== null) {
-            return redirect($identity->canonicalPath(), 301);
+            if ($identity !== null && $path !== $identity->canonicalPath()) {
+                return redirect($identity->canonicalPath(), 301);
+            }
         }
 
         abort(404);

@@ -8,6 +8,7 @@ use DateTimeImmutable;
 use Modules\Url\Domain\Url\Slug;
 use Modules\Url\Domain\Url\UrlIdentity;
 use Modules\Url\Domain\Url\UrlIdentityRepository;
+use Modules\Url\Domain\Url\UrlPattern;
 
 final class EloquentUrlIdentityRepository implements UrlIdentityRepository
 {
@@ -32,6 +33,8 @@ final class EloquentUrlIdentityRepository implements UrlIdentityRepository
                 'og_title' => $identity->ogTitle,
                 'og_description' => $identity->ogDescription,
                 'schema_json' => $identity->schema,
+                'url_pattern' => $identity->urlPattern->template,
+                'components_json' => $identity->components,
             ],
         );
     }
@@ -64,6 +67,16 @@ final class EloquentUrlIdentityRepository implements UrlIdentityRepository
         $model = UrlIdentityModel::query()
             ->where('tenant_id', $tenantId)
             ->where('content_type', $contentType)
+            ->where('public_id', $publicId)
+            ->first();
+
+        return $model === null ? null : $this->map($model);
+    }
+
+    public function findByPublicIdAnyType(string $tenantId, string $publicId): ?UrlIdentity
+    {
+        $model = UrlIdentityModel::query()
+            ->where('tenant_id', $tenantId)
             ->where('public_id', $publicId)
             ->first();
 
@@ -114,8 +127,15 @@ final class EloquentUrlIdentityRepository implements UrlIdentityRepository
             $schema = is_array($decoded) ? $decoded : null;
         }
 
-        if (! is_array($schema)) {
-            $schema = null;
+        $components = $model->components_json;
+
+        if (is_string($components)) {
+            $decoded = json_decode($components, true);
+            $components = is_array($decoded) ? $decoded : [];
+        }
+
+        if (! is_array($components)) {
+            $components = [];
         }
 
         return new UrlIdentity(
@@ -133,6 +153,8 @@ final class EloquentUrlIdentityRepository implements UrlIdentityRepository
             ogTitle: $model->og_title,
             ogDescription: $model->og_description,
             schema: $schema,
+            urlPattern: UrlPattern::fromString((string) $model->url_pattern),
+            components: $components,
         );
     }
 }

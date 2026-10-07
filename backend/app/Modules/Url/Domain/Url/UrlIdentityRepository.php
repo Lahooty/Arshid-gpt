@@ -14,6 +14,8 @@ interface UrlIdentityRepository
 
     public function findByPublicId(string $tenantId, string $contentType, string $publicId): ?UrlIdentity;
 
+    public function findByPublicIdAnyType(string $tenantId, string $publicId): ?UrlIdentity;
+
     public function findByContentIdentity(string $tenantId, string $contentType, string $contentId): ?UrlIdentity;
 
     /** @return list<UrlIdentity> */
