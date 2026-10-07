@@ -7,6 +7,7 @@ namespace Tests\Feature;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Str;
 use Modules\Url\Application\UrlIdentityService;
+use Modules\Url\Domain\Url\Slug;
 use Tests\TestCase;
 
 final class UrlPatternFoundationTest extends TestCase
@@ -99,5 +100,44 @@ final class UrlPatternFoundationTest extends TestCase
             urlPattern: '/{prefix}/{slug}',
             components: ['prefix' => 'pdr'],
         );
+    }
+
+    public function test_persian_slug_preserves_unicode_and_normalizes_common_arabic_variants(): void
+    {
+        self::assertSame(
+            'انژیوکت-آبی-پلیمد-۱۲۳',
+            Slug::fromString('انژیوکت آبی پلیمد ۱۲۳')->value,
+        );
+
+        self::assertSame(
+            'کالا-یی-ویژه',
+            Slug::fromString('كالا يي ويژه')->value,
+        );
+    }
+
+    public function test_persian_slug_and_utf8_pattern_render_without_corruption(): void
+    {
+        $tenantId = (string) Str::uuid();
+
+        $identity = app(UrlIdentityService::class)->register(
+            $tenantId,
+            'product',
+            'product-persian',
+            'انژیوکت آبی پلیمد',
+            true,
+            urlPattern: '/{prefix}/{brand}/{slug}/{public_id}',
+            components: [
+                'prefix' => 'محصول',
+                'brand' => 'پلیمد',
+            ],
+        );
+
+        self::assertSame(
+            'محصول',
+            rawurldecode(explode('/', trim($identity->canonicalPath(), '/'))[0]),
+        );
+        self::assertStringContainsString('پلیمد', $identity->canonicalPath());
+        self::assertStringContainsString('انژیوکت-آبی-پلیمد', $identity->canonicalPath());
+        self::assertTrue(mb_check_encoding($identity->canonicalPath(), 'UTF-8'));
     }
 }
