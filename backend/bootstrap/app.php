@@ -3,11 +3,15 @@
 declare(strict_types=1);
 
 use App\Http\Middleware\AssignRequestId;
+use App\Support\Exceptions\ConflictException;
+use App\Support\Exceptions\ResourceNotFoundException;
 use App\Support\Http\ErrorCode;
+use Illuminate\Auth\AuthenticationException;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
 use Illuminate\Http\Request;
+use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Validation\ValidationException;
 use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
 use Symfony\Component\HttpKernel\Exception\MethodNotAllowedHttpException;
@@ -44,10 +48,22 @@ return Application::configure(basePath: dirname(__DIR__))
                 $code = ErrorCode::ValidationFailed;
                 $message = 'The given data was invalid.';
                 $details = ['fields' => $exception->errors()];
-            } elseif ($exception instanceof UnauthorizedHttpException) {
+            } elseif ($exception instanceof AuthenticationException || $exception instanceof UnauthorizedHttpException) {
                 $status = 401;
                 $code = ErrorCode::AuthenticationRequired;
                 $message = 'Authentication is required.';
+            } elseif ($exception instanceof AuthorizationException) {
+                $status = 403;
+                $code = ErrorCode::AccessDenied;
+                $message = 'You do not have permission to perform this action.';
+            } elseif ($exception instanceof ResourceNotFoundException) {
+                $status = 404;
+                $code = ErrorCode::ResourceNotFound;
+                $message = 'The requested resource was not found.';
+            } elseif ($exception instanceof ConflictException) {
+                $status = 409;
+                $code = ErrorCode::Conflict;
+                $message = 'The request conflicts with the current resource state.';
             } elseif ($exception instanceof MethodNotAllowedHttpException) {
                 $status = 405;
                 $code = ErrorCode::MethodNotAllowed;
