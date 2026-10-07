@@ -1,17 +1,40 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Providers;
 
 use Illuminate\Support\ServiceProvider;
 use Modules\Identity\Application\Authorization\PermissionAssignmentRepository;
 use Modules\Identity\Domain\Authorization\PermissionReducer;
 use Modules\Identity\Infrastructure\Persistence\EloquentPermissionAssignmentRepository;
+use Modules\Url\Domain\Redirect\RedirectRepository;
+use Modules\Url\Domain\ShortLink\ShortLinkRepository;
+use Modules\Url\Domain\Url\UrlIdentityRepository;
+use Modules\Url\Infrastructure\Persistence\EloquentRedirectRepository;
+use Modules\Url\Infrastructure\Persistence\EloquentShortLinkRepository;
+use Modules\Url\Infrastructure\Persistence\EloquentUrlIdentityRepository;
 
 class AppServiceProvider extends ServiceProvider
 {
     public function register(): void
     {
         $this->app->singleton(PermissionReducer::class);
-        $this->app->bind(PermissionAssignmentRepository::class, EloquentPermissionAssignmentRepository::class);
+        $this->app->bind(
+            PermissionAssignmentRepository::class,
+            EloquentPermissionAssignmentRepository::class,
+        );
+        $this->app->bind(
+            UrlIdentityRepository::class,
+            EloquentUrlIdentityRepository::class,
+        );
+        $this->app->bind(
+            RedirectRepository::class,
+            EloquentRedirectRepository::class,
+        );
+        $this->app->bind(
+            ShortLinkRepository::class,
+            EloquentShortLinkRepository::class,
+        );
     }
 }

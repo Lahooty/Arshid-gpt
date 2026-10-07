@@ -1,30 +1,37 @@
 # Roadmap
 
-Delivery plan for Arshida. Sequencing follows rules 19–20: validate the architecture with a vertical slice before scaling out; V1 is a modular monolith.
+Delivery plan for Arshida. Sequencing follows rules 19–20: validate the architecture with vertical slices before scaling out; V1 is a modular monolith.
 
-## Phase 0 — Foundation (current, done with this commit)
+## Phase 0 — Foundation
 
-- [x] Repository structure restored
-- [x] Engineering documentation (this docs set, AGENTS.md, MASTER_CONTEXT.md, IMPLEMENTATION_PROTOCOL.md)
-- [x] Architecture decisions recorded as ADRs 0001–0007 (module strategy, tenancy, auth, API naming, tests, admin frontend, CMS/Website Builder boundary)
-- [ ] Laravel 13 modular monolith skeleton (custom module layout per ADR 0001; enforced by architecture tests)
-- [ ] Docker dev environment (backend + PostgreSQL + Redis + frontend)
-- [ ] GitHub Actions CI (lint, static analysis, unit + feature tests)
-- [ ] Module boundary enforcement tooling (architecture tests, e.g. dependency rules between contexts)
+- [x] Repository structure and engineering documentation
+- [x] Architecture decisions ADRs 0001–0007
+- [x] Laravel 13 modular monolith skeleton
+- [x] Docker dev environment
+- [x] GitHub Actions CI
+- [x] Module boundary enforcement tooling
 
-## Phase 1 — Architectural validation slice (Identity + one adjacent context)
+## Phase 1 — Architectural validation slice
 
-Goal: prove every pattern end-to-end before replicating (rule 19).
+- [x] Identity authorization foundation and PermissionReducer
+- [x] Tenant-aware persistence boundaries for the implemented slice
+- [x] CI green with architecture/boundary validation
 
-- [ ] Identity context: users, memberships, roles/permissions, Sanctum token auth (ADR 0003)
-- [ ] Event Bus abstraction + Transactional Outbox (relay via Queue)
-- [ ] Contract test harness for one public application contract
-- [ ] Tenant isolation enforced and tested end-to-end (ADR 0002 strategy)
-- [ ] CI green including architecture/boundary tests
+## Phase 1+ — URL, Short Link, SEO, Sitemap and Redirect foundation
+
+- [x] Immutable public URL identity with stable ULID
+- [x] SEO slug and canonical URL generation
+- [x] Fallback URL to canonical 301 redirect
+- [x] Redirect history with conflict protection
+- [x] Tenant-scoped short links with collision-safe allocation
+- [x] Reusable SEO metadata and indexability foundation
+- [x] Canonical/indexable sitemap generation with lastmod
+- [x] Sitemap index partitioned by content type
+- [x] Automated tests for identity, redirects, short links, sitemap and tenant isolation
+
+Phase 1+ deliberately does not implement CMS, Website Builder, Commerce, CRM, AI, or advanced SEO automation.
 
 ## Phase 2 — Core operating loop
-
-Priorities informed by business needs; default order:
 
 1. CRM (parties, relationships)
 2. Commerce + Payment (orders, checkout, payment intents)
@@ -33,26 +40,18 @@ Priorities informed by business needs; default order:
 
 ## Phase 3 — Content, Website Builder, Experience, Scheduling, Asset, Document, Search
 
-Content lifecycle, **CMS + Website Builder V1 (block-based editor: structured page model, preview/published, themes, SEO metadata, published read models)** per ADR 0007, experiential offerings, calendars/bookings, media assets, document generation, and search projections. V2 (drag & drop + responsive controls) and V3 (developer mode / SDK / marketplace) follow the same ADR's evolution path.
+Content lifecycle, CMS + Website Builder V1, experiential offerings, calendars/bookings, media assets, document generation, and search projections.
 
 ## Phase 4 — Intelligence and automation
 
-- [ ] Analytics (tracking events, reporting read models)
-- [ ] Business Rules + Workflow (declarative rules, state machines)
-- [ ] Automation (trigger/flow engine acting via contracts/events)
-- [ ] AI Copilot (tool registry, permission-gated actions, audit trail) per `security.md`
+- [ ] Analytics
+- [ ] Business Rules + Workflow
+- [ ] Automation
+- [ ] AI Copilot
 
 ## Phase 5 — Platform scale-out
 
-- [ ] Integration (connectors, webhooks)
-- [ ] Subscription (tenant plans, entitlements, tenant billing)
+- [ ] Integration
+- [ ] Subscription
 - [ ] Public-web read models + Next.js site
-- [ ] Production hardening, observability, backup/DR runbooks in `infrastructure/`
-
-## Standing rules during delivery
-
-- One vertical slice at a time; no context scaffolding en masse (rule 19).
-- No speculative work: a bounded context, service, interface, event, or table is created only when the current slice requires it — presence in the long-term domain map is not a reason to build it.
-- No microservice extraction during V1 (rule 20).
-- Every new contract ships with contract tests; every tenant-owned operation ships with isolation tests.
-- Deviations from documented decisions require an ADR first.
+- [ ] Production hardening, observability, backup/DR runbooks
