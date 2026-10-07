@@ -6,6 +6,9 @@ namespace Tests\Feature;
 
 use App\Support\Exceptions\ConflictException;
 use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Contracts\Debug\ExceptionHandler;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Route;
 use Illuminate\Validation\ValidationException;
 use RuntimeException;
 use Symfony\Component\HttpKernel\Exception\BadRequestHttpException;
@@ -47,60 +50,73 @@ final class ErrorHandlingTest extends TestCase
 
     public function test_standard_status_mappings_are_stable(): void
     {
+        $request = Request::create('/api/error-contract', 'GET', server: [
+            'HTTP_ACCEPT' => 'application/json',
+        ]);
+        $request->attributes->set('request_id', 'test-request-id');
+
         $cases = [
             [
-                '/test-400',
-                static fn (): never => throw new BadRequestHttpException('internal detail'),
+                new BadRequestHttpException('internal detail'),
                 400,
                 'BAD_REQUEST',
             ],
             [
-                '/test-401',
-                static fn (): never => throw new HttpException(401, 'internal detail'),
+                new HttpException(401, 'internal detail'),
                 401,
                 'AUTHENTICATION_REQUIRED',
             ],
             [
-                '/test-403',
-                static fn (): never => throw new AuthorizationException,
+                new AuthorizationException,
                 403,
                 'ACCESS_DENIED',
             ],
             [
-                '/test-409',
-                static fn (): never => throw new ConflictException('internal detail'),
+                new ConflictException('internal detail'),
                 409,
                 'CONFLICT',
             ],
         ];
 
-        foreach ($cases as [$path, $handler, $status, $code]) {
-            Route::get($path, $handler);
+        $handler = $this->app->make(ExceptionHandler::class);
 
-            $response = $this->getJson($path);
+        foreach ($cases as [$exception, $status, $code]) {
+            $response = $handler->render($request, $exception);
 
-            $response
-                ->assertStatus($status)
-                ->assertHeader('X-Request-ID')
-                ->assertJsonPath('error.code', $code)
-                ->assertJsonStructure(['error' => ['code', 'message', 'request_id']]);
+            self::assertSame($status, $response->getStatusCode());
+            self::assertSame('test-request-id', $response->headers->get('X-Request-ID'));
+            self::assertJson($response->getContent());
+
+            $payload = json_decode($response->getContent(), true, 512, JSON_THROW_ON_ERROR);
+
+            self::assertSame($code, $payload['error']['code']);
+            self::assertArrayNotHasKey('details', $payload['error']);
         }
     }
 
     public function test_internal_errors_do_not_expose_exception_details(): void
     {
-        Route::get('/test-internal-error', static function (): never {
-            throw new HttpException(500, 'database password must never be exposed');
-        });
+        $request = Request::create('/api/internal-error', 'GET', server: [
+            'HTTP_ACCEPT' => 'application/json',
+        ]);
+        $request->attributes->set('request_id', 'test-request-id');
 
-        $response = $this->getJson('/test-internal-error');
+        $exception = new RuntimeException('database password must never be exposed');
+        $handler = $this->app->make(ExceptionHandler::class);
 
-        $response
-            ->assertStatus(500)
-            ->assertHeader('X-Request-ID')
-            ->assertJsonPath('error.code', 'INTERNAL_ERROR')
-            ->assertJsonPath('error.message', 'An unexpected error occurred.')
-            ->assertJsonMissing(['message' => 'database password must never be exposed'])
-            ->assertJsonStructure(['error' => ['code', 'message', 'request_id']]);
+        $response = $handler->render($request, $exception);
+
+        self::assertSame(500, $response->getStatusCode());
+        self::assertSame('test-request-id', $response->headers->get('X-Request-ID'));
+        self::assertJson($response->getContent());
+
+        $payload = json_decode($response->getContent(), true, 512, JSON_THROW_ON_ERROR);
+
+        self::assertSame('INTERNAL_ERROR', $payload['error']['code']);
+        self::assertSame('An unexpected error occurred.', $payload['error']['message']);
+        self::assertStringNotContainsString(
+            'database password must never be exposed',
+            $response->getContent(),
+        );
     }
 }
