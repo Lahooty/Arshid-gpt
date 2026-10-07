@@ -18,7 +18,7 @@ final class SettingsFoundationTest extends TestCase
         $settings = new TimeSettings('Asia/Tehran', CalendarSystem::Persian, true, 6);
         $utc = new DateTimeImmutable('2026-10-07 06:00:00+00:00');
 
-        self::assertSame('2026-10-07 09:30:00+03:30', $settings->toLocal($utc)->format('c'));
+        self::assertSame('2026-10-07 09:30:00+03:30', $settings->toLocal($utc)->format('Y-m-d H:i:sP'));
         self::assertSame('persian', $settings->calendar->value);
     }
 
