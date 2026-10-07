@@ -6,6 +6,8 @@ namespace Modules\Url\Application;
 
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
+use App\Support\Exceptions\ConflictException;
+use App\Support\Exceptions\ResourceNotFoundException;
 use Modules\Url\Domain\Redirect\Redirect;
 use Modules\Url\Domain\Redirect\RedirectRepository;
 use Modules\Url\Domain\Url\Slug;
