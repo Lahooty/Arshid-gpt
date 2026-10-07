@@ -8,43 +8,60 @@ use InvalidArgumentException;
 
 final class PersianCalendar
 {
+    private const PERSIAN_EPOCH = 1948321;
+
     /** @return array{0:int,1:int,2:int} */
     public static function toGregorian(int $year, int $month, int $day): array
     {
         self::validate($year, $month, $day);
-        $epBase = $year - ($year >= 0 ? 474 : 473);
-        $epYear = 474 + self::positiveMod($epBase, 2820);
-        $days = $day
-            + ($month <= 7 ? ($month - 1) * 31 : ($month - 1) * 30 + 6)
-            + intdiv(682 * $epYear - 110, 2816)
-            + ($epYear - 1) * 365
-            + intdiv($epBase, 2820) * 1029983
-            + 1948321 - 1;
 
-        return self::julianDayToGregorian($days);
+        return GregorianCalendar::fromJulianDay(self::toJulianDay($year, $month, $day));
     }
 
     /** @return array{0:int,1:int,2:int} */
     public static function fromGregorian(int $year, int $month, int $day): array
     {
-        if ($month < 1 || $month > 12 || $day < 1 || $day > 31) {
-            throw new InvalidArgumentException('Invalid Gregorian date.');
+        $jdn = GregorianCalendar::toJulianDay($year, $month, $day);
+
+        if ($jdn < self::PERSIAN_EPOCH) {
+            throw new InvalidArgumentException('Gregorian date is outside the supported Persian calendar range.');
         }
 
-        $jdn = self::gregorianToJulianDay($year, $month, $day);
-        $depoch = $jdn - 1948321;
-        $cycle = intdiv($depoch, 1029983);
-        $cyear = $depoch % 1029983;
-        $ycycle = $cyear === 1029982 ? 2820 : intdiv(2816 * $cyear + 1031337, 1028522);
-        $persianYear = 979 + 2820 * $cycle + $ycycle;
-        $yearStart = self::gregorianToJulianDay(...self::toGregorian($persianYear, 1, 1));
-        $dayOfYear = $jdn - $yearStart + 1;
-        $persianMonth = $dayOfYear <= 186
-            ? intdiv($dayOfYear - 1, 31) + 1
-            : intdiv($dayOfYear - 187, 30) + 7;
-        $monthStart = self::gregorianToJulianDay(...self::toGregorian($persianYear, $persianMonth, 1));
+        // Locate the Persian year whose first day contains the requested JDN.
+        $estimatedYear = intdiv($jdn - self::PERSIAN_EPOCH, 365) + 1;
+        $low = max(1, $estimatedYear - 2);
+        $high = $estimatedYear + 2;
 
-        return [$persianYear, $persianMonth, $jdn - $monthStart + 1];
+        while (self::toJulianDay($high, 1, 1) <= $jdn) {
+            $high *= 2;
+        }
+
+        while ($low <= $high) {
+            $year = intdiv($low + $high, 2);
+            $start = self::toJulianDay($year, 1, 1);
+            $next = self::toJulianDay($year + 1, 1, 1);
+
+            if ($jdn < $start) {
+                $high = $year - 1;
+                continue;
+            }
+
+            if ($jdn >= $next) {
+                $low = $year + 1;
+                continue;
+            }
+
+            $dayOfYear = $jdn - $start + 1;
+            $month = $dayOfYear <= 186
+                ? intdiv($dayOfYear - 1, 31) + 1
+                : intdiv($dayOfYear - 187, 30) + 7;
+
+            $monthStart = self::toJulianDay($year, $month, 1);
+
+            return [$year, $month, $jdn - $monthStart + 1];
+        }
+
+        throw new InvalidArgumentException('Unable to convert Gregorian date to Persian date.');
     }
 
     public static function isLeapYear(int $year): bool
@@ -53,53 +70,45 @@ final class PersianCalendar
             throw new InvalidArgumentException('Invalid Persian year.');
         }
 
-        $epBase = $year - 474;
-        $epYear = 474 + self::positiveMod($epBase, 2820);
+        $current = self::toJulianDay($year, 1, 1);
+        $next = self::toJulianDay($year + 1, 1, 1);
 
-        return self::positiveMod(682 * $epYear, 2816) < 682;
+        return ($next - $current) === 366;
+    }
+
+    public static function daysInMonth(int $year, int $month): int
+    {
+        if ($year < 1 || $month < 1 || $month > 12) {
+            throw new InvalidArgumentException('Invalid Persian month.');
+        }
+
+        return $month <= 6 ? 31 : ($month <= 11 ? 30 : (self::isLeapYear($year) ? 30 : 29));
     }
 
     private static function validate(int $year, int $month, int $day): void
     {
-        if ($year < 1 || $month < 1 || $month > 12 || $day < 1) {
+        if ($year < 1 || $month < 1 || $month > 12 || $day < 1 || $day > self::daysInMonth($year, $month)) {
             throw new InvalidArgumentException('Invalid Persian date.');
         }
+    }
 
-        $maxDay = $month <= 6 ? 31 : ($month <= 11 ? 30 : (self::isLeapYear($year) ? 30 : 29));
+    private static function toJulianDay(int $year, int $month, int $day): int
+    {
+        $epBase = $year - 474;
+        $epYear = 474 + self::positiveMod($epBase, 2820);
 
-        if ($day > $maxDay) {
-            throw new InvalidArgumentException('Invalid Persian date.');
-        }
+        return self::PERSIAN_EPOCH - 1
+            + $day
+            + ($month <= 7
+                ? ($month - 1) * 31
+                : ($month - 1) * 30 + 6)
+            + intdiv(682 * $epYear - 110, 2816)
+            + ($epYear - 1) * 365
+            + intdiv($epBase, 2820) * 1029983;
     }
 
     private static function positiveMod(int $value, int $modulus): int
     {
         return (($value % $modulus) + $modulus) % $modulus;
-    }
-
-    private static function gregorianToJulianDay(int $year, int $month, int $day): int
-    {
-        $a = intdiv(14 - $month, 12);
-        $y = $year + 4800 - $a;
-        $m = $month + 12 * $a - 3;
-
-        return $day + intdiv(153 * $m + 2, 5) + 365 * $y + intdiv($y, 4) - intdiv($y, 100) + intdiv($y, 400) - 32045;
-    }
-
-    /** @return array{0:int,1:int,2:int} */
-    private static function julianDayToGregorian(int $jdn): array
-    {
-        $a = $jdn + 32044;
-        $b = intdiv(4 * $a + 3, 146097);
-        $c = $a - intdiv(146097 * $b, 4);
-        $d = intdiv(4 * $c + 3, 1461);
-        $e = $c - intdiv(1461 * $d, 4);
-        $m = intdiv(5 * $e + 2, 153);
-
-        return [
-            100 * $b + $d - 4800 + intdiv($m, 10),
-            $m + 3 - 12 * intdiv($m, 10),
-            $e - intdiv(153 * $m + 2, 5) + 1,
-        ];
     }
 }
