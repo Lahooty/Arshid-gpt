@@ -95,6 +95,8 @@ final class ErrorHandlingTest extends TestCase
 
         $response = $this->getJson('/test-internal-error');
 
+        self::assertSame(500, $response->status(), json_encode($response->json(), JSON_THROW_ON_ERROR));
+
         $response
             ->assertStatus(500)
             ->assertHeader('X-Request-ID')
