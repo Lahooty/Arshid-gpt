@@ -1,6 +1,6 @@
 <?php
 
-namespace Modules\\Identity\\Domain\\Authorization;
+namespace Modules\Identity\Domain\Authorization;
 
 enum PermissionDecision: string
 {
