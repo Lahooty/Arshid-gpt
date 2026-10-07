@@ -45,14 +45,33 @@ final class ErrorHandlingTest extends TestCase
             ->assertJsonStructure(['error' => ['code', 'message', 'request_id', 'details']]);
     }
 
-
     public function test_standard_status_mappings_are_stable(): void
     {
         $cases = [
-            ['/test-400', static fn (): never => throw new BadRequestHttpException('internal detail'), 400, 'BAD_REQUEST'],
-            ['/test-401', static fn (): never => throw new AuthenticationException, 401, 'AUTHENTICATION_REQUIRED'],
-            ['/test-403', static fn (): never => throw new AuthorizationException, 403, 'ACCESS_DENIED'],
-            ['/test-409', static fn (): never => throw new ConflictException('internal detail'), 409, 'CONFLICT'],
+            [
+                '/test-400',
+                static fn (): never => throw new BadRequestHttpException('internal detail'),
+                400,
+                'BAD_REQUEST',
+            ],
+            [
+                '/test-401',
+                static fn (): never => throw new AuthenticationException,
+                401,
+                'AUTHENTICATION_REQUIRED',
+            ],
+            [
+                '/test-403',
+                static fn (): never => throw new AuthorizationException,
+                403,
+                'ACCESS_DENIED',
+            ],
+            [
+                '/test-409',
+                static fn (): never => throw new ConflictException('internal detail'),
+                409,
+                'CONFLICT',
+            ],
         ];
 
         foreach ($cases as [$path, $handler, $status, $code]) {
