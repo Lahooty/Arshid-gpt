@@ -4,9 +4,9 @@ declare(strict_types=1);
 
 namespace Modules\Url\Application;
 
-use Illuminate\Support\Facades\DB;
 use App\Support\Exceptions\ConflictException;
 use App\Support\Exceptions\ResourceNotFoundException;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Modules\Url\Domain\Redirect\Redirect;
 use Modules\Url\Domain\Redirect\RedirectRepository;
@@ -20,7 +20,8 @@ final readonly class UrlIdentityService
     public function __construct(
         private UrlIdentityRepository $identities,
         private RedirectRepository $redirects,
-    ) {}
+    ) {
+    }
 
     /**
      * @param array<string, mixed>|null $schema
@@ -100,7 +101,7 @@ final readonly class UrlIdentityService
             $identity = $this->identities->findById($tenantId, $id);
 
             if ($identity === null) {
-                throw new \DomainException('URL identity not found.');
+                throw new ResourceNotFoundException('URL identity not found.');
             }
 
             $oldPath = $identity->canonicalPath();
