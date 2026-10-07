@@ -6,6 +6,7 @@ namespace App\Support\Http;
 
 enum ErrorCode: string
 {
+    case BadRequest = 'BAD_REQUEST';
     case AuthenticationRequired = 'AUTHENTICATION_REQUIRED';
     case AccessDenied = 'ACCESS_DENIED';
     case ResourceNotFound = 'RESOURCE_NOT_FOUND';
