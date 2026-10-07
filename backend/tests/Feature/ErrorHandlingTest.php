@@ -80,7 +80,7 @@ final class ErrorHandlingTest extends TestCase
             $response = $this->getJson($path);
 
             $response
-                ->assertStatus($status, json_encode($response->json(), JSON_THROW_ON_ERROR))
+                ->assertStatus($status)
                 ->assertHeader('X-Request-ID')
                 ->assertJsonPath('error.code', $code)
                 ->assertJsonStructure(['error' => ['code', 'message', 'request_id']]);
@@ -96,7 +96,7 @@ final class ErrorHandlingTest extends TestCase
         $response = $this->getJson('/test-internal-error');
 
         $response
-            ->assertStatus(500, json_encode($response->json(), JSON_THROW_ON_ERROR))
+            ->assertStatus(500)
             ->assertHeader('X-Request-ID')
             ->assertJsonPath('error.code', 'INTERNAL_ERROR')
             ->assertJsonPath('error.message', 'An unexpected error occurred.')
