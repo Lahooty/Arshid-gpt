@@ -12,6 +12,8 @@ use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
 use Illuminate\Http\Request;
+use Symfony\Component\HttpFoundation\Response;
+use Throwable;
 use Illuminate\Validation\ValidationException;
 use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
 use Symfony\Component\HttpKernel\Exception\MethodNotAllowedHttpException;
@@ -32,69 +34,76 @@ return Application::configure(basePath: dirname(__DIR__))
             fn (Request $request) => $request->is('api/*') || $request->expectsJson(),
         );
 
-        $exceptions->render(function (Throwable $exception, Request $request) {
+        $render = static function (
+            Request $request,
+            string $code,
+            string $message,
+            int $status,
+            ?array $details = null,
+        ): ?Response {
             if (! $request->is('api/*') && ! $request->expectsJson()) {
                 return null;
             }
 
-            $status = 500;
-            $code = ErrorCode::InternalError;
-            $message = 'An unexpected error occurred.';
-            $details = null;
-
-            if ($exception instanceof ValidationException) {
-                $status = 422;
-                $code = ErrorCode::ValidationFailed;
-                $message = 'The given data was invalid.';
-                $details = ['fields' => $exception->errors()];
-            } elseif (
-                $exception instanceof AuthenticationException
-                || $exception instanceof UnauthorizedHttpException
-            ) {
-                $status = 401;
-                $code = ErrorCode::AuthenticationRequired;
-                $message = 'Authentication is required.';
-            } elseif ($exception instanceof AuthorizationException) {
-                $status = 403;
-                $code = ErrorCode::AccessDenied;
-                $message = 'You do not have permission to perform this action.';
-            } elseif ($exception instanceof ResourceNotFoundException) {
-                $status = 404;
-                $code = ErrorCode::ResourceNotFound;
-                $message = 'The requested resource was not found.';
-            } elseif ($exception instanceof ConflictException) {
-                $status = 409;
-                $code = ErrorCode::Conflict;
-                $message = 'The request conflicts with the current resource state.';
-            } elseif ($exception instanceof MethodNotAllowedHttpException) {
-                $status = 405;
-                $code = ErrorCode::MethodNotAllowed;
-                $message = 'The requested method is not allowed.';
-            } elseif ($exception instanceof NotFoundHttpException) {
-                $status = 404;
-                $code = ErrorCode::ResourceNotFound;
-                $message = 'The requested resource was not found.';
-            } elseif ($exception instanceof HttpExceptionInterface) {
-                $status = $exception->getStatusCode();
-
-                [$code, $message] = match ($status) {
-                    400 => [ErrorCode::BadRequest, 'The request is invalid.'],
-                    403 => [ErrorCode::AccessDenied, 'You do not have permission to perform this action.'],
-                    404 => [ErrorCode::ResourceNotFound, 'The requested resource was not found.'],
-                    409 => [ErrorCode::Conflict, 'The request conflicts with the current resource state.'],
-                    429 => [ErrorCode::RateLimited, 'Too many requests. Please try again later.'],
-                    503 => [ErrorCode::ServiceUnavailable, 'The service is temporarily unavailable.'],
-                    default => [$code, $message],
-                };
-            }
-
-            return response()->json(array_filter([
+            return response()->json([
                 'error' => array_filter([
-                    'code' => $code->value,
+                    'code' => $code,
                     'message' => $message,
                     'request_id' => $request->attributes->get('request_id'),
                     'details' => $details,
                 ], static fn (mixed $value): bool => $value !== null),
-            ]), $status);
+            ], $status);
+        };
+
+        $exceptions->render(function (ValidationException $exception, Request $request) use ($render): ?Response {
+            return $render($request, ErrorCode::ValidationFailed->value, 'The given data was invalid.', 422, ['fields' => $exception->errors()]);
+        });
+
+        $exceptions->render(function (AuthenticationException $exception, Request $request) use ($render): ?Response {
+            return $render($request, ErrorCode::AuthenticationRequired->value, 'Authentication is required.', 401);
+        });
+
+        $exceptions->render(function (UnauthorizedHttpException $exception, Request $request) use ($render): ?Response {
+            return $render($request, ErrorCode::AuthenticationRequired->value, 'Authentication is required.', 401);
+        });
+
+        $exceptions->render(function (AuthorizationException $exception, Request $request) use ($render): ?Response {
+            return $render($request, ErrorCode::AccessDenied->value, 'You do not have permission to perform this action.', 403);
+        });
+
+        $exceptions->render(function (ResourceNotFoundException $exception, Request $request) use ($render): ?Response {
+            return $render($request, ErrorCode::ResourceNotFound->value, 'The requested resource was not found.', 404);
+        });
+
+        $exceptions->render(function (ConflictException $exception, Request $request) use ($render): ?Response {
+            return $render($request, ErrorCode::Conflict->value, 'The request conflicts with the current resource state.', 409);
+        });
+
+        $exceptions->render(function (MethodNotAllowedHttpException $exception, Request $request) use ($render): ?Response {
+            return $render($request, ErrorCode::MethodNotAllowed->value, 'The requested method is not allowed.', 405);
+        });
+
+        $exceptions->render(function (NotFoundHttpException $exception, Request $request) use ($render): ?Response {
+            return $render($request, ErrorCode::ResourceNotFound->value, 'The requested resource was not found.', 404);
+        });
+
+        $exceptions->render(function (HttpExceptionInterface $exception, Request $request) use ($render): ?Response {
+            [$code, $message] = match ($exception->getStatusCode()) {
+                400 => [ErrorCode::BadRequest->value, 'The request is invalid.'],
+                401 => [ErrorCode::AuthenticationRequired->value, 'Authentication is required.'],
+                403 => [ErrorCode::AccessDenied->value, 'You do not have permission to perform this action.'],
+                404 => [ErrorCode::ResourceNotFound->value, 'The requested resource was not found.'],
+                405 => [ErrorCode::MethodNotAllowed->value, 'The requested method is not allowed.'],
+                409 => [ErrorCode::Conflict->value, 'The request conflicts with the current resource state.'],
+                429 => [ErrorCode::RateLimited->value, 'Too many requests. Please try again later.'],
+                503 => [ErrorCode::ServiceUnavailable->value, 'The service is temporarily unavailable.'],
+                default => [ErrorCode::InternalError->value, 'An unexpected error occurred.'],
+            };
+
+            return $render($request, $code, $message, $exception->getStatusCode());
+        });
+
+        $exceptions->render(function (Throwable $exception, Request $request) use ($render): ?Response {
+            return $render($request, ErrorCode::InternalError->value, 'An unexpected error occurred.', 500);
         });
     })->create();
