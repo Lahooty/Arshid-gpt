@@ -1,8 +1,8 @@
 <?php
 
-namespace Modules\\Identity\\Application\\Authorization;
+namespace Modules\Identity\Application\Authorization;
 
-use Modules\\Identity\\Domain\\Authorization\\PermissionDecision;
+use Modules\Identity\Domain\Authorization\PermissionDecision;
 
 interface PermissionAssignmentRepository
 {
