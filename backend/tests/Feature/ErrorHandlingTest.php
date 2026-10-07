@@ -6,7 +6,6 @@ namespace Tests\Feature;
 
 use App\Support\Exceptions\ConflictException;
 use Illuminate\Auth\Access\AuthorizationException;
-use Illuminate\Support\Facades\Route;
 use Illuminate\Validation\ValidationException;
 use RuntimeException;
 use Symfony\Component\HttpKernel\Exception\BadRequestHttpException;
