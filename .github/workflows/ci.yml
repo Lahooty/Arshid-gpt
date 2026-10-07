@@ -7,9 +7,9 @@ on:
 
 jobs:
   bootstrap:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
       - uses: shivammathur/setup-php@v2
         with:
@@ -17,13 +17,13 @@ jobs:
           coverage: none
 
       - name: Bootstrap preflight (same entrypoint as local setup)
-        run: scripts/bootstrap.sh --check
+        run: bash scripts/bootstrap.sh --check
 
       - name: Bootstrap tooling tests
-        run: tests/bootstrap/test_bootstrap.sh
+        run: bash tests/bootstrap/test_bootstrap.sh
 
   backend:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     services:
       postgres:
         image: postgres:16-alpine
@@ -41,7 +41,7 @@ jobs:
         ports:
           - 6379:6379
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
       - uses: shivammathur/setup-php@v2
         with:
