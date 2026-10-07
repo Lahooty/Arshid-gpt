@@ -10,7 +10,6 @@ use Illuminate\Contracts\Debug\ExceptionHandler;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Validation\ValidationException;
-use RuntimeException;
 use Symfony\Component\HttpKernel\Exception\BadRequestHttpException;
 use Symfony\Component\HttpKernel\Exception\HttpException;
 use Tests\TestCase;
@@ -101,7 +100,7 @@ final class ErrorHandlingTest extends TestCase
         ]);
         $request->attributes->set('request_id', 'test-request-id');
 
-        $exception = new RuntimeException('database password must never be exposed');
+        $exception = new HttpException(500, 'database password must never be exposed');
         $handler = $this->app->make(ExceptionHandler::class);
 
         $response = $handler->render($request, $exception);
