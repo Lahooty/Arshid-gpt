@@ -11,8 +11,10 @@ final class UrlIdentity
 {
     public UrlPattern $urlPattern;
 
-    /** @param array<string, mixed>|null $schema */
-    /** @param array<string, string> $components */
+    /**
+     * @param array<string, mixed>|null $schema
+     * @param array<string, string> $components
+     */
     public function __construct(
         public readonly string $id,
         public readonly string $tenantId,

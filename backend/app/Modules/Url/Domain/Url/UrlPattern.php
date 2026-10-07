@@ -35,9 +35,7 @@ final readonly class UrlPattern
         'custom',
     ];
 
-    private function __construct(
-        public string $template,
-    ) {}
+    private function __construct(public string $template) {}
 
     public static function default(): self
     {
@@ -53,7 +51,7 @@ final readonly class UrlPattern
         }
 
         preg_match_all(self::TOKEN_PATTERN, $template, $matches);
-        $tokens = $matches[1] ?? [];
+        $tokens = $matches[1];
 
         if ($tokens === []) {
             throw new InvalidArgumentException('URL pattern must contain at least one token.');
@@ -105,7 +103,7 @@ final readonly class UrlPattern
     {
         preg_match_all(self::TOKEN_PATTERN, $this->template, $matches);
 
-        return array_values(array_unique($matches[1] ?? []));
+        return array_values(array_unique($matches[1]));
     }
 
     private static function normalizeSegment(string $token, string $value): string

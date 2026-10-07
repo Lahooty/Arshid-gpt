@@ -20,8 +20,10 @@ final readonly class UrlIdentityService
         private RedirectRepository $redirects,
     ) {}
 
-    /** @param array<string, mixed>|null $schema */
-    /** @param array<string, string> $components */
+    /**
+     * @param array<string, mixed>|null $schema
+     * @param array<string, string> $components
+     */
     public function register(
         string $tenantId,
         string $contentType,
@@ -66,11 +68,8 @@ final readonly class UrlIdentityService
         return $identity;
     }
 
-    public function changeSlug(
-        string $tenantId,
-        string $id,
-        string $newSlug,
-    ): UrlIdentity {
+    public function changeSlug(string $tenantId, string $id, string $newSlug): UrlIdentity
+    {
         return DB::transaction(function () use ($tenantId, $id, $newSlug): UrlIdentity {
             $identity = $this->identities->findById($tenantId, $id);
 
