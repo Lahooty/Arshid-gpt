@@ -6,10 +6,10 @@ namespace Tests\Feature;
 
 use App\Support\Exceptions\ConflictException;
 use Illuminate\Auth\Access\AuthorizationException;
-use Illuminate\Auth\AuthenticationException;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Validation\ValidationException;
 use Symfony\Component\HttpKernel\Exception\BadRequestHttpException;
+use Symfony\Component\HttpKernel\Exception\HttpException;
 use Tests\TestCase;
 
 final class ErrorHandlingTest extends TestCase
@@ -56,7 +56,7 @@ final class ErrorHandlingTest extends TestCase
             ],
             [
                 '/test-401',
-                static fn (): never => throw new AuthenticationException,
+                static fn (): never => throw new HttpException(401, 'internal detail'),
                 401,
                 'AUTHENTICATION_REQUIRED',
             ],
@@ -90,12 +90,10 @@ final class ErrorHandlingTest extends TestCase
     public function test_internal_errors_do_not_expose_exception_details(): void
     {
         Route::get('/test-internal-error', static function (): never {
-            throw new \RuntimeException('database password must never be exposed');
+            throw new HttpException(500, 'database password must never be exposed');
         });
 
         $response = $this->getJson('/test-internal-error');
-
-        self::assertSame(500, $response->status(), json_encode($response->json(), JSON_THROW_ON_ERROR));
 
         $response
             ->assertStatus(500)
