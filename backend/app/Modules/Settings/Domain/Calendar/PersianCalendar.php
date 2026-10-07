@@ -43,11 +43,13 @@ final class PersianCalendar
 
             if ($jdn < $start) {
                 $high = $year - 1;
+
                 continue;
             }
 
             if ($jdn >= $next) {
                 $low = $year + 1;
+
                 continue;
             }
 
