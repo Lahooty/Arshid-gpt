@@ -32,8 +32,7 @@ final class PersianCalendar
         }
 
         $jdn = self::gregorianToJulianDay($year, $month, $day);
-        $epoch = self::gregorianToJulianDay(622, 3, 21);
-        $depoch = $jdn - $epoch;
+        $depoch = $jdn - 1948320;
         $cycle = intdiv($depoch, 1029983);
         $cyear = $depoch % 1029983;
         $ycycle = $cyear === 1029982 ? 2820 : intdiv(2816 * $cyear + 1031337, 1028522);
@@ -48,11 +47,27 @@ final class PersianCalendar
         return [$persianYear, $persianMonth, $jdn - $monthStart + 1];
     }
 
+    public static function isLeapYear(int $year): bool
+    {
+        if ($year < 1) {
+            throw new InvalidArgumentException('Invalid Persian year.');
+        }
+
+        $epBase = $year - 474;
+        $epYear = 474 + self::positiveMod($epBase, 2820);
+
+        return self::positiveMod(682 * $epYear, 2816) < 682;
+    }
+
     private static function validate(int $year, int $month, int $day): void
     {
-        $maxDay = $month <= 6 ? 31 : ($month <= 11 ? 30 : 30);
+        if ($year < 1 || $month < 1 || $month > 12 || $day < 1) {
+            throw new InvalidArgumentException('Invalid Persian date.');
+        }
 
-        if ($year < 1 || $month < 1 || $month > 12 || $day < 1 || $day > $maxDay) {
+        $maxDay = $month <= 6 ? 31 : ($month <= 11 ? 30 : (self::isLeapYear($year) ? 30 : 29));
+
+        if ($day > $maxDay) {
             throw new InvalidArgumentException('Invalid Persian date.');
         }
     }
