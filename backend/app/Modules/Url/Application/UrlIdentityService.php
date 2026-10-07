@@ -5,9 +5,9 @@ declare(strict_types=1);
 namespace Modules\Url\Application;
 
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Str;
 use App\Support\Exceptions\ConflictException;
 use App\Support\Exceptions\ResourceNotFoundException;
+use Illuminate\Support\Str;
 use Modules\Url\Domain\Redirect\Redirect;
 use Modules\Url\Domain\Redirect\RedirectRepository;
 use Modules\Url\Domain\Url\Slug;
@@ -42,7 +42,7 @@ final readonly class UrlIdentityService
         array $components = [],
     ): UrlIdentity {
         if ($this->identities->findByContentIdentity($tenantId, $contentType, $contentId) !== null) {
-            throw new \DomainException('URL identity already exists for this content identity.');
+            throw new ConflictException('URL identity already exists for this content identity.');
         }
 
         $pattern = UrlPattern::fromString($urlPattern ?? UrlPattern::default()->template);
@@ -76,7 +76,7 @@ final readonly class UrlIdentityService
             $identity = $this->identities->findById($tenantId, $id);
 
             if ($identity === null) {
-                throw new \DomainException('URL identity not found.');
+                throw new ResourceNotFoundException('URL identity not found.');
             }
 
             $oldPath = $identity->changeSlug(Slug::fromString($newSlug));
@@ -143,7 +143,7 @@ final readonly class UrlIdentityService
         }
 
         if ($existing->destinationPath !== $newPath) {
-            throw new \DomainException(
+            throw new ConflictException(
                 'Redirect conflict detected; existing redirect history was not overwritten.',
             );
         }
