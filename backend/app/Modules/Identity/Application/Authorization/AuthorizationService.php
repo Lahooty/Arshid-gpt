@@ -11,8 +11,7 @@ final class AuthorizationService
     public function __construct(
         private PermissionAssignmentRepository $assignments,
         private PermissionReducer $reducer,
-    ) {
-    }
+    ) {}
 
     public function allows(string $tenantId, int $userId, string $permission): bool
     {

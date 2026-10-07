@@ -14,5 +14,4 @@ class AppServiceProvider extends ServiceProvider
         $this->app->singleton(PermissionReducer::class);
         $this->app->bind(PermissionAssignmentRepository::class, EloquentPermissionAssignmentRepository::class);
     }
-
 }
