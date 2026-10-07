@@ -20,11 +20,9 @@ final readonly class UrlIdentityService
     public function __construct(
         private UrlIdentityRepository $identities,
         private RedirectRepository $redirects,
-    ) {
-    }
+    ) {}
 
-    /**
-     * @param array<string, mixed>|null $schema
+    /** @param array<string, mixed>|null $schema
      * @param array<string, string> $components
      */
     public function register(
