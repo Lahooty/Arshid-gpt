@@ -96,12 +96,22 @@ run_bootstrap() { # run_bootstrap FIXTURE_REPO PATH [ARGS...]
 
 BASE_PATH="/usr/bin:/bin"
 
+make_clean_path() {
+    local clean="$TMP/clean-bin"
+    mkdir -p "$clean"
+    for tool in bash cat cp cut dirname grep head md5sum mkdir mktemp pwd rm sed sleep sort; do
+        ln -s "$(command -v "$tool")" "$clean/$tool"
+    done
+    CLEAN_PATH="$clean"
+}
+
 # ---------------------------------------------------------------------------
 # 1. --check hard-fails without PHP/Composer and reports required version
 # ---------------------------------------------------------------------------
 
 make_fixture
-OUT="$(run_bootstrap "$TMP/repo" "$BASE_PATH" --check 2>&1)"
+make_clean_path
+OUT="$(run_bootstrap "$TMP/repo" "$CLEAN_PATH" --check 2>&1)"
 RC=$?
 report "preflight fails without PHP/Composer" "$([[ $RC -ne 0 ]] && echo 0 || echo 1)" "expected non-zero exit, got $RC"
 report "preflight reports required PHP version from composer.json" \
@@ -159,7 +169,8 @@ report "second run is idempotent" \
 # ---------------------------------------------------------------------------
 
 make_fixture
-OUT="$(run_bootstrap "$TMP/repo" "$BASE_PATH" --docker --skip-composer --skip-db --skip-validation 2>&1)"
+make_clean_path
+OUT="$(run_bootstrap "$TMP/repo" "$CLEAN_PATH" --docker --skip-composer --skip-db --skip-validation 2>&1)"
 RC=$?
 report "--docker fails clearly without Docker" \
     "$([[ $RC -ne 0 ]] && printf '%s' "$OUT" | grep -qi 'Docker not available' && echo 0 || echo 1)" \
