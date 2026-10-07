@@ -19,7 +19,7 @@ final class PersianCalendar
             + intdiv(682 * $epYear - 110, 2816)
             + ($epYear - 1) * 365
             + intdiv($epBase, 2820) * 1029983
-            + 1948320 - 1;
+            + 1948321 - 1;
 
         return self::julianDayToGregorian($days);
     }
@@ -32,7 +32,7 @@ final class PersianCalendar
         }
 
         $jdn = self::gregorianToJulianDay($year, $month, $day);
-        $depoch = $jdn - 1948320;
+        $depoch = $jdn - 1948321;
         $cycle = intdiv($depoch, 1029983);
         $cyear = $depoch % 1029983;
         $ycycle = $cyear === 1029982 ? 2820 : intdiv(2816 * $cyear + 1031337, 1028522);
