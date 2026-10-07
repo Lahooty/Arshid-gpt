@@ -19,6 +19,8 @@ details is optional and reserved for safe, structured client data. Validation er
 
 | Condition | HTTP | Code | Client message |
 | --- | ---: | --- | --- |
+| --- | ---: | --- | --- |
+| Invalid request | 400 | BAD_REQUEST | The request is invalid. |
 | Authentication required | 401 | AUTHENTICATION_REQUIRED | Authentication is required. |
 | Access denied | 403 | ACCESS_DENIED | You do not have permission to perform this action. |
 | Resource not found | 404 | RESOURCE_NOT_FOUND | The requested resource was not found. |
