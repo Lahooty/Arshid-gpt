@@ -106,8 +106,8 @@ final class SettingsMeasurementUnitsTest extends TestCase
 
         $service->execute('tenant-1', 'US');
 
-        $this->assertSame('US', $countries->country?->countryCode);
-        $this->assertSame(MeasurementSystem::IMPERIAL, $measurements->profile?->system);
+        $this->assertSame('US', $countries->country->countryCode);
+        $this->assertSame(MeasurementSystem::IMPERIAL, $measurements->profile->system);
 
         $measurements->profile = MeasurementUnitDefaults::profileForCountry('US')
             ->enable(MeasurementUnit::METER);
@@ -115,7 +115,7 @@ final class SettingsMeasurementUnitsTest extends TestCase
         $service->execute('tenant-1', 'IR');
 
         $this->assertSame('IR', $countries->country?->countryCode);
-        $this->assertTrue($measurements->profile?->has(MeasurementUnit::METER));
+        $this->assertTrue($measurements->profile->has(MeasurementUnit::METER));
         $this->assertSame(MeasurementSystem::CUSTOM, $measurements->profile?->system);
     }
 }
