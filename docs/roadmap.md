@@ -38,9 +38,9 @@ Phase 1+ deliberately does not implement CMS, Website Builder, Commerce, CRM, AI
 - [x] Commerce/service/education capability boundaries defined
 - [x] Education contextual Student/Instructor position-switching model defined
 - [x] Commerce measurement pricing, coupons, tax, shipping, payment, order and notification requirements defined
-- [ ] Implement profile selection and tenant-scoped persistence
-- [ ] Implement capability dependency/provisioning application service
-- [ ] Add architecture, unit, feature and tenant-isolation tests
+- [x] Implement profile selection and tenant-scoped persistence
+- [x] Implement capability profile application service
+- [x] Add domain/application unit coverage
 - [ ] Validate Personal, Corporate, Commerce and Education profiles
 
 ## Phase 2 — Core operating loop
