@@ -6,7 +6,12 @@ use InvalidArgumentException;
 use Modules\Settings\Domain\Measurement\MeasurementUnit;
 use Modules\Settings\Domain\Measurement\MeasurementUnitDefaults;
 use Modules\Settings\Domain\Measurement\MeasurementSystem;
+use Modules\Settings\Application\Measurement\ConfigureMeasurementUnits;
+use Modules\Settings\Application\Measurement\MeasurementUnitProfileRepository;
+use Modules\Settings\Application\Site\SetSiteCountry;
+use Modules\Settings\Application\Site\SiteCountryRepository;
 use Modules\Settings\Domain\Measurement\MeasurementUnitProfile;
+use Modules\Settings\Domain\Site\SiteCountry;
 
 it('uses metric defaults for Iran', function (): void {
     $profile = MeasurementUnitDefaults::profileForCountry('IR');
@@ -52,4 +57,30 @@ it('switches to custom when the tenant manually changes units', function (): voi
 
     expect($profile->system)->toBe(MeasurementSystem::CUSTOM)
         ->and($profile->has(MeasurementUnit::METER))->toBeTrue();
+});
+
+
+it('sets site country and only initializes measurement defaults when absent', function (): void {
+    $countries = new class implements SiteCountryRepository {
+        public ?SiteCountry $country = null;
+        public function save(string $tenantId, SiteCountry $country): void { $this->country = $country; }
+        public function get(string $tenantId): ?SiteCountry { return $this->country; }
+    };
+    $measurements = new class implements MeasurementUnitProfileRepository {
+        public ?MeasurementUnitProfile $profile = null;
+        public function save(string $tenantId, MeasurementUnitProfile $profile): void { $this->profile = $profile; }
+        public function get(string $tenantId): ?MeasurementUnitProfile { return $this->profile; }
+    };
+    $service = new SetSiteCountry($countries, new ConfigureMeasurementUnits($measurements));
+
+    $service->execute('tenant-1', 'US');
+    expect($countries->country?->countryCode)->toBe('US')
+        ->and($measurements->profile?->system)->toBe(MeasurementSystem::IMPERIAL);
+
+    $measurements->profile = MeasurementUnitDefaults::profileForCountry('US')->enable(MeasurementUnit::METER);
+    $service->execute('tenant-1', 'IR');
+
+    expect($countries->country?->countryCode)->toBe('IR')
+        ->and($measurements->profile?->has(MeasurementUnit::METER))->toBeTrue()
+        ->and($measurements->profile?->system)->toBe(MeasurementSystem::CUSTOM);
 });
