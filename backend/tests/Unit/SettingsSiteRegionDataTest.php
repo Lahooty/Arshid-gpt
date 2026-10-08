@@ -24,7 +24,7 @@ final class SettingsSiteRegionDataTest extends TestCase
         $data = $this->regionData();
 
         self::assertSame('California', $data['US']['CA']);
-        self::assertSame('Tehran', $data['IR']['07']);
+        self::assertSame('Tehrān', $data['IR']['07']);
         self::assertSame('Bavaria', $data['DE']['BY']);
         self::assertSame('Tokyo', $data['JP']['13']);
         self::assertSame('Baku', $data['AZ']['BA']);
