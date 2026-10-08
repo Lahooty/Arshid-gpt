@@ -55,7 +55,6 @@ final readonly class SiteCapabilityProfile
         return new self($siteType, $capabilities);
     }
 
-
     public function enable(Capability $capability): self
     {
         if ($capability->requiresExplicitEnablement() || ! $this->has($capability)) {
@@ -78,7 +77,7 @@ final readonly class SiteCapabilityProfile
     {
         return in_array($capability, $this->capabilities, true);
     }
-}
+
     /** @param array<array-key, mixed> $capabilities */
     public static function fromStored(SiteType $siteType, array $capabilities): self
     {
@@ -95,4 +94,4 @@ final readonly class SiteCapabilityProfile
 
         return new self($siteType, $resolved);
     }
-
+}
