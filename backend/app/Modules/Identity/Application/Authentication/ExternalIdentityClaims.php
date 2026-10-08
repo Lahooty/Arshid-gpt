@@ -11,6 +11,5 @@ final readonly class ExternalIdentityClaims
         public string $subject,
         public ?string $email,
         public ?string $name,
-    ) {
-    }
+    ) {}
 }
