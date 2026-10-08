@@ -58,9 +58,13 @@ final class BusinessProfilePersistenceTest extends TestCase
             phone: '+994502222222',
         ));
 
-        self::assertSame('A Store', $profiles->get($tenantA)?->name);
-        self::assertSame('B Store', $profiles->get($tenantB)?->name);
-        self::assertSame('individual', $profiles->get($tenantA)?->entityType);
-        self::assertSame('organization', $profiles->get($tenantB)?->entityType);
+        $profileA = $profiles->get($tenantA);
+        $profileB = $profiles->get($tenantB);
+        self::assertNotNull($profileA);
+        self::assertNotNull($profileB);
+        self::assertSame('A Store', $profileA->name);
+        self::assertSame('B Store', $profileB->name);
+        self::assertSame('individual', $profileA->entityType);
+        self::assertSame('organization', $profileB->entityType);
     }
 }
