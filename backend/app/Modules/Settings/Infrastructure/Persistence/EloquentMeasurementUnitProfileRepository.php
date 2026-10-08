@@ -34,12 +34,19 @@ final class EloquentMeasurementUnitProfileRepository implements MeasurementUnitP
             return null;
         }
 
+        /** @var mixed $enabledUnits */
+        $enabledUnits = $record->enabled_units;
+
+        if (!is_array($enabledUnits)) {
+            throw new \UnexpectedValueException('Stored measurement units must be an array.');
+        }
+
         return new MeasurementUnitProfile(
             $record->country_code,
             MeasurementSystem::from($record->measurement_system),
             array_values(array_map(
-                static fn (string $value): MeasurementUnit => MeasurementUnit::from($value),
-                $record->enabled_units,
+                static fn (mixed $value): MeasurementUnit => MeasurementUnit::from((string) $value),
+                $enabledUnits,
             )),
         );
     }
