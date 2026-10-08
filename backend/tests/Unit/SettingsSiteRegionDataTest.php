@@ -46,7 +46,7 @@ final class SettingsSiteRegionDataTest extends TestCase
      */
     private function regionData(): array
     {
-        $path = dirname(__DIR__, 2) . '/database/data/site_regions.json';
+        $path = dirname(__DIR__, 2).'/database/data/site_regions.json';
         $decoded = json_decode((string) file_get_contents($path), true, 512, JSON_THROW_ON_ERROR);
 
         self::assertIsArray($decoded);
