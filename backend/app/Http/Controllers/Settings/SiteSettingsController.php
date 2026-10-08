@@ -1,0 +1,65 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Http\Controllers\Settings;
+
+use App\Http\Controllers\Controller;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+use Modules\Identity\Application\Account\CurrentAccount;
+use Modules\Settings\Application\Site\SelectSiteType;
+use Modules\Settings\Application\Site\SiteCountryRepository;
+use Modules\Settings\Domain\Site\SiteCountry;
+use Modules\Settings\Domain\Site\SiteType;
+
+final class SiteSettingsController extends Controller
+{
+    public function show(
+        Request $request,
+        CurrentAccount $accounts,
+        SelectSiteType $siteTypes,
+        SiteCountryRepository $countries,
+    ): JsonResponse {
+        $account = $accounts->forUser((int) $request->user()->getAuthIdentifier());
+
+        abort_if($account === null, 403, 'Account access denied.');
+
+        return response()->json([
+            'site_type' => $siteTypes->current((string) $account->tenant_id),
+            'country' => $countries->get((string) $account->tenant_id),
+        ]);
+    }
+
+    public function update(
+        Request $request,
+        CurrentAccount $accounts,
+        SelectSiteType $siteTypes,
+        SiteCountryRepository $countries,
+    ): JsonResponse {
+        $account = $accounts->forUser((int) $request->user()->getAuthIdentifier());
+
+        abort_if($account === null, 403, 'Account access denied.');
+
+        $validated = $request->validate([
+            'site_type' => ['sometimes', 'string'],
+            'country_code' => ['sometimes', 'string', 'size:2'],
+        ]);
+
+        $tenantId = (string) $account->tenant_id;
+
+        if (isset($validated['site_type'])) {
+            $siteType = SiteType::tryFrom($validated['site_type']);
+
+            abort_if($siteType === null, 422, 'Invalid site type.');
+
+            $siteTypes->execute($tenantId, $siteType);
+        }
+
+        if (isset($validated['country_code'])) {
+            $countries->save($tenantId, new SiteCountry($validated['country_code']));
+        }
+
+        return $this->show($request, $accounts, $siteTypes, $countries);
+    }
+}
