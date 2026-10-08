@@ -38,4 +38,3 @@ final class EloquentTenantUrlSettingsRepository implements TenantUrlSettingsRepo
         );
     }
 }
-
