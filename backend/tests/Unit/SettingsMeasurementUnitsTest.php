@@ -59,7 +59,8 @@ it('switches to custom when the tenant manually changes units', function (): voi
 });
 
 it('sets site country and only initializes measurement defaults when absent', function (): void {
-    $countries = new class implements SiteCountryRepository {
+    $countries = new class implements SiteCountryRepository
+    {
         public ?SiteCountry $country = null;
 
         public function save(string $tenantId, SiteCountry $country): void
@@ -73,7 +74,8 @@ it('sets site country and only initializes measurement defaults when absent', fu
         }
     };
 
-    $measurements = new class implements MeasurementUnitProfileRepository {
+    $measurements = new class implements MeasurementUnitProfileRepository
+    {
         public ?MeasurementUnitProfile $profile = null;
 
         public function save(string $tenantId, MeasurementUnitProfile $profile): void
