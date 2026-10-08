@@ -5,6 +5,7 @@ declare(strict_types=1);
 use InvalidArgumentException;
 use Modules\Settings\Domain\Measurement\MeasurementUnit;
 use Modules\Settings\Domain\Measurement\MeasurementUnitDefaults;
+use Modules\Settings\Domain\Measurement\MeasurementSystem;
 use Modules\Settings\Domain\Measurement\MeasurementUnitProfile;
 
 it('uses metric defaults for Iran', function (): void {
@@ -35,7 +36,20 @@ it('rejects conversions across dimensions', function (): void {
 })->throws(InvalidArgumentException::class);
 
 it('preserves the profile country code', function (): void {
-    $profile = new MeasurementUnitProfile('IR', [MeasurementUnit::PIECE]);
+    $profile = new MeasurementUnitProfile('IR', MeasurementSystem::METRIC, [MeasurementUnit::PIECE]);
 
     expect($profile->countryCode)->toBe('IR');
+});
+
+
+it('uses country only to recommend a measurement system', function (): void {
+    expect(MeasurementUnitDefaults::systemForCountry('US'))->toBe(MeasurementSystem::IMPERIAL)
+        ->and(MeasurementUnitDefaults::systemForCountry('IR'))->toBe(MeasurementSystem::METRIC);
+});
+
+it('switches to custom when the tenant manually changes units', function (): void {
+    $profile = MeasurementUnitDefaults::profileForCountry('US')->enable(MeasurementUnit::METER);
+
+    expect($profile->system)->toBe(MeasurementSystem::CUSTOM)
+        ->and($profile->has(MeasurementUnit::METER))->toBeTrue();
 });
