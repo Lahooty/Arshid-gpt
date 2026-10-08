@@ -16,8 +16,7 @@ final class VisitorSettingsController extends Controller
 {
     public function __construct(
         private readonly VisitorLocalizationResolver $resolver,
-    ) {
-    }
+    ) {}
 
     public function show(Request $request): JsonResponse
     {
@@ -41,7 +40,7 @@ final class VisitorSettingsController extends Controller
             $validated['locale'] = $this->resolver->normalizeLocale($validated['locale']);
         }
 
-        if (isset($validated['timezone']) && ! in_array($validated['timezone'], \DateTimeZone::listIdentifiers(), true)) {
+        if (isset($validated['timezone']) && !in_array($validated['timezone'], \DateTimeZone::listIdentifiers(), true)) {
             abort(422, 'Invalid IANA timezone.');
         }
 
