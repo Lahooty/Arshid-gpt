@@ -24,7 +24,7 @@ jobs:
           - 5432:5432
         options: >-
           --health-cmd "pg_isready -U arshida"
-          --health-interval 5s --health-timeout 5s --health-retries 5
+          --health-interval 5s --timeout 5s --health-retries 5
       redis:
         image: redis:7-alpine
         ports:
@@ -92,5 +92,4 @@ jobs:
 
       - name: Architecture boundary tests
         working-directory: backend
-        run: vendor/bin/phpunit -c phpunit.xml ../tests/Architecture --no-progress
-
+        run: vendor/bin/phpunit -c phpunit.xml "$GITHUB_WORKSPACE/tests/Architecture" --no-progress
