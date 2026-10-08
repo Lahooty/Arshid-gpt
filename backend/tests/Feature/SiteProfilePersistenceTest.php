@@ -49,9 +49,9 @@ final class SiteProfilePersistenceTest extends TestCase
         $selector->execute($tenantA, SiteType::COMMERCE);
         $selector->execute($tenantB, SiteType::EDUCATION);
 
-        self::assertSame(SiteType::COMMERCE, $selector->current($tenantA)?->siteType);
-        self::assertSame(SiteType::EDUCATION, $selector->current($tenantB)?->siteType);
-        self::assertSame(['pages', 'blog', 'commerce'], $selector->current($tenantA)?->capabilityValues());
-        self::assertSame(['pages', 'blog', 'education'], $selector->current($tenantB)?->capabilityValues());
+        self::assertSame(SiteType::COMMERCE, $selector->current($tenantA)->siteType);
+        self::assertSame(SiteType::EDUCATION, $selector->current($tenantB)->siteType);
+        self::assertSame(['pages', 'blog', 'commerce'], $selector->current($tenantA)->capabilityValues());
+        self::assertSame(['pages', 'blog', 'education'], $selector->current($tenantB)->capabilityValues());
     }
 }
