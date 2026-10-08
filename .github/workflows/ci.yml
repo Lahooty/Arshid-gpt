@@ -52,6 +52,12 @@ jobs:
           cp .env.example .env
           php artisan key:generate
 
+      - name: Prepare backend migrations
+        working-directory: backend
+        run: |
+          mkdir -p database/migrations
+          cp ../database/migrations/*.php database/migrations/
+
       - name: Run migrations
         working-directory: backend
         env:
