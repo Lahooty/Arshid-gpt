@@ -14,7 +14,8 @@ final class AuthorizationServiceTest extends TestCase
 {
     public function test_owner_grants_unregistered_permission_but_explicit_user_deny_wins(): void
     {
-        $repository = new class implements PermissionAssignmentRepository {
+        $repository = new class implements PermissionAssignmentRepository
+        {
             public function roleDecisions(string $tenantId, int $userId): array
             {
                 return [];
