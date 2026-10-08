@@ -13,22 +13,23 @@ use Modules\Settings\Domain\Site\SiteSeo;
 
 final class SiteSeoController extends Controller
 {
-    public function __construct(
-        private readonly CurrentAccount $currentAccount,
-        private readonly SiteSeoRepository $repository,
-    ) {}
-
-    public function show(Request $request): JsonResponse
+    public function show(Request $request, CurrentAccount $accounts, SiteSeoRepository $repository): JsonResponse
     {
-        $tenantId = $this->currentAccount->resolve($request->user())->tenant_id;
+        $account = $accounts->forUser((int) $request->user()->getAuthIdentifier());
+
+        abort_if($account === null, 403, 'Account access denied.');
 
         return response()->json([
-            'seo' => $this->repository->get($tenantId)->toArray(),
+            'seo' => $repository->get((string) $account->tenant_id)->toArray(),
         ]);
     }
 
-    public function update(Request $request): JsonResponse
+    public function update(Request $request, CurrentAccount $accounts, SiteSeoRepository $repository): JsonResponse
     {
+        $account = $accounts->forUser((int) $request->user()->getAuthIdentifier());
+
+        abort_if($account === null, 403, 'Account access denied.');
+
         $validated = $request->validate([
             'default_title' => ['sometimes', 'required', 'string', 'max:255'],
             'title_template' => ['sometimes', 'nullable', 'string', 'max:255'],
@@ -40,10 +41,10 @@ final class SiteSeoController extends Controller
             'twitter_card' => ['sometimes', 'in:summary,summary_large_image'],
         ]);
 
-        $tenantId = $this->currentAccount->resolve($request->user())->tenant_id;
-        $current = $this->repository->get($tenantId)->toArray();
+        $tenantId = (string) $account->tenant_id;
+        $current = $repository->get($tenantId)->toArray();
 
-        $this->repository->save($tenantId, new SiteSeo(
+        $repository->save($tenantId, new SiteSeo(
             defaultTitle: $validated['default_title'] ?? $current['default_title'],
             titleTemplate: array_key_exists('title_template', $validated) ? $validated['title_template'] : $current['title_template'],
             defaultDescription: array_key_exists('default_description', $validated) ? $validated['default_description'] : $current['default_description'],
@@ -54,6 +55,6 @@ final class SiteSeoController extends Controller
             twitterCard: $validated['twitter_card'] ?? $current['twitter_card'],
         ));
 
-        return $this->show($request);
+        return $this->show($request, $accounts, $repository);
     }
 }
