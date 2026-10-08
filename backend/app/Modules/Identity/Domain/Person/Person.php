@@ -13,7 +13,7 @@ final readonly class Person
         public string $id,
         public SiteCountryCode $countryCode,
     ) {
-        if (!Uuid::isValid($id)) {
+        if (! Uuid::isValid($id)) {
             throw new \InvalidArgumentException('Person id must be a valid UUID.');
         }
     }
