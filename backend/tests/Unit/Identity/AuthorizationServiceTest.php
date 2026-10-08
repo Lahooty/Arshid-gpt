@@ -14,7 +14,8 @@ final class AuthorizationServiceTest extends TestCase
 {
     public function test_owner_grants_unregistered_permission_but_explicit_user_deny_wins(): void
     {
-        $repository = new class implements PermissionAssignmentRepository {
+        $repository = new class implements PermissionAssignmentRepository
+        {
             public function roleDecisions(string $tenantId, int $userId): array
             {
                 return [];
@@ -36,7 +37,7 @@ final class AuthorizationServiceTest extends TestCase
             }
         };
 
-        $service = new AuthorizationService($repository, new PermissionReducer);
+        $service = new AuthorizationService($repository, new PermissionReducer());
 
         self::assertTrue($service->allows('tenant-1', 1, 'users.view'));
         self::assertFalse($service->allows('tenant-1', 1, 'users.delete'));
