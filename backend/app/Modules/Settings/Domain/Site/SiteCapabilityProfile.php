@@ -36,12 +36,13 @@ final readonly class SiteCapabilityProfile
     /** @return list<string> */
     public function capabilityValues(): array
     {
-        return array_values(array_map(
+        return array_map(
             static fn (Capability $capability): string => $capability->value,
             $this->capabilities,
-        ));
+        );
     }
 
+    /** @param array<array-key, mixed> $capabilities */
     public static function fromStored(SiteType $siteType, array $capabilities): self
     {
         $resolved = array_values(array_map(
