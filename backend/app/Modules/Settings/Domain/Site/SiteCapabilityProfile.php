@@ -57,7 +57,7 @@ final readonly class SiteCapabilityProfile
 
     public function enable(Capability $capability): self
     {
-        if ($capability->requiresExplicitEnablement() || ! $this->has($capability)) {
+        if (! $this->has($capability)) {
             return new self($this->siteType, [...$this->capabilities, $capability]);
         }
 
