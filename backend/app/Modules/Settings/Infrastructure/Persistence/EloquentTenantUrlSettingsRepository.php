@@ -12,10 +12,10 @@ final class EloquentTenantUrlSettingsRepository implements TenantUrlSettingsRepo
 {
     public function get(string $tenantId): UrlSettings
     {
-        $settings = TenantUrlSetting::query()->where('tenant_id', $tenantId)->first();
+        $settings = TenantUrlSetting::query()->where('tenant_id', $tenantId)->first() ?? new TenantUrlSetting();
 
         return UrlSettings::fromArray([
-            'homepage_path' => $settings?->homepage_path ?? '/',
+            'homepage_path' => $settings->homepage_path ?? '/',
             'patterns' => $settings?->patterns_json ?? [],
             'trailing_slash_policy' => $settings?->trailing_slash_policy ?? 'never',
             'lowercase_slugs' => $settings?->lowercase_slugs ?? true,
