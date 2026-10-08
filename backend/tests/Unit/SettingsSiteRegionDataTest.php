@@ -30,13 +30,12 @@ final class SettingsSiteRegionDataTest extends TestCase
         self::assertSame('Baki', $data['AZ']['BA']);
     }
 
-    public function test_countries_without_iso_subdivision_entries_remain_supported(): void
+    public function test_all_supported_countries_have_iso_subdivision_entries(): void
     {
         $data = $this->regionData();
 
-        foreach (['ME', 'RS', 'SS', 'TL', 'PS'] as $country) {
-            self::assertArrayHasKey($country, $data);
-            self::assertSame([], $data[$country]);
+        foreach (array_keys($data) as $country) {
+            self::assertNotSame([], $data[$country], sprintf('Country %s must have subdivision data.', $country));
         }
     }
 
