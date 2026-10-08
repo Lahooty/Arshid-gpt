@@ -49,7 +49,7 @@ final class ExternalIdentityVerifier
 
         $tokenAudience = $claims['aud'] ?? null;
         $audiences = is_array($tokenAudience) ? $tokenAudience : [$tokenAudience];
-        if (!in_array($audience, $audiences, true)) {
+        if (! in_array($audience, $audiences, true)) {
             throw new RuntimeException('External identity token audience is invalid.');
         }
 
