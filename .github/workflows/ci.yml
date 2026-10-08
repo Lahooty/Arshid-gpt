@@ -2,7 +2,10 @@ name: CI
 
 on:
   push:
-    branches: [foundation, main]
+    branches:
+      - foundation
+      - main
+      - phase-2a-site-type-capabilities
   pull_request:
 
 jobs:
