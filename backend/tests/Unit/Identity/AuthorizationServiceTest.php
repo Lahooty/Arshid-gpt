@@ -37,7 +37,7 @@ final class AuthorizationServiceTest extends TestCase
             }
         };
 
-        $service = new AuthorizationService($repository, new PermissionReducer());
+        $service = new AuthorizationService($repository, new PermissionReducer;
 
         self::assertTrue($service->allows('tenant-1', 1, 'users.view'));
         self::assertFalse($service->allows('tenant-1', 1, 'users.delete'));
