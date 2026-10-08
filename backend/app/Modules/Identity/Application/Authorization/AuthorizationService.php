@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace Modules\Identity\Application\Authorization;
 
 use Modules\Identity\Domain\Authorization\PermissionDecision;
@@ -19,10 +21,25 @@ final class AuthorizationService
             return false;
         }
 
+        $permissionKey = PermissionIdentifier::fromKey($permission)->key();
+        $overrides = $this->assignments->userOverrides($tenantId, $userId);
+
+        if (($overrides[$permissionKey] ?? null) === PermissionDecision::DENY) {
+            return false;
+        }
+
+        if (($overrides[$permissionKey] ?? null) === PermissionDecision::ALLOW) {
+            return true;
+        }
+
+        if ($this->assignments->roleGrantsAllPermissions($tenantId, $userId)) {
+            return true;
+        }
+
         $decision = $this->reducer->decide(
-            PermissionIdentifier::fromKey($permission),
+            PermissionIdentifier::fromKey($permissionKey),
             $this->assignments->roleDecisions($tenantId, $userId),
-            $this->assignments->userOverrides($tenantId, $userId),
+            [],
         );
 
         return $decision === PermissionDecision::ALLOW;

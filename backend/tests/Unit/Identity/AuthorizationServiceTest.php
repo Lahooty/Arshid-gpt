@@ -1,0 +1,35 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Tests\Unit\Identity;
+
+use Modules\Identity\Application\Authorization\AuthorizationService;
+use Modules\Identity\Application\Authorization\PermissionAssignmentRepository;
+use Modules\Identity\Domain\Authorization\PermissionDecision;
+use Modules\Identity\Domain\Authorization\PermissionReducer;
+use PHPUnit\Framework\TestCase;
+
+final class AuthorizationServiceTest extends TestCase
+{
+    public function test_owner_grants_unregistered_permission_but_explicit_user_deny_wins(): void
+    {
+        $repository = new class implements PermissionAssignmentRepository {
+            public function roleDecisions(string $tenantId, int $userId): array { return []; }
+
+            public function userOverrides(string $tenantId, int $userId): array
+            {
+                return ['users.delete' => PermissionDecision::DENY];
+            }
+
+            public function roleGrantsAllPermissions(string $tenantId, int $userId): bool { return true; }
+
+            public function userBelongsToTenant(string $tenantId, int $userId): bool { return true; }
+        };
+
+        $service = new AuthorizationService($repository, new PermissionReducer);
+
+        self::assertTrue($service->allows('tenant-1', 1, 'users.view'));
+        self::assertFalse($service->allows('tenant-1', 1, 'users.delete'));
+    }
+}
