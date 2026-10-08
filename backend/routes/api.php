@@ -9,6 +9,7 @@ use App\Http\Controllers\Settings\SiteDomainController;
 use App\Http\Controllers\Settings\SiteIdentityController;
 use App\Http\Controllers\Settings\SiteRegionController;
 use App\Http\Controllers\Settings\SiteSeoController;
+use App\Http\Controllers\Settings\SiteSitemapController;
 use App\Http\Controllers\Settings\SiteSettingsController;
 use App\Http\Controllers\Settings\SiteUrlSettingsController;
 use Illuminate\Support\Facades\Route;
@@ -38,6 +39,10 @@ Route::prefix('v1')->group(function (): void {
             ->middleware('permission:settings.site.view')->name('settings.site.seo.show');
         Route::patch('/settings/site/seo', [SiteSeoController::class, 'update'])
             ->middleware('permission:settings.site.update')->name('settings.site.seo.update');
+        Route::get('/settings/site/sitemap', [SiteSitemapController::class, 'show'])
+            ->middleware('permission:settings.site.view')->name('settings.site.sitemap.show');
+        Route::patch('/settings/site/sitemap', [SiteSitemapController::class, 'update'])
+            ->middleware('permission:settings.site.update')->name('settings.site.sitemap.update');
         Route::get('/settings/site/urls', [SiteUrlSettingsController::class, 'show'])
             ->middleware('permission:settings.site.view')->name('settings.site.urls.show');
         Route::patch('/settings/site/urls', [SiteUrlSettingsController::class, 'update'])
