@@ -10,13 +10,13 @@ final class MeasurementUnitDefaults
     public static function forCountry(string $countryCode): array
     {
         return match (strtoupper($countryCode)) {
-            'IR' => [
+            'US' => [
                 MeasurementUnit::PIECE,
-                MeasurementUnit::KILOGRAM,
-                MeasurementUnit::METER,
-                MeasurementUnit::SQUARE_METER,
-                MeasurementUnit::CUBIC_METER,
-                MeasurementUnit::LITER,
+                MeasurementUnit::POUND,
+                MeasurementUnit::FOOT,
+                MeasurementUnit::SQUARE_FOOT,
+                MeasurementUnit::CUBIC_FOOT,
+                MeasurementUnit::GALLON,
             ],
             default => [
                 MeasurementUnit::PIECE,
