@@ -72,7 +72,8 @@ final class SettingsMeasurementUnitsTest extends TestCase
 
     public function test_sets_site_country_and_only_initializes_measurement_defaults_when_absent(): void
     {
-        $countries = new class implements SiteCountryRepository {
+        $countries = new class implements SiteCountryRepository
+            {
             public ?SiteCountry $country = null;
 
             public function save(string $tenantId, SiteCountry $country): void
@@ -86,7 +87,8 @@ final class SettingsMeasurementUnitsTest extends TestCase
             }
         };
 
-        $measurements = new class implements MeasurementUnitProfileRepository {
+        $measurements = new class implements MeasurementUnitProfileRepository
+            {
             public ?MeasurementUnitProfile $profile = null;
 
             public function save(string $tenantId, MeasurementUnitProfile $profile): void
