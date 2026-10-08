@@ -2,6 +2,8 @@
 
 declare(strict_types=1);
 
+namespace Tests\Unit;
+
 use InvalidArgumentException;
 use Modules\Settings\Application\Measurement\ConfigureMeasurementUnits;
 use Modules\Settings\Application\Measurement\MeasurementUnitProfileRepository;
@@ -12,96 +14,106 @@ use Modules\Settings\Domain\Measurement\MeasurementUnit;
 use Modules\Settings\Domain\Measurement\MeasurementUnitDefaults;
 use Modules\Settings\Domain\Measurement\MeasurementUnitProfile;
 use Modules\Settings\Domain\Site\SiteCountry;
+use PHPUnit\Framework\TestCase;
 
-it('uses metric defaults for Iran', function (): void {
-    $profile = MeasurementUnitDefaults::profileForCountry('IR');
-
-    expect($profile->has(MeasurementUnit::KILOGRAM))->toBeTrue()
-        ->and($profile->has(MeasurementUnit::METER))->toBeTrue()
-        ->and($profile->has(MeasurementUnit::SQUARE_METER))->toBeTrue()
-        ->and($profile->has(MeasurementUnit::CUBIC_METER))->toBeTrue();
-});
-
-it('allows tenant-specific unit overrides', function (): void {
-    $profile = MeasurementUnitDefaults::profileForCountry('IR')
-        ->enable(MeasurementUnit::GRAM)
-        ->disable(MeasurementUnit::LITER);
-
-    expect($profile->has(MeasurementUnit::GRAM))->toBeTrue()
-        ->and($profile->has(MeasurementUnit::LITER))->toBeFalse();
-});
-
-it('converts units within the same dimension', function (): void {
-    expect(MeasurementUnit::KILOGRAM->convertTo(MeasurementUnit::GRAM, 2))
-        ->toBe(2000.0);
-});
-
-it('rejects conversions across dimensions', function (): void {
-    MeasurementUnit::KILOGRAM->convertTo(MeasurementUnit::METER, 1);
-})->throws(InvalidArgumentException::class);
-
-it('preserves the profile country code', function (): void {
-    $profile = new MeasurementUnitProfile('IR', MeasurementSystem::METRIC, [MeasurementUnit::PIECE]);
-
-    expect($profile->countryCode)->toBe('IR');
-});
-
-it('uses country only to recommend a measurement system', function (): void {
-    expect(MeasurementUnitDefaults::systemForCountry('US'))->toBe(MeasurementSystem::IMPERIAL)
-        ->and(MeasurementUnitDefaults::systemForCountry('IR'))->toBe(MeasurementSystem::METRIC);
-});
-
-it('switches to custom when the tenant manually changes units', function (): void {
-    $profile = MeasurementUnitDefaults::profileForCountry('US')->enable(MeasurementUnit::METER);
-
-    expect($profile->system)->toBe(MeasurementSystem::CUSTOM)
-        ->and($profile->has(MeasurementUnit::METER))->toBeTrue();
-});
-
-it('sets site country and only initializes measurement defaults when absent', function (): void {
-    $countries = new class implements SiteCountryRepository
+final class SettingsMeasurementUnitsTest extends TestCase
+{
+    public function test_uses_metric_defaults_for_iran(): void
     {
-        public ?SiteCountry $country = null;
+        $profile = MeasurementUnitDefaults::profileForCountry('IR');
 
-        public function save(string $tenantId, SiteCountry $country): void
-        {
-            $this->country = $country;
-        }
+        $this->assertTrue($profile->has(MeasurementUnit::KILOGRAM));
+        $this->assertTrue($profile->has(MeasurementUnit::METER));
+        $this->assertTrue($profile->has(MeasurementUnit::SQUARE_METER));
+        $this->assertTrue($profile->has(MeasurementUnit::CUBIC_METER));
+    }
 
-        public function get(string $tenantId): ?SiteCountry
-        {
-            return $this->country;
-        }
-    };
-
-    $measurements = new class implements MeasurementUnitProfileRepository
+    public function test_allows_tenant_specific_unit_overrides(): void
     {
-        public ?MeasurementUnitProfile $profile = null;
+        $profile = MeasurementUnitDefaults::profileForCountry('IR')
+            ->enable(MeasurementUnit::GRAM)
+            ->disable(MeasurementUnit::LITER);
 
-        public function save(string $tenantId, MeasurementUnitProfile $profile): void
-        {
-            $this->profile = $profile;
-        }
+        $this->assertTrue($profile->has(MeasurementUnit::GRAM));
+        $this->assertFalse($profile->has(MeasurementUnit::LITER));
+    }
 
-        public function get(string $tenantId): ?MeasurementUnitProfile
-        {
-            return $this->profile;
-        }
-    };
+    public function test_converts_units_within_the_same_dimension(): void
+    {
+        $this->assertSame(2000.0, MeasurementUnit::KILOGRAM->convertTo(MeasurementUnit::GRAM, 2));
+    }
 
-    $service = new SetSiteCountry($countries, new ConfigureMeasurementUnits($measurements));
+    public function test_rejects_conversions_across_dimensions(): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        MeasurementUnit::KILOGRAM->convertTo(MeasurementUnit::METER, 1);
+    }
 
-    $service->execute('tenant-1', 'US');
+    public function test_preserves_the_profile_country_code(): void
+    {
+        $profile = new MeasurementUnitProfile('IR', MeasurementSystem::METRIC, [MeasurementUnit::PIECE]);
 
-    expect($countries->country?->countryCode)->toBe('US')
-        ->and($measurements->profile?->system)->toBe(MeasurementSystem::IMPERIAL);
+        $this->assertSame('IR', $profile->countryCode);
+    }
 
-    $measurements->profile = MeasurementUnitDefaults::profileForCountry('US')
-        ->enable(MeasurementUnit::METER);
+    public function test_uses_country_only_to_recommend_a_measurement_system(): void
+    {
+        $this->assertSame(MeasurementSystem::IMPERIAL, MeasurementUnitDefaults::systemForCountry('US'));
+        $this->assertSame(MeasurementSystem::METRIC, MeasurementUnitDefaults::systemForCountry('IR'));
+    }
 
-    $service->execute('tenant-1', 'IR');
+    public function test_switches_to_custom_when_the_tenant_manually_changes_units(): void
+    {
+        $profile = MeasurementUnitDefaults::profileForCountry('US')->enable(MeasurementUnit::METER);
 
-    expect($countries->country?->countryCode)->toBe('IR')
-        ->and($measurements->profile?->has(MeasurementUnit::METER))->toBeTrue()
-        ->and($measurements->profile?->system)->toBe(MeasurementSystem::CUSTOM);
-});
+        $this->assertSame(MeasurementSystem::CUSTOM, $profile->system);
+        $this->assertTrue($profile->has(MeasurementUnit::METER));
+    }
+
+    public function test_sets_site_country_and_only_initializes_measurement_defaults_when_absent(): void
+    {
+        $countries = new class implements SiteCountryRepository {
+            public ?SiteCountry $country = null;
+
+            public function save(string $tenantId, SiteCountry $country): void
+            {
+                $this->country = $country;
+            }
+
+            public function get(string $tenantId): ?SiteCountry
+            {
+                return $this->country;
+            }
+        };
+
+        $measurements = new class implements MeasurementUnitProfileRepository {
+            public ?MeasurementUnitProfile $profile = null;
+
+            public function save(string $tenantId, MeasurementUnitProfile $profile): void
+            {
+                $this->profile = $profile;
+            }
+
+            public function get(string $tenantId): ?MeasurementUnitProfile
+            {
+                return $this->profile;
+            }
+        };
+
+        $service = new SetSiteCountry($countries, new ConfigureMeasurementUnits($measurements));
+
+        $service->execute('tenant-1', 'US');
+
+        $this->assertSame('US', $countries->country?->countryCode);
+        $this->assertSame(MeasurementSystem::IMPERIAL, $measurements->profile?->system);
+
+        $measurements->profile = MeasurementUnitDefaults::profileForCountry('US')
+            ->enable(MeasurementUnit::METER);
+
+        $service->execute('tenant-1', 'IR');
+
+        $this->assertSame('IR', $countries->country?->countryCode);
+        $this->assertTrue($measurements->profile?->has(MeasurementUnit::METER));
+        $this->assertSame(MeasurementSystem::CUSTOM, $measurements->profile?->system);
+    }
+}
