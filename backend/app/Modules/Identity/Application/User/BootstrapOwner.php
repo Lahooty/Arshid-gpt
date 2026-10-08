@@ -43,6 +43,15 @@ final class BootstrapOwner
                 'updated_at' => now(),
             ]);
 
+            DB::table('accounts')->insert([
+                'tenant_id' => $tenantId,
+                'owner_user_id' => $user->id,
+                'name' => $name,
+                'status' => 'active',
+                'created_at' => now(),
+                'updated_at' => now(),
+            ]);
+
             $membershipId = DB::table('identity_memberships')->insertGetId([
                 'tenant_id' => $tenantId,
                 'user_id' => $user->id,
