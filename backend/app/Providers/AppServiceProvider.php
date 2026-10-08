@@ -8,7 +8,9 @@ use Illuminate\Support\ServiceProvider;
 use Modules\Identity\Application\Authorization\PermissionAssignmentRepository;
 use Modules\Identity\Domain\Authorization\PermissionReducer;
 use Modules\Identity\Infrastructure\Persistence\EloquentPermissionAssignmentRepository;
+use Modules\Settings\Application\Measurement\MeasurementUnitProfileRepository;
 use Modules\Settings\Application\Site\SiteProfileRepository;
+use Modules\Settings\Infrastructure\Persistence\EloquentMeasurementUnitProfileRepository;
 use Modules\Settings\Infrastructure\Persistence\EloquentSiteProfileRepository;
 use Modules\Url\Domain\Redirect\RedirectRepository;
 use Modules\Url\Domain\ShortLink\ShortLinkRepository;
@@ -22,6 +24,10 @@ class AppServiceProvider extends ServiceProvider
     public function register(): void
     {
         $this->app->bind(SiteProfileRepository::class, EloquentSiteProfileRepository::class);
+        $this->app->bind(
+            MeasurementUnitProfileRepository::class,
+            EloquentMeasurementUnitProfileRepository::class,
+        );
         $this->app->singleton(PermissionReducer::class);
         $this->app->bind(
             PermissionAssignmentRepository::class,
