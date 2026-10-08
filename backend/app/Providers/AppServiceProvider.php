@@ -14,6 +14,7 @@ use Modules\Settings\Application\Measurement\MeasurementUnitProfileRepository;
 use Modules\Settings\Application\Site\SiteCountryRepository;
 use Modules\Settings\Application\Site\SiteDomainRepository;
 use Modules\Settings\Application\Site\SiteSeoRepository;
+use Modules\Settings\Application\Site\SiteSitemapRepository;
 use Modules\Settings\Application\Site\SiteIdentityRepository;
 use Modules\Settings\Application\Site\SiteProfileRepository;
 use Modules\Settings\Application\Url\TenantUrlSettingsRepository;
@@ -21,6 +22,7 @@ use Modules\Settings\Infrastructure\Persistence\EloquentMeasurementUnitProfileRe
 use Modules\Settings\Infrastructure\Persistence\EloquentSiteCountryRepository;
 use Modules\Settings\Infrastructure\Persistence\EloquentSiteDomainRepository;
 use Modules\Settings\Infrastructure\Persistence\EloquentSiteSeoRepository;
+use Modules\Settings\Infrastructure\Persistence\EloquentSiteSitemapRepository;
 use Modules\Settings\Infrastructure\Persistence\EloquentSiteIdentityRepository;
 use Modules\Settings\Infrastructure\Persistence\EloquentSiteProfileRepository;
 use Modules\Settings\Infrastructure\Persistence\EloquentTenantSettingsRepository;
@@ -42,6 +44,7 @@ class AppServiceProvider extends ServiceProvider
         $this->app->bind(SiteCountryRepository::class, EloquentSiteCountryRepository::class);
         $this->app->bind(SiteDomainRepository::class, EloquentSiteDomainRepository::class);
         $this->app->bind(SiteSeoRepository::class, EloquentSiteSeoRepository::class);
+        $this->app->bind(SiteSitemapRepository::class, EloquentSiteSitemapRepository::class);
         $this->app->bind(SiteIdentityRepository::class, EloquentSiteIdentityRepository::class);
         $this->app->bind(TenantSettingsRepository::class, EloquentTenantSettingsRepository::class);
         $this->app->bind(MeasurementUnitProfileRepository::class, EloquentMeasurementUnitProfileRepository::class);
