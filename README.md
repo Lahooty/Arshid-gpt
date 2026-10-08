@@ -35,6 +35,7 @@ ARSHIDA/
 │   ├── domain-model.md
 │   ├── api-style.md
 │   ├── security.md
+│   ├── standards-and-specifications.md
 │   ├── roadmap.md
 │   └── adr/                   # Architecture Decision Records
 ├── backend/                   # Laravel 13 modular monolith foundation
