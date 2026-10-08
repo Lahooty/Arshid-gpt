@@ -22,7 +22,7 @@ final readonly class UrlSettings
             self::validatePattern($pattern);
         }
 
-        if (!in_array($trailingSlashPolicy, ['never', 'always'], true)) {
+        if (! in_array($trailingSlashPolicy, ['never', 'always'], true)) {
             throw new InvalidArgumentException('Invalid trailing slash policy.');
         }
     }
@@ -36,13 +36,13 @@ final readonly class UrlSettings
     {
         $defaults = self::defaults();
         $patterns = $attributes['patterns'] ?? $defaults->patterns;
-        if (!is_array($patterns)) {
+        if (! is_array($patterns)) {
             throw new InvalidArgumentException('URL patterns must be an object.');
         }
 
         $normalized = [];
         foreach ($patterns as $key => $value) {
-            if (!is_string($key) || !is_string($value)) {
+            if (! is_string($key) || ! is_string($value)) {
                 throw new InvalidArgumentException('URL pattern keys and values must be strings.');
             }
             $normalized[$key] = $value;
