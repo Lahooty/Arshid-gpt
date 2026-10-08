@@ -16,10 +16,10 @@ final class EloquentTenantUrlSettingsRepository implements TenantUrlSettingsRepo
 
         return UrlSettings::fromArray([
             'homepage_path' => $settings->homepage_path ?? '/',
-            'patterns' => $settings?->patterns_json ?? [],
-            'trailing_slash_policy' => $settings?->trailing_slash_policy ?? 'never',
-            'lowercase_slugs' => $settings?->lowercase_slugs ?? true,
-            'redirect_on_slug_change' => $settings?->redirect_on_slug_change ?? true,
+            'patterns' => $settings->patterns_json,
+            'trailing_slash_policy' => $settings->trailing_slash_policy,
+            'lowercase_slugs' => $settings->lowercase_slugs,
+            'redirect_on_slug_change' => $settings->redirect_on_slug_change,
         ]);
     }
 
