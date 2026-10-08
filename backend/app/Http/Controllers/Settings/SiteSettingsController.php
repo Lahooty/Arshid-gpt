@@ -5,11 +5,14 @@ declare(strict_types=1);
 namespace App\Http\Controllers\Settings;
 
 use App\Http\Controllers\Controller;
+use DateTimeZone;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Modules\Identity\Application\Account\CurrentAccount;
+use Modules\Settings\Application\Localization\TenantSettingsRepository;
 use Modules\Settings\Application\Site\SelectSiteType;
 use Modules\Settings\Application\Site\SiteCountryRepository;
+use Modules\Settings\Domain\Calendar\CalendarSystem;
 use Modules\Settings\Domain\Site\SiteCountry;
 use Modules\Settings\Domain\Site\SiteType;
 
@@ -20,14 +23,18 @@ final class SiteSettingsController extends Controller
         CurrentAccount $accounts,
         SelectSiteType $siteTypes,
         SiteCountryRepository $countries,
+        TenantSettingsRepository $settings,
     ): JsonResponse {
         $account = $accounts->forUser((int) $request->user()->getAuthIdentifier());
 
         abort_if($account === null, 403, 'Account access denied.');
 
+        $tenantId = (string) $account->tenant_id;
+
         return response()->json([
-            'site_type' => $siteTypes->current((string) $account->tenant_id),
-            'country' => $countries->get((string) $account->tenant_id),
+            'site_type' => $siteTypes->current($tenantId),
+            'country' => $countries->get($tenantId),
+            'localization' => $settings->get($tenantId),
         ]);
     }
 
@@ -36,6 +43,7 @@ final class SiteSettingsController extends Controller
         CurrentAccount $accounts,
         SelectSiteType $siteTypes,
         SiteCountryRepository $countries,
+        TenantSettingsRepository $settings,
     ): JsonResponse {
         $account = $accounts->forUser((int) $request->user()->getAuthIdentifier());
 
@@ -44,6 +52,13 @@ final class SiteSettingsController extends Controller
         $validated = $request->validate([
             'site_type' => ['sometimes', 'string'],
             'country_code' => ['sometimes', 'string', 'size:2'],
+            'timezone' => ['sometimes', 'string', 'max:64'],
+            'calendar_system' => ['sometimes', 'string'],
+            'locale' => ['sometimes', 'string', 'max:20'],
+            'week_starts_on' => ['sometimes', 'integer', 'between:0,6'],
+            'use_24_hour_clock' => ['sometimes', 'boolean'],
+            'region' => ['sometimes', 'nullable', 'string', 'max:255'],
+            'city' => ['sometimes', 'nullable', 'string', 'max:255'],
         ]);
 
         $tenantId = (string) $account->tenant_id;
@@ -60,6 +75,39 @@ final class SiteSettingsController extends Controller
             $countries->save($tenantId, new SiteCountry($validated['country_code']));
         }
 
-        return $this->show($request, $accounts, $siteTypes, $countries);
+        $localization = array_intersect_key(
+            $validated,
+            array_flip([
+                'timezone',
+                'calendar_system',
+                'locale',
+                'week_starts_on',
+                'use_24_hour_clock',
+                'region',
+                'city',
+            ]),
+        );
+
+        if (isset($localization['timezone'])) {
+            abort_if(
+                ! in_array($localization['timezone'], DateTimeZone::listIdentifiers(), true),
+                422,
+                'Invalid IANA timezone.',
+            );
+        }
+
+        if (isset($localization['calendar_system'])) {
+            abort_if(
+                CalendarSystem::tryFrom($localization['calendar_system']) === null,
+                422,
+                'Invalid calendar system.',
+            );
+        }
+
+        if ($localization !== []) {
+            $settings->update($tenantId, $localization);
+        }
+
+        return $this->show($request, $accounts, $siteTypes, $countries, $settings);
     }
 }
