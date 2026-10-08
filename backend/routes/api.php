@@ -5,6 +5,7 @@ declare(strict_types=1);
 use App\Http\Controllers\Identity\AccountController;
 use App\Http\Controllers\Identity\AuthenticationController;
 use App\Http\Controllers\Identity\UserController;
+use App\Http\Controllers\Settings\SiteDomainController;
 use App\Http\Controllers\Settings\SiteIdentityController;
 use App\Http\Controllers\Settings\SiteRegionController;
 use App\Http\Controllers\Settings\SiteSettingsController;
@@ -28,6 +29,10 @@ Route::prefix('v1')->group(function (): void {
             ->middleware('permission:settings.site.view')->name('settings.site.identity.show');
         Route::patch('/settings/site/identity', [SiteIdentityController::class, 'update'])
             ->middleware('permission:settings.site.update')->name('settings.site.identity.update');
+        Route::get('/settings/site/domain', [SiteDomainController::class, 'show'])
+            ->middleware('permission:settings.site.view')->name('settings.site.domain.show');
+        Route::patch('/settings/site/domain', [SiteDomainController::class, 'update'])
+            ->middleware('permission:settings.site.update')->name('settings.site.domain.update');
         Route::get('/settings/site/urls', [SiteUrlSettingsController::class, 'show'])
             ->middleware('permission:settings.site.view')->name('settings.site.urls.show');
         Route::patch('/settings/site/urls', [SiteUrlSettingsController::class, 'update'])
