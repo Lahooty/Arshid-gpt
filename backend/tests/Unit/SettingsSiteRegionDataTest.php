@@ -27,7 +27,7 @@ final class SettingsSiteRegionDataTest extends TestCase
         self::assertSame('Tehrān', $data['IR']['07']);
         self::assertSame('Bayern', $data['DE']['BY']);
         self::assertSame('Tôkyô [Tokyo]', $data['JP']['13']);
-        self::assertSame('Baku', $data['AZ']['BA']);
+        self::assertSame('Baki', $data['AZ']['BA']);
     }
 
     public function test_countries_without_iso_subdivision_entries_remain_supported(): void
