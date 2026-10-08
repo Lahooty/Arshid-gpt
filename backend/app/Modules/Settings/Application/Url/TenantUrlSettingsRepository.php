@@ -12,3 +12,4 @@ interface TenantUrlSettingsRepository
 
     public function save(string $tenantId, UrlSettings $settings): void;
 }
+
