@@ -31,6 +31,18 @@ Delivery plan for Arshida. Sequencing follows rules 19–20: validate the archit
 
 Phase 1+ deliberately does not implement CMS, Website Builder, Commerce, CRM, AI, or advanced SEO automation.
 
+## Phase 2A — Site Type & Capability Profiles
+
+- [x] Site type model and capability-profile decision recorded in ADR 0008
+- [x] Core content baseline defined for personal/corporate sites
+- [x] Commerce/service/education capability boundaries defined
+- [x] Education contextual Student/Instructor position-switching model defined
+- [x] Commerce measurement pricing, coupons, tax, shipping, payment, order and notification requirements defined
+- [ ] Implement profile selection and tenant-scoped persistence
+- [ ] Implement capability dependency/provisioning application service
+- [ ] Add architecture, unit, feature and tenant-isolation tests
+- [ ] Validate Personal, Corporate, Commerce and Education profiles
+
 ## Phase 2 — Core operating loop
 
 1. CRM (parties, relationships)
