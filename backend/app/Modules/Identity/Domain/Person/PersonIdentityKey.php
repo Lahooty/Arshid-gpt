@@ -45,7 +45,7 @@ final readonly class PersonIdentityKey
     {
         $normalized = preg_replace('/[\\s().-]+/', '', $value);
 
-        if ($normalized === null || !preg_match('/^\\+[1-9]\\d{7,14}$/', $normalized)) {
+        if ($normalized === null || preg_match('/^\\+[1-9]\\d{7,14}$/', $normalized) !== 1) {
             throw new \InvalidArgumentException('Phone identity must use E.164 format.');
         }
 
