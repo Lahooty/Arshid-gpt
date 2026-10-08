@@ -17,16 +17,16 @@ final class SiteProfilePersistenceTest extends TestCase
     public function test_all_site_types_persist_and_restore_their_declared_capabilities(): void
     {
         $siteTypes = [
-            SiteType::PERSONAL => ['pages', 'blog'],
-            SiteType::CORPORATE => ['pages', 'blog'],
-            SiteType::COMMERCE => ['pages', 'blog', 'commerce'],
-            SiteType::SERVICE => ['pages', 'blog', 'service'],
-            SiteType::EDUCATION => ['pages', 'blog', 'education'],
+            [SiteType::PERSONAL, ['pages', 'blog']],
+            [SiteType::CORPORATE, ['pages', 'blog']],
+            [SiteType::COMMERCE, ['pages', 'blog', 'commerce']],
+            [SiteType::SERVICE, ['pages', 'blog', 'service']],
+            [SiteType::EDUCATION, ['pages', 'blog', 'education']],
         ];
 
         $selector = app(SelectSiteType::class);
 
-        foreach ($siteTypes as $siteType => $expectedCapabilities) {
+        foreach ($siteTypes as [$siteType, $expectedCapabilities]) {
             $tenantId = (string) Str::uuid();
 
             $selected = $selector->execute($tenantId, $siteType);
