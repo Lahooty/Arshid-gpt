@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace App\Providers;
 
 use Illuminate\Support\ServiceProvider;
+use Modules\Settings\Application\Site\SiteProfileRepository;
+use Modules\Settings\Infrastructure\Persistence\EloquentSiteProfileRepository;
 use Modules\Identity\Application\Authorization\PermissionAssignmentRepository;
 use Modules\Identity\Domain\Authorization\PermissionReducer;
 use Modules\Identity\Infrastructure\Persistence\EloquentPermissionAssignmentRepository;
@@ -19,6 +21,7 @@ class AppServiceProvider extends ServiceProvider
 {
     public function register(): void
     {
+        $this->app->bind(SiteProfileRepository::class, EloquentSiteProfileRepository::class);
         $this->app->singleton(PermissionReducer::class);
         $this->app->bind(
             PermissionAssignmentRepository::class,
