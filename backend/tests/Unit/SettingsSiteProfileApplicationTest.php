@@ -15,19 +15,7 @@ final class SettingsSiteProfileApplicationTest extends TestCase
 {
     public function test_select_site_type_persists_only_the_profile_capabilities(): void
     {
-        $repository = new class implements SiteProfileRepository {
-            public ?SiteCapabilityProfile $saved = null;
-
-            public function save(string $tenantId, SiteCapabilityProfile $profile): void
-            {
-                $this->saved = $profile;
-            }
-
-            public function get(string $tenantId): ?SiteCapabilityProfile
-            {
-                return $this->saved;
-            }
-        };
+        $repository = new InMemorySiteProfileRepository();
 
         $service = new SelectSiteType($repository);
         $profile = $service->execute('tenant-1', SiteType::CORPORATE);
@@ -41,18 +29,31 @@ final class SettingsSiteProfileApplicationTest extends TestCase
     public function test_current_reads_the_tenant_profile_through_the_contract(): void
     {
         $profile = SiteCapabilityProfile::for(SiteType::EDUCATION);
+        $repository = new InMemorySiteProfileRepository($profile);
 
-        $repository = new class($profile) implements SiteProfileRepository {
-            public function __construct(private SiteCapabilityProfile $profile) {}
+        self::assertSame(
+            $profile,
+            (new SelectSiteType($repository))->current('tenant-1'),
+        );
+    }
+}
 
-            public function save(string $tenantId, SiteCapabilityProfile $profile): void {}
+final class InMemorySiteProfileRepository implements SiteProfileRepository
+{
+    public ?SiteCapabilityProfile $saved = null;
 
-            public function get(string $tenantId): ?SiteCapabilityProfile
-            {
-                return $this->profile;
-            }
-        };
+    public function __construct(?SiteCapabilityProfile $initial = null)
+    {
+        $this->saved = $initial;
+    }
 
-        self::assertSame($profile, (new SelectSiteType($repository))->current('tenant-1'));
+    public function save(string $tenantId, SiteCapabilityProfile $profile): void
+    {
+        $this->saved = $profile;
+    }
+
+    public function get(string $tenantId): ?SiteCapabilityProfile
+    {
+        return $this->saved;
     }
 }
