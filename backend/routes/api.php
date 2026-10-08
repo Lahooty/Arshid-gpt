@@ -7,35 +7,27 @@ use App\Http\Controllers\Identity\AuthenticationController;
 use App\Http\Controllers\Identity\UserController;
 use App\Http\Controllers\Settings\SiteRegionController;
 use App\Http\Controllers\Settings\SiteSettingsController;
+use App\Http\Controllers\Settings\SiteUrlSettingsController;
 use Illuminate\Support\Facades\Route;
 
 Route::prefix('v1')->group(function (): void {
-    Route::post('/auth/login', [AuthenticationController::class, 'login'])
-        ->middleware('guest')
-        ->name('auth.login');
+    Route::post('/auth/login', [AuthenticationController::class, 'login'])->middleware('guest')->name('auth.login');
 
     Route::middleware('auth')->group(function (): void {
-        Route::post('/auth/logout', [AuthenticationController::class, 'logout'])
-            ->name('auth.logout');
-
-        Route::get('/user', [UserController::class, 'show'])
-            ->name('user.show');
-
-        Route::patch('/user', [UserController::class, 'update'])
-            ->name('user.update');
-
-        Route::get('/account', [AccountController::class, 'show'])
-            ->name('account.show');
+        Route::post('/auth/logout', [AuthenticationController::class, 'logout'])->name('auth.logout');
+        Route::get('/user', [UserController::class, 'show'])->name('user.show');
+        Route::patch('/user', [UserController::class, 'update'])->name('user.update');
+        Route::get('/account', [AccountController::class, 'show'])->name('account.show');
 
         Route::get('/settings/site', [SiteSettingsController::class, 'show'])
-            ->middleware('permission:settings.site.view')
-            ->name('settings.site.show');
-
+            ->middleware('permission:settings.site.view')->name('settings.site.show');
         Route::patch('/settings/site', [SiteSettingsController::class, 'update'])
-            ->middleware('permission:settings.site.update')
-            ->name('settings.site.update');
+            ->middleware('permission:settings.site.update')->name('settings.site.update');
+        Route::get('/settings/site/urls', [SiteUrlSettingsController::class, 'show'])
+            ->middleware('permission:settings.site.view')->name('settings.site.urls.show');
+        Route::patch('/settings/site/urls', [SiteUrlSettingsController::class, 'update'])
+            ->middleware('permission:settings.site.update')->name('settings.site.urls.update');
     });
 
-    Route::get('/regions', [SiteRegionController::class, 'index'])
-        ->name('settings.regions.index');
+    Route::get('/regions', [SiteRegionController::class, 'index'])->name('settings.regions.index');
 });

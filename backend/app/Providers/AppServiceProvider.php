@@ -13,10 +13,12 @@ use Modules\Settings\Application\Localization\TenantSettingsRepository;
 use Modules\Settings\Application\Measurement\MeasurementUnitProfileRepository;
 use Modules\Settings\Application\Site\SiteCountryRepository;
 use Modules\Settings\Application\Site\SiteProfileRepository;
+use Modules\Settings\Application\Url\TenantUrlSettingsRepository;
 use Modules\Settings\Infrastructure\Persistence\EloquentMeasurementUnitProfileRepository;
 use Modules\Settings\Infrastructure\Persistence\EloquentSiteCountryRepository;
 use Modules\Settings\Infrastructure\Persistence\EloquentSiteProfileRepository;
 use Modules\Settings\Infrastructure\Persistence\EloquentTenantSettingsRepository;
+use Modules\Settings\Infrastructure\Persistence\EloquentTenantUrlSettingsRepository;
 use Modules\Settings\Infrastructure\Persistence\JsonSiteRegionRepository;
 use Modules\Url\Domain\Redirect\RedirectRepository;
 use Modules\Url\Domain\ShortLink\ShortLinkRepository;
@@ -33,26 +35,12 @@ class AppServiceProvider extends ServiceProvider
         $this->app->bind(SiteProfileRepository::class, EloquentSiteProfileRepository::class);
         $this->app->bind(SiteCountryRepository::class, EloquentSiteCountryRepository::class);
         $this->app->bind(TenantSettingsRepository::class, EloquentTenantSettingsRepository::class);
-        $this->app->bind(
-            MeasurementUnitProfileRepository::class,
-            EloquentMeasurementUnitProfileRepository::class,
-        );
+        $this->app->bind(MeasurementUnitProfileRepository::class, EloquentMeasurementUnitProfileRepository::class);
         $this->app->singleton(PermissionReducer::class);
-        $this->app->bind(
-            PermissionAssignmentRepository::class,
-            EloquentPermissionAssignmentRepository::class,
-        );
-        $this->app->bind(
-            UrlIdentityRepository::class,
-            EloquentUrlIdentityRepository::class,
-        );
-        $this->app->bind(
-            RedirectRepository::class,
-            EloquentRedirectRepository::class,
-        );
-        $this->app->bind(
-            ShortLinkRepository::class,
-            EloquentShortLinkRepository::class,
-        );
+        $this->app->bind(PermissionAssignmentRepository::class, EloquentPermissionAssignmentRepository::class);
+        $this->app->bind(UrlIdentityRepository::class, EloquentUrlIdentityRepository::class);
+        $this->app->bind(RedirectRepository::class, EloquentRedirectRepository::class);
+        $this->app->bind(ShortLinkRepository::class, EloquentShortLinkRepository::class);
+        $this->app->bind(TenantUrlSettingsRepository::class, EloquentTenantUrlSettingsRepository::class);
     }
 }
