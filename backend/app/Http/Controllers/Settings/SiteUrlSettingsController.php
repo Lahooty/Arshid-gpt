@@ -21,8 +21,7 @@ final class SiteUrlSettingsController extends Controller
         CurrentAccount $accounts,
         SelectSiteType $siteTypes,
         TenantUrlSettingsRepository $urls,
-    ): JsonResponse
-    {
+    ): JsonResponse {
         $account = $accounts->forUser((int) $request->user()->getAuthIdentifier());
         abort_if($account === null, 403, 'Account access denied.');
 
@@ -56,8 +55,7 @@ final class SiteUrlSettingsController extends Controller
         CurrentAccount $accounts,
         SelectSiteType $siteTypes,
         TenantUrlSettingsRepository $urls,
-    ): JsonResponse
-    {
+    ): JsonResponse {
         $account = $accounts->forUser((int) $request->user()->getAuthIdentifier());
         abort_if($account === null, 403, 'Account access denied.');
 
