@@ -13,8 +13,7 @@ final readonly class ConfigureMeasurementUnits
 {
     public function __construct(
         private MeasurementUnitProfileRepository $repository,
-    ) {
-    }
+    ) {}
 
     public function initializeForCountry(string $tenantId, string $countryCode): MeasurementUnitProfile
     {
