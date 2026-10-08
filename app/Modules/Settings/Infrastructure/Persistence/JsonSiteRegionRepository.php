@@ -22,7 +22,7 @@ final class JsonSiteRegionRepository implements SiteRegionRepository
             "settings.site_regions.{$code}",
             now()->addDay(),
             function () use ($code): array {
-                $path = base_path('database/data/site_regions.json');
+                $path = dirname(base_path()).'/database/data/site_regions.json';
                 $contents = file_get_contents($path);
 
                 if ($contents === false) {
