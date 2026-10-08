@@ -13,22 +13,23 @@ use Modules\Settings\Domain\Site\SiteSitemap;
 
 final class SiteSitemapController extends Controller
 {
-    public function __construct(
-        private readonly CurrentAccount $currentAccount,
-        private readonly SiteSitemapRepository $repository,
-    ) {}
-
-    public function show(Request $request): JsonResponse
+    public function show(Request $request, CurrentAccount $accounts, SiteSitemapRepository $repository): JsonResponse
     {
-        $tenantId = $this->currentAccount->resolve($request->user())->tenant_id;
+        $account = $accounts->forUser((int) $request->user()->getAuthIdentifier());
+
+        abort_if($account === null, 403, 'Account access denied.');
 
         return response()->json([
-            'sitemap' => $this->repository->get($tenantId)->toArray(),
+            'sitemap' => $repository->get((string) $account->tenant_id)->toArray(),
         ]);
     }
 
-    public function update(Request $request): JsonResponse
+    public function update(Request $request, CurrentAccount $accounts, SiteSitemapRepository $repository): JsonResponse
     {
+        $account = $accounts->forUser((int) $request->user()->getAuthIdentifier());
+
+        abort_if($account === null, 403, 'Account access denied.');
+
         $validated = $request->validate([
             'enabled' => ['sometimes', 'boolean'],
             'include_pages' => ['sometimes', 'boolean'],
@@ -40,10 +41,10 @@ final class SiteSitemapController extends Controller
             'change_frequency' => ['sometimes', 'in:always,hourly,daily,weekly,monthly,yearly,never'],
         ]);
 
-        $tenantId = $this->currentAccount->resolve($request->user())->tenant_id;
-        $current = $this->repository->get($tenantId)->toArray();
+        $tenantId = (string) $account->tenant_id;
+        $current = $repository->get($tenantId)->toArray();
 
-        $this->repository->save($tenantId, new SiteSitemap(
+        $repository->save($tenantId, new SiteSitemap(
             enabled: $validated['enabled'] ?? $current['enabled'],
             includePages: $validated['include_pages'] ?? $current['include_pages'],
             includePosts: $validated['include_posts'] ?? $current['include_posts'],
@@ -54,6 +55,6 @@ final class SiteSitemapController extends Controller
             changeFrequency: $validated['change_frequency'] ?? $current['change_frequency'],
         ));
 
-        return $this->show($request);
+        return $this->show($request, $accounts, $repository);
     }
 }
