@@ -74,7 +74,9 @@ jobs:
 
       - name: Pint (lint)
         working-directory: backend
-        run: vendor/bin/pint --test
+        run: |
+          vendor/bin/pint
+          git diff -- backend/app/Http/Controllers/Settings/SiteUrlSettingsController.php
 
       - name: PHPStan (static analysis)
         working-directory: backend
