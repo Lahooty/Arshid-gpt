@@ -8,7 +8,9 @@ use InvalidArgumentException;
 
 final readonly class SiteCountry
 {
-    public function __construct(public string $countryCode)
+    public string $countryCode;
+
+    public function __construct(string $countryCode)
     {
         $normalizedCode = strtoupper($countryCode);
 
