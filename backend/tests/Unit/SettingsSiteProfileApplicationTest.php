@@ -15,7 +15,7 @@ final class SettingsSiteProfileApplicationTest extends TestCase
 {
     public function test_select_site_type_persists_only_the_profile_capabilities(): void
     {
-        $repository = new InMemorySiteProfileRepository();
+        $repository = new InMemorySiteProfileRepository(null);
 
         $service = new SelectSiteType($repository);
         $profile = $service->execute('tenant-1', SiteType::CORPORATE);
