@@ -27,3 +27,4 @@ return new class extends Migration
         Schema::dropIfExists('tenant_url_settings');
     }
 };
+
