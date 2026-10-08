@@ -15,16 +15,25 @@ final class AuthorizationServiceTest extends TestCase
     public function test_owner_grants_unregistered_permission_but_explicit_user_deny_wins(): void
     {
         $repository = new class implements PermissionAssignmentRepository {
-            public function roleDecisions(string $tenantId, int $userId): array { return []; }
+            public function roleDecisions(string $tenantId, int $userId): array
+            {
+                return [];
+            }
 
             public function userOverrides(string $tenantId, int $userId): array
             {
                 return ['users.delete' => PermissionDecision::DENY];
             }
 
-            public function roleGrantsAllPermissions(string $tenantId, int $userId): bool { return true; }
+            public function roleGrantsAllPermissions(string $tenantId, int $userId): bool
+            {
+                return true;
+            }
 
-            public function userBelongsToTenant(string $tenantId, int $userId): bool { return true; }
+            public function userBelongsToTenant(string $tenantId, int $userId): bool
+            {
+                return true;
+            }
         };
 
         $service = new AuthorizationService($repository, new PermissionReducer);
