@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Http\Controllers\Business\BusinessProfileController;
 use App\Http\Controllers\Identity\AccountController;
 use App\Http\Controllers\Identity\AuthenticationController;
 use App\Http\Controllers\Identity\UserController;
@@ -22,6 +23,11 @@ Route::prefix('v1')->group(function (): void {
         Route::get('/user', [UserController::class, 'show'])->name('user.show');
         Route::patch('/user', [UserController::class, 'update'])->name('user.update');
         Route::get('/account', [AccountController::class, 'show'])->name('account.show');
+
+        Route::get('/business/profile', [BusinessProfileController::class, 'show'])
+            ->middleware('permission:business.profile.view')->name('business.profile.show');
+        Route::patch('/business/profile', [BusinessProfileController::class, 'update'])
+            ->middleware('permission:business.profile.update')->name('business.profile.update');
 
         Route::get('/settings/site', [SiteSettingsController::class, 'show'])
             ->middleware('permission:settings.site.view')->name('settings.site.show');
