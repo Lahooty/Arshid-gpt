@@ -7,8 +7,6 @@ use App\Http\Controllers\Identity\AuthenticationController;
 use App\Http\Controllers\Identity\UserController;
 use App\Http\Controllers\Settings\SiteRegionController;
 use Illuminate\Support\Facades\Route;
-use Illuminate\Validation\Rule;
-use Modules\Settings\Domain\Site\SiteCountryCode;
 
 Route::prefix('v1')->group(function (): void {
     Route::post('/auth/login', [AuthenticationController::class, 'login'])
