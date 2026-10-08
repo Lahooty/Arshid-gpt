@@ -46,8 +46,15 @@ enum UrlPatternKey: string
     public function isCommerce(): bool
     {
         return in_array($this, [
-            self::SHOP, self::PRODUCT, self::PRODUCT_CATEGORY_ROOT, self::PRODUCT_CATEGORY,
-            self::PRODUCT_BRAND_ROOT, self::PRODUCT_BRAND, self::PRODUCT_TAG_ROOT, self::PRODUCT_TAG,
+            self::SHOP,
+            self::PRODUCT,
+            self::PRODUCT_CATEGORY_ROOT,
+            self::PRODUCT_CATEGORY,
+            self::PRODUCT_BRAND_ROOT,
+            self::PRODUCT_BRAND,
+            self::PRODUCT_TAG_ROOT,
+            self::PRODUCT_TAG,
         ], true);
     }
 }
+
