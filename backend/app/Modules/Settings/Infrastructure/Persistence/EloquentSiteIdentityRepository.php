@@ -24,17 +24,17 @@ final class EloquentSiteIdentityRepository implements SiteIdentityRepository
         }
 
         return new SiteIdentity(
-            name: $identity->name,
-            title: $identity->title,
-            tagline: $identity->tagline,
-            description: $identity->description,
-            logoUrl: $identity->logo_url,
-            faviconUrl: $identity->favicon_url,
-            contactEmail: $identity->contact_email,
-            contactPhone: $identity->contact_phone,
-            address: $identity->address,
-            status: $identity->status,
-            maintenanceMessage: $identity->maintenance_message,
+            name: (string) $identity->name,
+            title: (string) $identity->title,
+            tagline: $identity->tagline !== null ? (string) $identity->tagline : null,
+            description: $identity->description !== null ? (string) $identity->description : null,
+            logoUrl: $identity->logo_url !== null ? (string) $identity->logo_url : null,
+            faviconUrl: $identity->favicon_url !== null ? (string) $identity->favicon_url : null,
+            contactEmail: $identity->contact_email !== null ? (string) $identity->contact_email : null,
+            contactPhone: $identity->contact_phone !== null ? (string) $identity->contact_phone : null,
+            address: $identity->address !== null ? (string) $identity->address : null,
+            status: (string) $identity->status,
+            maintenanceMessage: $identity->maintenance_message !== null ? (string) $identity->maintenance_message : null,
         );
     }
 
