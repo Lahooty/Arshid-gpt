@@ -17,6 +17,7 @@ final class SiteRegionController extends Controller
         private readonly SiteRegionRepository $regions,
     ) {}
 
+    /** @return LengthAwarePaginator<int, array{code: string, name: string}> */
     public function index(Request $request): LengthAwarePaginator
     {
         $countryCode = strtoupper((string) $request->query('country_code', ''));
