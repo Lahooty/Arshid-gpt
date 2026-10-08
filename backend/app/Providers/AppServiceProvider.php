@@ -5,11 +5,11 @@ declare(strict_types=1);
 namespace App\Providers;
 
 use Illuminate\Support\ServiceProvider;
-use Modules\Settings\Application\Site\SiteProfileRepository;
-use Modules\Settings\Infrastructure\Persistence\EloquentSiteProfileRepository;
 use Modules\Identity\Application\Authorization\PermissionAssignmentRepository;
 use Modules\Identity\Domain\Authorization\PermissionReducer;
 use Modules\Identity\Infrastructure\Persistence\EloquentPermissionAssignmentRepository;
+use Modules\Settings\Application\Site\SiteProfileRepository;
+use Modules\Settings\Infrastructure\Persistence\EloquentSiteProfileRepository;
 use Modules\Url\Domain\Redirect\RedirectRepository;
 use Modules\Url\Domain\ShortLink\ShortLinkRepository;
 use Modules\Url\Domain\Url\UrlIdentityRepository;
