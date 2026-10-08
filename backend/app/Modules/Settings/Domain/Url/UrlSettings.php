@@ -8,6 +8,9 @@ use InvalidArgumentException;
 
 final readonly class UrlSettings
 {
+    /**
+     * @param array<string, string> $patterns
+     */
     public function __construct(
         public string $homepagePath,
         public array $patterns,
@@ -32,6 +35,9 @@ final readonly class UrlSettings
         return new self('/', UrlPatternKey::defaults());
     }
 
+    /**
+     * @param array<string, mixed> $attributes
+     */
     public static function fromArray(array $attributes): self
     {
         $defaults = self::defaults();
@@ -57,6 +63,9 @@ final readonly class UrlSettings
         );
     }
 
+    /**
+     * @return array<string, mixed>
+     */
     public function toArray(): array
     {
         return [
