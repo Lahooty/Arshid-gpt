@@ -6,9 +6,7 @@ namespace Modules\Identity\Domain\Person;
 
 final readonly class PersonIdentityKey
 {
-    private function __construct(public string $value)
-    {
-    }
+    private function __construct(public string $value) {}
 
     public static function from(
         PersonIdentityType $type,
