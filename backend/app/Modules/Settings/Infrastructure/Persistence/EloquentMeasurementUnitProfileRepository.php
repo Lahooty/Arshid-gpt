@@ -17,6 +17,7 @@ final class EloquentMeasurementUnitProfileRepository implements MeasurementUnitP
             ['tenant_id' => $tenantId],
             [
                 'country_code' => $profile->countryCode,
+                'measurement_system' => $profile->system->value,
                 'enabled_units' => $profile->unitValues(),
             ],
         );
@@ -34,6 +35,7 @@ final class EloquentMeasurementUnitProfileRepository implements MeasurementUnitP
 
         return new MeasurementUnitProfile(
             $record->country_code,
+            \Modules\Settings\Domain\Measurement\MeasurementSystem::from($record->measurement_system),
             array_values(array_map(
                 static fn (string $value): MeasurementUnit => MeasurementUnit::from($value),
                 $record->enabled_units,
