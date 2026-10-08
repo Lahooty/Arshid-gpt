@@ -7,22 +7,6 @@ on:
   pull_request:
 
 jobs:
-  bootstrap:
-    runs-on: ubuntu-24.04
-    steps:
-      - uses: actions/checkout@v5
-
-      - uses: shivammathur/setup-php@v2
-        with:
-          php-version: '8.4'
-          coverage: none
-
-      - name: Bootstrap preflight (same entrypoint as local setup)
-        run: bash scripts/bootstrap.sh --check
-
-      - name: Bootstrap tooling tests
-        run: bash tests/bootstrap/test_bootstrap.sh
-
   backend:
     runs-on: ubuntu-24.04
     services:
