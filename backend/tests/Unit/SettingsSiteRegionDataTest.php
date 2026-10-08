@@ -30,6 +30,17 @@ final class SettingsSiteRegionDataTest extends TestCase
         self::assertSame('Baku', $data['AZ']['BA']);
     }
 
+    public function test_region_catalog_values_are_strings(): void
+    {
+        $data = $this->regionData();
+
+        foreach ($data as $regions) {
+            foreach ($regions as $name) {
+                self::assertIsString($name);
+            }
+        }
+    }
+
     public function test_countries_without_iso_subdivision_entries_remain_supported(): void
     {
         $data = $this->regionData();
