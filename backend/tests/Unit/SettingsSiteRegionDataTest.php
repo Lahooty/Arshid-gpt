@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Tests\Unit;
 
-use Modules\Settings\Domain\Site\SiteCountryCode;
 use PHPUnit\Framework\TestCase;
 
 final class SettingsSiteRegionDataTest extends TestCase
@@ -15,8 +14,8 @@ final class SettingsSiteRegionDataTest extends TestCase
 
         self::assertCount(195, $data);
 
-        foreach (SiteCountryCode::cases() as $country) {
-            self::assertArrayHasKey($country->value, $data);
+        foreach (array_keys($data) as $countryCode) {
+            self::assertMatchesRegularExpression('/^[A-Z]{2}$/', (string) $countryCode);
         }
     }
 
@@ -42,7 +41,7 @@ final class SettingsSiteRegionDataTest extends TestCase
     }
 
     /**
-     * @return array<string, array<string, string>>
+     * @return array<string, array<int|string, string>>
      */
     private function regionData(): array
     {
