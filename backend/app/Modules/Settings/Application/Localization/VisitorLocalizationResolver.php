@@ -27,7 +27,7 @@ final class VisitorLocalizationResolver
             ?? ($locale === 'fa' || $locale === 'ar' ? 6 : 1));
         $use24HourClock = $this->cookieOrDefault($request, 'arshida_visitor_24h');
         $use24HourClock = $use24HourClock === null
-            ? !($locale === 'en' && $region === 'US')
+            ? ! ($locale === 'en' && $region === 'US')
             : filter_var($use24HourClock, FILTER_VALIDATE_BOOLEAN, FILTER_NULL_ON_FAILURE) ?? true;
         $measurementSystem = $this->cookieOrDefault($request, 'arshida_visitor_measurement')
             ?? MeasurementUnitDefaults::systemForCountry($region ?? 'ZZ')->value;
