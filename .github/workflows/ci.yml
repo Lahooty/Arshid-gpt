@@ -3,9 +3,7 @@ name: CI
 on:
   push:
     branches:
-      - foundation
-      - main
-      - phase-2a-site-type-capabilities
+      - backend
   pull_request:
 
 jobs:
