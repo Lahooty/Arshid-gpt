@@ -87,8 +87,9 @@ The canonical numbered list lives in `AGENTS.md` and `IMPLEMENTATION_PROTOCOL.md
 
 - Repository foundation restored (this commit). Documentation complete.
 - Architecture decisions recorded as ADRs: 0001 modular architecture (custom, no nwidart), 0002 multi-tenancy (shared DB + `tenant_id`, RLS deferred), 0003 authentication (Sanctum), 0004 API naming (snake_case), 0005 test organization (module-local + root cross-cutting), 0006 admin frontend (React + TS + Vite + TanStack Query), 0007 CMS/Website Builder boundary.
-- **Not yet implemented:** backend application, frontend, public web, infrastructure, tests, CI workflows, database schema, Identity, authentication, API endpoints.
-- Next step per `docs/roadmap.md`: bootstrap the Laravel modular monolith skeleton and implement the Identity vertical slice as the architectural validation vehicle.
+- **Current implementation baseline:** the repository foundation is present; Site Type & Capability Profiles are now defined as the next implementation slice in ADR 0008 and `docs/site-type-capabilities.md`.
+- **Important:** the current branch contains the architectural/product contract for Phase 2A; application implementation remains pending until the required vertical-slice foundation is present.
+- Next implementation step: profile selection/persistence, capability dependency/provisioning service, and tests, without speculative Commerce/Service/Education modules.
 
 ## 7. How to evolve this document
 
