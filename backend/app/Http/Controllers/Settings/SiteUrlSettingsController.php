@@ -31,7 +31,7 @@ final class SiteUrlSettingsController extends Controller
 
         $patterns = array_filter(
             $settings->patterns,
-            static fn (string $pattern, string $key): bool => !UrlPatternKey::from($key)->isCommerce() || $commerce,
+            static fn (string $pattern, string $key): bool => UrlPatternKey::from($key)->isCommerce() === false || $commerce,
             ARRAY_FILTER_USE_BOTH,
         );
 
@@ -45,7 +45,7 @@ final class SiteUrlSettingsController extends Controller
             ],
             'available_pattern_keys' => array_values(array_filter(
                 array_map(static fn (UrlPatternKey $key): string => $key->value, UrlPatternKey::cases()),
-                static fn (string $key): bool => $commerce || ! UrlPatternKey::from($key)->isCommerce(),
+                static fn (string $key): bool => $commerce || UrlPatternKey::from($key)->isCommerce() === false,
             )),
         ]);
     }
@@ -78,7 +78,7 @@ final class SiteUrlSettingsController extends Controller
         foreach (array_keys($validated['patterns'] ?? []) as $key) {
             $patternKey = UrlPatternKey::tryFrom((string) $key);
             abort_if($patternKey === null, 422, 'Unknown URL pattern key.');
-            abort_if($patternKey->isCommerce() && ! $commerce, 422, 'Commerce URL pattern is unavailable for this site type.');
+            abort_if($patternKey->isCommerce() && $commerce === false, 422, 'Commerce URL pattern is unavailable for this site type.');
         }
 
         try {
