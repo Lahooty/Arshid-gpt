@@ -6,6 +6,7 @@ use App\Http\Controllers\Identity\AccountController;
 use App\Http\Controllers\Identity\AuthenticationController;
 use App\Http\Controllers\Identity\UserController;
 use App\Http\Controllers\Settings\SiteRegionController;
+use App\Http\Controllers\Settings\SiteSettingsController;
 use Illuminate\Support\Facades\Route;
 
 Route::prefix('v1')->group(function (): void {
@@ -25,6 +26,14 @@ Route::prefix('v1')->group(function (): void {
 
         Route::get('/account', [AccountController::class, 'show'])
             ->name('account.show');
+
+        Route::get('/settings/site', [SiteSettingsController::class, 'show'])
+            ->middleware('permission:settings.site.view')
+            ->name('settings.site.show');
+
+        Route::patch('/settings/site', [SiteSettingsController::class, 'update'])
+            ->middleware('permission:settings.site.update')
+            ->name('settings.site.update');
     });
 
     Route::get('/regions', [SiteRegionController::class, 'index'])
