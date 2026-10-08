@@ -36,21 +36,21 @@ final class SettingsSiteRegionsApiTest extends TestCase
     {
         $this->getJson('/api/v1/regions')
             ->assertUnprocessable()
-            ->assertJsonPath('error.code', 'validation_failed');
+            ->assertJsonPath('error.code', 'VALIDATION_FAILED');
     }
 
     public function test_region_endpoint_rejects_unknown_countries(): void
     {
         $this->getJson('/api/v1/regions?country_code=ZZ')
             ->assertUnprocessable()
-            ->assertJsonPath('error.code', 'validation_failed');
+            ->assertJsonPath('error.code', 'VALIDATION_FAILED');
     }
 
     public function test_region_endpoint_caps_page_size_to_prevent_large_responses(): void
     {
         $this->getJson('/api/v1/regions?country_code=US&per_page=101')
             ->assertUnprocessable()
-            ->assertJsonPath('error.code', 'validation_failed');
+            ->assertJsonPath('error.code', 'VALIDATION_FAILED');
     }
 
     /**
