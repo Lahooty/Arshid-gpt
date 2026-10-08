@@ -15,6 +15,7 @@ use Modules\Settings\Application\Site\SiteCountryRepository;
 use Modules\Settings\Domain\Calendar\CalendarSystem;
 use Modules\Settings\Domain\Site\SiteCountry;
 use Modules\Settings\Domain\Site\SiteType;
+use Modules\Settings\Domain\Site\SiteTypeChangeWarning;
 
 final class SiteSettingsController extends Controller
 {
@@ -51,6 +52,8 @@ final class SiteSettingsController extends Controller
 
         $validated = $request->validate([
             'site_type' => ['sometimes', 'string'],
+            'confirm_site_type_change' => ['sometimes', 'boolean'],
+            'confirm_irreversible_deletion' => ['sometimes', 'boolean'],
             'country_code' => ['sometimes', 'string', 'size:2'],
             'timezone' => ['sometimes', 'string', 'max:64'],
             'calendar_system' => ['sometimes', 'string'],
@@ -67,6 +70,21 @@ final class SiteSettingsController extends Controller
             $siteType = SiteType::tryFrom($validated['site_type']);
 
             abort_if($siteType === null, 422, 'Invalid site type.');
+
+            $current = $siteTypes->current($tenantId);
+            $warning = SiteTypeChangeWarning::between($current?->siteType, $siteType);
+
+            if ($warning !== null && ! ($validated[$warning->confirmationField] ?? false)) {
+                return response()->json([
+                    'error' => [
+                        'code' => 'SITE_TYPE_CHANGE_CONFIRMATION_REQUIRED',
+                        'message' => 'Confirm the site type change after reviewing its warning.',
+                    ],
+                    'current_site_type' => $current?->siteType->value,
+                    'requested_site_type' => $siteType->value,
+                    'warning' => $warning->toArray(),
+                ], 409);
+            }
 
             $siteTypes->execute($tenantId, $siteType);
         }
