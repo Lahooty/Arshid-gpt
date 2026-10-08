@@ -34,6 +34,7 @@ final readonly class SiteIdentity
         }
     }
 
+    /** @return array<string, mixed> */
     public function toArray(): array
     {
         return [
