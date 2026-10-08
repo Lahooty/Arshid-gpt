@@ -12,7 +12,7 @@ final class EloquentTenantUrlSettingsRepository implements TenantUrlSettingsRepo
 {
     public function get(string $tenantId): UrlSettings
     {
-        $settings = TenantUrlSetting::query()->where('tenant_id', $tenantId)->first() ?? new TenantUrlSetting();
+        $settings = TenantUrlSetting::query()->where('tenant_id', $tenantId)->first() ?? new TenantUrlSetting;
 
         return UrlSettings::fromArray([
             'homepage_path' => $settings->homepage_path ?? '/',
