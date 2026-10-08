@@ -55,6 +55,16 @@ final readonly class SiteCapabilityProfile
         return new self($siteType, $capabilities);
     }
 
+
+    public function enable(Capability $capability): self
+    {
+        if ($capability->requiresExplicitEnablement() || ! $this->has($capability)) {
+            return new self($this->siteType, [...$this->capabilities, $capability]);
+        }
+
+        return $this;
+    }
+
     /** @return list<string> */
     public function capabilityValues(): array
     {
@@ -69,3 +79,20 @@ final readonly class SiteCapabilityProfile
         return in_array($capability, $this->capabilities, true);
     }
 }
+    /** @param array<array-key, mixed> $capabilities */
+    public static function fromStored(SiteType $siteType, array $capabilities): self
+    {
+        $resolved = array_values(array_map(
+            static function (mixed $value): Capability {
+                if (! is_string($value)) {
+                    throw new InvalidArgumentException('Capability values must be strings.');
+                }
+
+                return Capability::from($value);
+            },
+            $capabilities,
+        ));
+
+        return new self($siteType, $resolved);
+    }
+
