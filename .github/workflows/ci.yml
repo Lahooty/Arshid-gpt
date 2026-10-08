@@ -79,3 +79,4 @@ jobs:
       - name: Architecture boundary tests
         working-directory: backend
         run: vendor/bin/phpunit -c ../tests/phpunit.xml
+
