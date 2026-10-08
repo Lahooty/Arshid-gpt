@@ -9,6 +9,7 @@ use Illuminate\Database\Eloquent\Model;
 final class TenantUrlSetting extends Model
 {
     protected $table = 'tenant_url_settings';
+
     protected $guarded = [];
 
     protected function casts(): array
@@ -20,3 +21,4 @@ final class TenantUrlSetting extends Model
         ];
     }
 }
+
