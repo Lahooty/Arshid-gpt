@@ -9,12 +9,14 @@ use Modules\Identity\Application\Authorization\PermissionAssignmentRepository;
 use Modules\Identity\Domain\Authorization\PermissionReducer;
 use Modules\Identity\Infrastructure\Persistence\EloquentPermissionAssignmentRepository;
 use Modules\Settings\Application\Geography\SiteRegionRepository;
+use Modules\Settings\Application\Localization\TenantSettingsRepository;
 use Modules\Settings\Application\Measurement\MeasurementUnitProfileRepository;
 use Modules\Settings\Application\Site\SiteCountryRepository;
 use Modules\Settings\Application\Site\SiteProfileRepository;
 use Modules\Settings\Infrastructure\Persistence\EloquentMeasurementUnitProfileRepository;
 use Modules\Settings\Infrastructure\Persistence\EloquentSiteCountryRepository;
 use Modules\Settings\Infrastructure\Persistence\EloquentSiteProfileRepository;
+use Modules\Settings\Infrastructure\Persistence\EloquentTenantSettingsRepository;
 use Modules\Settings\Infrastructure\Persistence\JsonSiteRegionRepository;
 use Modules\Url\Domain\Redirect\RedirectRepository;
 use Modules\Url\Domain\ShortLink\ShortLinkRepository;
@@ -30,6 +32,7 @@ class AppServiceProvider extends ServiceProvider
         $this->app->bind(SiteRegionRepository::class, JsonSiteRegionRepository::class);
         $this->app->bind(SiteProfileRepository::class, EloquentSiteProfileRepository::class);
         $this->app->bind(SiteCountryRepository::class, EloquentSiteCountryRepository::class);
+        $this->app->bind(TenantSettingsRepository::class, EloquentTenantSettingsRepository::class);
         $this->app->bind(
             MeasurementUnitProfileRepository::class,
             EloquentMeasurementUnitProfileRepository::class,
