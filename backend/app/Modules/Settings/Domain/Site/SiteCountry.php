@@ -10,8 +10,12 @@ final readonly class SiteCountry
 {
     public function __construct(public string $countryCode)
     {
-        if (preg_match('/^[A-Z]{2}$/', $countryCode) !== 1) {
-            throw new InvalidArgumentException('Country code must be an ISO 3166-1 alpha-2 code.');
+        $normalizedCode = strtoupper($countryCode);
+
+        if (SiteCountryCode::tryFrom($normalizedCode) === null) {
+            throw new InvalidArgumentException('Country code must be one of the 195 supported countries.');
         }
+
+        $this->countryCode = $normalizedCode;
     }
 }
