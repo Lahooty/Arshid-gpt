@@ -1,0 +1,15 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Modules\Settings\Domain\Site;
+
+enum Capability: string
+{
+    case PAGES = 'pages';
+    case BLOG = 'blog';
+    case COMMERCE = 'commerce';
+    case SERVICE = 'service';
+    case EDUCATION = 'education';
+    case RESERVATION = 'reservation';
+}
