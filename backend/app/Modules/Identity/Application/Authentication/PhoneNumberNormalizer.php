@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Modules\Identity\Application\Authentication;
 
 use libphonenumber\NumberParseException;
+use libphonenumber\PhoneNumberFormat;
 use libphonenumber\PhoneNumberUtil;
 use RuntimeException;
 
@@ -18,7 +19,7 @@ final class PhoneNumberNormalizer
         }
 
         $region = $defaultRegion !== null ? strtoupper(trim($defaultRegion)) : null;
-        if ($region !== null && !preg_match('/^[A-Z]{2}$/', $region)) {
+        if ($region !== null && ! preg_match('/^[A-Z]{2}$/', $region)) {
             throw new RuntimeException('Phone region must be an ISO 3166-1 alpha-2 code.');
         }
 
@@ -29,7 +30,7 @@ final class PhoneNumberNormalizer
             throw new RuntimeException('Invalid phone number.', 0, $exception);
         }
 
-        if (!$util->isValidNumber($number)) {
+        if (! $util->isValidNumber($number)) {
             throw new RuntimeException('Invalid phone number for the supplied region.');
         }
 
@@ -40,7 +41,7 @@ final class PhoneNumberNormalizer
         }
 
         return new PhoneNumberResult(
-            e164: $util->format($number, \libphonenumber\PhoneNumberFormat::E164),
+            e164: $util->format($number, PhoneNumberFormat::E164),
             countryCode: $countryCode,
             regionCode: $isoRegion,
         );
