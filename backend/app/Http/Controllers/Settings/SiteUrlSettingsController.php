@@ -32,7 +32,7 @@ final class SiteUrlSettingsController extends Controller
 
         $patterns = array_filter(
             $settings->patterns,
-            static fn (string $pattern, string $key): bool => ! UrlPatternKey::from($key)->isCommerce() || $commerce,
+            static fn (string $pattern, string $key): bool => !UrlPatternKey::from($key)->isCommerce() || $commerce,
             ARRAY_FILTER_USE_BOTH,
         );
 
@@ -46,7 +46,7 @@ final class SiteUrlSettingsController extends Controller
             ],
             'available_pattern_keys' => array_values(array_filter(
                 array_map(static fn (UrlPatternKey $key): string => $key->value, UrlPatternKey::cases()),
-                static fn (string $key): bool => $commerce || ! UrlPatternKey::from($key)->isCommerce(),
+                static fn (string $key): bool => $commerce || !UrlPatternKey::from($key)->isCommerce(),
             )),
         ]);
     }
