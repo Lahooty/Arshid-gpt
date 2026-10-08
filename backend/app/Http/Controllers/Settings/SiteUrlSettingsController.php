@@ -80,7 +80,7 @@ final class SiteUrlSettingsController extends Controller
         foreach (array_keys($validated['patterns'] ?? []) as $key) {
             $patternKey = UrlPatternKey::tryFrom((string) $key);
             abort_if($patternKey === null, 422, 'Unknown URL pattern key.');
-            abort_if($patternKey->isCommerce() && ! $commerce, 422, 'Commerce URL pattern is unavailable for this site type.');
+            abort_if($patternKey->isCommerce() && !$commerce, 422, 'Commerce URL pattern is unavailable for this site type.');
         }
 
         try {
