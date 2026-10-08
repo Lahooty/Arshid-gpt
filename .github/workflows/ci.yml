@@ -36,7 +36,11 @@ jobs:
 
       - name: Install dependencies
         working-directory: backend
-        run: composer install --prefer-dist --no-progress
+        run: composer install --prefer-dist --no-progress --no-scripts
+
+      - name: Discover Laravel packages
+        working-directory: backend
+        run: php artisan package:discover --ansi
 
       - name: Prepare environment
         working-directory: backend
