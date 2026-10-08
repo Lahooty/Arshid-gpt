@@ -10,6 +10,5 @@ final readonly class PhoneNumberResult
         public string $e164,
         public string $countryCode,
         public string $regionCode,
-    ) {
-    }
+    ) {}
 }
