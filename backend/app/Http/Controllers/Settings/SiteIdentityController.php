@@ -31,8 +31,8 @@ final class SiteIdentityController extends Controller
         abort_if($account === null, 403, 'Account access denied.');
 
         $validated = $request->validate([
-            'name' => ['required', 'string', 'max:255'],
-            'title' => ['required', 'string', 'max:255'],
+            'name' => ['sometimes', 'string', 'max:255'],
+            'title' => ['sometimes', 'string', 'max:255'],
             'tagline' => ['sometimes', 'nullable', 'string', 'max:255'],
             'description' => ['sometimes', 'nullable', 'string', 'max:10000'],
             'logo_url' => ['sometimes', 'nullable', 'url', 'max:2048'],
@@ -44,18 +44,21 @@ final class SiteIdentityController extends Controller
             'maintenance_message' => ['sometimes', 'nullable', 'string', 'max:2000'],
         ]);
 
+        $current = $identities->get((string) $account->tenant_id)->toArray();
+        $attributes = array_merge($current, $validated);
+
         $identity = new SiteIdentity(
-            name: $validated['name'],
-            title: $validated['title'],
-            tagline: $validated['tagline'] ?? null,
-            description: $validated['description'] ?? null,
-            logoUrl: $validated['logo_url'] ?? null,
-            faviconUrl: $validated['favicon_url'] ?? null,
-            contactEmail: $validated['contact_email'] ?? null,
-            contactPhone: $validated['contact_phone'] ?? null,
-            address: $validated['address'] ?? null,
-            status: $validated['status'] ?? 'active',
-            maintenanceMessage: $validated['maintenance_message'] ?? null,
+            name: $attributes['name'],
+            title: $attributes['title'],
+            tagline: $attributes['tagline'] ?? null,
+            description: $attributes['description'] ?? null,
+            logoUrl: $attributes['logo_url'] ?? null,
+            faviconUrl: $attributes['favicon_url'] ?? null,
+            contactEmail: $attributes['contact_email'] ?? null,
+            contactPhone: $attributes['contact_phone'] ?? null,
+            address: $attributes['address'] ?? null,
+            status: $attributes['status'] ?? 'active',
+            maintenanceMessage: $attributes['maintenance_message'] ?? null,
         );
 
         $identities->save((string) $account->tenant_id, $identity);
