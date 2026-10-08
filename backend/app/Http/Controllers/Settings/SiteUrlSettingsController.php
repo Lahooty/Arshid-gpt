@@ -16,7 +16,12 @@ use Modules\Settings\Domain\Url\UrlSettings;
 
 final class SiteUrlSettingsController extends Controller
 {
-    public function show(Request $request, CurrentAccount $accounts, SelectSiteType $siteTypes, TenantUrlSettingsRepository $urls): JsonResponse
+    public function show(
+        Request $request,
+        CurrentAccount $accounts,
+        SelectSiteType $siteTypes,
+        TenantUrlSettingsRepository $urls,
+    ): JsonResponse
     {
         $account = $accounts->forUser((int) $request->user()->getAuthIdentifier());
         abort_if($account === null, 403, 'Account access denied.');
@@ -46,7 +51,12 @@ final class SiteUrlSettingsController extends Controller
         ]);
     }
 
-    public function update(Request $request, CurrentAccount $accounts, SelectSiteType $siteTypes, TenantUrlSettingsRepository $urls): JsonResponse
+    public function update(
+        Request $request,
+        CurrentAccount $accounts,
+        SelectSiteType $siteTypes,
+        TenantUrlSettingsRepository $urls,
+    ): JsonResponse
     {
         $account = $accounts->forUser((int) $request->user()->getAuthIdentifier());
         abort_if($account === null, 403, 'Account access denied.');
