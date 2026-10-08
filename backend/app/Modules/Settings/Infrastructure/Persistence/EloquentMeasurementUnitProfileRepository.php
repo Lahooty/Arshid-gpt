@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Modules\Settings\Infrastructure\Persistence;
 
 use Modules\Settings\Application\Measurement\MeasurementUnitProfileRepository;
+use Modules\Settings\Domain\Measurement\MeasurementSystem;
 use Modules\Settings\Domain\Measurement\MeasurementUnit;
 use Modules\Settings\Domain\Measurement\MeasurementUnitProfile;
 use Modules\Settings\Infrastructure\Persistence\Models\TenantMeasurementUnitProfile;
@@ -35,7 +36,7 @@ final class EloquentMeasurementUnitProfileRepository implements MeasurementUnitP
 
         return new MeasurementUnitProfile(
             $record->country_code,
-            \Modules\Settings\Domain\Measurement\MeasurementSystem::from($record->measurement_system),
+            MeasurementSystem::from($record->measurement_system),
             array_values(array_map(
                 static fn (string $value): MeasurementUnit => MeasurementUnit::from($value),
                 $record->enabled_units,
