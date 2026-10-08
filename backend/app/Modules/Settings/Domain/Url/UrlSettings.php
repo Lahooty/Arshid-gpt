@@ -16,10 +16,12 @@ final readonly class UrlSettings
         public bool $redirectOnSlugChange = true,
     ) {
         self::validatePath($homepagePath, true);
+
         foreach ($patterns as $key => $pattern) {
             UrlPatternKey::tryFrom($key) ?? throw new InvalidArgumentException('Unknown URL pattern key.');
             self::validatePattern($pattern);
         }
+
         if (! in_array($trailingSlashPolicy, ['never', 'always'], true)) {
             throw new InvalidArgumentException('Invalid trailing slash policy.');
         }
@@ -93,3 +95,4 @@ final readonly class UrlSettings
         }
     }
 }
+
