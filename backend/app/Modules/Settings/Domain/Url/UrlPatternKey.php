@@ -22,6 +22,9 @@ enum UrlPatternKey: string
     case PRODUCT_TAG_ROOT = 'product_tag_root';
     case PRODUCT_TAG = 'product_tag';
 
+    /**
+     * @return array<string, string>
+     */
     public static function defaults(): array
     {
         return [
