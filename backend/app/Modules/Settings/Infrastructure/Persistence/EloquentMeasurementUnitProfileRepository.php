@@ -37,7 +37,7 @@ final class EloquentMeasurementUnitProfileRepository implements MeasurementUnitP
         /** @var mixed $enabledUnits */
         $enabledUnits = $record->enabled_units;
 
-        if (!is_array($enabledUnits)) {
+        if (! is_array($enabledUnits)) {
             throw new \UnexpectedValueException('Stored measurement units must be an array.');
         }
 
