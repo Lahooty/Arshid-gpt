@@ -57,4 +57,3 @@ enum UrlPatternKey: string
         ], true);
     }
 }
-
