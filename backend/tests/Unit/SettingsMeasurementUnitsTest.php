@@ -114,8 +114,8 @@ final class SettingsMeasurementUnitsTest extends TestCase
 
         $service->execute('tenant-1', 'IR');
 
-        $this->assertSame('IR', $countries->country?->countryCode);
+        $this->assertSame('IR', $countries->country->countryCode);
         $this->assertTrue($measurements->profile->has(MeasurementUnit::METER));
-        $this->assertSame(MeasurementSystem::CUSTOM, $measurements->profile?->system);
+        $this->assertSame(MeasurementSystem::CUSTOM, $measurements->profile->system);
     }
 }
