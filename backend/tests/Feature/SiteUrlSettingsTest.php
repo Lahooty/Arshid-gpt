@@ -57,4 +57,3 @@ final class SiteUrlSettingsTest extends TestCase
         self::assertFalse($settings->redirectOnSlugChange);
     }
 }
-
