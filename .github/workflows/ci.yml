@@ -6,6 +6,10 @@ on:
       - backend
   pull_request:
 
+concurrency:
+  group: backend-ci
+  cancel-in-progress: true
+
 jobs:
   backend:
     runs-on: ubuntu-24.04
