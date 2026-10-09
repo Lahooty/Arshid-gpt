@@ -2,12 +2,12 @@
 
 declare(strict_types=1);
 
-namespace Tests\\Unit\\Identity;
+namespace Tests\Unit\Identity;
 
 use InvalidArgumentException;
-use Modules\\Identity\\Domain\\Authorization\\GroupCode;
-use Modules\\Identity\\Domain\\Authorization\\SiteTypeGroupPolicy;
-use PHPUnit\\Framework\\TestCase;
+use Modules\Identity\Domain\Authorization\GroupCode;
+use Modules\Identity\Domain\Authorization\SiteTypeGroupPolicy;
+use PHPUnit\Framework\TestCase;
 
 final class SiteTypeGroupPolicyTest extends TestCase
 {
