@@ -57,7 +57,6 @@ final class BusinessProfileApiTest extends TestCase
             ->assertJsonPath('profile.phone', '+994501234567');
     }
 
-
     public function test_non_owner_without_business_profile_permission_cannot_read_or_update_profile(): void
     {
         $owner = app(BootstrapOwner::class)->execute(
