@@ -27,7 +27,7 @@ final class BuiltInResponsibilityTemplateCatalogTest extends TestCase
 
         $templates = $response->json('templates');
 
-        self::assertCount(29, $templates);
+        self::assertCount(31, $templates);
         self::assertSame([], array_values(array_filter(
             $templates,
             static fn (array $template): bool => $template['ready'] !== true || $template['missing_permissions'] !== [],
@@ -35,6 +35,9 @@ final class BuiltInResponsibilityTemplateCatalogTest extends TestCase
         self::assertContains('class-manager', array_column($templates, 'code'));
         self::assertContains('warehouse-manager', array_column($templates, 'code'));
         self::assertContains('senior-content-writer', array_column($templates, 'code'));
+        self::assertSame('1300', collect($templates)->firstWhere('code', 'class-manager')['group_code']);
+        self::assertSame('1090', collect($templates)->firstWhere('code', 'senior-manager')['group_code']);
+        self::assertSame('1100', collect($templates)->firstWhere('code', 'executive-manager')['group_code']);
     }
 
     public function test_class_manager_uses_the_agreed_group_code_1300(): void
