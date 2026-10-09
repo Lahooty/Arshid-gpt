@@ -98,8 +98,9 @@ final class SiteSettingsController extends Controller
                     static fn ($capability): string => $capability->value,
                     $siteType->capabilities(),
                 );
+                $removesCapabilities = array_diff($oldCapabilities, $newCapabilities) !== [];
 
-                if (array_diff($oldCapabilities, $newCapabilities) !== []) {
+                if ($removesCapabilities) {
                     abort_unless(
                         (int) $account->owner_user_id === (int) $request->user()->getAuthIdentifier(),
                         403,
@@ -120,57 +121,66 @@ final class SiteSettingsController extends Controller
                             'requires_owner_confirmation' => true,
                         ], 409);
                     }
-
-                    $localizationFields = [
-                        'country_code', 'timezone', 'calendar_system', 'locale',
-                        'week_starts_on', 'use_24_hour_clock', 'region', 'city',
-                    ];
-                    abort_if(
-                        array_intersect_key($validated, array_flip($localizationFields)) !== [],
-                        422,
-                        'Submit downgrade separately from localization changes.',
-                    );
-                    abort_if(
-                        DB::table('identity_site_type_migrations')
-                            ->where('tenant_id', $tenantId)
-                            ->whereIn('status', ['running', 'failed'])
-                            ->exists(),
-                        409,
-                        'A site type migration is already active or requires recovery.',
-                    );
-
-                    $total = DB::table('identity_memberships')
-                        ->where('tenant_id', $tenantId)
-                        ->count();
-                    $id = DB::table('identity_site_type_migrations')->insertGetId([
-                        'tenant_id' => $tenantId,
-                        'from_type' => $current->siteType->value,
-                        'target_type' => $siteType->value,
-                        'status' => 'running',
-                        'active_lock' => $tenantId,
-                        'requested_by_user_id' => (int) $request->user()->getAuthIdentifier(),
-                        'approved_by_user_id' => (int) $request->user()->getAuthIdentifier(),
-                        'last_user_id' => 0,
-                        'total_members' => $total,
-                        'processed_members' => 0,
-                        'started_at' => now(),
-                        'created_at' => now(),
-                        'updated_at' => now(),
-                    ]);
-
-                    ReconcileSiteTypeDowngrade::dispatch((int) $id);
-
+                } elseif ($warning !== null && ($validated[$warning->confirmationField] ?? false) === false) {
                     return response()->json([
-                        'migration_id' => (int) $id,
-                        'status' => 'running',
+                        'error' => [
+                            'code' => 'SITE_TYPE_CHANGE_CONFIRMATION_REQUIRED',
+                            'message' => 'Confirm the site type change after reviewing its warning.',
+                        ],
                         'current_site_type' => $current->siteType->value,
-                        'target_site_type' => $siteType->value,
-                        'processed_members' => 0,
-                        'total_members' => $total,
-                    ], 202);
+                        'requested_site_type' => $siteType->value,
+                        'warning' => $warning->toArray(),
+                    ], 409);
                 }
-            }
 
+                $localizationFields = [
+                    'country_code', 'timezone', 'calendar_system', 'locale',
+                    'week_starts_on', 'use_24_hour_clock', 'region', 'city',
+                ];
+                abort_if(
+                    array_intersect_key($validated, array_flip($localizationFields)) !== [],
+                    422,
+                    'Submit site type migration separately from localization changes.',
+                );
+                abort_if(
+                    DB::table('identity_site_type_migrations')
+                        ->where('tenant_id', $tenantId)
+                        ->whereIn('status', ['running', 'failed'])
+                        ->exists(),
+                    409,
+                    'A site type migration is already active or requires recovery.',
+                );
+
+                $total = DB::table('identity_memberships')
+                    ->where('tenant_id', $tenantId)
+                    ->count();
+                $id = DB::table('identity_site_type_migrations')->insertGetId([
+                    'tenant_id' => $tenantId,
+                    'from_type' => $current->siteType->value,
+                    'target_type' => $siteType->value,
+                    'status' => 'running',
+                    'active_lock' => $tenantId,
+                    'requested_by_user_id' => (int) $request->user()->getAuthIdentifier(),
+                    'approved_by_user_id' => (int) $request->user()->getAuthIdentifier(),
+                    'last_user_id' => 0,
+                    'total_members' => $total,
+                    'processed_members' => 0,
+                    'started_at' => now(),
+                    'created_at' => now(),
+                    'updated_at' => now(),
+                ]);
+
+                ReconcileSiteTypeDowngrade::dispatch((int) $id);
+
+                return response()->json([
+                    'migration_id' => (int) $id,
+                    'status' => 'running',
+                    'current_site_type' => $current->siteType->value,
+                    'target_site_type' => $siteType->value,
+                    'processed_members' => 0,
+                    'total_members' => $total,
+                ], 202);
+            }
             if ($warning !== null && ($validated[$warning->confirmationField] ?? false) === false) {
                 return response()->json([
                     'error' => [
