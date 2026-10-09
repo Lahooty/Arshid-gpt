@@ -86,7 +86,7 @@ final class ChangeUserGroup
             $target->forceFill([
                 'username' => $username,
                 'group_code' => $newGroup->value,
-                'sid' => $this->sidGenerator->generate(
+                'sid' => $this->sidGenerator->generateUnique(
                     $username,
                     $newGroup,
                     $createdAt,
