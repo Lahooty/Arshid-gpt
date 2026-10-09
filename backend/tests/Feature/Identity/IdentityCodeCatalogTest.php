@@ -41,7 +41,7 @@ final class IdentityCodeCatalogTest extends TestCase
             ->where('namespace', 'responsibility_template')
             ->get();
 
-        self::assertCount(31, $templates);
+        self::assertCount(32, $templates);
 
         $groups = DB::table('identity_code_catalog')
             ->where('namespace', 'group')
@@ -51,7 +51,7 @@ final class IdentityCodeCatalogTest extends TestCase
         $catalogByCode = $templates->keyBy('code');
         $runtimeTemplates = app(ResponsibilityTemplates::class)->index();
 
-        self::assertCount(31, $runtimeTemplates);
+        self::assertCount(32, $runtimeTemplates);
 
         foreach ($runtimeTemplates as $runtimeTemplate) {
             self::assertTrue(
@@ -78,6 +78,7 @@ final class IdentityCodeCatalogTest extends TestCase
         self::assertTrue($catalogByCode->has('content-publisher'));
         self::assertTrue($catalogByCode->has('warehouse-manager'));
         self::assertTrue($catalogByCode->has('refund-reviewer'));
+        self::assertTrue($catalogByCode->has('general-site-member'));
     }
 
     public function test_group_and_template_namespaces_can_reuse_labels_without_code_collisions(): void
