@@ -17,7 +17,7 @@ final class PermissionMiddlewareRegistryTest extends TestCase
     {
         $keys = [];
 
-        foreach (Route::getRoutes() as $route) {
+        foreach (Route::getRoutes()->getRoutes() as $route) {
             foreach ($route->gatherMiddleware() as $middleware) {
                 if (is_string($middleware) && str_starts_with($middleware, 'permission:')) {
                     $keys[] = substr($middleware, strlen('permission:'));
