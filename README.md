@@ -4,7 +4,7 @@
 
 Arshida is a business operating platform organized around Domain-Driven Design (DDD) and an Event-Driven Architecture, delivered as a **Modular Monolith** for V1.
 
-> **Repository status:** the Laravel 13 backend foundation and parts of the identity/authorization, site profile, URL/SEO, and migration-related work are implemented. The product is **not yet release-ready**: resource-by-resource security verification, complete site-type migration coverage, real business capabilities across all six site types, the React admin UI, and final acceptance remain in the delivery plan. See [the roadmap](docs/roadmap.md) for the agreed release-critical sequence and [the authorization operation-context audit](docs/authorization-operation-context-audit.md) for known security gaps.
+> **Repository status (2026-10-09):** the Laravel 13 backend foundation and the current identity/authorization, site-profile, URL/SEO, and site-type migration slices are implemented and tested. Gates 1–3 are closed for the backend handlers and identity/profile data that currently exist, including automated coverage of all 30 directed site-type transitions. The product is **not yet release-ready**: real business capabilities across all six site types, the React admin UI, public-web delivery, and final operational/release acceptance remain outstanding. The migration gate does not claim to migrate business data for modules whose handlers do not yet exist. See [the roadmap](docs/roadmap.md), [phase status register](docs/phase-status-register.md), and [route-by-route authorization audit](docs/authorization-operation-context-audit.md).
 
 ## Vision
 
