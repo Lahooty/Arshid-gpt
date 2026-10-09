@@ -3,18 +3,18 @@
 declare(strict_types=1);
 
 use Modules\Identity\Application\User\SidGenerator;
-use Modules\Identity\Domain\Authorization\PositionCode;
+use Modules\Identity\Domain\Authorization\GroupCode;
 use PHPUnit\Framework\TestCase;
 
 final class SidGeneratorTest extends TestCase
 {
-    public function test_sid_uses_username_creation_date_position_code_then_hour_and_minute(): void
+    public function test_sid_uses_username_creation_date_group_code_then_hour_and_minute(): void
     {
         $createdAt = new DateTimeImmutable('2026-10-07 02:03:00+00:00');
 
         self::assertSame(
             'Amir2026100710000203',
-            (new SidGenerator)->generate('Amir', PositionCode::OWNER, $createdAt),
+            (new SidGenerator)->generate('Amir', GroupCode::OWNER, $createdAt),
         );
     }
 
@@ -25,7 +25,7 @@ final class SidGeneratorTest extends TestCase
 
         self::assertSame(
             'Amir2026100710101435',
-            (new SidGenerator)->generate('Amir', PositionCode::SUPER_ADMIN, $createdAt, $changedAt),
+            (new SidGenerator)->generate('Amir', GroupCode::SUPER_ADMIN, $createdAt, $changedAt),
         );
     }
 
@@ -33,6 +33,6 @@ final class SidGeneratorTest extends TestCase
     {
         $this->expectException(InvalidArgumentException::class);
 
-        (new SidGenerator)->generate('Amir.1', PositionCode::OWNER, new DateTimeImmutable('2026-10-07 02:03:00+00:00'));
+        (new SidGenerator)->generate('Amir.1', GroupCode::OWNER, new DateTimeImmutable('2026-10-07 02:03:00+00:00'));
     }
 }
