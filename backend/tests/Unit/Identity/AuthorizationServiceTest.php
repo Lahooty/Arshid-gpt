@@ -62,6 +62,7 @@ final class AuthorizationServiceTest extends TestCase
         self::assertTrue($service->allows('tenant-1', 1, 'users.view'));
         self::assertFalse($service->allows('tenant-1', 1, 'users.delete'));
         self::assertFalse($service->allows('tenant-1', 1, 'users.unregistered'));
+        self::assertFalse($service->allows('tenant-1', 1, ''));
     }
 
     public function test_actual_owner_has_full_control_for_registered_permissions_but_not_unknown_keys(): void
