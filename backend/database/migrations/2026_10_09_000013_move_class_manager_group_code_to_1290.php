@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use Illuminate\Database\Migrations\Migration;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
@@ -36,7 +37,7 @@ return new class extends Migration
                 ->each(function (object $user) use ($changedAt): void {
                     $createdAt = $user->created_at === null
                         ? $changedAt
-                        : \Illuminate\Support\Carbon::parse($user->created_at);
+                        : Carbon::parse($user->created_at);
                     $username = (string) $user->username;
                     $sid = $username.$createdAt->format('Ymd').'1290'.$changedAt->format('Hi');
 
@@ -109,7 +110,7 @@ return new class extends Migration
                 ->each(function (object $user) use ($changedAt): void {
                     $createdAt = $user->created_at === null
                         ? $changedAt
-                        : \Illuminate\Support\Carbon::parse($user->created_at);
+                        : Carbon::parse($user->created_at);
                     $username = (string) $user->username;
                     $sid = $username.$createdAt->format('Ymd').'1300'.$changedAt->format('Hi');
 
