@@ -6,6 +6,7 @@ namespace Tests\Feature\Identity;
 
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use Modules\Identity\Application\Responsibility\ResponsibilityTemplates;
 use Modules\Identity\Domain\Authorization\GroupCode;
 use Tests\TestCase;
 
