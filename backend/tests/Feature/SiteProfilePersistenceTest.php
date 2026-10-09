@@ -22,6 +22,7 @@ final class SiteProfilePersistenceTest extends TestCase
             [SiteType::COMMERCE, ['pages', 'blog', 'commerce']],
             [SiteType::SERVICE, ['pages', 'blog', 'service']],
             [SiteType::EDUCATION, ['pages', 'blog', 'education']],
+            [SiteType::NEWS, ['pages', 'blog', 'news']],
         ];
 
         $selector = app(SelectSiteType::class);
