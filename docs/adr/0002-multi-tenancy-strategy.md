@@ -1,4 +1,4 @@
-# ADR 0002 — Site Database Isolation Strategy
+# ADR 0002 — Account Data Isolation Strategy
 
 - **Status:** Accepted — supersedes the shared-database choice recorded in the original version of this ADR
 - **Date:** 2026-10-09
@@ -6,19 +6,19 @@
 
 ## Context
 
-Arshida may serve independent sites such as a medical store, a corporate site, and a personal site. These are separate products/instances and must not share a database or a cross-site administrator identity. A common codebase does not imply shared user data.
+Arshida V1 is a single-site product: one deployment/account configures and operates one website. It does not manage a collection of websites. The application still needs account/data isolation, but internal tenant scoping must not be interpreted as a multi-site CMS feature.
 
 ## Decision
 
-Each independent site has its **own database** and its own user/SID namespace. No site may query another site's database as part of ordinary request handling, and no shared administrator account is assumed across sites.
+Each Arshida deployment/account operates its one site's data and user/SID namespace. No cross-site database routing, site registry, shared cross-site administrator, or multi-site management workflow is part of V1.
 
-Within a single site database, existing `tenant_id` columns may remain as local domain/account scoping until the schema is simplified through separately reviewed migrations. Tenant/site context must still come from authenticated server-side context, never client-controlled identifiers.
+Existing `tenant_id` columns may remain as internal account/data scoping within the single site's database until the schema is simplified through separately reviewed migrations. `tenant_id` is not a site identifier for selecting among multiple websites. Context must come from authenticated server-side membership, never client-controlled identifiers.
 
 Database-per-site is an isolation boundary, not a substitute for application authorization. Every protected operation must validate the authenticated user, effective permissions, data scope, and required approvals.
 
 ## Consequences
 
-- Separate sites can be backed up, restored, and isolated independently.
-- Provisioning, migrations, and connection configuration must target the correct site's database.
-- Existing shared-database-oriented schema/docs must be reconciled before any production deployment; this ADR does not claim that provisioning or runtime connection routing is already implemented.
-- PostgreSQL RLS is an optional future defense-in-depth measure within a site's database, not a requirement for cross-site separation.
+- One deployment/account has one site's configuration and data boundary.
+- Provisioning and migrations target that deployment's database; there is no per-request database switching among sites.
+- Tenant-scoped schema elements are retained only for internal account/data isolation and must not grow into a multi-site registry.
+- PostgreSQL RLS may be considered as defense in depth for internal data isolation.
