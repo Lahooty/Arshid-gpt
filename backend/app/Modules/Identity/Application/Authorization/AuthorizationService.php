@@ -37,6 +37,12 @@ final class AuthorizationService
                 === PermissionDecision::ALLOW;
         }
 
+        // A Super Admin is a separately approved authority assignment, not a group-code label.
+        // It grants site-wide permissions but never bypasses the Owner-only guard above.
+        if ($this->assignments->isSuperAdmin($tenantId, $userId)) {
+            return true;
+        }
+
         $overrides = $this->assignments->userOverrides($tenantId, $userId);
 
         if (($overrides[$permissionKey] ?? null) === PermissionDecision::DENY) {
