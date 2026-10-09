@@ -52,6 +52,7 @@ final class SiteTypeMigrationMatrixTest extends TestCase
                 default => GroupCode::SITE_MEMBER->value,
             };
             $member = User::factory()->create(['group_code' => $sourceGroup]);
+            $originalSid = (string) $member->getAttribute('sid');
             $membershipId = DB::table('identity_memberships')->insertGetId([
                 'tenant_id' => $tenantId,
                 'user_id' => $member->id,
@@ -153,7 +154,8 @@ final class SiteTypeMigrationMatrixTest extends TestCase
                 : GroupCode::SITE_MEMBER->value;
 
             self::assertSame($target, app(SelectSiteType::class)->current($tenantId)->siteType);
-            self::assertSame($expectedGroup, $member->fresh()->group_code);
+            $member->refresh();
+            self::assertSame($expectedGroup, $member->group_code);
             $this->assertDatabaseHas('identity_site_type_migrations', [
                 'id' => $migrationId,
                 'status' => 'completed',
@@ -162,6 +164,7 @@ final class SiteTypeMigrationMatrixTest extends TestCase
             ]);
 
             if ($expectedGroup !== $sourceGroup) {
+                self::assertNotSame($originalSid, (string) $member->getAttribute('sid'));
                 $this->assertDatabaseMissing('identity_user_permission_overrides', [
                     'tenant_id' => $tenantId,
                     'user_id' => $member->id,
@@ -177,6 +180,7 @@ final class SiteTypeMigrationMatrixTest extends TestCase
                     'group_id' => $groupId,
                 ]);
             } else {
+                self::assertSame($originalSid, (string) $member->getAttribute('sid'));
                 $this->assertDatabaseHas('identity_user_permission_overrides', [
                     'tenant_id' => $tenantId,
                     'user_id' => $member->id,
