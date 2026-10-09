@@ -40,20 +40,20 @@ Before changing anything, read in this order:
 ### AI-specific rules
 
 13. **AI is a permission-controlled Copilot/Agent, not a superuser. AI acts through the same permissions system as users, with an explicit, auditable permission set.
-14. **AI must never receive unrestricted database access.** No direct connection strings, no raw query surfaces exposed to the agent runtime.
-15. **No arbitrary SQL from AI.** AI may only invoke parameterized application operations exposed through contracts.
+13. **AI must never receive unrestricted database access.** No direct connection strings, no raw query surfaces exposed to the agent runtime.
+14. **No arbitrary SQL from AI.** AI may only invoke parameterized application operations exposed through contracts.
 
 ### Safety and delivery
 
-16. **No production deployment without human approval.**
-17. **No production database modification outside the application** — all changes flow through application migrations.
-18. **Database schema changes require migrations.** No hand-edited schema, no `ALTER TABLE` outside the migration path.
-19. **Critical tests must never be deleted or weakened to make CI pass.** A failing critical test blocks the change that caused it; it is not an obstacle to remove.
+15. **No production deployment without human approval.**
+16. **No production database modification outside the application** — all changes flow through application migrations.
+17. **Database schema changes require migrations.** No hand-edited schema, no `ALTER TABLE` outside the migration path.
+18. **Critical tests must never be deleted or weakened to make CI pass.** A failing critical test blocks the change that caused it; it is not an obstacle to remove.
 
 ### Sequencing
 
-20. **Do not implement all bounded contexts before validating the architecture.** Build one vertical slice (Identity + one adjacent context), validate the patterns end-to-end, then replicate.
-21. **V1 is a Modular Monolith, not microservices.** Do not introduce service boundaries, separate deployables, or network calls between contexts.
+19. **Do not implement all bounded contexts before validating the architecture.** Build one vertical slice (Identity + one adjacent context), validate the patterns end-to-end, then replicate.
+20. **V1 is a Modular Monolith, not microservices.** Do not introduce service boundaries, separate deployables, or network calls between contexts.
 
 ## 3. Permitted actions
 
