@@ -101,3 +101,12 @@ Changes to scope, stack, bounded contexts, or the rules require an ADR in `docs/
 Every site has exactly one immutable Owner: the first user whose successful site-creation transaction creates the account. The identity is stored in `accounts.owner_user_id`; no role, level, group, wildcard flag, or client-provided value can create or transfer ownership. The actual Owner has full control across the site's permission system. Owner-class roles cannot confer owner-level or wildcard access to other members. See `AGENTS.md` and `IMPLEMENTATION_PROTOCOL.md`.
 
 Every feature must include its permission registry entries, reversible migration, server-side enforcement, default/delegation rules, permission-matrix contract, and access-control tests in the same implementation slice. Permission definitions use the central `identity_permissions` registry and shared assignment tables unless a distinct domain-owned data model justifies otherwise. A feature without this permission work is not complete.
+
+
+## 9. Access, ownership, and operational-control specification
+
+The product-level rules for responsibility design, immutable ownership, fundamental-change approvals, user lifecycle, data ownership versus financial history, audit logging, rollback, and order/inventory/logistics handoffs are documented in `docs/access-responsibility-and-operations.md`.
+
+That document is a product/architecture specification, not a claim that all behaviors are implemented. Implementation must follow `AGENTS.md` and `IMPLEMENTATION_PROTOCOL.md`, including the central permission registry, server-side enforcement, reversible migrations, tenant isolation, and tests.
+
+The first code slice adds `OwnerAuthorizationPolicy` and account-aware permission reduction in `Modules\\Identity\\Domain\\Authorization`. This is a domain-level foundation only: application services must still source the owner ID from the trusted account record and use the account-aware authorization path for protected operations. The end-to-end owner lifecycle, persistence, workflows, notifications, and inventory/logistics behavior remain pending until implemented and tested.
