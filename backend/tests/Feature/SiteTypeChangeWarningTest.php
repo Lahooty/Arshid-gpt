@@ -49,7 +49,7 @@ final class SiteTypeChangeWarningTest extends TestCase
         self::assertDatabaseHas('tenant_site_profiles', ['tenant_id' => $tenantId, 'site_type' => 'commerce']);
     }
 
-    public function test_switching_away_from_commerce_requires_irreversible_deletion_confirmation(): void
+    public function test_switching_away_from_commerce_warns_that_data_is_retained(): void
     {
         Queue::fake();
 
@@ -70,14 +70,14 @@ final class SiteTypeChangeWarningTest extends TestCase
         $this->patchJson('/api/v1/settings/site', ['site_type' => 'corporate'])
             ->assertStatus(409)
             ->assertJsonPath('warning.code', 'commerce_data_deletion')
-            ->assertJsonPath('warning.irreversible', true)
-            ->assertJsonPath('warning.confirmation_field', 'confirm_irreversible_deletion');
+            ->assertJsonPath('warning.irreversible', false)
+            ->assertJsonPath('warning.confirmation_field', 'confirm_site_type_change');
 
         self::assertDatabaseHas('tenant_site_profiles', ['tenant_id' => $tenantId, 'site_type' => 'commerce']);
 
         $this->patchJson('/api/v1/settings/site', [
             'site_type' => 'corporate',
-            'confirm_irreversible_deletion' => true,
+            'confirm_site_type_change' => true,
             'confirm_group_migration' => true,
         ])->assertStatus(202)->assertJsonPath('status', 'running');
 
