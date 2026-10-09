@@ -3,7 +3,7 @@
 **Purpose:** One operational register for phase numbering, implementation evidence, acceptance criteria, and release gates.  
 **Checked:** 2026-10-09  
 **Repository:** `Lahooty/Arshid-gpt`, branch `backend`  
-**Latest verified code/test CI:** [Run 37961780825](https://github.com/Lahooty/Arshid-gpt/actions/runs/37961780825) — success. Migrations, Pint, PHPStan, unit/feature tests, and architecture-boundary tests passed.  
+**Latest verified full CI:** [Run 37961935386](https://github.com/Lahooty/Arshid-gpt/actions/runs/37961935386) — success. Migrations, Pint, PHPStan, unit/feature tests, and architecture-boundary tests passed. Later documentation-only commits are also being checked by CI.  
 **Scope note:** Gates 1–3 are closed for the backend operations and identity/profile data that currently exist. This does not mean Arshida V1 is feature-complete or release-ready.
 
 ## Status vocabulary
