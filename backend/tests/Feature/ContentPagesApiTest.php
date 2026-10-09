@@ -1,0 +1,90 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Tests\Feature;
+
+use App\Models\User;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
+use Modules\Identity\Application\Account\CurrentAccount;
+use Modules\Identity\Application\User\BootstrapOwner;
+use Modules\Settings\Application\Site\SelectSiteType;
+use Modules\Settings\Domain\Site\SiteCountryCode;
+use Modules\Settings\Domain\Site\SiteType;
+use Tests\TestCase;
+
+final class ContentPagesApiTest extends TestCase
+{
+    use RefreshDatabase;
+
+    /** @return array<string, mixed> */
+    private function payload(string $title = 'About us', string $slug = 'about-us'): array
+    {
+        return ['title' => $title, 'slug' => $slug, 'blocks' => [
+            ['type' => 'hero', 'data' => ['heading' => $title]],
+            ['type' => 'text', 'data' => ['body' => 'Structured data']],
+        ], 'status' => 'draft'];
+    }
+
+    public function test_owner_can_create_read_update_and_delete_structured_page(): void
+    {
+        $owner = app(BootstrapOwner::class)->execute('Pages Owner', 'pages-owner@example.com', 'password', SiteCountryCode::AZ);
+        $account = app(CurrentAccount::class)->forUser((int) $owner->getAuthIdentifier());
+        self::assertNotNull($account);
+        app(SelectSiteType::class)->execute((string) $account->tenant_id, SiteType::PERSONAL);
+        $created = $this->actingAs($owner)->postJson('/api/v1/content/pages', $this->payload())->assertCreated()->assertJsonPath('page.blocks.0.type', 'hero');
+        $id = (int) $created->json('page.id');
+        $this->getJson('/api/v1/content/pages')->assertOk()->assertJsonCount(1, 'pages');
+        $this->getJson('/api/v1/content/pages/'.$id)->assertOk()->assertJsonPath('page.slug', 'about-us');
+        $this->patchJson('/api/v1/content/pages/'.$id, $this->payload('Our team', 'team'))->assertOk()->assertJsonPath('page.title', 'Our team');
+        $this->deleteJson('/api/v1/content/pages/'.$id)->assertOk();
+        $this->getJson('/api/v1/content/pages/'.$id)->assertNotFound();
+    }
+
+    public function test_member_without_permission_is_denied(): void
+    {
+        $owner = app(BootstrapOwner::class)->execute('Site Owner', 'pages-denied@example.com', 'password', SiteCountryCode::AZ);
+        $account = app(CurrentAccount::class)->forUser((int) $owner->getAuthIdentifier());
+        self::assertNotNull($account);
+        app(SelectSiteType::class)->execute((string) $account->tenant_id, SiteType::PERSONAL);
+        $member = User::factory()->create();
+        DB::table('identity_memberships')->insert(['tenant_id' => (string) $account->tenant_id, 'user_id' => (int) $member->getAuthIdentifier(), 'status' => 'active', 'created_at' => now(), 'updated_at' => now()]);
+        $this->actingAs($member)->postJson('/api/v1/content/pages', $this->payload())->assertForbidden();
+        self::assertDatabaseMissing('content_pages', ['tenant_id' => (string) $account->tenant_id, 'slug' => 'about-us']);
+    }
+
+    public function test_explicit_member_permission_allows_create_and_other_accounts_cannot_read_page(): void
+    {
+        $owner = app(BootstrapOwner::class)->execute('Site Owner', 'pages-allow@example.com', 'password', SiteCountryCode::AZ);
+        $account = app(CurrentAccount::class)->forUser((int) $owner->getAuthIdentifier());
+        self::assertNotNull($account);
+        app(SelectSiteType::class)->execute((string) $account->tenant_id, SiteType::PERSONAL);
+        $member = User::factory()->create();
+        DB::table('identity_memberships')->insert(['tenant_id' => (string) $account->tenant_id, 'user_id' => (int) $member->getAuthIdentifier(), 'status' => 'active', 'created_at' => now(), 'updated_at' => now()]);
+        $permissionId = DB::table('identity_permissions')->where('key', 'content.pages.create')->value('id');
+        self::assertNotNull($permissionId);
+        DB::table('identity_user_permission_overrides')->insert(['tenant_id' => (string) $account->tenant_id, 'user_id' => (int) $member->getAuthIdentifier(), 'permission_id' => (int) $permissionId, 'effect' => 'allow', 'created_at' => now(), 'updated_at' => now()]);
+        $this->actingAs($member)->postJson('/api/v1/content/pages', $this->payload())->assertCreated();
+        $id = (int) DB::table('content_pages')->where('tenant_id', (string) $account->tenant_id)->value('id');
+
+        $other = app(BootstrapOwner::class)->execute('Other Owner', 'pages-other@example.com', 'password', SiteCountryCode::AZ);
+        $otherAccount = app(CurrentAccount::class)->forUser((int) $other->getAuthIdentifier());
+        self::assertNotNull($otherAccount);
+        app(SelectSiteType::class)->execute((string) $otherAccount->tenant_id, SiteType::PERSONAL);
+        $this->actingAs($other)->getJson('/api/v1/content/pages/'.$id)->assertNotFound();
+        $this->actingAs($other)->patchJson('/api/v1/content/pages/'.$id, $this->payload('Hijack', 'hijack'))->assertNotFound();
+        $this->actingAs($other)->deleteJson('/api/v1/content/pages/'.$id)->assertNotFound();
+    }
+
+    public function test_duplicate_slug_and_non_structured_blocks_are_rejected(): void
+    {
+        $owner = app(BootstrapOwner::class)->execute('Validation Owner', 'pages-validation@example.com', 'password', SiteCountryCode::AZ);
+        $account = app(CurrentAccount::class)->forUser((int) $owner->getAuthIdentifier());
+        self::assertNotNull($account);
+        app(SelectSiteType::class)->execute((string) $account->tenant_id, SiteType::PERSONAL);
+        $this->actingAs($owner)->postJson('/api/v1/content/pages', $this->payload())->assertCreated();
+        $this->postJson('/api/v1/content/pages', $this->payload('Duplicate'))->assertUnprocessable();
+        $this->postJson('/api/v1/content/pages', ['title' => 'Bad', 'slug' => 'bad', 'blocks' => '<script/>'])->assertUnprocessable();
+    }
+}

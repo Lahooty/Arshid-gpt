@@ -1,0 +1,18 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Modules\Content\Infrastructure\Persistence\Models;
+
+use Illuminate\Database\Eloquent\Model;
+
+final class StoredContentPage extends Model
+{
+    protected $table = 'content_pages';
+    protected $fillable = ['tenant_id', 'title', 'slug', 'blocks', 'status'];
+
+    protected function casts(): array
+    {
+        return ['blocks' => 'array'];
+    }
+}
