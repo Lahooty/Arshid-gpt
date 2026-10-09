@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Modules\Identity\Application\Authorization;
 
+use InvalidArgumentException;
 use Modules\Identity\Domain\Authorization\OwnerOnlyPermission;
 use Modules\Identity\Domain\Authorization\PermissionDecision;
 use Modules\Identity\Domain\Authorization\PermissionIdentifier;
@@ -44,7 +45,11 @@ final class AuthorizationService
     /** @param array<string, mixed>|null $context */
     private function decide(string $tenantId, int $userId, string $permission, ?array $context): bool
     {
-        $permissionKey = PermissionIdentifier::fromKey($permission)->key();
+        try {
+            $permissionKey = PermissionIdentifier::fromKey($permission)->key();
+        } catch (InvalidArgumentException) {
+            return false;
+        }
 
         // Unknown permissions must fail closed before Owner, Super Admin, or wildcard-role shortcuts.
         if (! $this->assignments->permissionExists($permissionKey)) {
