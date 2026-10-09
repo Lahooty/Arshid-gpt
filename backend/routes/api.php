@@ -14,8 +14,8 @@ use App\Http\Controllers\Settings\SiteIdentityController;
 use App\Http\Controllers\Settings\SiteRegionController;
 use App\Http\Controllers\Settings\SiteSeoController;
 use App\Http\Controllers\Settings\SiteSettingsController;
-use App\Http\Controllers\Settings\SiteTypeMigrationController;
 use App\Http\Controllers\Settings\SiteSitemapController;
+use App\Http\Controllers\Settings\SiteTypeMigrationController;
 use App\Http\Controllers\Settings\SiteUrlSettingsController;
 use Illuminate\Support\Facades\Route;
 
