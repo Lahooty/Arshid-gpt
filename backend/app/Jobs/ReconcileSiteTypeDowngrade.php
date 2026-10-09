@@ -1,6 +1,7 @@
 <?php
 
 declare(strict_types=1);
+
 namespace App\Jobs;
 
 use Illuminate\Bus\Queueable;
@@ -21,11 +22,13 @@ use Throwable;
 final class ReconcileSiteTypeDowngrade implements ShouldQueue
 {
     use Dispatchable, InteractsWithQueue, Queueable, SerializesModels;
+
     public int $tries = 3;
 
     public int $timeout = 900;
 
     public array $backoff = [10, 30, 60];
+
     public function __construct(public readonly int $migrationId) {}
 
     public function handle(SiteTypeGroupPolicy $policy, SidGenerator $sidGenerator, SiteProfileRepository $profiles): void
