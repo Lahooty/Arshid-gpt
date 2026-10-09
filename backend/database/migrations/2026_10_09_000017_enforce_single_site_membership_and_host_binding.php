@@ -35,7 +35,7 @@ return new class extends Migration
 
         $ownerMembershipMismatch = DB::table('accounts')
             ->join('identity_memberships', 'identity_memberships.user_id', '=', 'accounts.owner_user_id')
-            ->whereColumn('accounts.tenant_id', '!=', 'identity_memberships.tenant_id')
+            ->whereRaw('CAST(accounts.tenant_id AS TEXT) <> identity_memberships.tenant_id')
             ->exists();
 
         if ($ownerMembershipMismatch) {
