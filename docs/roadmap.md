@@ -12,7 +12,7 @@ The following order is the agreed priority sequence for work before declaring th
 - [ ] Verify the actual authorization check and policy for each operation; do not infer enforcement from a registered permission key or middleware declaration alone.
 - [ ] Load resource ownership, account scope, lifecycle state, amounts, assignments, and other constraints from persisted server-side records.
 - [ ] Add negative tests for forged request context, cross-account access, inactive membership, unauthorized ownership, pending assignments, and approval/separation-of-duties violations wherever applicable.
-- [ ] Fix the two architecture-boundary tests previously reported as risky with zero assertions.
+- [x] Fix the two architecture-boundary tests previously reported as risky with zero assertions; both now execute real checks (CI: 2 tests, 168 assertions).
 - [ ] Record any operation whose business handler does not yet exist as not implemented, rather than treating its permission key as a delivered feature.
 
 **Exit criteria:** every existing sensitive operation has a documented enforcement path and relevant positive/negative tests; architecture checks no longer contain unexplained risky tests.
