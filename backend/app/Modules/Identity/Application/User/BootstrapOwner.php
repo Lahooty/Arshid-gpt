@@ -2,26 +2,33 @@
 
 declare(strict_types=1);
 
-namespace Modules\Identity\Application\User;
+namespace Modules\\Identity\\Application\\User;
 
-use App\Models\User;
-use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Str;
-use Modules\Identity\Domain\Authorization\RoleClass;
-use Modules\Identity\Domain\Person\Person;
-use Modules\Settings\Domain\Site\SiteCountryCode;
+use App\\Models\\User;
+use Illuminate\\Support\\Facades\\DB;
+use Illuminate\\Support\\Str;
+use Modules\\Identity\\Domain\\Authorization\\PositionCode;
+use Modules\\Identity\\Domain\\Authorization\\RoleClass;
+use Modules\\Identity\\Domain\\Person\\Person;
+use Modules\\Settings\\Domain\\Site\\SiteCountryCode;
 
 final class BootstrapOwner
 {
+    public function __construct(private readonly SidGenerator $sidGenerator) {}
+
     public function execute(
         string $name,
         string $email,
         string $password,
         SiteCountryCode $countryCode,
+        ?string $username = null,
     ): User {
-        return DB::transaction(function () use ($name, $email, $password, $countryCode): User {
+        return DB::transaction(function () use ($name, $email, $password, $countryCode, $username): User {
             $tenantId = (string) Str::uuid();
             $person = Person::create($countryCode);
+            $createdAt = now();
+            $username = $this->uniqueUsername($username ?: $name);
+            $positionCode = PositionCode::OWNER;
 
             $user = User::query()->create([
                 'name' => $name,
@@ -29,7 +36,15 @@ final class BootstrapOwner
                 'password' => $password,
                 'person_id' => $person->id,
                 'status' => 'active',
+                'username' => $username,
             ]);
+
+            $user->forceFill([
+                'position_code' => $positionCode->value,
+                'sid' => $this->sidGenerator->generate($username, $positionCode, $createdAt),
+                'created_at' => $createdAt,
+                'updated_at' => $createdAt,
+            ])->save();
 
             DB::table('tenant_settings')->insert([
                 'tenant_id' => $tenantId,
@@ -39,8 +54,8 @@ final class BootstrapOwner
                 'locale' => 'en',
                 'week_starts_on' => 1,
                 'use_24_hour_clock' => true,
-                'created_at' => now(),
-                'updated_at' => now(),
+                'created_at' => $createdAt,
+                'updated_at' => $createdAt,
             ]);
 
             DB::table('accounts')->insert([
@@ -48,16 +63,16 @@ final class BootstrapOwner
                 'owner_user_id' => $user->id,
                 'name' => $name,
                 'status' => 'active',
-                'created_at' => now(),
-                'updated_at' => now(),
+                'created_at' => $createdAt,
+                'updated_at' => $createdAt,
             ]);
 
             $membershipId = DB::table('identity_memberships')->insertGetId([
                 'tenant_id' => $tenantId,
                 'user_id' => $user->id,
                 'status' => 'active',
-                'created_at' => now(),
-                'updated_at' => now(),
+                'created_at' => $createdAt,
+                'updated_at' => $createdAt,
             ]);
 
             $roleId = DB::table('identity_roles')->insertGetId([
@@ -68,32 +83,48 @@ final class BootstrapOwner
                 'level' => 1000,
                 'is_system' => true,
                 'grants_all_permissions' => true,
-                'created_at' => now(),
-                'updated_at' => now(),
+                'created_at' => $createdAt,
+                'updated_at' => $createdAt,
             ]);
 
             $groupId = DB::table('identity_groups')->insertGetId([
                 'tenant_id' => $tenantId,
                 'name' => 'System Owners',
-                'created_at' => now(),
-                'updated_at' => now(),
+                'created_at' => $createdAt,
+                'updated_at' => $createdAt,
             ]);
 
             DB::table('identity_group_roles')->insert([
                 'group_id' => $groupId,
                 'role_id' => $roleId,
-                'created_at' => now(),
-                'updated_at' => now(),
+                'created_at' => $createdAt,
+                'updated_at' => $createdAt,
             ]);
 
             DB::table('identity_user_groups')->insert([
                 'membership_id' => $membershipId,
                 'group_id' => $groupId,
-                'created_at' => now(),
-                'updated_at' => now(),
+                'created_at' => $createdAt,
+                'updated_at' => $createdAt,
             ]);
 
             return $user->refresh();
         });
+    }
+
+    private function uniqueUsername(string $value): string
+    {
+        $base = Str::slug($value);
+        if ($base === '') {
+            $base = 'user';
+        }
+        $username = substr($base, 0, 64);
+
+        while (User::query()->where('username', $username)->exists()) {
+            $suffix = Str::lower(Str::random(6));
+            $username = substr($base, 0, 57).'-'.$suffix;
+        }
+
+        return $username;
     }
 }

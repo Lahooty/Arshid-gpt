@@ -2,7 +2,7 @@
 
 **Status:** Product/architecture specification; implementation pending unless explicitly marked otherwise.  
 **Scope:** Arshida's configurable identity authorization, ownership invariants, auditability, lifecycle, and the operational handoffs between order, inventory, logistics, and finance.  
-**Architecture constraint:** Laravel 13 modular monolith; DDD; PostgreSQL shared database with `tenant_id`; Redis; contracts/events between bounded contexts. This document does not authorize microservices or cross-context table access.
+**Architecture constraint:** Laravel 13 modular monolith; DDD; PostgreSQL database isolated per independent site; Redis; contracts/events between bounded contexts. Existing `tenant_id` columns are local to a site's database pending separately reviewed schema work. This document does not authorize shared cross-site databases, a cross-site administrator, microservices, or cross-context table access.
 
 ## 1. Purpose and product boundary
 

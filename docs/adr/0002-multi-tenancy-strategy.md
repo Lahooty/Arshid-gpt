@@ -1,28 +1,24 @@
-# ADR 0002 — Multi-Tenancy Strategy
+# ADR 0002 — Site Database Isolation Strategy
 
-- **Status:** Accepted
-- **Date:** 2026-09-11
+- **Status:** Accepted — supersedes the shared-database choice recorded in the original version of this ADR
+- **Date:** 2026-10-09
 - **Deciders:** Product Owner, Engineering
 
 ## Context
 
-Arshida is multi-tenant from day one (rules 8–9). Tenant isolation is mandatory, and tenant identity must come from authenticated membership, never from client-controlled input. Candidate strategies ranged from fully shared schema with application-level scoping, to PostgreSQL Row Level Security (RLS), to schema-per-tenant or database-per-tenant.
+Arshida may serve independent sites such as a medical store, a corporate site, and a personal site. These are separate products/instances and must not share a database or a cross-site administrator identity. A common codebase does not imply shared user data.
 
 ## Decision
 
-For V1, use a **shared PostgreSQL database** with **application-level tenancy**:
+Each independent site has its **own database** and its own user/SID namespace. No site may query another site's database as part of ordinary request handling, and no shared administrator account is assumed across sites.
 
-- Every tenant-owned table carries a `tenant_id` column.
-- The active tenant is derived from the **authenticated membership/context** and bound at the application layer.
-- Tenant identity **MUST NOT** come from client-controlled input (headers, body, route parameters).
-- Tenant scoping is applied automatically at the application/repository boundaries.
-- Composite indexes/constraints include `tenant_id` where appropriate.
-- Cross-tenant isolation is covered by **mandatory automated tests** for every tenant-owned operation; cross-tenant attempts must be indistinguishable from not-found/forbidden.
+Within a single site database, existing `tenant_id` columns may remain as local domain/account scoping until the schema is simplified through separately reviewed migrations. Tenant/site context must still come from authenticated server-side context, never client-controlled identifiers.
 
-**PostgreSQL RLS is a future hardening / defense-in-depth option, not a V1 dependency.** Revisit when threat-model or compliance needs justify it.
+Database-per-site is an isolation boundary, not a substitute for application authorization. Every protected operation must validate the authenticated user, effective permissions, data scope, and required approvals.
 
 ## Consequences
 
-- Single database keeps V1 operational cost low and migrations simple.
-- Correctness depends on discipline and tests (scoping must never be bypassed); architecture tests and isolation tests are first-class citizens of CI.
-- Moving to RLS or stronger isolation later is additive and does not change the domain model.
+- Separate sites can be backed up, restored, and isolated independently.
+- Provisioning, migrations, and connection configuration must target the correct site's database.
+- Existing shared-database-oriented schema/docs must be reconciled before any production deployment; this ADR does not claim that provisioning or runtime connection routing is already implemented.
+- PostgreSQL RLS is an optional future defense-in-depth measure within a site's database, not a requirement for cross-site separation.
