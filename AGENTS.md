@@ -26,33 +26,34 @@ Before changing anything, read in this order:
 6. **Repositories work with Aggregate Roots only.** One repository per aggregate root. No repositories for entities inside an aggregate.
 7. **`OutboxMessage` is infrastructure/integration persistence.** It is not a domain aggregate and carries no business invariants.
 
-### Tenancy
+### Account isolation and single-site scope
 
-8. **Tenant isolation is mandatory.** Every tenant-owned record is scoped to its tenant; every query is tenant-scoped.
-9. **Tenant identity comes from the authenticated membership/context.** Never from a client-supplied tenant id, header, or route parameter alone.
+8. **Arshida V1 manages one website per deployment/account.** Do not add a multi-site registry, multiple site records per account, cross-site administration, or runtime site/database switching.
+9. **Internal tenant/account isolation is mandatory.** Every tenant-owned record is scoped to its authenticated account context; every query is scoped accordingly.
+10. **Tenant identity comes from authenticated membership/context.** Never from a client-supplied tenant id, header, or route parameter alone.
 
 ### Business logic placement
 
-10. **Business logic must not live in controllers.**
-11. **Complex business logic must not be hidden inside repositories.** Repositories persist and reconstitute aggregates; they do not make business decisions.
+11. **Business logic must not live in controllers.**
+12. **Complex business logic must not be hidden inside repositories.** Repositories persist and reconstitute aggregates; they do not make business decisions.
 
 ### AI-specific rules
 
-12. **AI is a permission-controlled Copilot/Agent, not a superuser.** AI acts through the same permissions system as users, with an explicit, auditable permission set.
-13. **AI must never receive unrestricted database access.** No direct connection strings, no raw query surfaces exposed to the agent runtime.
-14. **No arbitrary SQL from AI.** AI may only invoke parameterized application operations exposed through contracts.
+13. **AI is a permission-controlled Copilot/Agent, not a superuser. AI acts through the same permissions system as users, with an explicit, auditable permission set.
+14. **AI must never receive unrestricted database access.** No direct connection strings, no raw query surfaces exposed to the agent runtime.
+15. **No arbitrary SQL from AI.** AI may only invoke parameterized application operations exposed through contracts.
 
 ### Safety and delivery
 
-15. **No production deployment without human approval.**
-16. **No production database modification outside the application** — all changes flow through application migrations.
-17. **Database schema changes require migrations.** No hand-edited schema, no `ALTER TABLE` outside the migration path.
-18. **Critical tests must never be deleted or weakened to make CI pass.** A failing critical test blocks the change that caused it; it is not an obstacle to remove.
+16. **No production deployment without human approval.**
+17. **No production database modification outside the application** — all changes flow through application migrations.
+18. **Database schema changes require migrations.** No hand-edited schema, no `ALTER TABLE` outside the migration path.
+19. **Critical tests must never be deleted or weakened to make CI pass.** A failing critical test blocks the change that caused it; it is not an obstacle to remove.
 
 ### Sequencing
 
-19. **Do not implement all bounded contexts before validating the architecture.** Build one vertical slice (Identity + one adjacent context), validate the patterns end-to-end, then replicate.
-20. **V1 is a Modular Monolith, not microservices.** Do not introduce service boundaries, separate deployables, or network calls between contexts.
+20. **Do not implement all bounded contexts before validating the architecture.** Build one vertical slice (Identity + one adjacent context), validate the patterns end-to-end, then replicate.
+21. **V1 is a Modular Monolith, not microservices.** Do not introduce service boundaries, separate deployables, or network calls between contexts.
 
 ## 3. Permitted actions
 
