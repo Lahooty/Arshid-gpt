@@ -8,6 +8,7 @@ use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use Tests\TestCase;
 
 final class ChangeUserPositionTest extends TestCase
@@ -30,7 +31,7 @@ final class ChangeUserPositionTest extends TestCase
             'created_at' => Carbon::parse('2026-10-07 02:03:00 UTC'),
         ]);
 
-        $tenantId = 'test-tenant';
+        $tenantId = (string) Str::uuid();
         DB::table('accounts')->insert([
             'tenant_id' => $tenantId,
             'owner_user_id' => $owner->id,
@@ -75,7 +76,7 @@ final class ChangeUserPositionTest extends TestCase
         $actor = User::factory()->create(['position_code' => '1090']);
         $member = User::factory()->create(['position_code' => '1060']);
 
-        $tenantId = 'test-tenant';
+        $tenantId = (string) Str::uuid();
         DB::table('accounts')->insert([
             'tenant_id' => $tenantId,
             'owner_user_id' => $owner->id,
