@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Modules\\Settings\\Domain\\Site;
+namespace Modules\Settings\Domain\Site;
 
 enum Capability: string
 {
