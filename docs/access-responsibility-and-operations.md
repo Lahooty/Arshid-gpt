@@ -1,0 +1,222 @@
+# Access, Responsibility, Ownership & Operational Control
+
+**Status:** Product/architecture specification; implementation pending unless explicitly marked otherwise.  
+**Scope:** Arshida's configurable identity authorization, ownership invariants, auditability, lifecycle, and the operational handoffs between order, inventory, logistics, and finance.  
+**Architecture constraint:** Laravel 13 modular monolith; DDD; PostgreSQL shared database with `tenant_id`; Redis; contracts/events between bounded contexts. This document does not authorize microservices or cross-context table access.
+
+## 1. Purpose and product boundary
+
+Arshida is an advanced content management and business-operations platform, not a full ERP. Its access model must be simple by default for small businesses and configurable for large or sensitive organizations.
+
+The system must model real responsibilities, permissions, data scopes, approvals, and conditions without forcing users to understand permission tables.
+
+Core principles:
+- Separate identity type, responsibility, effective permission, data scope, and lifecycle state.
+- Offer built-in responsibility templates, custom responsibilities, and a guided responsibility designer.
+- Permit configurable controls while preserving non-negotiable security and ownership invariants.
+- Log auditable events and show customer-relevant events in that customer's workspace.
+- Preserve historical content attribution and financial records independently from a person's current access.
+- Treat AI agents and bots as permission-controlled actors, never as superusers.
+
+## 2. Ownership and authority
+
+### 2.1 Immutable Owner
+Each account has exactly one Owner, established by the successful site/account-creation transaction and stored in `accounts.owner_user_id`, as required by `AGENTS.md` and the implementation protocol.
+
+Ownership is not an ordinary role or permission. No role, group, responsibility, level, permission override, workflow, API operation, or AI action may create a second Owner or transfer, remove, or claim the existing ownership. This invariant cannot be relaxed through configurable settings.
+
+The Owner may manage responsibilities, access policies, and configuration within the product's rules. Fundamental changes to the primary site profile require Owner approval.
+
+### 2.2 Super Admin
+Membership in the Super Admin group automatically grants the full Super Admin authority set. Super Admin authority does not include taking, removing, or transferring Owner identity.
+
+- Adding a Super Admin group member requires Owner approval.
+- Only the Owner may remove or suspend a Super Admin group member.
+- A Super Admin may independently approve other fundamental changes, except changes explicitly reserved to the Owner.
+- Each fundamental change must be logged and the Owner must be notified.
+
+### 2.3 Fundamental-change approval
+- Fundamental changes to the primary site profile: Owner approval only.
+- Other fundamental changes: approval by either Owner or Super Admin is sufficient.
+- Owner notification is mandatory for fundamental changes, regardless of which authorized person approved them.
+- Ordinary low-risk actions (for example, editing text, images, and basic publishing) follow the actor's effective permissions and do not require mandatory Owner/Super Admin approval.
+
+The implementation must define the precise catalogue of fundamental changes before enforcement is considered complete.
+
+## 3. Identity, responsibilities, and effective permissions
+
+These are separate concepts:
+1. **Identity kind:** human, AI agent, or bot.
+2. **Responsibility:** the work assigned to an actor, such as writer, senior writer, manager, inventory, or logistics.
+3. **Effective permissions:** allowed actions, data scope, conditions, time bounds, and required approvals.
+
+An actor may hold multiple responsibilities. Combining responsibilities must not bypass separation-of-duties or approval controls for sensitive operations.
+
+The system must support:
+- Built-in responsibility templates.
+- Responsibilities created from scratch.
+- A guided designer with business-language UI.
+- Scope by organizational unit and data domain.
+- Action-level abilities such as view, create, edit, publish, approve, and manage.
+- Copying responsibilities from other users, except Owner and Super Admin.
+- Review and approval before a copied responsibility becomes active.
+- Revalidation of person-, unit-, and data-specific constraints during copying.
+
+The default experience is simple. Owner or Super Admin may enable more detailed controls for sensitive businesses. Customization must never override immutable Owner rules or mandatory platform security boundaries.
+
+## 4. Permission table and administration
+
+Arshida defines the initial access-level table and allowed upward/downward transitions. Afterward, Owner and Super Admin can manage responsibilities and access levels to meet the organization's needs.
+
+New responsibilities and levels must be configurable. All changes are subject to authority checks, audit logging, and relevant approval workflows. No table entry or custom level may grant Owner identity.
+
+Managers may create users and propose permissions only within their own authority and responsibility scope. A proposed grant is not active until the required approval is complete. The general approval path may be finalized by Owner or Super Admin; adding a Super Admin is Owner-only.
+
+## 5. Data scope and least privilege
+
+Default access follows need-to-know. For example, logistics may see delivery address and shipment status without automatically seeing unrelated financial details.
+
+The access system must support:
+- Responsibility-based data access.
+- Explicitly controlled cross-unit exceptions.
+- Temporary grants with expiration.
+- Scope restrictions by data type, customer, order, or other defined resource.
+- Auditing of grants, scope changes, access revocations, and relevant sensitive actions.
+
+An exception may be configured only by an actor with sufficient authority and cannot bypass immutable ownership or other platform security invariants.
+
+## 6. User lifecycle, suspension, and return
+
+There is no permanent-versus-temporary user category. Every user has a lifecycle; collaboration can end after a week or a lifetime.
+
+### 6.1 Suspension
+A manager in the reporting chain may suspend a user within the manager's authorized scope and the organization's policy.
+
+While suspended, the user must be unable to perform any operation and should receive only an appropriate message through the error-handling path. The suspension, actor, timestamp, reason when supplied, and subsequent decisions must be audited.
+
+### 6.2 Restoration or final revocation
+HR, Super Admin, or Owner may decide whether to restore access or finalize revocation, subject to the configured policy.
+
+Notifications:
+- If Super Admin makes the final decision, notify Owner.
+- If HR makes the final decision, notify both Owner and the relevant unit manager.
+- Record all decisions in the audit log.
+
+### 6.3 End of collaboration and re-entry
+Ending collaboration must not erase historical records. The user's active access is revoked or reduced according to the pre-defined lifecycle/access table.
+
+If the person returns, previous permissions are not automatically restored. A valid current level and responsibilities must be applied through the defined transition and approval rules.
+
+## 7. Data ownership versus financial history
+
+These are separate categories and must not be conflated.
+
+### 7.1 Content and operational data
+Content, images, and other operational/content data retain their historical attribution but may have their current ownership/responsibility transferred to an authorized Owner or senior user when a user leaves or is removed.
+
+If the last senior user leaves, current ownership/responsibility for these data transfers to the Owner. Removing the creator's account must not orphan or unintentionally delete the data.
+
+### 7.2 Purchases, bank-related records, and issued invoices
+Purchase history, necessary banking records, and issued invoices are independent of content ownership:
+- Removing or downgrading a user does not delete purchase history or issued invoices.
+- A user at the lowest customer access level can see their own purchase history as any other customer can, but not other customers' financial data.
+- Content ownership transfer must not delete or unintentionally change financial history.
+- Retention and visibility of banking information must follow an explicitly defined policy and applicable legal obligations; this document does not prescribe indefinite retention of every banking datum.
+
+## 8. Fundamental changes, site profile, and rollback
+
+### 8.1 Site profile
+All site-profile changes require approval by Owner or Super Admin. Fundamental changes to the primary site profile require Owner approval only. This policy is separate from the ordinary low-risk content-change policy.
+
+### 8.2 Thirty-day rollback
+All technical changes that are safely reversible must support rollback for up to 30 days.
+
+Rollback is not a blind undo: check dependencies, related data, downstream effects, and external-system state before applying it. Financial and external operations that cannot be safely undone must use an authorized correction, reversal, or new-record flow rather than pretending the original event never occurred.
+
+### 8.3 Audit and customer workspace
+All auditable changes and operations must be recorded. Customer-related events must also be visible in the relevant customer's workspace, subject to data-access rules.
+
+Audit records should capture, as appropriate:
+- Actor and identity kind.
+- Action and affected resource/scope.
+- Timestamp.
+- Before/after state or a safe reference to it.
+- Approval decisions and approvers.
+- Result/failure and relevant reason.
+- Subsequent correction or rollback.
+
+Displaying an event in a customer workspace must never reveal data the viewer is not authorized to see.
+
+## 9. Order, inventory, logistics, and financial access
+
+### 9.1 Logistics financial visibility
+Before an order is marked **Shipped**, logistics may view the financial information needed for the shipment, including an invoice intended to accompany the goods.
+
+Once the order is marked **Shipped**, logistics financial visibility is closed. It must not reopen merely because an operational status changes. Reopening is tied to an authorized financial change or issuance of a new invoice and must be audited.
+
+### 9.2 Order state transitions
+The system must prevent a shipped order from returning to earlier states such as New, Confirmed, or Ready to Ship. Correcting mistakes must use a distinct authorized correction flow rather than an invalid backward transition.
+
+### 9.3 Partial shipment and return
+Shipment and return operations must support line-item-level progress. For example, lines 1 and 2 may be shipped or returned while line 3 remains in inventory. The system records progress and confirmation per relevant line/stage.
+
+### 9.4 Inventory and logistics handoff
+For every goods movement—including new purchases, outbound shipments, and returns—the Inventory function records an inbound or outbound document.
+
+Logistics then reviews and confirms the corresponding handoff. A movement is closed only when the inventory document and logistics confirmation match.
+
+For a return, logistics confirms delivery back to the warehouse; Inventory then records the return receipt. Logistics confirmation alone does not replace the inventory receipt document.
+
+### 9.5 Mismatch handling
+If the inventory document and logistics confirmation disagree:
+- The operation remains open and cannot be finalized.
+- It is referred to the responsible manager or senior manager.
+- Resolution follows that organization's staffing structure, manager responsibilities, and policies.
+- Arshida provides configurable policy/approval tools rather than imposing a universal HR/ERP hierarchy.
+
+### 9.6 Stage invoices
+The financial invoice for each stage is closed when that stage is finalized. A closed invoice must not silently change because an operational status changes. Later financial changes must use an authorized financial adjustment or a new invoice, with an audit trail.
+
+## 10. External integrations
+
+Where the external system supports it, integration is bidirectional:
+- Arshida sends an authorized operation over a secure connection.
+- It receives and records the outcome, status, and subsequent changes.
+- Neither system bypasses the other's security, authorization, or approval controls.
+- Requests, responses, failures, and corrective actions are auditable.
+
+A change being technically reversible in Arshida does not imply that a corresponding external or financial operation can be reversed directly.
+
+## 11. Product boundary
+
+Arshida provides advanced CMS capabilities and configurable operational workflows. It must not require every customer to adopt a fixed enterprise HR or ERP hierarchy. Managers and approval paths are defined by the organization's responsibilities and policy, within the platform's security invariants.
+
+## 12. Implementation checklist and open specifications
+
+This document records product decisions, not a claim that all behaviors are implemented.
+
+Before a related feature is considered complete, implementation must specify and test:
+1. The catalogue of fundamental changes and their approval requirements.
+2. User creation, permission grant/change, promotion, demotion, suspension, restoration, and final-revocation workflows.
+3. Banking-data scope, visibility, and retention policy.
+4. Order-state machine, partial shipment/return states, inventory documents, matching rules, and mismatch handling.
+5. Financial correction/invoice versioning and rules for reopening logistics visibility.
+6. Notification channels, delivery timing, and retry behavior.
+7. Safe rollback rules for dependent records and external side effects.
+8. Alignment with the canonical modular-monolith, tenant isolation, and module-boundary rules.
+
+Each implementation slice must follow `AGENTS.md` and `IMPLEMENTATION_PROTOCOL.md`: application-layer use cases, domain-owned rules, reversible migrations, central `identity_permissions` registry, server-side enforcement, auditability, module-boundary compliance, and tests for allowed, denied, and cross-tenant cases.
+
+## 13. Acceptance criteria
+
+- Ownership is immutable and cannot be granted through role or permission configuration.
+- Responsibility templates and custom levels are manageable without exposing permission-table complexity to ordinary users.
+- Sensitive operations and fundamental changes require the defined approval and audit behavior.
+- Suspension blocks all operations; restoration and final revocation follow the defined authority and notifications.
+- Content responsibility can be reassigned without losing historical attribution.
+- Purchase history and issued invoices remain independent of content ownership and account removal.
+- Logistics financial visibility follows the shipped-state rule.
+- Partial shipments and returns require matching inventory and logistics records.
+- Mismatches prevent closure and are resolved under the organization's own policy.
+- Safely reversible technical changes support rollback for up to 30 days.
+- The implementation remains a modular monolith and does not become a mandatory full ERP.
