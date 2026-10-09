@@ -119,9 +119,9 @@ final class ResponsibilityApprovalSecurityTest extends TestCase
         $this->actingAs($owner)->postJson('/api/v1/identity/responsibility-assignments/'.$assignmentId.'/approve')
             ->assertOk()->assertJsonPath('assignment.status', 'active');
 
-        $authorization = new \\Modules\\Identity\\Application\\Authorization\\AuthorizationService(
-            new \\Modules\\Identity\\Infrastructure\\Persistence\\EloquentPermissionAssignmentRepository,
-            new \\Modules\\Identity\\Domain\\Authorization\\PermissionReducer,
+        $authorization = new \Modules\Identity\\Application\\Authorization\\AuthorizationService(
+            new \Modules\Identity\\Infrastructure\\Persistence\\EloquentPermissionAssignmentRepository,
+            new \Modules\Identity\\Domain\\Authorization\\PermissionReducer,
         );
         self::assertTrue($authorization->allowsForContext($tenantId, (int) $subject->id, 'catalog.product.view', []));
 
