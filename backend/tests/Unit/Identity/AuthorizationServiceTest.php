@@ -21,6 +21,11 @@ final class AuthorizationServiceTest extends TestCase
                 return in_array($permissionKey, ['users.view', 'users.delete'], true);
             }
 
+            public function permissionExists(string $permissionKey): bool
+            {
+                return in_array($permissionKey, ['users.delete', 'settings.site.type.change'], true);
+            }
+
             public function roleDecisions(string $tenantId, int $userId): array
             {
                 return [];
@@ -68,6 +73,11 @@ final class AuthorizationServiceTest extends TestCase
     {
         $repository = new class implements PermissionAssignmentRepository
         {
+            public function permissionExists(string $permissionKey): bool
+            {
+                return true;
+            }
+
             public function roleDecisions(string $tenantId, int $userId): array
             {
                 return [];
@@ -108,12 +118,18 @@ final class AuthorizationServiceTest extends TestCase
 
         self::assertTrue($service->allows('tenant-1', 1, 'users.delete'));
         self::assertTrue($service->allows('tenant-1', 1, 'settings.site.type.change'));
+        self::assertFalse($service->allows('tenant-1', 1, 'owner.unregistered'));
     }
 
     public function test_user_outside_account_tenant_is_denied(): void
     {
         $repository = new class implements PermissionAssignmentRepository
         {
+            public function permissionExists(string $permissionKey): bool
+            {
+                return true;
+            }
+
             public function roleDecisions(string $tenantId, int $userId): array
             {
                 return [];
