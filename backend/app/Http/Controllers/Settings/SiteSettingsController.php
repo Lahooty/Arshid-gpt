@@ -114,7 +114,7 @@ final class SiteSettingsController extends Controller
                 }
             }
 
-            if ($warning !== null && !($validated[$warning->confirmationField] ?? false)) {
+            if ($warning !== null && ($validated[$warning->confirmationField] ?? false) === false) {
                 return response()->json([
                     'error' => [
                         'code' => 'SITE_TYPE_CHANGE_CONFIRMATION_REQUIRED',
