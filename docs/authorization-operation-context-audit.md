@@ -1,8 +1,10 @@
 # Authorization Operation Context Audit
 
-**Status:** Initial implementation inventory; not a claim that every business handler is secured.
+**Status:** Partial implementation inventory. The permission/security gate remains open; this document does not claim every business handler is secured.
 **Branch:** `backend`
-**Latest verified implementation:** `733413acc2cfc7e03f2bfd4a8da93bfc991dd93d` (CI run `37949397651`: success; exact built-in template matrix, Pint, PHPStan, unit/feature tests and architecture workflow passed). The separate architecture-boundary suite still reports two risky tests with zero assertions.
+**Latest verified code commit:** `b4b2a9910e2c824f6361ce7764e5dd691a3cd0ec` (CI run `37958216116`: success; 154 unit/feature tests with 1,573 assertions; architecture-boundary checks: 2 tests with 168 assertions).
+**Recently verified security coverage:** assignment requester cannot approve their own responsibility assignment; inactive membership blocks approval; assignments cannot be approved across accounts; revoked assignments no longer grant permissions; protected site settings enforce view/update separation. The two formerly risky architecture tests now perform real source checks and no longer report zero assertions.
+**Still open:** route-by-route enforcement review and trusted resource-context wiring for every implemented sensitive operation. Business handlers that do not exist remain unimplemented, regardless of registered permission keys.
 
 ## 1. Non-negotiable rules
 
