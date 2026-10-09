@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 
 return new class extends Migration
 {
@@ -24,6 +25,28 @@ return new class extends Migration
                 'code' => '1290',
                 'updated_at' => now(),
             ]);
+
+        if (Schema::hasTable('users') && Schema::hasColumn('users', 'group_code') && Schema::hasColumn('users', 'sid')) {
+            $changedAt = now();
+
+            DB::table('users')
+                ->where('group_code', '1300')
+                ->orderBy('id')
+                ->get(['id', 'username', 'created_at'])
+                ->each(function (object $user) use ($changedAt): void {
+                    $createdAt = $user->created_at === null
+                        ? $changedAt
+                        : \Illuminate\Support\Carbon::parse($user->created_at);
+                    $username = (string) $user->username;
+                    $sid = $username.$createdAt->format('Ymd').'1290'.$changedAt->format('Hi');
+
+                    DB::table('users')->where('id', $user->id)->update([
+                        'group_code' => '1290',
+                        'sid' => $sid,
+                        'updated_at' => $changedAt,
+                    ]);
+                });
+        }
 
         $template = DB::table('identity_code_catalog')
             ->where('namespace', 'responsibility_template')
@@ -75,6 +98,28 @@ return new class extends Migration
                 'code' => '1300',
                 'updated_at' => now(),
             ]);
+
+        if (Schema::hasTable('users') && Schema::hasColumn('users', 'group_code') && Schema::hasColumn('users', 'sid')) {
+            $changedAt = now();
+
+            DB::table('users')
+                ->where('group_code', '1290')
+                ->orderBy('id')
+                ->get(['id', 'username', 'created_at'])
+                ->each(function (object $user) use ($changedAt): void {
+                    $createdAt = $user->created_at === null
+                        ? $changedAt
+                        : \Illuminate\Support\Carbon::parse($user->created_at);
+                    $username = (string) $user->username;
+                    $sid = $username.$createdAt->format('Ymd').'1300'.$changedAt->format('Hi');
+
+                    DB::table('users')->where('id', $user->id)->update([
+                        'group_code' => '1300',
+                        'sid' => $sid,
+                        'updated_at' => $changedAt,
+                    ]);
+                });
+        }
 
         $template = DB::table('identity_code_catalog')
             ->where('namespace', 'responsibility_template')
