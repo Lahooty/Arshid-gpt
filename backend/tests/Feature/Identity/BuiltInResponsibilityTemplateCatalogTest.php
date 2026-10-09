@@ -28,12 +28,14 @@ final class BuiltInResponsibilityTemplateCatalogTest extends TestCase
         /** @var list<array{code: string, group_code: string, ready: bool, missing_permissions: list<string>}> $templates */
         $templates = $response->json('templates');
 
-        self::assertCount(31, $templates);
+        self::assertCount(32, $templates);
         self::assertSame([], array_values(array_filter(
             $templates,
             static fn (array $template): bool => $template['ready'] !== true || $template['missing_permissions'] !== [],
         )));
         self::assertContains('class-manager', array_column($templates, 'code'));
+        self::assertContains('general-site-member', array_column($templates, 'code'));
+        self::assertSame('1300', collect($templates)->firstWhere('code', 'general-site-member')['group_code']);
         self::assertContains('warehouse-manager', array_column($templates, 'code'));
         self::assertContains('senior-content-writer', array_column($templates, 'code'));
         self::assertSame('1290', collect($templates)->firstWhere('code', 'class-manager')['group_code']);
