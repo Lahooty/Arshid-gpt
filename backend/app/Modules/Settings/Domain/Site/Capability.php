@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Modules\Settings\Domain\Site;
+namespace Modules\\Settings\\Domain\\Site;
 
 enum Capability: string
 {
@@ -11,6 +11,7 @@ enum Capability: string
     case COMMERCE = 'commerce';
     case SERVICE = 'service';
     case EDUCATION = 'education';
+    case NEWS = 'news';
     case RESERVATION = 'reservation';
 
     public function requiresExplicitEnablement(): bool
