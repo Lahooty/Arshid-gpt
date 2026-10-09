@@ -99,7 +99,7 @@ final class SiteSettingsController extends Controller
                     if ($warning !== null && ! ($validated[$warning->confirmationField] ?? false)) {
                         return response()->json(['error' => ['code' => 'SITE_TYPE_CHANGE_CONFIRMATION_REQUIRED'], 'warning' => $warning->toArray()], 409);
                     }
-                    if (! ($validated['confirm_group_migration'] ?? false)) {
+                    if (!($validated['confirm_group_migration'] ?? false)) {
                         return response()->json(['error' => ['code' => 'SITE_TYPE_GROUP_MIGRATION_CONFIRMATION_REQUIRED'], 'confirmation_field' => 'confirm_group_migration', 'requires_owner_confirmation' => true], 409);
                     }
                     abort_if(count(array_intersect(array_keys($validated), ['country_code', 'timezone', 'calendar_system', 'locale', 'week_starts_on', 'use_24_hour_clock', 'region', 'city'])) > 0, 422, 'Submit downgrade separately from localization changes.');
