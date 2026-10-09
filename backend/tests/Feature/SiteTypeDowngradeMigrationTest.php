@@ -48,7 +48,7 @@ final class SiteTypeDowngradeMigrationTest extends TestCase
         );
 
         $member->refresh();
-        self::assertSame('1310', $member->group_code);
+        self::assertSame('1300', $member->group_code);
         self::assertSame(SiteType::PERSONAL, app(SelectSiteType::class)->current($tenantId)->siteType);
         self::assertDatabaseHas('identity_site_type_migrations', ['id' => $migrationId, 'status' => 'completed']);
         $this->getJson('/api/v1/user')->assertOk();
