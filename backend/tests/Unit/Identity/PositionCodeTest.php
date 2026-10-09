@@ -23,23 +23,24 @@ final class PositionCodeTest extends TestCase
         sort($sortedCodes);
         self::assertSame($sortedCodes, $codes);
         foreach (array_slice($codes, 1) as $index => $code) {
-            self::assertContains($code - $codes[$index], [10, 20]);
+            self::assertSame(10, $code - $codes[$index]);
         }
         self::assertContains(1000, $codes);
         self::assertContains(1010, $codes);
-        self::assertContains(1300, $codes);
+        self::assertContains(1290, $codes);
         self::assertSame('Owner', PositionCode::OWNER->label());
         self::assertSame('Senior Writer / Content Manager', PositionCode::SENIOR_WRITER_CONTENT_MANAGER->label());
         self::assertSame('Class Scheduling and Management', PositionCode::CLASS_MANAGER->label());
     }
 
-    public function test_1170_remains_reserved_after_content_manager_was_merged_into_senior_writer(): void
+    public function test_1170_is_used_and_no_code_is_reserved(): void
     {
         $codes = array_map(
             static fn (PositionCode $position): string => $position->value,
             PositionCode::cases(),
         );
 
-        self::assertNotContains('1170', $codes);
+        self::assertContains('1170', $codes);
+        self::assertCount(30, $codes);
     }
 }
