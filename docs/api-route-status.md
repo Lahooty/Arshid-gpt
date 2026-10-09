@@ -3,7 +3,7 @@
 **Branch:** `backend`  
 **Review type:** Static route/controller/service trace against the current branch; not a claim that the security acceptance suite has passed.  
 **Review date:** 2026-10-09  
-**Scope:** All routes declared in `backend/routes/api.php`.
+**Scope:** All 37 routes declared in `backend/routes/api.php`.
 
 ## Status legend
 
@@ -55,11 +55,13 @@ Do not interpret “baseline present” as “fully secure”. For these routes,
 | 35 | `PATCH /api/v1/settings/site/urls` | `SiteUrlSettingsController::update` | `auth` + `permission:settings.site.update`; validates pattern keys, blocks commerce patterns on non-commerce sites and validates the domain object | **Scoped / baseline present.** Test malformed patterns, capability downgrade and cross-account writes. |
 | 36 | `GET /api/v1/regions` | `SiteRegionController::index` | Public; validates country code, page and page size; returns region reference data | **Public by design.** Test invalid country codes, bounded page size and stable response shape. |
 
+| 37 | `GET /api/v1/identity/users` | `UserController::index` | `auth` + `permission:identity.members.view`; account tenant derived through `CurrentAccount`; bounded pagination; explicit safe-field selection | **New endpoint; verification pending.** Tests cover cross-account isolation, inactive memberships, permission denial, authentication and page-size bounds; confirm latest CI before acceptance. |
+
 ## Cross-route findings
 
 1. **Single-account identity invariant:** the latest migration adds a unique index on `identity_memberships.user_id`, including inactive membership rows, so one identity cannot be linked to a second account during its lifetime. Existing duplicates cause the migration to stop without deleting data. `CurrentAccount::forUser()` also fails closed when active membership resolution is missing or ambiguous. Feature tests have been committed; their execution and CI result still need confirmation. Do not trust a client-supplied tenant ID.
-2. **Migration retry race:** retry selects a failed row and performs a conditional status update, but does not verify that exactly one row changed before dispatching the job. Add a concurrency-safe transition and tests before accepting the endpoint.
-3. **Owner-only permission disclosure:** the GET endpoint checks the target member but does not explicitly restrict the caller to the Owner or a dedicated read permission.
+2. **Migration retry race:** current implementation checks the conditional update affected-row count and returns 409 if the failed migration was already claimed; `SiteTypeMigrationAuthorizationTest` covers Owner-only retry and idempotent recovery. Keep this behavior covered by the full CI suite.
+3. **Owner-only permission disclosure:** current GET behavior restricts visibility to the persisted Owner or the target member; `OwnerOnlyAuthorizationTest` covers this boundary. Keep this test in the security suite.
 4. **Owner-only grant audit:** the PUT endpoint performs a sensitive authority change but does not visibly write an explicit authority audit event in this controller.
 5. **Settings sensitivity:** generic `settings.site.update` covers site identity/domain changes as well as ordinary preferences. Review verification secrets, maintenance mode, fundamental-change approval, and Owner notifications as separate invariants.
 6. **Missing resource-specific business handlers:** permission keys for orders, products, inventory, shipments, learning and other domains are not evidence that those API handlers exist. They are outside the current route inventory unless a route and executable handler are added.
