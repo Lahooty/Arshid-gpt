@@ -46,13 +46,16 @@ The following order is the agreed priority sequence for work before declaring th
 
 ### Gate 4 — Complete real business capabilities for each site type
 
-- [ ] Audit each of the six site types: Education, Service, Commerce, News, Personal, and Corporate.
+- [x] Record an evidence-backed baseline for the six site types and separate current platform foundations from actual business handlers ([Gate 4 acceptance matrix](gate4-business-capability-matrix.md)).
+- [ ] Audit the full repository for each site type: Education, Service, Commerce, News, Personal, and Corporate.
 - [ ] For each type, separate delivered handlers and end-to-end tests from permission keys, design notes, and documentation-only entries.
 - [ ] Implement and secure the business operations required for the agreed V1 scope; do not count a permission definition as a working feature.
 - [ ] Verify account/site capability boundaries and prevent unsupported features from being exposed or invoked.
-- [ ] Maintain a per-site-type acceptance matrix showing implemented, partial, and not-yet-implemented capabilities.
+- [ ] Maintain and update the per-site-type acceptance matrix with code, persistence, authorization, and test evidence.
 
 **Exit criteria:** every V1 capability has an executable path, persisted behavior, authorization, and appropriate tests—or is explicitly excluded from V1.
+
+**Current status:** OPEN. The initial route-level audit found platform foundations (identity, site settings, SEO/URL, and business profile) but no registered business CRUD handlers for CMS content, commerce, CRM, inventory, logistics, service operations, education operations, or news editorial workflows. See the matrix for limitations; this is an initial route audit, not final full-repository sign-off.
 
 ### Gate 5 — Build the management UI and connect it to the backend
 
