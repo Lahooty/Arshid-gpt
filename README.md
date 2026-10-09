@@ -2,9 +2,9 @@
 
 **AI-Native Business Operating System**
 
-Arshida is a multi-tenant business operating platform organized around Domain-Driven Design (DDD) and an Event-Driven Architecture, delivered as a **Modular Monolith** for V1.
+Arshida is a business operating platform organized around Domain-Driven Design (DDD) and an Event-Driven Architecture, delivered as a **Modular Monolith** for V1.
 
-> **Repository status: crash-recovery bootstrap.** This commit restores the engineering foundation and documentation only. No application code, schema, or endpoints exist yet. See `docs/roadmap.md` for what comes next.
+> **Repository status:** the Laravel 13 backend foundation and parts of the identity/authorization, site profile, URL/SEO, and migration-related work are implemented. The product is **not yet release-ready**: resource-by-resource security verification, complete site-type migration coverage, real business capabilities across all six site types, the React admin UI, and final acceptance remain in the delivery plan. See [the roadmap](docs/roadmap.md) for the agreed release-critical sequence and [the authorization operation-context audit](docs/authorization-operation-context-audit.md) for known security gaps.
 
 ## Vision
 
@@ -38,13 +38,13 @@ ARSHIDA/
 │   ├── standards-and-specifications.md
 │   ├── roadmap.md
 │   └── adr/                   # Architecture Decision Records
-├── backend/                   # Laravel 13 modular monolith foundation
-├── frontend/                  # React + TypeScript admin (empty — not yet implemented)
-├── public-web/                # Next.js public web (empty — not yet implemented)
-├── infrastructure/            # Docker, deployment, IaC (nginx config)
-├── scripts/                   # Development tooling (bootstrap.sh)
-├── tests/                     # Cross-cutting suites (architecture, bootstrap tooling)
-└── .github/workflows/         # CI/CD (CI workflow)
+├── backend/                   # Laravel 13 modular monolith
+├── frontend/                  # React + TypeScript admin (implementation outstanding)
+├── public-web/                # Next.js public web (implementation outstanding)
+├── infrastructure/            # Docker, deployment, IaC
+├── scripts/                   # Development tooling
+├── tests/                     # Cross-cutting suites
+└── .github/workflows/         # CI/CD
 ```
 
 ## Non-negotiable engineering rules
@@ -62,4 +62,4 @@ The short version. The full list with rationale lives in `IMPLEMENTATION_PROTOCO
 
 ## Getting started
 
-There is nothing to run yet. Read `MASTER_CONTEXT.md`, then `IMPLEMENTATION_PROTOCOL.md`, then the `docs/` directory, in that order.
+Review `MASTER_CONTEXT.md`, then `IMPLEMENTATION_PROTOCOL.md`, then `docs/roadmap.md` and the security documentation. Follow the implementation protocol before changing application code.
