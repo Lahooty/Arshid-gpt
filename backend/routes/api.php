@@ -19,7 +19,7 @@ use App\Http\Controllers\Settings\SiteTypeMigrationController;
 use App\Http\Controllers\Settings\SiteUrlSettingsController;
 use Illuminate\Support\Facades\Route;
 
-Route::prefix('v1')->group(function (): void {
+Route::prefix('v1')->middleware('web')->group(function (): void {
     Route::post('/auth/login', [AuthenticationController::class, 'login'])->middleware('guest')->name('auth.login');
 
     Route::middleware('auth')->group(function (): void {
