@@ -4,7 +4,7 @@ This document is the single source of truth for what Arshida is and how it is bu
 
 ## 1. What Arshida is
 
-Arshida is an **AI-Native Business Operating System**: a platform that runs the core operations of a business — content, commerce, CRM, inventory, logistics, payments, documents, messaging, scheduling, automation, analytics — with AI acting as a permission-controlled Copilot/Agent inside the same operational model as human users. Each independent site (for example, a store, corporate site, or personal site) has its own database and user/SID namespace; no cross-site administrator or shared site database is assumed.
+Arshida is an **AI-Native Business Operating System** for one website/business instance: it runs core operations — content, commerce, CRM, inventory, logistics, payments, documents, messaging, scheduling, automation, and analytics — with AI acting as a permission-controlled Copilot/Agent alongside human users. Arshida V1 does **not** provide a multi-site CMS, site registry, or a control panel for managing multiple websites. Each deployment/account represents one Arshida site. A site's type and enabled business capabilities configure that one site; they do not create additional sites.
 
 CMS and **Website Builder** are core product capabilities, not optional add-ons: page composition as structured data (never arbitrary HTML as the source of truth), rendered publicly through Next.js. See ADR 0007.
 
@@ -77,7 +77,7 @@ The canonical numbered list lives in `AGENTS.md` and `IMPLEMENTATION_PROTOCOL.md
 - Domain richness lives in the domain layer; controllers and repositories stay thin (rules 1, 2, 10, 11).
 - Contexts are strictly encapsulated: no shared tables, no cross-context joins; integration via public contracts and domain events through the Event Bus (rules 3–6).
 - `OutboxMessage` is infrastructure, not a domain aggregate (rule 7).
-- Independent sites use separate databases and user/SID namespaces. Within one site's database, any retained `tenant_id` context must be derived from authenticated server-side membership/context, never client input.
+- Arshida V1 manages one site per deployment/account; do not introduce site collections, cross-site administration, or multi-site provisioning. A retained `tenant_id` is an internal account/data-isolation boundary for that single site, not a mechanism for managing multiple websites. It must be derived from authenticated server-side membership/context, never client input.
 - AI is permission-controlled, with no unrestricted DB access and no arbitrary SQL (rules 12–14).
 - Production changes require human approval and flow only through application migrations (rules 15–17).
 - Critical tests are never deleted or weakened (rule 18).
@@ -87,7 +87,7 @@ The canonical numbered list lives in `AGENTS.md` and `IMPLEMENTATION_PROTOCOL.md
 
 - Repository foundation restored (this commit). Documentation complete.
 - Architecture decisions recorded as ADRs: 0001 modular architecture (custom, no nwidart), 0002 site database isolation (separate DB per independent site; retained `tenant_id` is local to a site's DB; RLS is optional defense-in-depth), 0003 authentication (Sanctum), 0004 API naming (snake_case), 0005 test organization (module-local + root cross-cutting), 0006 admin frontend (React + TS + Vite + TanStack Query), 0007 CMS/Website Builder boundary.
-- **Current implementation baseline:** the repository foundation is present; Site Type & Capability Profiles are now defined as the next implementation slice in ADR 0008 and `docs/site-type-capabilities.md`.
+- **Current implementation baseline:** the repository contains site settings, a single site-type/capability profile per tenant, and a single domain-settings record per tenant. These configure one site; they are not a multi-site management feature. See ADR 0008 and `docs/site-type-capabilities.md`.
 - **Important:** the current branch contains the architectural/product contract for Phase 2A; application implementation remains pending until the required vertical-slice foundation is present.
 - Next implementation step: profile selection/persistence, capability dependency/provisioning service, and tests, without speculative Commerce/Service/Education modules.
 
@@ -98,7 +98,7 @@ Changes to scope, stack, bounded contexts, or the rules require an ADR in `docs/
 
 ## 8. Owner and permission completeness (binding rules)
 
-Every site has exactly one immutable Owner: the first user whose successful site-creation transaction creates the account. The identity is stored in `accounts.owner_user_id`; no role, level, group, wildcard flag, or client-provided value can create or transfer ownership. The actual Owner has full control across the site's permission system. Owner-class roles cannot confer owner-level or wildcard access to other members. See `AGENTS.md` and `IMPLEMENTATION_PROTOCOL.md`.
+Every Arshida account/site has exactly one immutable Owner: the first user whose successful account-creation transaction creates the site. The identity is stored in `accounts.owner_user_id`; no role, level, group, wildcard flag, or client-provided value can create or transfer ownership. The actual Owner has full control across the site's permission system. Owner-class roles cannot confer owner-level or wildcard access to other members. See `AGENTS.md` and `IMPLEMENTATION_PROTOCOL.md`.
 
 Every feature must include its permission registry entries, reversible migration, server-side enforcement, default/delegation rules, permission-matrix contract, and access-control tests in the same implementation slice. Permission definitions use the central `identity_permissions` registry and shared assignment tables unless a distinct domain-owned data model justifies otherwise. A feature without this permission work is not complete.
 
