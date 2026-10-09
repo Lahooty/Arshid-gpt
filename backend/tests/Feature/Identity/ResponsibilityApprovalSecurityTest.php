@@ -100,6 +100,42 @@ final class ResponsibilityApprovalSecurityTest extends TestCase
         self::assertNotSame($tenantA, $tenantB);
     }
 
+
+    public function test_revoked_responsibility_assignment_stops_granting_permission(): void
+    {
+        $owner = app(BootstrapOwner::class)->execute('Owner', 'revoked-assignment-owner@example.test', 'password', SiteCountryCode::AZ);
+        $tenantId = (string) DB::table('accounts')->where('owner_user_id', $owner->id)->value('tenant_id');
+        $manager = $this->createMember($tenantId, 'Requester');
+        $subject = $this->createMember($tenantId, 'Subject');
+        $this->allowPermissions($tenantId, (int) $manager->id, ['identity.responsibilities.assign']);
+
+        $responsibilityId = $this->createResponsibility($owner, 'revoked-assignment', [
+            ['key' => 'catalog.product.view', 'effect' => 'allow'],
+        ]);
+        $assignmentId = $this->actingAs($manager)->postJson('/api/v1/identity/users/'.$subject->id.'/responsibilities', [
+            'responsibility_id' => $responsibilityId,
+        ])->assertAccepted()->json('assignment.id');
+
+        $this->actingAs($owner)->postJson('/api/v1/identity/responsibility-assignments/'.$assignmentId.'/approve')
+            ->assertOk()->assertJsonPath('assignment.status', 'active');
+
+        $authorization = new \\Modules\\Identity\\Application\\Authorization\\AuthorizationService(
+            new \\Modules\\Identity\\Infrastructure\\Persistence\\EloquentPermissionAssignmentRepository,
+            new \\Modules\\Identity\\Domain\\Authorization\\PermissionReducer,
+        );
+        self::assertTrue($authorization->allowsForContext($tenantId, (int) $subject->id, 'catalog.product.view', []));
+
+        $this->actingAs($owner)->deleteJson('/api/v1/identity/responsibility-assignments/'.$assignmentId)
+            ->assertOk()->assertJsonPath('assignment.status', 'revoked');
+
+        self::assertFalse($authorization->allowsForContext($tenantId, (int) $subject->id, 'catalog.product.view', []));
+        $this->assertDatabaseHas('identity_responsibility_audit_events', [
+            'tenant_id' => $tenantId,
+            'subject_user_id' => $subject->id,
+            'event_key' => 'responsibility.assignment_revoked',
+        ]);
+    }
+
     private function createMember(string $tenantId, string $name): User
     {
         $member = User::factory()->create(['name' => $name]);
@@ -132,12 +168,12 @@ final class ResponsibilityApprovalSecurityTest extends TestCase
         }
     }
 
-    private function createResponsibility(User $owner, string $code): int
+    private function createResponsibility(User $owner, string $code, array $permissions = []): int
     {
         return (int) $this->actingAs($owner)->postJson('/api/v1/identity/responsibilities', [
             'code' => $code,
             'name' => 'Test '.$code,
-            'permissions' => [],
+            'permissions' => $permissions,
         ])->assertCreated()->json('responsibility.id');
     }
 }
