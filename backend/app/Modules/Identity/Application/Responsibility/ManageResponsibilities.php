@@ -13,8 +13,7 @@ final class ManageResponsibilities
 {
     public function __construct(
         private readonly ResponsibilityAuditLogger $audit,
-    ) {
-    }
+    ) {}
 
     /** @return array<int, array<string, mixed>> */
     public function index(string $tenantId): array
