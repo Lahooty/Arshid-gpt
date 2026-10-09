@@ -33,10 +33,10 @@ final readonly class SiteTypeChangeWarning
         if ($current === SiteType::COMMERCE && $target !== SiteType::COMMERCE) {
             return new self(
                 code: 'commerce_data_deletion',
-                title: 'Commerce data will be permanently deleted',
-                message: 'Products, product categories, and product tags will be deleted. This operation cannot be undone.',
-                confirmationField: 'confirm_irreversible_deletion',
-                irreversible: true,
+                title: 'Commerce capabilities will be disabled',
+                message: 'Products, product categories, and product tags are retained by this migration. No destructive cleanup is performed; any later deletion requires a separate, explicitly approved operation.',
+                confirmationField: 'confirm_site_type_change',
+                irreversible: false,
             );
         }
 
