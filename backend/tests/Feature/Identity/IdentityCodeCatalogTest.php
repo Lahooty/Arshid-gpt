@@ -62,6 +62,8 @@ final class IdentityCodeCatalogTest extends TestCase
             $groupCode = $metadata['group_code'] ?? null;
 
             self::assertSame($runtimeTemplate['name'], $catalogTemplate->label);
+            self::assertNotNull($runtimeTemplate['group_code'], sprintf('Template "%s" has no primary group code.', $runtimeTemplate['code']));
+            self::assertNotNull($groupCode, sprintf('Catalog entry "%s" has no primary group code.', $runtimeTemplate['code']));
             self::assertSame($runtimeTemplate['group_code'], $groupCode);
 
             if ($groupCode !== null) {
