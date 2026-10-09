@@ -194,7 +194,7 @@ final class ResponsibilityTemplates
             ],
             'class-manager' => [
                 'name' => 'Class Scheduling and Management',
-                'group_code' => '1300',
+                'group_code' => '1290',
                 'description' => 'Manage class schedules, enrollments, and attendance; scope must be limited to assigned courses/classes.',
                 'permissions' => [['key' => 'learning.course.view', 'effect' => 'allow'], ['key' => 'learning.class.view', 'effect' => 'allow'], ['key' => 'learning.class.manage', 'effect' => 'allow'], ['key' => 'learning.enrollment.manage', 'effect' => 'allow'], ['key' => 'learning.attendance.view', 'effect' => 'allow'], ['key' => 'learning.attendance.manage', 'effect' => 'allow']],
             ],
