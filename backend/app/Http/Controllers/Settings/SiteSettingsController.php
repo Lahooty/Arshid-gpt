@@ -150,7 +150,7 @@ final class SiteSettingsController extends Controller
 
         if (isset($localization['timezone'])) {
             abort_if(
-                ! in_array($localization['timezone'], DateTimeZone::listIdentifiers(), true),
+                !in_array($localization['timezone'], DateTimeZone::listIdentifiers(), true),
                 422,
                 'Invalid IANA timezone.',
             );
