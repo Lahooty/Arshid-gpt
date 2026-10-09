@@ -35,7 +35,7 @@ final class BuiltInResponsibilityTemplateCatalogTest extends TestCase
         self::assertContains('class-manager', array_column($templates, 'code'));
         self::assertContains('warehouse-manager', array_column($templates, 'code'));
         self::assertContains('senior-content-writer', array_column($templates, 'code'));
-        self::assertSame('1300', collect($templates)->firstWhere('code', 'class-manager')['group_code']);
+        self::assertSame('1290', collect($templates)->firstWhere('code', 'class-manager')['group_code']);
         self::assertSame('1090', collect($templates)->firstWhere('code', 'senior-manager')['group_code']);
         self::assertSame('1100', collect($templates)->firstWhere('code', 'executive-manager')['group_code']);
         $this->assertSame('1000', $response->json('system_profiles.0.group_code'));
@@ -44,8 +44,8 @@ final class BuiltInResponsibilityTemplateCatalogTest extends TestCase
         $this->assertSame('identity_super_admins', $response->json('system_profiles.1.authority_source'));
     }
 
-    public function test_class_manager_uses_the_agreed_group_code_1300(): void
+    public function test_class_manager_uses_the_agreed_group_code_1290(): void
     {
-        self::assertSame('1300', GroupCode::CLASS_MANAGER->value);
+        self::assertSame('1290', GroupCode::CLASS_MANAGER->value);
     }
 }
