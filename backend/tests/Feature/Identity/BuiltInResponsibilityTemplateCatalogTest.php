@@ -25,6 +25,7 @@ final class BuiltInResponsibilityTemplateCatalogTest extends TestCase
 
         $response = $this->actingAs($owner)->getJson('/api/v1/identity/responsibility-templates')->assertOk();
 
+        /** @var list<array{code: string, group_code: string, ready: bool, missing_permissions: list<string>}> $templates */
         $templates = $response->json('templates');
 
         self::assertCount(31, $templates);
