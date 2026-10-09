@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Modules\Settings\Domain\Site;
+namespace Modules\\Settings\\Domain\\Site;
 
 enum SiteType: string
 {
@@ -11,6 +11,7 @@ enum SiteType: string
     case COMMERCE = 'commerce';
     case SERVICE = 'service';
     case EDUCATION = 'education';
+    case NEWS = 'news';
 
     /** @return list<Capability> */
     public function capabilities(): array
@@ -34,6 +35,11 @@ enum SiteType: string
                 Capability::PAGES,
                 Capability::BLOG,
                 Capability::EDUCATION,
+            ],
+            self::NEWS => [
+                Capability::PAGES,
+                Capability::BLOG,
+                Capability::NEWS,
             ],
         };
     }
