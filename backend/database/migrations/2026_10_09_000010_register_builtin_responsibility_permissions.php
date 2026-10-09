@@ -3,7 +3,9 @@
 declare(strict_types=1);
 
 use Illuminate\Database\Migrations\Migration;
+use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 
 return new class extends Migration
 {
@@ -64,24 +66,34 @@ return new class extends Migration
 
     public function up(): void
     {
-        foreach ($this->permissions as $key) {
-            $separator = strrpos($key, '.');
+        Schema::create('identity_builtin_template_permission_keys', function (Blueprint $table): void {
+            $table->string('key', 201)->primary();
+        });
 
-            DB::table('identity_permissions')->updateOrInsert(
-                ['key' => $key],
-                [
-                    'resource' => substr($key, 0, $separator),
-                    'action' => substr($key, $separator + 1),
-                    'created_at' => now(),
-                    'updated_at' => now(),
-                ],
-            );
+        foreach ($this->permissions as $key) {
+            if (DB::table('identity_permissions')->where('key', $key)->exists()) {
+                continue;
+            }
+
+            $separator = strrpos($key, '.');
+            DB::table('identity_permissions')->insert([
+                'key' => $key,
+                'resource' => substr($key, 0, $separator),
+                'action' => substr($key, $separator + 1),
+                'created_at' => now(),
+                'updated_at' => now(),
+            ]);
+            DB::table('identity_builtin_template_permission_keys')->insert(['key' => $key]);
         }
     }
 
     public function down(): void
     {
-        foreach ($this->permissions as $key) {
+        if (! Schema::hasTable('identity_builtin_template_permission_keys')) {
+            return;
+        }
+
+        foreach (DB::table('identity_builtin_template_permission_keys')->pluck('key') as $key) {
             $permissionId = DB::table('identity_permissions')->where('key', $key)->value('id');
 
             if ($permissionId === null) {
@@ -96,5 +108,7 @@ return new class extends Migration
                 DB::table('identity_permissions')->where('id', $permissionId)->delete();
             }
         }
+
+        Schema::dropIfExists('identity_builtin_template_permission_keys');
     }
 };
