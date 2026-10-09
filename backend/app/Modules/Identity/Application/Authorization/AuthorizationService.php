@@ -47,13 +47,14 @@ final class AuthorizationService
             return true;
         }
 
+        $roleDecisions = $this->assignments->roleDecisions($tenantId, $userId);
         if ($this->assignments->roleGrantsAllPermissions($tenantId, $userId)) {
-            return true;
+            $roleDecisions[$permissionKey] ??= PermissionDecision::ALLOW;
         }
 
         $decision = $this->reducer->decide(
             PermissionIdentifier::fromKey($permissionKey),
-            $this->assignments->roleDecisions($tenantId, $userId),
+            $roleDecisions,
             [],
         );
 

@@ -83,6 +83,7 @@ final class AuthorizationServiceTest extends TestCase
         $allowRoleId = DB::table('identity_roles')->insertGetId([
             'tenant_id' => '11111111-1111-4111-8111-111111111111',
             'name' => 'allow-editor',
+            'grants_all_permissions' => true,
         ]);
         $denyRoleId = DB::table('identity_roles')->insertGetId([
             'tenant_id' => '11111111-1111-4111-8111-111111111111',

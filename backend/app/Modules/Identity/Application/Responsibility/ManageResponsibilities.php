@@ -192,21 +192,32 @@ final class ManageResponsibilities
     /** @return array<string, mixed> */
     public function revoke(string $tenantId, int $actorUserId, int $assignmentId): array
     {
-        $assignment = DB::table('identity_membership_responsibilities')
-            ->join('identity_memberships', 'identity_memberships.id', '=', 'identity_membership_responsibilities.membership_id')
-            ->join('identity_responsibilities', 'identity_responsibilities.id', '=', 'identity_membership_responsibilities.responsibility_id')
-            ->where('identity_memberships.tenant_id', $tenantId)->where('identity_responsibilities.tenant_id', $tenantId)
-            ->where('identity_membership_responsibilities.id', $assignmentId)
-            ->select('identity_membership_responsibilities.id', 'identity_membership_responsibilities.status', 'identity_membership_responsibilities.responsibility_id', 'identity_memberships.user_id')->first();
-        abort_if($assignment === null, 404, 'Responsibility assignment not found in this account.');
-        abort_unless(in_array($assignment->status, ['pending', 'active'], true), 409, 'Only pending or active assignments can be revoked.');
+        return DB::transaction(function () use ($tenantId, $actorUserId, $assignmentId): array {
+            $assignment = DB::table('identity_membership_responsibilities')
+                ->join('identity_memberships', 'identity_memberships.id', '=', 'identity_membership_responsibilities.membership_id')
+                ->join('identity_responsibilities', 'identity_responsibilities.id', '=', 'identity_membership_responsibilities.responsibility_id')
+                ->where('identity_memberships.tenant_id', $tenantId)
+                ->where('identity_responsibilities.tenant_id', $tenantId)
+                ->where('identity_membership_responsibilities.id', $assignmentId)
+                ->select(
+                    'identity_membership_responsibilities.id',
+                    'identity_membership_responsibilities.status',
+                    'identity_membership_responsibilities.responsibility_id',
+                    'identity_memberships.user_id',
+                )
+                ->lockForUpdate()
+                ->first();
 
-        DB::table('identity_membership_responsibilities')->where('id', $assignmentId)->update([
-            'status' => 'revoked', 'revoked_by_user_id' => $actorUserId, 'revoked_at' => now(), 'updated_at' => now(),
-        ]);
+            abort_if($assignment === null, 404, 'Responsibility assignment not found in this account.');
+            abort_unless(in_array($assignment->status, ['pending', 'active'], true), 409, 'Only pending or active assignments can be revoked.');
 
-        $this->audit->record($tenantId, $actorUserId, 'responsibility.assignment_revoked', (int) $assignment->user_id, (int) $assignment->responsibility_id, $assignmentId);
+            DB::table('identity_membership_responsibilities')->where('id', $assignmentId)->update([
+                'status' => 'revoked', 'revoked_by_user_id' => $actorUserId, 'revoked_at' => now(), 'updated_at' => now(),
+            ]);
 
-        return (array) DB::table('identity_membership_responsibilities')->where('id', $assignmentId)->first();
+            $this->audit->record($tenantId, $actorUserId, 'responsibility.assignment_revoked', (int) $assignment->user_id, (int) $assignment->responsibility_id, $assignmentId);
+
+            return (array) DB::table('identity_membership_responsibilities')->where('id', $assignmentId)->first();
+        });
     }
 }
