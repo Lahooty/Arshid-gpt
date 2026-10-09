@@ -17,6 +17,7 @@ return new class extends Migration
             $table->string('from_type', 30);
             $table->string('target_type', 30);
             $table->string('status', 20)->default('running')->index();
+            $table->string('active_lock', 100)->nullable()->unique();
             $table->foreignId('requested_by_user_id')->constrained('users')->restrictOnDelete();
             $table->foreignId('approved_by_user_id')->constrained('users')->restrictOnDelete();
             $table->unsignedBigInteger('last_user_id')->default(0);
