@@ -96,7 +96,7 @@ final class SiteSettingsController extends Controller
                 $newCapabilities = array_map(static fn ($capability): string => $capability->value, $siteType->capabilities());
                 if (array_diff($oldCapabilities, $newCapabilities) !== []) {
                     abort_unless((int) $account->owner_user_id === (int) $request->user()->getAuthIdentifier(), 403, 'Only the Owner may approve a site downgrade.');
-                    if ($warning !== null && ! ($validated[$warning->confirmationField] ?? false)) {
+                    if ($warning !== null && !($validated[$warning->confirmationField] ?? false)) {
                         return response()->json(['error' => ['code' => 'SITE_TYPE_CHANGE_CONFIRMATION_REQUIRED'], 'warning' => $warning->toArray()], 409);
                     }
                     if (!($validated['confirm_group_migration'] ?? false)) {
