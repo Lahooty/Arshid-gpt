@@ -1,8 +1,8 @@
 # Authorization Operation Context Audit
 
 **Status:** Initial implementation inventory; not a claim that every business handler is secured.
-**Branch:** `feat/authorization-operation-context-audit`
-**Baseline:** `2ef26c16516c98ffb13e375d5b973032bf8dc0dc`
+**Branch:** `backend`
+**Baseline:** `d995b7b9df85402397f00753569dc4958760375d`
 
 ## 1. Non-negotiable rules
 
@@ -11,7 +11,7 @@
 3. Group codes select workspaces/classifications; they do not grant permissions by themselves.
 4. The account's active membership, permission assignments, role/group relations, responsibility assignments, and resource data must be read from the server-side source of truth.
 5. A request parameter, hidden field, header, or client JSON value must never establish resource ownership, assignment, amount, discount, status, tenant/account, or authorization scope.
-6. Malformed policies, missing required context, inactive memberships, and cross-account resources fail closed. **Open security gap:** the current service does not verify registry existence before Owner/Super Admin or `grants_all_permissions` short-circuits; unknown keys therefore are not guaranteed to fail closed.
+6. Unknown permission keys are now checked against `identity_permissions` before Owner, Super Admin, or `grants_all_permissions` shortcuts. The guard and unit-test cases have been committed to `backend`; CI verification is pending. Malformed policies, missing required context, inactive memberships, and cross-account resources must still fail closed.
 7. Owner-only capabilities and approval/separation-of-duties rules cannot be granted by ordinary roles or responsibilities.
 
 ## 2. Existing authorization building blocks
@@ -133,7 +133,7 @@ Every resource-specific operation must have tests for:
 
 - [x] Existing authorization service, permission reducer, responsibility policy evaluator and protected Owner/Super Admin rules identified.
 - [x] Initial permission-domain and handler inventory documented from the current repository.
-- [ ] Add a registry-existence guard before all Owner/Super Admin/wildcard-role decisions, then test unknown keys fail closed.
+- [x] Add a registry-existence guard before all Owner/Super Admin/wildcard-role decisions and add unit tests for unknown keys (CI result pending at this revision).
 - [ ] Generate and test a machine-checked exact permission-to-template catalogue.
 - [ ] Trace every route/controller/service and classify account-level vs resource-context authorization.
 - [ ] Wire resource-specific trusted context into each existing operation that needs it.
