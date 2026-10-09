@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 namespace Tests\Feature;
 use App\Jobs\ReconcileSiteTypeDowngrade;
@@ -15,6 +16,7 @@ use Tests\TestCase;
 final class SiteTypeDowngradeMigrationTest extends TestCase
 {
     use RefreshDatabase;
+
     public function test_owner_confirmation_queues_downgrade_and_blocks_site_until_completion(): void
     {
         Queue::fake();
@@ -32,6 +34,7 @@ final class SiteTypeDowngradeMigrationTest extends TestCase
         $this->getJson('/api/v1/user')->assertStatus(503)->assertJsonPath('error.code', 'SITE_TYPE_MIGRATION_IN_PROGRESS');
         $this->getJson('/api/v1/settings/site-type-migration')->assertOk()->assertJsonPath('migration.status', 'running');
     }
+
     public function test_downgrade_requires_explicit_owner_confirmation(): void
     {
         $owner = app(BootstrapOwner::class)->execute('Education Owner Two', 'education-owner-two@example.com', 'password', SiteCountryCode::AZ);
