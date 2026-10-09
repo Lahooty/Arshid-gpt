@@ -1,0 +1,103 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Tests\Feature\Identity;
+
+use App\Models\User;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
+use Modules\Identity\Application\User\BootstrapOwner;
+use Modules\Settings\Domain\Site\SiteCountryCode;
+use Tests\TestCase;
+
+final class UserDirectoryApiTest extends TestCase
+{
+    use RefreshDatabase;
+
+    public function test_owner_can_list_only_members_of_the_current_account_with_safe_fields(): void
+    {
+        $owner = app(BootstrapOwner::class)->execute(
+            'Directory Owner',
+            'directory-owner@example.test',
+            'password',
+            SiteCountryCode::AZ,
+        );
+        $tenantId = (string) DB::table('accounts')->where('owner_user_id', $owner->id)->value('tenant_id');
+
+        $member = User::factory()->create([
+            'name' => 'Directory Member',
+            'email' => 'directory-member@example.test',
+            'username' => 'directory-member',
+            'group_code' => '1300',
+            'sid' => '1300-20261009-ABCD',
+            'position_code' => '1300',
+        ]);
+        DB::table('identity_memberships')->insert([
+            'tenant_id' => $tenantId,
+            'user_id' => $member->id,
+            'status' => 'inactive',
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        app(BootstrapOwner::class)->execute(
+            'Other Account Owner',
+            'directory-other-owner@example.test',
+            'password',
+            SiteCountryCode::AZ,
+        );
+
+        $response = $this->actingAs($owner)->getJson('/api/v1/identity/users?per_page=10')->assertOk();
+
+        $response->assertJsonPath('meta.per_page', 10);
+        $response->assertJsonFragment([
+            'id' => $member->id,
+            'name' => 'Directory Member',
+            'email' => 'directory-member@example.test',
+            'username' => 'directory-member',
+            'group_code' => '1300',
+            'position_code' => '1300',
+            'sid' => '1300-20261009-ABCD',
+            'membership_status' => 'inactive',
+        ]);
+        $response->assertJsonMissing(['email' => 'directory-other-owner@example.test']);
+        $response->assertJsonMissingPath('data.0.password');
+    }
+
+    public function test_member_without_member_view_permission_cannot_list_users(): void
+    {
+        $owner = app(BootstrapOwner::class)->execute(
+            'Directory Security Owner',
+            'directory-security-owner@example.test',
+            'password',
+            SiteCountryCode::AZ,
+        );
+        $tenantId = (string) DB::table('accounts')->where('owner_user_id', $owner->id)->value('tenant_id');
+        $member = User::factory()->create(['name' => 'No Directory Permission']);
+
+        DB::table('identity_memberships')->insert([
+            'tenant_id' => $tenantId,
+            'user_id' => $member->id,
+            'status' => 'active',
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        $this->actingAs($member)->getJson('/api/v1/identity/users')->assertForbidden();
+    }
+
+    public function test_member_directory_requires_authentication_and_bounds_page_size(): void
+    {
+        $this->getJson('/api/v1/identity/users')->assertUnauthorized();
+
+        $owner = app(BootstrapOwner::class)->execute(
+            'Directory Pagination Owner',
+            'directory-pagination-owner@example.test',
+            'password',
+            SiteCountryCode::AZ,
+        );
+
+        $this->actingAs($owner)->getJson('/api/v1/identity/users?per_page=101')->assertUnprocessable();
+    }
+}
