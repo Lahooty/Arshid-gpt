@@ -56,7 +56,10 @@ final class ResponsibilityController extends Controller
         $account = $accounts->forUser((int) $request->user()->getAuthIdentifier());
         abort_if($account === null, 403, 'Account access denied.');
 
-        return response()->json(['templates' => $templates->index()]);
+        return response()->json([
+            'templates' => $templates->index(),
+            'system_profiles' => $templates->systemProfiles(),
+        ]);
     }
 
     public function storeTemplate(Request $request, string $templateCode, CurrentAccount $accounts, ManageResponsibilities $service, ResponsibilityTemplates $templates): JsonResponse
