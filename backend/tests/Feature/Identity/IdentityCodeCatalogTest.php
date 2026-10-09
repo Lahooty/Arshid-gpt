@@ -44,23 +44,36 @@ final class IdentityCodeCatalogTest extends TestCase
             ->where('status', 'active')
             ->pluck('code')
             ->all();
+        $catalogByCode = $templates->keyBy('code');
+        $runtimeTemplates = app(ResponsibilityTemplates::class)->index();
 
-        foreach ($templates as $template) {
-            $metadata = json_decode((string) $template->metadata, true, flags: JSON_THROW_ON_ERROR);
+        self::assertCount(31, $runtimeTemplates);
+
+        foreach ($runtimeTemplates as $runtimeTemplate) {
+            self::assertTrue(
+                $catalogByCode->has($runtimeTemplate['code']),
+                sprintf('Template "%s" is missing from the code catalog.', $runtimeTemplate['code']),
+            );
+
+            $catalogTemplate = $catalogByCode->get($runtimeTemplate['code']);
+            $metadata = json_decode((string) $catalogTemplate->metadata, true, flags: JSON_THROW_ON_ERROR);
             $groupCode = $metadata['group_code'] ?? null;
+
+            self::assertSame($runtimeTemplate['name'], $catalogTemplate->label);
+            self::assertSame($runtimeTemplate['group_code'], $groupCode);
 
             if ($groupCode !== null) {
                 self::assertContains(
                     $groupCode,
                     $groups,
-                    sprintf('Template "%s" points to an unknown or inactive group code.', $template->code),
+                    sprintf('Template "%s" points to an unknown or inactive group code.', $runtimeTemplate['code']),
                 );
             }
         }
 
-        self::assertTrue($templates->contains('code', 'content-publisher'));
-        self::assertTrue($templates->contains('code', 'warehouse-manager'));
-        self::assertTrue($templates->contains('code', 'refund-reviewer'));
+        self::assertTrue($catalogByCode->has('content-publisher'));
+        self::assertTrue($catalogByCode->has('warehouse-manager'));
+        self::assertTrue($catalogByCode->has('refund-reviewer'));
     }
 
     public function test_group_and_template_namespaces_can_reuse_labels_without_code_collisions(): void
