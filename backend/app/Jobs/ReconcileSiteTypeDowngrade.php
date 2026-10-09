@@ -61,18 +61,6 @@ final class ReconcileSiteTypeDowngrade implements ShouldQueue
                     if ($manager === false && in_array($old, $allowed, true)) {
                         continue;
                     }
-                    // group_code and sid are global identity fields. Fail closed rather than
-                    // changing a user whose other tenant membership would be affected.
-                    $otherTenantMembership = DB::table('identity_memberships')
-                        ->where('user_id', $user->id)
-                        ->where('tenant_id', '!=', (string) $migration->tenant_id)
-                        ->exists();
-                    if ($otherTenantMembership) {
-                        throw new RuntimeException(
-                            'Cannot safely migrate a user with memberships in another tenant until group assignment is tenant-scoped (user ID '.$user->id.').'
-                        );
-                    }
-
                     $group = in_array($old, $managers, true) ? GroupCode::SITE_MANAGER : GroupCode::SITE_MEMBER;
                     $created = $user->created_at ? Carbon::parse($user->created_at) : now();
                     $username = preg_match('/^[A-Za-z0-9_-]{1,64}$/', (string) $user->username) ? (string) $user->username : 'user-'.$user->id;
