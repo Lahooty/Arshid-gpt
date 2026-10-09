@@ -11,22 +11,22 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Tests\TestCase;
 
-final class ChangeUserPositionTest extends TestCase
+final class ChangeUserGroupTest extends TestCase
 {
     use RefreshDatabase;
 
-    public function test_owner_position_change_updates_position_and_regenerates_sid_preserving_creation_date(): void
+    public function test_owner_group_change_updates_position_and_regenerates_sid_preserving_creation_date(): void
     {
         Carbon::setTestNow('2026-10-09 14:35:00 UTC');
 
         $owner = User::factory()->create([
             'username' => 'site-owner',
-            'position_code' => '1000',
+            'group_code' => '1000',
             'sid' => 'site-owner2026100710000203',
         ]);
         $member = User::factory()->create([
             'username' => 'writer-1',
-            'position_code' => '1060',
+            'group_code' => '1060',
             'sid' => 'writer-12026100710600203',
             'created_at' => Carbon::parse('2026-10-07 02:03:00 UTC'),
         ]);
@@ -53,12 +53,12 @@ final class ChangeUserPositionTest extends TestCase
 
         $response = $this->actingAs($owner)->patchJson(
             '/api/v1/identity/users/'.$member->id.'/position',
-            ['position_code' => '1290'],
+            ['group_code' => '1290'],
         );
 
         $response->assertOk()
-            ->assertJsonPath('user.position_code', '1290')
-            ->assertJsonPath('workspace.position_code', '1290')
+            ->assertJsonPath('user.group_code', '1290')
+            ->assertJsonPath('workspace.group_code', '1290')
             ->assertJsonPath('workspace.key', 'class-manager');
 
         $member->refresh();
@@ -70,11 +70,11 @@ final class ChangeUserPositionTest extends TestCase
         Carbon::setTestNow();
     }
 
-    public function test_non_owner_cannot_change_a_member_position(): void
+    public function test_non_owner_cannot_change_a_member_group(): void
     {
-        $owner = User::factory()->create(['position_code' => '1000']);
-        $actor = User::factory()->create(['position_code' => '1090']);
-        $member = User::factory()->create(['position_code' => '1060']);
+        $owner = User::factory()->create(['group_code' => '1000']);
+        $actor = User::factory()->create(['group_code' => '1090']);
+        $member = User::factory()->create(['group_code' => '1060']);
 
         $tenantId = (string) Str::uuid();
         DB::table('accounts')->insert([
@@ -98,10 +98,10 @@ final class ChangeUserPositionTest extends TestCase
 
         $this->actingAs($actor)->patchJson(
             '/api/v1/identity/users/'.$member->id.'/position',
-            ['position_code' => '1290'],
+            ['group_code' => '1290'],
         )->assertForbidden();
 
         $member->refresh();
-        self::assertSame('1060', $member->position_code);
+        self::assertSame('1060', $member->group_code);
     }
 }
