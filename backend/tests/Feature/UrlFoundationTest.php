@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Feature;
 
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Modules\Url\Application\ShortLinkService;
 use Modules\Url\Application\UrlIdentityService;
@@ -13,6 +14,20 @@ use Tests\TestCase;
 final class UrlFoundationTest extends TestCase
 {
     use RefreshDatabase;
+
+    private function registerTenantHost(string $tenantId, string $hostname = 'site.test'): string
+    {
+        DB::table('tenant_site_domains')->insert([
+            'tenant_id' => $tenantId,
+            'hostname' => $hostname,
+            'is_primary' => true,
+            'https_only' => true,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        return $hostname;
+    }
 
     public function test_slug_change_creates_a_301_redirect_without_changing_public_identity(): void
     {
@@ -39,7 +54,7 @@ final class UrlFoundationTest extends TestCase
 
         $this->get(
             '/product/blue-catheter/'.$identity->publicId,
-            ['X-Tenant-ID' => $tenantId],
+            ['Host' => $this->registerTenantHost($tenantId)],
         )
             ->assertStatus(301)
             ->assertRedirect('/product/blue-catheter-plus/'.$identity->publicId);
@@ -57,7 +72,7 @@ final class UrlFoundationTest extends TestCase
 
         $this->get(
             '/page/'.$identity->publicId,
-            ['X-Tenant-ID' => $tenantId],
+            ['Host' => $this->registerTenantHost($tenantId)],
         )
             ->assertStatus(301)
             ->assertRedirect($identity->canonicalPath());
@@ -87,7 +102,7 @@ final class UrlFoundationTest extends TestCase
 
         $this->get(
             '/s/'.$short->code,
-            ['X-Tenant-ID' => $tenantId],
+            ['Host' => $this->registerTenantHost($tenantId)],
         )
             ->assertStatus(302)
             ->assertRedirect('/article/updated-title/'.$identity->publicId);
@@ -106,7 +121,7 @@ final class UrlFoundationTest extends TestCase
 
         $this->get(
             $identity->canonicalPath(),
-            ['X-Tenant-ID' => $otherTenant],
+            ['Host' => $this->registerTenantHost($otherTenant, 'other.test')],
         )->assertNotFound();
     }
 
@@ -131,7 +146,7 @@ final class UrlFoundationTest extends TestCase
 
         $response = $this->get(
             '/sitemap/product.xml',
-            ['X-Tenant-ID' => $tenantId],
+            ['Host' => $this->registerTenantHost($tenantId)],
         );
 
         $response->assertOk()
@@ -148,7 +163,7 @@ final class UrlFoundationTest extends TestCase
 
         $response = $this->get(
             '/sitemap.xml',
-            ['X-Tenant-ID' => $tenantId],
+            ['Host' => $this->registerTenantHost($tenantId)],
         );
 
         $response->assertOk()
