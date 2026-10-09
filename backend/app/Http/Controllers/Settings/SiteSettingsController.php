@@ -148,6 +148,7 @@ final class SiteSettingsController extends Controller
                         'from_type' => $current->siteType->value,
                         'target_type' => $siteType->value,
                         'status' => 'running',
+                        'active_lock' => $tenantId,
                         'requested_by_user_id' => (int) $request->user()->getAuthIdentifier(),
                         'approved_by_user_id' => (int) $request->user()->getAuthIdentifier(),
                         'last_user_id' => 0,
