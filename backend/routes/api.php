@@ -14,6 +14,7 @@ use App\Http\Controllers\Settings\SiteIdentityController;
 use App\Http\Controllers\Settings\SiteRegionController;
 use App\Http\Controllers\Settings\SiteSeoController;
 use App\Http\Controllers\Settings\SiteSettingsController;
+use App\Http\Controllers\Settings\SiteTypeMigrationController;
 use App\Http\Controllers\Settings\SiteSitemapController;
 use App\Http\Controllers\Settings\SiteUrlSettingsController;
 use Illuminate\Support\Facades\Route;
@@ -22,6 +23,8 @@ Route::prefix('v1')->group(function (): void {
     Route::post('/auth/login', [AuthenticationController::class, 'login'])->middleware('guest')->name('auth.login');
 
     Route::middleware('auth')->group(function (): void {
+        Route::get('/settings/site-type-migration', [SiteTypeMigrationController::class, 'show'])->name('settings.site-type-migration.show');
+        Route::post('/settings/site-type-migration/retry', [SiteTypeMigrationController::class, 'retry'])->name('settings.site-type-migration.retry');
         Route::post('/auth/logout', [AuthenticationController::class, 'logout'])->name('auth.logout');
         Route::get('/user', [UserController::class, 'show'])->name('user.show');
         Route::patch('/user', [UserController::class, 'update'])->name('user.update');
