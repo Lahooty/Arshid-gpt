@@ -39,7 +39,7 @@ Before changing anything, read in this order:
 
 ### AI-specific rules
 
-13. **AI is a permission-controlled Copilot/Agent, not a superuser. AI acts through the same permissions system as users, with an explicit, auditable permission set.
+12. **AI is a permission-controlled Copilot/Agent, not a superuser.** AI acts through the same permissions system as users, with an explicit, auditable permission set.
 13. **AI must never receive unrestricted database access.** No direct connection strings, no raw query surfaces exposed to the agent runtime.
 14. **No arbitrary SQL from AI.** AI may only invoke parameterized application operations exposed through contracts.
 
