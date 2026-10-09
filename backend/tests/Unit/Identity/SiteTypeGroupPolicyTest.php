@@ -2,12 +2,12 @@
 
 declare(strict_types=1);
 
-namespace Tests\Unit\Identity;
+namespace Tests\\Unit\\Identity;
 
 use InvalidArgumentException;
-use Modules\Identity\Domain\Authorization\GroupCode;
-use Modules\Identity\Domain\Authorization\SiteTypeGroupPolicy;
-use PHPUnit\Framework\TestCase;
+use Modules\\Identity\\Domain\\Authorization\\GroupCode;
+use Modules\\Identity\\Domain\\Authorization\\SiteTypeGroupPolicy;
+use PHPUnit\\Framework\\TestCase;
 
 final class SiteTypeGroupPolicyTest extends TestCase
 {
@@ -15,9 +15,10 @@ final class SiteTypeGroupPolicyTest extends TestCase
     {
         $policy = new SiteTypeGroupPolicy;
 
-        foreach (['personal', 'corporate', 'commerce', 'service', 'education'] as $siteType) {
+        foreach (['personal', 'corporate', 'commerce', 'service', 'education', 'news'] as $siteType) {
             self::assertTrue($policy->allows($siteType, GroupCode::WRITER));
             self::assertTrue($policy->allows($siteType, GroupCode::GUEST));
+            self::assertTrue($policy->allows($siteType, GroupCode::SITE_MEMBER));
         }
     }
 
@@ -29,6 +30,7 @@ final class SiteTypeGroupPolicyTest extends TestCase
         self::assertTrue($policy->allows('commerce', GroupCode::INVENTORY));
         self::assertFalse($policy->allows('personal', GroupCode::SALES));
         self::assertFalse($policy->allows('education', GroupCode::INVENTORY));
+        self::assertFalse($policy->allows('news', GroupCode::INVENTORY));
     }
 
     public function test_education_groups_are_available_only_to_education_sites(): void
@@ -40,6 +42,7 @@ final class SiteTypeGroupPolicyTest extends TestCase
         self::assertTrue($policy->allows('education', GroupCode::CLASS_MANAGER));
         self::assertFalse($policy->allows('commerce', GroupCode::STUDENT));
         self::assertFalse($policy->allows('service', GroupCode::CLASS_MANAGER));
+        self::assertFalse($policy->allows('news', GroupCode::STUDENT));
     }
 
     public function test_service_site_has_service_appropriate_groups_without_inventory(): void
@@ -50,6 +53,24 @@ final class SiteTypeGroupPolicyTest extends TestCase
         self::assertTrue($policy->allows('service', GroupCode::FINANCE));
         self::assertFalse($policy->allows('service', GroupCode::INVENTORY));
         self::assertFalse($policy->allows('service', GroupCode::STUDENT));
+    }
+
+    public function test_all_six_site_types_have_thirty_directed_migration_paths(): void
+    {
+        $policy = new SiteTypeGroupPolicy;
+        $paths = $policy->migrationPaths();
+
+        self::assertCount(30, $paths);
+        self::assertCount(30, array_unique(array_map(
+            static fn (array $path): string => $path['from'].'>'.$path['to'],
+            $paths,
+        )));
+
+        foreach ($paths as $path) {
+            self::assertNotSame($path['from'], $path['to']);
+            self::assertContains($path['from'], ['personal', 'corporate', 'commerce', 'service', 'education', 'news']);
+            self::assertContains($path['to'], ['personal', 'corporate', 'commerce', 'service', 'education', 'news']);
+        }
     }
 
     public function test_unknown_site_type_is_rejected(): void
