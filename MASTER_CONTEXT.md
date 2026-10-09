@@ -88,8 +88,9 @@ The canonical numbered list lives in `AGENTS.md` and `IMPLEMENTATION_PROTOCOL.md
 - Repository foundation restored (this commit). Documentation complete.
 - Architecture decisions recorded as ADRs: 0001 modular architecture (custom, no nwidart), 0002 site database isolation (separate DB per independent site; retained `tenant_id` is local to a site's DB; RLS is optional defense-in-depth), 0003 authentication (Sanctum), 0004 API naming (snake_case), 0005 test organization (module-local + root cross-cutting), 0006 admin frontend (React + TS + Vite + TanStack Query), 0007 CMS/Website Builder boundary.
 - **Current implementation baseline:** the repository contains site settings, a single site-type/capability profile per tenant, and a single domain-settings record per tenant. These configure one site; they are not a multi-site management feature. See ADR 0008 and `docs/site-type-capabilities.md`.
-- **Important:** the current branch contains the architectural/product contract for Phase 2A; application implementation remains pending until the required vertical-slice foundation is present.
-- Next implementation step: profile selection/persistence, capability dependency/provisioning service, and tests, without speculative Commerce/Service/Education modules.
+- **Phase 2A implementation status (2026-10-09): partial implementation exists.** The branch contains the site-type enum, capability-profile model, tenant-scoped profile persistence, the `SelectSiteType` application service, and unit/feature tests for profile behavior and tenant isolation. This is implementation evidence, not acceptance of the phase: the profile acceptance checklist remains open until all six site types (Personal, Corporate, Commerce, Service, Education, News) are validated against the approved capability matrix, stored profiles reject invalid combinations, and capability dependencies/unsupported-feature boundaries are covered by tests.
+- The current implementation does not yet prove that all site-type transitions reconcile memberships, responsibilities, permission overrides, and group compatibility; that remains the separate Gate 2 acceptance requirement.
+- Next implementation step: finish profile validation and migration reconciliation tests before marking Phase 2A accepted; do not scaffold speculative business contexts.
 
 ## 7. How to evolve this document
 
