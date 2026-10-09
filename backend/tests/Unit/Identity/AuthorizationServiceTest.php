@@ -40,6 +40,11 @@ final class AuthorizationServiceTest extends TestCase
             {
                 return false;
             }
+
+            public function isSuperAdmin(string $tenantId, int $userId): bool
+            {
+                return false;
+            }
         };
 
         $service = new AuthorizationService($repository, new PermissionReducer);
@@ -76,6 +81,11 @@ final class AuthorizationServiceTest extends TestCase
             {
                 return true;
             }
+
+            public function isSuperAdmin(string $tenantId, int $userId): bool
+            {
+                return false;
+            }
         };
 
         $service = new AuthorizationService($repository, new PermissionReducer);
@@ -109,6 +119,11 @@ final class AuthorizationServiceTest extends TestCase
             }
 
             public function isOwner(string $tenantId, int $userId): bool
+            {
+                return false;
+            }
+
+            public function isSuperAdmin(string $tenantId, int $userId): bool
             {
                 return false;
             }
