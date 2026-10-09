@@ -10,7 +10,7 @@ final class BlockSiteDuringTypeMigration
 {
     public function handle(Request $request, Closure $next): Response
     {
-        if ($request->is('up') || $request->is('api/v1/settings/site-type-migration') || $request->is('api/v1/settings/site-type-migration/retry')) return $next($request);
+        if ($request->is('up') || $request->is('api/v1/auth/login') || $request->is('api/v1/settings/site-type-migration') || $request->is('api/v1/settings/site-type-migration/retry')) return $next($request);
         if (! Schema::hasTable('identity_site_type_migrations')) return $next($request);
         $migration = DB::table('identity_site_type_migrations')->whereIn('status', ['running', 'failed'])->orderByDesc('id')->first();
         if ($migration === null) return $next($request);
