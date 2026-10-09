@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-use Modules\\Identity\\Application\\User\\SidGenerator;
-use Modules\\Identity\\Domain\\Authorization\\GroupCode;
-use PHPUnit\\Framework\\TestCase;
+use Modules\Identity\Application\User\SidGenerator;
+use Modules\Identity\Domain\Authorization\GroupCode;
+use PHPUnit\Framework\TestCase;
 
 final class SidGeneratorTest extends TestCase
 {
