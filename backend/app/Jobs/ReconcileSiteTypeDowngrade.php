@@ -29,9 +29,7 @@ final class ReconcileSiteTypeDowngrade implements ShouldQueue
 
     public array $backoff = [10, 30, 60];
 
-    public function __construct(public readonly int $migrationId)
-    {
-    }
+    public function __construct(public readonly int $migrationId) {}
 
     public function handle(SiteTypeGroupPolicy $policy, SidGenerator $sidGenerator, SiteProfileRepository $profiles): void
     {
