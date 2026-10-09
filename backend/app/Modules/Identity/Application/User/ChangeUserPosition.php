@@ -62,11 +62,17 @@ final class ChangeUserPosition
             }
 
             $changedAt = now();
+            $username = (string) $target->getAttribute('username');
+
+            if (preg_match('/^[A-Za-z0-9_-]{1,64}$/', $username) !== 1) {
+                $username = 'user-'.$targetUserId;
+            }
 
             $target->forceFill([
+                'username' => $username,
                 'position_code' => $newPosition->value,
                 'sid' => $this->sidGenerator->generate(
-                    (string) $target->getAttribute('username'),
+                    $username,
                     $newPosition,
                     $createdAt,
                     $changedAt,
