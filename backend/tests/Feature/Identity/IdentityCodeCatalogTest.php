@@ -14,7 +14,7 @@ final class IdentityCodeCatalogTest extends TestCase
 {
     use RefreshDatabase;
 
-    public function test_catalog_contains_every_group_code_and_explicitly_reserves_1290(): void
+    public function test_catalog_contains_every_group_code_and_maps_class_manager_to_1290(): void
     {
         $rows = DB::table('identity_code_catalog')
             ->where('namespace', 'group')
@@ -26,10 +26,11 @@ final class IdentityCodeCatalogTest extends TestCase
             self::assertSame($groupCode->label(), $rows->get($groupCode->value)->label);
         }
 
-        self::assertCount(31, $rows);
-        self::assertSame('reserved', $rows->get('1290')->status);
-        self::assertFalse((bool) $rows->get('1290')->is_assignable);
-        self::assertSame('reserved_code', $rows->get('1290')->category);
+        self::assertCount(30, $rows);
+        self::assertSame('Class Scheduling and Management', $rows->get('1290')->label);
+        self::assertSame('active', $rows->get('1290')->status);
+        self::assertTrue((bool) $rows->get('1290')->is_assignable);
+        self::assertFalse($rows->has('1300'));
     }
 
     public function test_every_builtin_responsibility_template_has_a_catalog_entry_and_valid_group_mapping(): void
