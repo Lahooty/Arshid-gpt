@@ -36,6 +36,10 @@ final class BuiltInResponsibilityTemplateCatalogTest extends TestCase
         self::assertContains('class-manager', array_column($templates, 'code'));
         self::assertContains('general-site-member', array_column($templates, 'code'));
         self::assertSame('1300', collect($templates)->firstWhere('code', 'general-site-member')['group_code']);
+        self::assertSame(
+            ['account.profile.view', 'orders.own.view'],
+            array_column(collect($templates)->firstWhere('code', 'general-site-member')['permissions'], 'key'),
+        );
         self::assertContains('warehouse-manager', array_column($templates, 'code'));
         self::assertContains('senior-content-writer', array_column($templates, 'code'));
         self::assertSame('1290', collect($templates)->firstWhere('code', 'class-manager')['group_code']);
