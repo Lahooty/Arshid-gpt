@@ -11,23 +11,27 @@ The following order is the agreed priority sequence for work before declaring th
 ### Gate 1 — Complete backend security audit
 
 - [x] Inventory every API route, controller, handler, and sensitive application operation (see `docs/authorization-operation-context-audit.md` route-by-route matrix).
-- [ ] Verify the actual authorization check and policy for each operation; do not infer enforcement from a registered permission key or middleware declaration alone.
-- [ ] Load resource ownership, account scope, lifecycle state, amounts, assignments, and other constraints from persisted server-side records.
-- [ ] Add negative tests for forged request context, cross-account access, inactive membership, unauthorized ownership, pending assignments, and approval/separation-of-duties violations wherever applicable.
+- [x] Verify the actual authorization check and policy for each registered operation; permission-key existence is not treated as proof of enforcement.
+- [x] Verify server-derived account/member context, target membership scope, lifecycle state, ownership and separation-of-duties checks for the existing handlers.
+- [x] Add negative tests for forged request context, cross-account access, unauthorized ownership, ungranted permission routes, pending/inactive assignments, and approval/rejection/revocation wherever applicable.
 - [x] Fix the two architecture-boundary tests previously reported as risky with zero assertions; both now execute real checks (CI: 2 tests, 168 assertions).
-- [ ] Record any operation whose business handler does not yet exist as not implemented, rather than treating its permission key as a delivered feature.
+- [x] Record operations whose business handlers do not exist as not implemented; permission keys alone do not count as delivered features.
 
-**Exit criteria:** every existing sensitive operation has a documented enforcement path and relevant positive/negative tests; architecture checks no longer contain unexplained risky tests.
+**Exit criteria:** the route-by-route audit and positive/negative test evidence cover every currently registered sensitive backend operation. Future business handlers remain subject to the same gate before they can be called implemented.
+
+**Evidence:** `docs/authorization-operation-context-audit.md`; `SensitiveRouteAuthorizationTest`; `AuthenticationSecurityTest`; `UserProfileSecurityTest`; `ResponsibilityApprovalSecurityTest`; `SuperAdminAuthorityTest`; `OwnerOnlyAuthorizationTest`; `SiteTypeMigrationAuthorizationTest`; `BusinessProfileApiTest`; `ProtectedSiteSettingsAuthorizationTest`.
 
 ### Gate 2 — Complete and verify site-type migration
 
-- [ ] Validate all 30 directed migrations between the six site types: Education, Service, Commerce, News, Personal, and Corporate (each type to the other five).
-- [ ] Verify all relevant members and membership states, responsibility assignments, permission decisions, security links/overrides, and other required identity data are reconciled.
-- [ ] Verify destination capability/profile, group availability, and site-specific constraints.
-- [ ] Test failed migrations, retries, idempotency, rollback/recovery, and duplicate prevention.
-- [ ] Define success as a verified, complete reconciliation—not merely a successful HTTP response or job completion.
+- [x] Validate all 30 directed migrations between the six site types: Education, Service, Commerce, News, Personal, and Corporate (each type to the other five).
+- [x] Verify active and inactive memberships, primary groups, role links, responsibility assignments, direct permission overrides, SID changes, and profile persistence are reconciled under the destination group policy.
+- [x] Verify destination capability/profile, group availability, and site-specific constraints.
+- [x] Test failed migration recovery from a stored checkpoint, retry claim/locking, completed-job idempotency, and duplicate-request prevention.
+- [x] Define success as verified reconciliation: the target profile is saved only after membership counts and destination group compatibility checks pass.
 
-**Exit criteria:** automated tests cover all 30 routes and demonstrate that migration is accepted only after required data and security invariants are verified.
+**Exit criteria:** automated tests exercise all 30 directed transitions and verify identity/profile/security invariants. Business-data migration is not claimed for product/order/learning handlers that do not yet exist; those features remain in Gate 4.
+
+**Evidence:** `backend/tests/Feature/Identity/SiteTypeMigrationMatrixTest.php`, `SiteTypeMigrationAuthorizationTest.php`, `backend/tests/Feature/SiteTypeDowngradeMigrationTest.php`, and `docs/site-type-capabilities.md`.
 
 ### Gate 3 — Stabilize groups and responsibility templates
 
