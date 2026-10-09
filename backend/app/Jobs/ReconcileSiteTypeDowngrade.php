@@ -42,9 +42,11 @@ final class ReconcileSiteTypeDowngrade implements ShouldQueue
         $target = SiteType::from((string) $migration->target_type);
         $allowed = $policy->availableGroupCodes($target->value);
         $managers = ['1090', '1100', '1190', '1200'];
+        $lastUserId = (int) $migration->last_user_id;
+
         while (true) {
             $ids = DB::table('identity_memberships')->where('tenant_id', $migration->tenant_id)
-                ->where('status', 'active')->where('user_id', '>', $migration->last_user_id)
+                ->where('status', 'active')->where('user_id', '>', $lastUserId)
                 ->orderBy('user_id')->limit(200)->pluck('user_id')->map(fn ($id) => (int) $id)->all();
             if ($ids === []) {
                 break;
@@ -81,7 +83,10 @@ final class ReconcileSiteTypeDowngrade implements ShouldQueue
                     'last_user_id' => max($ids), 'processed_members' => DB::raw('processed_members + '.count($ids)), 'updated_at' => now(),
                 ]);
             });
+
+            $lastUserId = max($ids);
         }
+
         DB::transaction(function () use ($migration, $target, $profiles, $allowed, $managers): void {
             $row = DB::table('identity_site_type_migrations')->where('id', $this->migrationId)->lockForUpdate()->first();
             if ($row === null || $row->status !== 'running') {
