@@ -32,7 +32,10 @@ final class SiteTypeDowngradeMigrationTest extends TestCase
         $tenantId = (string) $account->tenant_id;
         app(SelectSiteType::class)->execute($tenantId, SiteType::EDUCATION);
         $member = User::factory()->create(['group_code' => '1250']);
-        DB::table('identity_memberships')->insert(['tenant_id' => $tenantId, 'user_id' => $member->id, 'status' => 'active', 'created_at' => now(), 'updated_at' => now()]);
+        $manager = User::factory()->create(['group_code' => '1090']);
+        foreach ([$member, $manager] as $siteMember) {
+            DB::table('identity_memberships')->insert(['tenant_id' => $tenantId, 'user_id' => $siteMember->id, 'status' => 'active', 'created_at' => now(), 'updated_at' => now()]);
+        }
         $this->actingAs($owner)->patchJson('/api/v1/settings/site', ['site_type' => 'personal', 'confirm_group_migration' => true])
             ->assertStatus(202)->assertJsonPath('status', 'running');
         self::assertSame(SiteType::EDUCATION, app(SelectSiteType::class)->current($tenantId)->siteType);
@@ -48,7 +51,9 @@ final class SiteTypeDowngradeMigrationTest extends TestCase
         );
 
         $member->refresh();
+        $manager->refresh();
         self::assertSame('1300', $member->group_code);
+        self::assertSame('1190', $manager->group_code);
         self::assertSame(SiteType::PERSONAL, app(SelectSiteType::class)->current($tenantId)->siteType);
         self::assertDatabaseHas('identity_site_type_migrations', ['id' => $migrationId, 'status' => 'completed']);
         $this->getJson('/api/v1/user')->assertOk();
