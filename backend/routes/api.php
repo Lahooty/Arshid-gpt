@@ -47,6 +47,8 @@ Route::prefix('v1')->group(function (): void {
             ->whereNumber('userId')->middleware('permission:identity.responsibilities.assign')->name('identity.users.responsibilities.assign');
         Route::post('/identity/responsibility-assignments/{assignmentId}/approve', [ResponsibilityController::class, 'approve'])
             ->whereNumber('assignmentId')->middleware('permission:identity.responsibilities.approve')->name('identity.responsibility-assignments.approve');
+        Route::post('/identity/responsibility-assignments/{assignmentId}/reject', [ResponsibilityController::class, 'reject'])
+            ->whereNumber('assignmentId')->middleware('permission:identity.responsibilities.approve')->name('identity.responsibility-assignments.reject');
         Route::delete('/identity/responsibility-assignments/{assignmentId}', [ResponsibilityController::class, 'revoke'])
             ->whereNumber('assignmentId')->middleware('permission:identity.responsibilities.assign')->name('identity.responsibility-assignments.revoke');
 

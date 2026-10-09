@@ -139,8 +139,8 @@ final class ManageResponsibilities
             $now = now();
             $values = [
                 'status' => 'pending', 'assigned_by_user_id' => $actorUserId,
-                'approved_by_user_id' => null, 'revoked_by_user_id' => null,
-                'assigned_at' => $now, 'approved_at' => null, 'revoked_at' => null, 'updated_at' => $now,
+                'approved_by_user_id' => null, 'revoked_by_user_id' => null, 'rejected_by_user_id' => null,
+                'assigned_at' => $now, 'approved_at' => null, 'revoked_at' => null, 'rejected_at' => null, 'updated_at' => $now,
             ];
 
             if ($existing !== null) {
@@ -183,6 +183,58 @@ final class ManageResponsibilities
             ]);
 
             $this->audit->record($tenantId, $approverUserId, 'responsibility.assignment_approved', (int) $assignment->subject_user_id, (int) $assignment->responsibility_id, $assignmentId);
+
+            return (array) DB::table('identity_membership_responsibilities')->where('id', $assignmentId)->first();
+        });
+    }
+
+    /** @return array<string, mixed> */
+    public function reject(string $tenantId, int $reviewerUserId, int $assignmentId, ?string $reason = null): array
+    {
+        return DB::transaction(function () use ($tenantId, $reviewerUserId, $assignmentId, $reason): array {
+            $assignment = DB::table('identity_membership_responsibilities')
+                ->join('identity_memberships', 'identity_memberships.id', '=', 'identity_membership_responsibilities.membership_id')
+                ->join('identity_responsibilities', 'identity_responsibilities.id', '=', 'identity_membership_responsibilities.responsibility_id')
+                ->where('identity_memberships.tenant_id', $tenantId)
+                ->where('identity_responsibilities.tenant_id', $tenantId)
+                ->where('identity_membership_responsibilities.id', $assignmentId)
+                ->select(
+                    'identity_membership_responsibilities.*',
+                    'identity_memberships.user_id as subject_user_id',
+                )
+                ->lockForUpdate()
+                ->first();
+
+            abort_if($assignment === null, 404, 'Responsibility assignment not found in this account.');
+            abort_unless($assignment->status === 'pending', 409, 'Only pending assignments can be rejected.');
+            abort_if((int) $assignment->assigned_by_user_id === $reviewerUserId, 403, 'The requester cannot reject their own assignment.');
+            abort_unless(
+                DB::table('identity_memberships')
+                    ->where('tenant_id', $tenantId)
+                    ->where('user_id', $reviewerUserId)
+                    ->where('status', 'active')
+                    ->exists(),
+                403,
+                'Reviewer must be an active member of this account.',
+            );
+
+            DB::table('identity_membership_responsibilities')->where('id', $assignmentId)->update([
+                'status' => 'rejected',
+                'rejected_by_user_id' => $reviewerUserId,
+                'rejected_at' => now(),
+                'updated_at' => now(),
+            ]);
+
+            $details = $reason === null ? [] : ['reason' => $reason];
+            $this->audit->record(
+                $tenantId,
+                $reviewerUserId,
+                'responsibility.assignment_rejected',
+                (int) $assignment->subject_user_id,
+                (int) $assignment->responsibility_id,
+                $assignmentId,
+                $details,
+            );
 
             return (array) DB::table('identity_membership_responsibilities')->where('id', $assignmentId)->first();
         });

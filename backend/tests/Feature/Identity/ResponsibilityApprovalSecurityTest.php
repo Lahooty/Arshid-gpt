@@ -36,6 +36,8 @@ final class ResponsibilityApprovalSecurityTest extends TestCase
 
         $this->actingAs($manager)->postJson('/api/v1/identity/responsibility-assignments/'.$assignmentId.'/approve')
             ->assertForbidden();
+        $this->actingAs($manager)->postJson('/api/v1/identity/responsibility-assignments/'.$assignmentId.'/reject')
+            ->assertForbidden();
 
         $this->assertDatabaseHas('identity_membership_responsibilities', [
             'id' => $assignmentId,
@@ -93,6 +95,8 @@ final class ResponsibilityApprovalSecurityTest extends TestCase
 
         $this->actingAs($ownerA)->postJson('/api/v1/identity/responsibility-assignments/'.$assignmentId.'/approve')
             ->assertNotFound();
+        $this->actingAs($ownerA)->postJson('/api/v1/identity/responsibility-assignments/'.$assignmentId.'/reject')
+            ->assertNotFound();
 
         $this->assertDatabaseHas('identity_membership_responsibilities', [
             'id' => $assignmentId,
@@ -133,6 +137,40 @@ final class ResponsibilityApprovalSecurityTest extends TestCase
             'subject_user_id' => $subject->id,
             'event_key' => 'responsibility.assignment_revoked',
         ]);
+    }
+
+    public function test_authorized_reviewer_can_reject_pending_assignment_without_granting_permission(): void
+    {
+        $owner = app(BootstrapOwner::class)->execute('Owner', 'rejected-assignment-owner@example.test', 'password', SiteCountryCode::AZ);
+        $tenantId = (string) DB::table('accounts')->where('owner_user_id', $owner->id)->value('tenant_id');
+        $manager = $this->createMember($tenantId, 'Requester');
+        $subject = $this->createMember($tenantId, 'Subject');
+        $this->allowPermissions($tenantId, (int) $manager->id, ['identity.responsibilities.assign']);
+
+        $responsibilityId = $this->createResponsibility($owner, 'rejected-assignment', [
+            ['key' => 'catalog.product.view', 'effect' => 'allow'],
+        ]);
+        $assignmentId = $this->actingAs($manager)->postJson('/api/v1/identity/users/'.$subject->id.'/responsibilities', [
+            'responsibility_id' => $responsibilityId,
+        ])->assertAccepted()->json('assignment.id');
+
+        $this->actingAs($owner)->postJson('/api/v1/identity/responsibility-assignments/'.$assignmentId.'/reject', [
+            'reason' => 'Insufficient business justification',
+        ])->assertOk()->assertJsonPath('assignment.status', 'rejected');
+
+        $this->assertDatabaseHas('identity_membership_responsibilities', [
+            'id' => $assignmentId,
+            'status' => 'rejected',
+            'rejected_by_user_id' => $owner->id,
+        ]);
+        $this->assertDatabaseHas('identity_responsibility_audit_events', [
+            'tenant_id' => $tenantId,
+            'subject_user_id' => $subject->id,
+            'event_key' => 'responsibility.assignment_rejected',
+        ]);
+
+        $authorization = new AuthorizationService(new EloquentPermissionAssignmentRepository, new PermissionReducer);
+        self::assertFalse($authorization->allowsForContext($tenantId, (int) $subject->id, 'catalog.product.view', []));
     }
 
     private function createMember(string $tenantId, string $name): User

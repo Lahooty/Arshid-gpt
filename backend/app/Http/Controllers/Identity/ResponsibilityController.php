@@ -123,6 +123,20 @@ final class ResponsibilityController extends Controller
         )]);
     }
 
+    public function reject(Request $request, int $assignmentId, CurrentAccount $accounts, ManageResponsibilities $service): JsonResponse
+    {
+        $input = $request->validate(['reason' => ['sometimes', 'nullable', 'string', 'max:1000']]);
+        $account = $accounts->forUser((int) $request->user()->getAuthIdentifier());
+        abort_if($account === null, 403, 'Account access denied.');
+
+        return response()->json(['assignment' => $service->reject(
+            (string) $account->tenant_id,
+            (int) $request->user()->getAuthIdentifier(),
+            $assignmentId,
+            isset($input['reason']) ? (string) $input['reason'] : null,
+        )]);
+    }
+
     public function revoke(Request $request, int $assignmentId, CurrentAccount $accounts, ManageResponsibilities $service): JsonResponse
     {
         $account = $accounts->forUser((int) $request->user()->getAuthIdentifier());
