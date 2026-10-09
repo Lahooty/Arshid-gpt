@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 namespace Tests\Feature;
+
 use App\Jobs\ReconcileSiteTypeDowngrade;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -13,6 +14,7 @@ use Modules\Settings\Application\Site\SelectSiteType;
 use Modules\Settings\Domain\Site\SiteCountryCode;
 use Modules\Settings\Domain\Site\SiteType;
 use Tests\TestCase;
+
 final class SiteTypeDowngradeMigrationTest extends TestCase
 {
     use RefreshDatabase;
