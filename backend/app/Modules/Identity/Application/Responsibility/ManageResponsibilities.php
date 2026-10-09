@@ -60,7 +60,7 @@ final class ManageResponsibilities
             }
 
             foreach ($permissions as $permission) {
-                if (!in_array($permission['effect'], ['allow', 'deny'], true)) {
+                if (in_array($permission['effect'], ['allow', 'deny'], true) === false) {
                     throw ValidationException::withMessages(['permissions' => ['Permission effect must be allow or deny.']]);
                 }
                 if (OwnerOnlyPermission::contains((string) $permission['key'])) {
