@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 namespace App\Jobs;
+
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;
@@ -16,6 +17,7 @@ use Modules\Settings\Application\Site\SiteProfileRepository;
 use Modules\Settings\Domain\Site\SiteCapabilityProfile;
 use Modules\Settings\Domain\Site\SiteType;
 use Throwable;
+
 final class ReconcileSiteTypeDowngrade implements ShouldQueue
 {
     use Dispatchable, InteractsWithQueue, Queueable, SerializesModels;
@@ -29,7 +31,9 @@ final class ReconcileSiteTypeDowngrade implements ShouldQueue
     public function handle(SiteTypeGroupPolicy $policy, SidGenerator $sidGenerator, SiteProfileRepository $profiles): void
     {
         $migration = DB::table('identity_site_type_migrations')->where('id', $this->migrationId)->first();
-        if ($migration === null || $migration->status !== 'running') return;
+        if ($migration === null || $migration->status !== 'running') {
+            return;
+        }
         $target = SiteType::from((string) $migration->target_type);
         $allowed = $policy->availableGroupCodes($target->value);
         $managers = ['1090', '1100', '1190', '1200'];
@@ -37,13 +41,19 @@ final class ReconcileSiteTypeDowngrade implements ShouldQueue
             $ids = DB::table('identity_memberships')->where('tenant_id', $migration->tenant_id)
                 ->where('status', 'active')->where('user_id', '>', $migration->last_user_id)
                 ->orderBy('user_id')->limit(200)->pluck('user_id')->map(fn ($id) => (int) $id)->all();
-            if ($ids === []) break;
+            if ($ids === []) {
+                break;
+            }
             DB::transaction(function () use ($ids, $migration, $allowed, $managers, $sidGenerator): void {
                 foreach (DB::table('users')->whereIn('id', $ids)->orderBy('id')->lockForUpdate()->get() as $user) {
                     $old = (string) $user->group_code;
-                    if (in_array($old, ['1000', '1010'], true)) continue;
+                    if (in_array($old, ['1000', '1010'], true)) {
+                        continue;
+                    }
                     $manager = in_array($old, $managers, true) && $old !== '1190';
-                    if (! $manager && in_array($old, $allowed, true)) continue;
+                    if (! $manager && in_array($old, $allowed, true)) {
+                        continue;
+                    }
                     $group = in_array($old, $managers, true) ? GroupCode::SITE_MANAGER : GroupCode::SITE_MEMBER;
                     $created = $user->created_at ? Carbon::parse($user->created_at) : now();
                     $username = preg_match('/^[A-Za-z0-9_-]{1,64}$/', (string) $user->username) ? (string) $user->username : 'user-'.$user->id;
@@ -52,7 +62,7 @@ final class ReconcileSiteTypeDowngrade implements ShouldQueue
                         'sid' => $sidGenerator->generateUnique($username, $group, $created, now()), 'updated_at' => now(),
                     ]);
                     $membership = DB::table('identity_memberships')->where('tenant_id', $migration->tenant_id)->where('user_id', $user->id)->first();
-                    if ($membership) {
+                    if ($membership !== null) {
                         DB::table('identity_user_groups')->where('membership_id', $membership->id)->delete();
                         DB::table('identity_membership_responsibilities')->where('membership_id', $membership->id)
                             ->whereIn('status', ['pending', 'active'])->update([
@@ -69,7 +79,9 @@ final class ReconcileSiteTypeDowngrade implements ShouldQueue
         }
         DB::transaction(function () use ($migration, $target, $profiles): void {
             $row = DB::table('identity_site_type_migrations')->where('id', $this->migrationId)->lockForUpdate()->first();
-            if (! $row || $row->status !== 'running') return;
+            if ($row === null || $row->status !== 'running') {
+                return;
+            }
             $profiles->save((string) $migration->tenant_id, SiteCapabilityProfile::for($target));
             DB::table('identity_site_type_migrations')->where('id', $this->migrationId)->update([
                 'status' => 'completed', 'completed_at' => now(), 'failure_reason' => null, 'updated_at' => now(),
