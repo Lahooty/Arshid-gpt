@@ -348,5 +348,4 @@ final class BuiltInResponsibilityTemplateCatalogTest extends TestCase
 
         self::assertSame($expected, $actual);
     }
-
 }
