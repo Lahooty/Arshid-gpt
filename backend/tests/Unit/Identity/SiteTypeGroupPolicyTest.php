@@ -22,6 +22,21 @@ final class SiteTypeGroupPolicyTest extends TestCase
         }
     }
 
+    public function test_class_management_group_is_education_only_and_general_member_is_common(): void
+    {
+        $policy = new SiteTypeGroupPolicy;
+
+        foreach (['personal', 'corporate', 'commerce', 'service', 'news'] as $siteType) {
+            self::assertFalse($policy->allows($siteType, GroupCode::CLASS_MANAGER));
+        }
+
+        self::assertTrue($policy->allows('education', GroupCode::CLASS_MANAGER));
+
+        foreach (['personal', 'corporate', 'commerce', 'service', 'education', 'news'] as $siteType) {
+            self::assertTrue($policy->allows($siteType, GroupCode::SITE_MEMBER));
+        }
+    }
+
     public function test_commerce_groups_are_not_available_to_personal_or_education_sites(): void
     {
         $policy = new SiteTypeGroupPolicy;
