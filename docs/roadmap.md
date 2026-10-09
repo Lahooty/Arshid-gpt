@@ -2,6 +2,8 @@
 
 Delivery plan for Arshida. Sequencing follows rules 19–20: validate the architecture with vertical slices before scaling out; V1 is a modular monolith.
 
+> Current phase status and acceptance evidence: see [Phase Status Register](phase-status-register.md). This register distinguishes checked implementation items from cross-phase release gates and records unresolved document conflicts.
+
 ## Release-critical execution sequence
 
 The following order is the agreed priority sequence for work before declaring the product ready for acceptance or release. These are completion gates, not claims that the work is already done. Track evidence in code, tests, and CI; update each item only after verification.
