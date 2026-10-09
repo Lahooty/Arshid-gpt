@@ -2,7 +2,7 @@
 
 **Status:** Initial implementation inventory; not a claim that every business handler is secured.
 **Branch:** `backend`
-**Latest verified implementation:** `062ac61b8007d09a0db25cd82c6692d767c6a8b5` (CI run `37948738322`: success; 143 backend tests, 1,514 assertions). The separate architecture-boundary suite still reports two risky tests with zero assertions.
+**Latest verified implementation:** `733413acc2cfc7e03f2bfd4a8da93bfc991dd93d` (CI run `37949397651`: success; exact built-in template matrix, Pint, PHPStan, unit/feature tests and architecture workflow passed). The separate architecture-boundary suite still reports two risky tests with zero assertions.
 
 ## 1. Non-negotiable rules
 
@@ -135,7 +135,7 @@ Every resource-specific operation must have tests for:
 - [x] Initial permission-domain and handler inventory documented from the current repository.
 - [x] Add a registry-existence guard before all Owner/Super Admin/wildcard-role decisions and unit tests for unknown and malformed keys; latest CI passed.
 - [x] Add a feature test proving every permission-protected route references a registered `identity_permissions` key.
-- [ ] Generate and test a machine-checked exact permission-to-template catalogue.
+- [x] Snapshot and test the exact group-code and permission/effect mapping for all 32 built-in responsibility templates.
 - [ ] Trace every route/controller/service and classify account-level vs resource-context authorization.
 - [ ] Wire resource-specific trusted context into each existing operation that needs it.
 - [ ] Add end-to-end negative tests for each protected operation.
