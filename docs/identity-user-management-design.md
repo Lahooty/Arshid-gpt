@@ -1,5 +1,5 @@
 # Arshida Identity & Work Management — Architecture Design
-**Status:** Proposal for human review — not approved for implementation  
+**Status:** Conceptual architecture proposal; the initial responsibility-model backend slice has been explicitly authorized, while other unresolved decisions remain unapproved  
 **Scope:** Conceptual model, user-management UX, authorization, ownership, human and AI identities  
 **Repository branch reviewed:** `backend`  
 **Implementation policy:** This document does not authorize code, schema, API, migration, or permission changes.

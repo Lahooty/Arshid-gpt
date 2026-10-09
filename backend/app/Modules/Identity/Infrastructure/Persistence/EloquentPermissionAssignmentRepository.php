@@ -28,6 +28,21 @@ final class EloquentPermissionAssignmentRepository implements PermissionAssignme
             ->select('identity_permissions.key', 'identity_role_permissions.effect')
             ->get();
 
+        $responsibilityRows = DB::table('identity_responsibility_permissions')
+            ->join('identity_permissions', 'identity_permissions.id', '=', 'identity_responsibility_permissions.permission_id')
+            ->join('identity_membership_responsibilities', 'identity_membership_responsibilities.responsibility_id', '=', 'identity_responsibility_permissions.responsibility_id')
+            ->join('identity_memberships', 'identity_memberships.id', '=', 'identity_membership_responsibilities.membership_id')
+            ->join('identity_responsibilities', 'identity_responsibilities.id', '=', 'identity_membership_responsibilities.responsibility_id')
+            ->where('identity_memberships.tenant_id', $tenantId)
+            ->where('identity_memberships.user_id', $userId)
+            ->where('identity_memberships.status', 'active')
+            ->where('identity_membership_responsibilities.status', 'active')
+            ->where('identity_responsibilities.tenant_id', $tenantId)
+            ->where('identity_responsibilities.status', 'active')
+            ->select('identity_permissions.key', 'identity_responsibility_permissions.effect')
+            ->get();
+
+        $rows = $rows->concat($responsibilityRows);
         $decisions = [];
 
         foreach ($rows as $row) {

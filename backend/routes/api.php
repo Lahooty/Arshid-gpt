@@ -6,6 +6,7 @@ use App\Http\Controllers\Business\BusinessProfileController;
 use App\Http\Controllers\Identity\AccountController;
 use App\Http\Controllers\Identity\AuthenticationController;
 use App\Http\Controllers\Identity\OwnerPermissionController;
+use App\Http\Controllers\Identity\ResponsibilityController;
 use App\Http\Controllers\Identity\UserController;
 use App\Http\Controllers\Settings\SiteDomainController;
 use App\Http\Controllers\Settings\SiteIdentityController;
@@ -26,6 +27,17 @@ Route::prefix('v1')->group(function (): void {
         Route::patch('/identity/users/{userId}/group', [UserController::class, 'changeGroup'])
             ->whereNumber('userId')->name('identity.users.group.update');
         Route::get('/account', [AccountController::class, 'show'])->name('account.show');
+
+        Route::get('/identity/responsibilities', [ResponsibilityController::class, 'index'])
+            ->middleware('permission:identity.responsibilities.view')->name('identity.responsibilities.index');
+        Route::post('/identity/responsibilities', [ResponsibilityController::class, 'store'])
+            ->middleware('permission:identity.responsibilities.manage')->name('identity.responsibilities.store');
+        Route::post('/identity/users/{userId}/responsibilities', [ResponsibilityController::class, 'assign'])
+            ->whereNumber('userId')->middleware('permission:identity.responsibilities.assign')->name('identity.users.responsibilities.assign');
+        Route::post('/identity/responsibility-assignments/{assignmentId}/approve', [ResponsibilityController::class, 'approve'])
+            ->whereNumber('assignmentId')->middleware('permission:identity.responsibilities.approve')->name('identity.responsibility-assignments.approve');
+        Route::delete('/identity/responsibility-assignments/{assignmentId}', [ResponsibilityController::class, 'revoke'])
+            ->whereNumber('assignmentId')->middleware('permission:identity.responsibilities.assign')->name('identity.responsibility-assignments.revoke');
 
         Route::get('/identity/permissions/owner-only/{userId}', [OwnerPermissionController::class, 'show'])
             ->whereNumber('userId')->name('identity.permissions.owner-only.show');

@@ -1,6 +1,6 @@
 # Access, Responsibility, Ownership & Operational Control
 
-**Status:** Product/architecture specification; implementation pending unless explicitly marked otherwise.  
+**Status:** Product/architecture specification; the initial responsibility-definition and combined-assignment backend slice is implemented on `backend`. Remaining items are not implied to be complete.  
 **Scope:** Arshida's configurable identity authorization, ownership invariants, auditability, lifecycle, and the operational handoffs between order, inventory, logistics, and finance.  
 **Architecture constraint:** Laravel 13 modular monolith; DDD; PostgreSQL database isolated per independent site; Redis; contracts/events between bounded contexts. Existing `tenant_id` columns are local to a site's database pending separately reviewed schema work. This document does not authorize shared cross-site databases, a cross-site administrator, microservices, or cross-context table access.
 
@@ -51,6 +51,8 @@ These are separate concepts:
 3. **Effective permissions:** allowed actions, data scope, conditions, time bounds, and required approvals.
 
 An actor may hold multiple responsibilities. Combining responsibilities must not bypass separation-of-duties or approval controls for sensitive operations.
+
+**Implemented slice (backend):** custom responsibility definitions can be created from centrally registered permission keys; members can hold multiple responsibility assignments; new assignments remain pending until a different active member with approval authority approves them; only active assignments contribute to effective permission evaluation. Responsibility grants combine with role grants, and a deny from either source wins over another role/responsibility grant. Owner-only capabilities cannot be attached to a responsibility. Built-in templates, scope/constraint evaluation, immutable audit events, and the full management UI remain follow-up work.
 
 The system must support:
 - Built-in responsibility templates.
