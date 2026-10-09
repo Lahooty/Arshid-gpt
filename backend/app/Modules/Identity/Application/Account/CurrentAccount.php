@@ -10,16 +10,24 @@ use Modules\Identity\Infrastructure\Persistence\Models\Account;
 final class CurrentAccount
 {
     /**
-     * Resolve the account associated with this user's active membership.
-     * Arshida configures one website per account/deployment; there is no
-     * product-level site selector or multi-site membership workflow.
+     * Resolve the single account associated with this user's identity.
+     *
+     * Arshida has one website per account/deployment. A user has one identity
+     * and belongs to exactly one account; ambiguous membership must fail closed.
      */
     public function forUser(int $userId): ?Account
     {
-        $tenantId = DB::table('identity_memberships')
+        $memberships = DB::table('identity_memberships')
             ->where('user_id', $userId)
             ->where('status', 'active')
-            ->value('tenant_id');
+            ->limit(2)
+            ->get(['tenant_id']);
+
+        if ($memberships->count() !== 1) {
+            return null;
+        }
+
+        $tenantId = $memberships->first()->tenant_id;
 
         if (! is_string($tenantId)) {
             return null;
