@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Feature\Identity;
 
+use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Modules\Identity\Application\Authorization\AuthorizationService;
@@ -100,4 +101,43 @@ final class OwnerOnlyAuthorizationTest extends TestCase
 
         self::assertTrue($authorization->allows($tenantId, $userId, 'settings.site.type.change'));
     }
+
+    public function test_only_owner_can_manage_owner_only_permission_delegation_via_api(): void
+    {
+        $owner = app(BootstrapOwner::class)->execute(
+            'Owner',
+            'owner-only-api@example.test',
+            'password',
+            SiteCountryCode::AZ,
+        );
+        $tenantId = (string) DB::table('accounts')->where('owner_user_id', $owner->id)->value('tenant_id');
+        $member = User::factory()->create(['name' => 'Delegated Site Manager']);
+        DB::table('identity_memberships')->insert([
+            'tenant_id' => $tenantId,
+            'user_id' => $member->id,
+            'status' => 'active',
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        $endpoint = '/api/v1/identity/permissions/owner-only/'.$member->id;
+        $this->actingAs($member)->putJson($endpoint, ['enabled' => true])->assertForbidden();
+
+        $this->actingAs($owner)->putJson($endpoint, ['enabled' => true])->assertOk();
+        $permissionId = DB::table('identity_permissions')->where('key', 'settings.site.type.change')->value('id');
+        $this->assertDatabaseHas('identity_user_permission_overrides', [
+            'tenant_id' => $tenantId,
+            'user_id' => $member->id,
+            'permission_id' => $permissionId,
+            'effect' => 'allow',
+        ]);
+
+        $this->actingAs($owner)->putJson($endpoint, ['enabled' => false])->assertOk();
+        $this->assertDatabaseMissing('identity_user_permission_overrides', [
+            'tenant_id' => $tenantId,
+            'user_id' => $member->id,
+            'permission_id' => $permissionId,
+        ]);
+    }
+
 }
