@@ -6,7 +6,7 @@
 
 ## Context
 
-Arshida V1 configures exactly one website per deployment/account. That website can be personal, corporate, commerce, service, or education in nature. Its type determines the initial capability profile so an ordinary corporate or personal site does not enable commerce, reservation, or education features unnecessarily. This is configuration of one site, not support for creating or managing multiple sites.
+Arshida V1 configures exactly one website per deployment/account. That website can be personal, corporate, commerce, service, education, or news in nature. Its type determines the initial capability profile so an ordinary corporate or personal site does not enable commerce, reservation, or education features unnecessarily. This is configuration of exactly one site per account/deployment. Multi-site creation, membership, and management are out of scope and must not be introduced.
 
 The common content foundation is shared, while specialized capabilities are layered on top.
 
@@ -20,6 +20,7 @@ Initial site types are:
 - commerce
 - service
 - education
+- news
 
 Reservation is a specialized capability and may be enabled where required; it is not required to create a separate foundational CMS.
 
