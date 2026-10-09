@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 namespace App\Http\Controllers\Settings;
 use App\Http\Controllers\Controller;
@@ -16,6 +17,7 @@ final class SiteTypeMigrationController extends Controller
         abort_unless((int) $account->owner_user_id === (int) $request->user()->getAuthIdentifier(), 403, 'Only the site owner can inspect this migration.');
         return response()->json(['migration' => DB::table('identity_site_type_migrations')->where('tenant_id', (string) $account->tenant_id)->orderByDesc('id')->first()]);
     }
+
     public function retry(Request $request, CurrentAccount $accounts): JsonResponse
     {
         $account = $accounts->forUser((int) $request->user()->getAuthIdentifier());
