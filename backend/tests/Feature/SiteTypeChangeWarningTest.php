@@ -6,6 +6,7 @@ namespace Tests\Feature;
 
 use App\Jobs\ReconcileSiteTypeDowngrade;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Queue;
 use Modules\Identity\Application\Account\CurrentAccount;
 use Modules\Identity\Application\User\BootstrapOwner;
 use Modules\Settings\Application\Site\SelectSiteType;
