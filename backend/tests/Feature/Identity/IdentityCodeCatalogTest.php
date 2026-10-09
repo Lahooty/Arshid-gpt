@@ -66,13 +66,11 @@ final class IdentityCodeCatalogTest extends TestCase
             self::assertNotNull($groupCode, sprintf('Catalog entry "%s" has no primary group code.', $runtimeTemplate['code']));
             self::assertSame($runtimeTemplate['group_code'], $groupCode);
 
-            if ($groupCode !== null) {
-                self::assertContains(
-                    $groupCode,
-                    $groups,
-                    sprintf('Template "%s" points to an unknown or inactive group code.', $runtimeTemplate['code']),
-                );
-            }
+            self::assertContains(
+                $groupCode,
+                $groups,
+                sprintf('Template "%s" points to an unknown or inactive group code.', $runtimeTemplate['code']),
+            );
         }
 
         self::assertTrue($catalogByCode->has('content-publisher'));
