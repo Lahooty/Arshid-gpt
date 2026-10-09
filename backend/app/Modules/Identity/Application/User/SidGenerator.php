@@ -5,18 +5,18 @@ declare(strict_types=1);
 namespace Modules\Identity\Application\User;
 
 use DateTimeInterface;
-use Modules\Identity\Domain\Authorization\PositionCode;
+use Modules\Identity\Domain\Authorization\GroupCode;
 
 final class SidGenerator
 {
     /**
-     * Format: username + creation date (Ymd) + position code + hour (H) + minute (i).
-     * On a position change, preserve the original creation date and pass the change time
+     * Format: username + creation date (Ymd) + group code + hour (H) + minute (i).
+     * On a group change, preserve the original creation date and pass the change time
      * as $eventAt so the SID can be regenerated without rewriting the creation date.
      */
     public function generate(
         string $username,
-        PositionCode $positionCode,
+        GroupCode $positionCode,
         DateTimeInterface $createdAt,
         ?DateTimeInterface $eventAt = null,
     ): string {
