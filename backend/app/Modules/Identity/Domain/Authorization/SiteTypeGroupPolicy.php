@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Modules\Identity\Domain\Authorization;
+namespace Modules\\Identity\\Domain\\Authorization;
 
 use InvalidArgumentException;
 
@@ -10,8 +10,8 @@ use InvalidArgumentException;
  * Determines which operational group workspaces are relevant to a site's type.
  *
  * Group codes are workspace/catalog classifications only; they do not grant
- * permissions. Owner and Super Admin remain governed by their separate
- * protected authority workflows.
+ * permissions. Owner and Super Admin remain governed by separate protected
+ * authority workflows.
  */
 final class SiteTypeGroupPolicy
 {
@@ -29,11 +29,10 @@ final class SiteTypeGroupPolicy
         'commerce' => ['1020', '1030', '1040', '1050', '1110', '1140', '1150'],
         'service' => ['1020', '1030'],
         'education' => ['1030', '1250', '1260', '1290'],
+        'news' => [],
     ];
 
-    /**
-     * @return list<string>
-     */
+    /** @return list<string> */
     public function availableGroupCodes(string $siteType): array
     {
         if (! array_key_exists($siteType, self::SPECIALIZED_GROUPS)) {
@@ -49,5 +48,26 @@ final class SiteTypeGroupPolicy
     public function allows(string $siteType, GroupCode $groupCode): bool
     {
         return in_array($groupCode->value, $this->availableGroupCodes($siteType), true);
+    }
+
+    /**
+     * Return every directed migration path except a site's identity transition.
+     *
+     * @return list<array{from: string, to: string}>
+     */
+    public function migrationPaths(): array
+    {
+        $types = array_keys(self::SPECIALIZED_GROUPS);
+        $paths = [];
+
+        foreach ($types as $from) {
+            foreach ($types as $to) {
+                if ($from !== $to) {
+                    $paths[] = ['from' => $from, 'to' => $to];
+                }
+            }
+        }
+
+        return $paths;
     }
 }
