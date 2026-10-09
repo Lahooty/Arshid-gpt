@@ -8,6 +8,7 @@ use App\Http\Controllers\Controller;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Modules\Identity\Application\User\UpdateUserProfile;
+use Modules\Identity\Domain\Authorization\PositionCode;
 
 final class UserController extends Controller
 {
