@@ -2,11 +2,11 @@
 
 declare(strict_types=1);
 
-namespace Modules\\Identity\\Application\\User;
+namespace Modules\Identity\Application\User;
 
 use DateTimeInterface;
-use Illuminate\\Support\\Facades\\DB;
-use Modules\\Identity\\Domain\\Authorization\\GroupCode;
+use Illuminate\Support\Facades\DB;
+use Modules\Identity\Domain\Authorization\GroupCode;
 use RuntimeException;
 
 final class SidGenerator
@@ -40,7 +40,7 @@ final class SidGenerator
         ?DateTimeInterface $eventAt = null,
     ): string {
         if (preg_match('/^[A-Za-z0-9_-]{1,64}$/', $username) !== 1) {
-            throw new \\InvalidArgumentException('SID username must contain only ASCII letters, digits, underscores, or hyphens.');
+            throw new \InvalidArgumentException('SID username must contain only ASCII letters, digits, underscores, or hyphens.');
         }
 
         $eventAt ??= $createdAt;
