@@ -1,8 +1,8 @@
-# Site Type & Capability Profiles
+# Single-Site Type & Capability Profiles
 
 ## Product model
 
-Arshida separates the common website foundation from specialized capabilities.
+Arshida V1 manages one website per deployment/account. This model configures that single website; it is not a multi-site CMS and does not provide a site registry or multi-site administration. The common website foundation is separated from specialized capabilities.
 
 Site Type -> Capability Profile -> Enabled/Provisioned Capabilities
 
@@ -53,13 +53,13 @@ Position switching must be explicit and must load the permissions and available 
 
 ## Provisioning rules
 
-1. A profile provisions only its declared capabilities and dependencies.
+1. The single site's profile provisions only its declared capabilities and dependencies.
 2. Optional capabilities are not installed merely because another profile uses them.
 3. Enabling a capability later is an explicit application operation.
 4. Capability dependencies are declared, validated, and tested.
 5. Removing a capability cannot silently destroy its owned data.
 6. Cross-context access uses public application contracts and domain events only.
-7. Tenant isolation applies to all tenant-owned capability configuration.
+7. Internal tenant/account isolation applies to all tenant-owned capability configuration; it must not be used to introduce multiple website records under one account.
 
 ## Implementation order
 
