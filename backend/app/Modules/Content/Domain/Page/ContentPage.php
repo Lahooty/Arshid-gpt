@@ -27,7 +27,7 @@ final readonly class ContentPage
             throw new InvalidArgumentException('Page status must be draft or published.');
         }
         foreach ($blocks as $block) {
-            if (! isset($block['type'], $block['data']) || ! is_string($block['type']) || ! is_array($block['data'])) {
+            if (! is_array($block) || ! isset($block['type'], $block['data']) || ! is_string($block['type']) || ! is_array($block['data'])) {
                 throw new InvalidArgumentException('Page content must be structured blocks.');
             }
         }
