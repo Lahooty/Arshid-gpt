@@ -103,7 +103,6 @@ final class ResponsibilityApprovalSecurityTest extends TestCase
         self::assertNotSame($tenantA, $tenantB);
     }
 
-
     public function test_revoked_responsibility_assignment_stops_granting_permission(): void
     {
         $owner = app(BootstrapOwner::class)->execute('Owner', 'revoked-assignment-owner@example.test', 'password', SiteCountryCode::AZ);
