@@ -2,14 +2,14 @@
 
 declare(strict_types=1);
 
-namespace Tests\Feature\Identity;
+namespace Tests\\Feature\\Identity;
 
-use App\Models\User;
-use Illuminate\Foundation\Testing\RefreshDatabase;
-use Illuminate\Support\Carbon;
-use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Str;
-use Tests\TestCase;
+use App\\Models\\User;
+use Illuminate\\Foundation\\Testing\\RefreshDatabase;
+use Illuminate\\Support\\Carbon;
+use Illuminate\\Support\\Facades\\DB;
+use Illuminate\\Support\\Str;
+use Tests\\TestCase;
 
 final class ChangeUserGroupTest extends TestCase
 {
@@ -22,12 +22,12 @@ final class ChangeUserGroupTest extends TestCase
         $owner = User::factory()->create([
             'username' => 'site-owner',
             'group_code' => '1000',
-            'sid' => 'site-owner2026100710000203',
+            'sid' => 'site-owner2026100710000203ABCDEF012345',
         ]);
         $member = User::factory()->create([
             'username' => 'writer-1',
             'group_code' => '1060',
-            'sid' => 'writer-12026100710600203',
+            'sid' => 'writer-12026100710600203ABCDEF012346',
             'created_at' => Carbon::parse('2026-10-07 02:03:00 UTC'),
         ]);
 
@@ -63,7 +63,7 @@ final class ChangeUserGroupTest extends TestCase
 
         $member->refresh();
 
-        self::assertSame('writer-12026100712901435', $member->sid);
+        self::assertMatchesRegularExpression('/^writer-12026100712901435[A-F0-9]{12}$/', $member->sid);
         self::assertSame('2026-10-07', $member->created_at->toDateString());
         self::assertSame('2026-10-09 14:35:00', $member->updated_at->format('Y-m-d H:i:s'));
 
