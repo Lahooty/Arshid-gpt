@@ -13,7 +13,7 @@ return new class extends Migration
         Schema::create('accounts', function (Blueprint $table): void {
             $table->id();
             $table->uuid('tenant_id')->unique();
-            $table->foreignId('owner_user_id')->nullable()->constrained('users')->nullOnDelete();
+            $table->foreignId('owner_user_id')->constrained('users')->restrictOnDelete();
             $table->string('name', 160);
             $table->string('status', 20)->default('active');
             $table->timestamps();

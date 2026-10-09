@@ -11,6 +11,13 @@ interface PermissionAssignmentRepository
     /** @return array<string, PermissionDecision> */
     public function roleDecisions(string $tenantId, int $userId): array;
 
+    /**
+     * Return active responsibility permission assignments with their policy.
+     *
+     * @return array<int, array{key: string, effect: string, scope: array<string, mixed>|null, constraints: array<string, mixed>|null}>
+     */
+    public function responsibilityAssignments(string $tenantId, int $userId): array;
+
     /** @return array<string, PermissionDecision> */
     public function userOverrides(string $tenantId, int $userId): array;
 

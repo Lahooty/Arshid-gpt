@@ -42,6 +42,8 @@ final class ResponsibilityManagementTest extends TestCase
         $content = $this->actingAs($owner)->postJson('/api/v1/identity/responsibilities', [
             'code' => 'content-writer', 'name' => 'Content Writer',
             'permissions' => [['key' => 'content.publish', 'effect' => 'allow']],
+            'scope' => ['mode' => 'allowlist', 'field' => 'category_id', 'values' => [4, 7]],
+            'constraints' => ['max_discount_percent' => 10],
         ])->assertCreated()->json('responsibility.id');
         $seo = $this->actingAs($owner)->postJson('/api/v1/identity/responsibilities', [
             'code' => 'seo-specialist', 'name' => 'SEO Specialist',
@@ -63,15 +65,34 @@ final class ResponsibilityManagementTest extends TestCase
 
         $authorization = new AuthorizationService(new EloquentPermissionAssignmentRepository, new PermissionReducer);
         self::assertFalse($authorization->allows($tenantId, (int) $member->id, 'content.publish'));
-        self::assertFalse($authorization->allows($tenantId, (int) $member->id, 'catalog.product.seo.update'));
+        self::assertFalse($authorization->allowsForContext(
+            $tenantId, (int) $member->id, 'content.publish',
+            ['category_id' => 4, 'discount_percent' => 10],
+        ));
+        self::assertFalse($authorization->allowsForContext($tenantId, (int) $member->id, 'catalog.product.seo.update', []));
 
         $this->actingAs($owner)->postJson('/api/v1/identity/responsibility-assignments/'.$contentAssignment.'/approve')
             ->assertOk()->assertJsonPath('assignment.status', 'active');
         $this->actingAs($owner)->postJson('/api/v1/identity/responsibility-assignments/'.$seoAssignment.'/approve')
             ->assertOk()->assertJsonPath('assignment.status', 'active');
 
-        self::assertTrue($authorization->allows($tenantId, (int) $member->id, 'content.publish'));
-        self::assertTrue($authorization->allows($tenantId, (int) $member->id, 'catalog.product.seo.update'));
+        // An assignment cannot grant access through the context-free check.
+        self::assertFalse($authorization->allows($tenantId, (int) $member->id, 'content.publish'));
+        self::assertFalse($authorization->allows($tenantId, (int) $member->id, 'catalog.product.seo.update'));
+
+        self::assertTrue($authorization->allowsForContext(
+            $tenantId, (int) $member->id, 'content.publish',
+            ['category_id' => 4, 'discount_percent' => 10],
+        ));
+        self::assertFalse($authorization->allowsForContext(
+            $tenantId, (int) $member->id, 'content.publish',
+            ['category_id' => 8, 'discount_percent' => 5],
+        ));
+        self::assertFalse($authorization->allowsForContext(
+            $tenantId, (int) $member->id, 'content.publish',
+            ['category_id' => 4, 'discount_percent' => 11],
+        ));
+        self::assertTrue($authorization->allowsForContext($tenantId, (int) $member->id, 'catalog.product.seo.update', []));
     }
 
     public function test_template_catalog_and_audit_trail_are_available_to_the_owner(): void
