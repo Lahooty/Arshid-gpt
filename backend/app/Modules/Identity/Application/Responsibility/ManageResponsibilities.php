@@ -32,8 +32,9 @@ final class ManageResponsibilities
             })->all();
     }
 
-    /** @param array<string, mixed> $input
-     *  @return array<string, mixed>
+    /**
+     * @param array<string, mixed> $input
+     * @return array<string, mixed>
      */
     public function create(string $tenantId, int $actorUserId, array $input): array
     {
@@ -59,7 +60,7 @@ final class ManageResponsibilities
             }
 
             foreach ($permissions as $permission) {
-                if (! in_array($permission['effect'], ['allow', 'deny'], true)) {
+                if (!in_array($permission['effect'], ['allow', 'deny'], true)) {
                     throw ValidationException::withMessages(['permissions' => ['Permission effect must be allow or deny.']]);
                 }
                 if (OwnerOnlyPermission::contains((string) $permission['key'])) {
