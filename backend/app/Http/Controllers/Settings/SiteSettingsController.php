@@ -141,7 +141,6 @@ final class SiteSettingsController extends Controller
 
                     $total = DB::table('identity_memberships')
                         ->where('tenant_id', $tenantId)
-                        ->where('status', 'active')
                         ->count();
                     $id = DB::table('identity_site_type_migrations')->insertGetId([
                         'tenant_id' => $tenantId,
