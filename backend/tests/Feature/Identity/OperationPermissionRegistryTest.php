@@ -12,11 +12,15 @@ final class OperationPermissionRegistryTest extends TestCase
 {
     use RefreshDatabase;
 
-    public function test_every_permission_used_by_business_profile_and_responsibility_routes_is_registered(): void
+    public function test_every_permission_used_by_business_profile_content_pages_and_responsibility_routes_is_registered(): void
     {
         $expected = [
             'business.profile.view' => ['resource' => 'business.profile', 'action' => 'view'],
             'business.profile.update' => ['resource' => 'business.profile', 'action' => 'update'],
+            'content.pages.view' => ['resource' => 'content.pages', 'action' => 'view'],
+            'content.pages.create' => ['resource' => 'content.pages', 'action' => 'create'],
+            'content.pages.update' => ['resource' => 'content.pages', 'action' => 'update'],
+            'content.pages.delete' => ['resource' => 'content.pages', 'action' => 'delete'],
             'identity.responsibilities.view' => ['resource' => 'identity.responsibilities', 'action' => 'view'],
             'identity.responsibilities.manage' => ['resource' => 'identity.responsibilities', 'action' => 'manage'],
             'identity.responsibilities.assign' => ['resource' => 'identity.responsibilities', 'action' => 'assign'],
@@ -38,6 +42,10 @@ final class OperationPermissionRegistryTest extends TestCase
             ->whereIn('key', [
                 'business.profile.view',
                 'business.profile.update',
+                'content.pages.view',
+                'content.pages.create',
+                'content.pages.update',
+                'content.pages.delete',
                 'identity.responsibilities.view',
                 'identity.responsibilities.manage',
                 'identity.responsibilities.assign',
@@ -45,7 +53,7 @@ final class OperationPermissionRegistryTest extends TestCase
             ])
             ->pluck('id');
 
-        self::assertCount(6, $permissionIds);
+        self::assertCount(10, $permissionIds);
         self::assertSame(
             0,
             DB::table('identity_role_permissions')->whereIn('permission_id', $permissionIds)->count(),

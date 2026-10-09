@@ -39,6 +39,7 @@ final class ContentPageController extends Controller
         $tenantId = $this->tenantId($request, $accounts);
         $this->ensurePagesEnabled($tenantId, $siteTypes);
         $page = $savePage->execute($tenantId, $this->validatedAttributes($request, $tenantId));
+        abort_if($page === null, 500, 'Page creation failed.');
         return response()->json(['page' => $page->toArray()], 201);
     }
 
