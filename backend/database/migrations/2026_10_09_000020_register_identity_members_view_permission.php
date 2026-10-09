@@ -33,7 +33,9 @@ return new class extends Migration
 
     public function down(): void
     {
-        if (! Schema::hasTable('identity_permissions')) {
+        if (! Schema::hasTable('identity_permissions')
+            || ! Schema::hasTable('identity_operation_permission_keys')
+            || ! DB::table('identity_operation_permission_keys')->where('key', self::KEY)->exists()) {
             return;
         }
 
@@ -50,10 +52,7 @@ return new class extends Migration
 
         if (! $isReferenced) {
             DB::table('identity_permissions')->where('id', $permissionId)->delete();
-
-            if (Schema::hasTable('identity_operation_permission_keys')) {
-                DB::table('identity_operation_permission_keys')->where('key', self::KEY)->delete();
-            }
+            DB::table('identity_operation_permission_keys')->where('key', self::KEY)->delete();
         }
     }
 };
