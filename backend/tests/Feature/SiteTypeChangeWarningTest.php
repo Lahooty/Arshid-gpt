@@ -49,6 +49,8 @@ final class SiteTypeChangeWarningTest extends TestCase
 
     public function test_switching_away_from_commerce_requires_irreversible_deletion_confirmation(): void
     {
+        Queue::fake();
+
         $user = app(BootstrapOwner::class)->execute(
             'Store Owner',
             'store-owner@example.com',
@@ -74,8 +76,10 @@ final class SiteTypeChangeWarningTest extends TestCase
         $this->patchJson('/api/v1/settings/site', [
             'site_type' => 'corporate',
             'confirm_irreversible_deletion' => true,
-        ])->assertOk();
+            'confirm_group_migration' => true,
+        ])->assertStatus(202)->assertJsonPath('status', 'running');
 
-        self::assertSame(SiteType::CORPORATE, $siteTypes->current($tenantId)->siteType);
+        self::assertSame(SiteType::COMMERCE, $siteTypes->current($tenantId)->siteType);
+        Queue::assertPushed(ReconcileSiteTypeDowngrade::class);
     }
 }
