@@ -73,3 +73,10 @@ Rule 18 applies at all times: critical tests are never deleted, skipped, or weak
 ## 8. Definition of done (recap)
 
 Compliant with Section 2 of `AGENTS.md`; tested per Section 6 here; migrations included; docs/contracts updated; CI green.
+
+
+## 9. Owner invariant and permission-complete feature delivery
+
+Follow the mandatory Owner and permission rules in `AGENTS.md`. The first successful site-creation transaction records exactly one Owner in `accounts.owner_user_id`; no ordinary application action can transfer that ownership or promote another member into it. Actual Owner identity comes from the account record, never a role or privilege flag. The real Owner has full control regardless of role-level denies. Owner-class roles must not confer wildcard or explicit role grants to non-owners.
+
+**Permission completeness is part of the definition of done for every feature.** In the same slice, register every stable permission key and resource/action metadata through a reversible migration, define defaults and delegation semantics, enforce permissions on the server for every operation, update the permission matrix/API contract, and add tests for owner, allowed member, denied member, and cross-tenant attempts. Use the central `identity_permissions` registry and shared assignment tables; do not make a separate SQL permission table per feature without a genuine domain-data reason. No feature is complete while its permission registry entries, enforcement, tests, or documentation are missing.

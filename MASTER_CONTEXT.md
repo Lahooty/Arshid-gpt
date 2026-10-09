@@ -94,3 +94,10 @@ The canonical numbered list lives in `AGENTS.md` and `IMPLEMENTATION_PROTOCOL.md
 ## 7. How to evolve this document
 
 Changes to scope, stack, bounded contexts, or the rules require an ADR in `docs/adr/` plus an update here. Silence or drift is not an option: if reality and this document diverge, fix the document or fix reality before continuing.
+
+
+## 8. Owner and permission completeness (binding rules)
+
+Every site has exactly one immutable Owner: the first user whose successful site-creation transaction creates the account. The identity is stored in `accounts.owner_user_id`; no role, level, group, wildcard flag, or client-provided value can create or transfer ownership. The actual Owner has full control across the site's permission system. Owner-class roles cannot confer owner-level or wildcard access to other members. See `AGENTS.md` and `IMPLEMENTATION_PROTOCOL.md`.
+
+Every feature must include its permission registry entries, reversible migration, server-side enforcement, default/delegation rules, permission-matrix contract, and access-control tests in the same implementation slice. Permission definitions use the central `identity_permissions` registry and shared assignment tables unless a distinct domain-owned data model justifies otherwise. A feature without this permission work is not complete.

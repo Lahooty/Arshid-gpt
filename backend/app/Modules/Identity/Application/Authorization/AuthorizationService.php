@@ -22,15 +22,17 @@ final class AuthorizationService
             return false;
         }
 
+        // Ownership is an account invariant, not a role. The authenticated account owner
+        // has full control and cannot be constrained by role-level DENY overrides.
+        if ($this->assignments->isOwner($tenantId, $userId)) {
+            return true;
+        }
+
         $permissionKey = PermissionIdentifier::fromKey($permission)->key();
 
         // Owner-only permissions cannot be inherited from roles, groups, or wildcard/admin roles.
-        // The owner is authoritative; a non-owner requires an explicit per-user ALLOW override.
+        // A non-owner requires an explicit per-user ALLOW override.
         if (OwnerOnlyPermission::contains($permissionKey)) {
-            if ($this->assignments->isOwner($tenantId, $userId)) {
-                return true;
-            }
-
             return ($this->assignments->userOverrides($tenantId, $userId)[$permissionKey] ?? null)
                 === PermissionDecision::ALLOW;
         }

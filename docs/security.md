@@ -46,3 +46,10 @@ Security model for Arshida: tenancy, authorization, AI containment, and change c
 - Dependency updates monitored; images built from pinned, scanned bases (Docker).
 - Logs contain no credentials, tokens, or PII beyond what policy allows; correlation/trace ids propagate for auditability.
 - Backups and restore procedures are defined in `infrastructure/` when implemented.
+
+
+## 7. Immutable Owner and permission-complete features
+
+The first successfully created site account permanently records its Owner in `accounts.owner_user_id`. Ownership is unique and cannot be transferred by ordinary product functionality. The account record—not role class, level, system flag, wildcard permission, group membership, or UI state—is the only Owner authority. The real Owner has full control; a non-owner cannot gain Owner-level control by receiving an Owner-class role. Owner-class roles are excluded from ordinary role-grant and wildcard resolution.
+
+Each feature must register its permissions through a reversible migration in the shared `identity_permissions` registry, document its default/delegation rules, enforce authorization server-side on every protected operation, update the permission-matrix contract, and include allowed/denied/cross-tenant tests. This work is required in the same implementation slice; UI state alone never secures an endpoint.

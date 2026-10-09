@@ -18,13 +18,13 @@ Before changing anything, read in this order:
 
 ### Architecture
 
-1. **Fat Domain, Thin Controller.** Business logic goes in domain services, entities, and value objects. Controllers validate input, authorize, dispatch to the application layer, and return responses.
+1. **Fat Domain, Thin Controller.** Business logic goes in domain services, entities, and value objects. Controllers validate, authorize, dispatch to the application layer, and return responses. 
 2. **Eloquent is persistence infrastructure**, not the domain model. Domain objects must not leak framework concerns; mappers/repositories translate between them.
 3. **No direct cross-context database access.** A module never reads or writes another context's tables.
 4. **No cross-context table joins.** Ever. Not for "just a report." Use events, read models, or an explicit contract.
 5. **Cross-context communication** happens only via (a) public application contracts (application services / DTOs owned by the providing context) and (b) domain events published through the Event Bus.
 6. **Repositories work with Aggregate Roots only.** One repository per aggregate root. No repositories for entities inside an aggregate.
-7. **`OutboxMessage` is infrastructure/integration persistence.** It is not a domain aggregate root and carries no business invariants.
+7. **`OutboxMessage` is infrastructure/integration persistence.** It is not a domain aggregate and carries no business invariants.
 
 ### Tenancy
 
@@ -78,3 +78,15 @@ Before changing anything, read in this order:
 3. Migrations included and reversible where feasible.
 4. Documentation updated when behavior or contracts change.
 5. CI green without any test modifications of the kind forbidden by rule 18.
+
+
+## 6. Mandatory Owner and permission rules (effective immediately)
+
+- The first user whose site-creation transaction successfully creates the site's account is recorded in `accounts.owner_user_id` and is that site's sole Owner.
+- Ownership is not a transferable role. No application endpoint, role assignment, permission grant, invitation, support workflow, or AI action may replace `accounts.owner_user_id` or create a second Owner. Any future ownership recovery process requires a separate, explicit human-approved ADR and security review; it must not be implemented as an ordinary transfer.
+- The account's `owner_user_id` is the only source of truth for Owner identity. Role names, `role_class=owner`, level values, `is_system`, wildcard flags, group membership, and client/UI values never establish ownership.
+- The real Owner has full control over all permissions for that account. Owner authorization is resolved from the active account record and membership, not from the Owner role's permission grants.
+- A role classified as `owner` is reserved metadata and must not confer Owner status or wildcard access to another member. Role-based permission queries exclude Owner-class roles; only the actual account Owner bypasses normal permission reduction.
+- Every feature must ship its permission definitions in the same implementation slice: stable permission keys, resource/action metadata registered by a reversible migration, default role/grant policy, server-side authorization on every read/write operation, explicit per-user override rules where applicable, permission-matrix/API contract updates, and unit + feature tests for allowed, denied, and cross-tenant cases.
+- Use the central `identity_permissions` registry and shared role/user assignment tables; do not create a separate SQL permission table for every feature unless the feature has a genuinely separate domain-owned data model. The feature's permission entries and migration are mandatory.
+- A feature without registered permission entries, server-side enforcement, tests, and updated docs is incomplete. UI hiding/greying is never a security boundary.

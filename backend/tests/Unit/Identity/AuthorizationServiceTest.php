@@ -48,6 +48,42 @@ final class AuthorizationServiceTest extends TestCase
         self::assertFalse($service->allows('tenant-1', 1, 'users.delete'));
     }
 
+    public function test_actual_owner_has_full_control_even_with_an_explicit_deny_override(): void
+    {
+        $repository = new class implements PermissionAssignmentRepository
+        {
+            public function roleDecisions(string $tenantId, int $userId): array
+            {
+                return [];
+            }
+
+            public function userOverrides(string $tenantId, int $userId): array
+            {
+                return ['users.delete' => PermissionDecision::DENY];
+            }
+
+            public function roleGrantsAllPermissions(string $tenantId, int $userId): bool
+            {
+                return false;
+            }
+
+            public function userBelongsToTenant(string $tenantId, int $userId): bool
+            {
+                return true;
+            }
+
+            public function isOwner(string $tenantId, int $userId): bool
+            {
+                return true;
+            }
+        };
+
+        $service = new AuthorizationService($repository, new PermissionReducer);
+
+        self::assertTrue($service->allows('tenant-1', 1, 'users.delete'));
+        self::assertTrue($service->allows('tenant-1', 1, 'settings.site.type.change'));
+    }
+
     public function test_user_outside_account_tenant_is_denied(): void
     {
         $repository = new class implements PermissionAssignmentRepository

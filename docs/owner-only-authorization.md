@@ -78,3 +78,24 @@ The admin frontend is not yet implemented in this repository; therefore, the gre
 ## 8. Future audit requirement
 
 The permission API currently stores the effective grant but does not yet append a dedicated immutable audit event. Before production, record grant/revoke actor, target user, site, permission key, timestamp, request ID, and outcome in an append-only audit log.
+
+
+## 9. Immutable, unique Owner
+
+The first user whose successful site-creation transaction creates the `accounts` record is the sole Owner. `accounts.owner_user_id` is authoritative and must not be changed by any ordinary product workflow. There is no Owner transfer, no second Owner, and no promotion-to-Owner operation. If account recovery ever becomes necessary, it requires a separate human-approved ADR and security review rather than a role or permission change.
+
+The real Owner has full control over the account's permission system, even when a role-level deny override exists. This is an account invariant, not a consequence of the `System Owner` role. A user with `role_class=owner` is not the Owner unless that user's ID matches `accounts.owner_user_id`; Owner-class roles must not grant permissions or wildcard access to non-owners. The server checks the active membership and account record on each authorization decision.
+
+## 10. Permission-complete feature requirement
+
+Every feature implementation must include, in the same slice:
+
+1. Stable permission keys and resource/action metadata.
+2. A reversible Laravel migration registering the permission entries in `identity_permissions`.
+3. Documented default grants, role behavior, and explicit per-user delegation rules.
+4. Server-side enforcement for every protected read and mutation.
+5. Updated permission-matrix/API contract.
+6. Unit and feature tests for allowed, denied, Owner, and cross-tenant cases.
+7. Documentation updated with the feature.
+
+The shared `identity_permissions` registry and assignment tables are the default. A separate SQL permission table per feature is not required; create feature-owned tables only when they represent actual domain data. UI-only hiding or disabling is never authorization.
