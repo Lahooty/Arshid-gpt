@@ -201,7 +201,6 @@ final class ResponsibilityTemplates
         ];
     }
 
-
     /** @return list<array{code: string, group_code: string, name: string, kind: string, assignable: bool, provisioning: string, authority_source: string}> */
     public function systemProfiles(): array
     {
