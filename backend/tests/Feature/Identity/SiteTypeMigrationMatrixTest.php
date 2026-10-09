@@ -140,7 +140,7 @@ final class SiteTypeMigrationMatrixTest extends TestCase
                 ->where('tenant_id', $tenantId)
                 ->value('id');
 
-            self::assertSame($source, app(SelectSiteType::class)->current($tenantId)?->siteType);
+            self::assertSame($source, app(SelectSiteType::class)->current($tenantId)->siteType);
 
             (new ReconcileSiteTypeDowngrade($migrationId))->handle(
                 $policy,
@@ -152,7 +152,7 @@ final class SiteTypeMigrationMatrixTest extends TestCase
                 ? $sourceGroup
                 : GroupCode::SITE_MEMBER->value;
 
-            self::assertSame($target, app(SelectSiteType::class)->current($tenantId)?->siteType);
+            self::assertSame($target, app(SelectSiteType::class)->current($tenantId)->siteType);
             self::assertSame($expectedGroup, $member->fresh()->group_code);
             $this->assertDatabaseHas('identity_site_type_migrations', [
                 'id' => $migrationId,
