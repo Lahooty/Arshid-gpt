@@ -1,57 +1,60 @@
 # Arshida Phase Status Register
 
-**Purpose:** One operational register for phase numbering, current implementation evidence, acceptance criteria, and release gates.
-**Checked:** 2026-10-09
-**Repository:** `Lahooty/Arshid-gpt`, branch `backend`
-**Observed branch head:** `b236371557d42bf5107a401e6e7be3d7946ecbbb`
-**Latest observed CI:** [Run 37959877473](https://github.com/Lahooty/Arshid-gpt/actions/runs/37959877473) — success; migrations, Pint, PHPStan, unit/feature tests, and architecture-boundary tests passed.
+**Purpose:** One operational register for phase numbering, implementation evidence, acceptance criteria, and release gates.  
+**Checked:** 2026-10-09  
+**Repository:** `Lahooty/Arshid-gpt`, branch `backend`  
+**Latest verified code/test CI:** [Run 37961780825](https://github.com/Lahooty/Arshid-gpt/actions/runs/37961780825) — success. Migrations, Pint, PHPStan, unit/feature tests, and architecture-boundary tests passed.  
+**Scope note:** Gates 1–3 are closed for the backend operations and identity/profile data that currently exist. This does not mean Arshida V1 is feature-complete or release-ready.
 
 ## Status vocabulary
 
-- **Complete (documented):** the roadmap marks the defined scope complete and there is supporting repository evidence.
-- **Partial / open:** some implementation exists, but one or more explicit exit criteria remain unchecked.
-- **Planned:** listed in the roadmap, with no completion evidence established by this review.
-- **Unregistered / conflict:** the phase label is absent from the canonical roadmap or authoritative documents disagree. Do not silently infer completion.
+- **Complete / closed for current scope:** exit criteria for the stated implemented scope have code, tests, and CI evidence.
+- **Partial / open:** implementation exists, but at least one acceptance criterion remains unmet.
+- **Planned:** listed in the roadmap without sufficient implementation evidence.
+- **Unregistered / conflict:** the phase label is missing from the canonical roadmap or authoritative documents disagree. Do not silently infer completion.
 
-A green CI run proves the checks in that run passed. It does not prove that every business operation is implemented, every security path is audited, or the product is release-ready.
+A green CI run proves only the checks executed in that run. It does not prove that every planned business capability exists or that the product is release-ready.
 
 ## Canonical phase register
 
-| Phase label | Scope / current stage | Status as of 2026-10-09 | Evidence in repository | Exit / transition condition |
+| Phase label | Scope / current stage | Status as of 2026-10-09 | Evidence | Exit / transition condition |
 |---|---|---|---|---|
-| Phase 0 | Foundation: repository structure, engineering docs, ADRs 0001–0007, Laravel 13 modular monolith, Docker, CI, module-boundary tooling | **Complete (documented)** | `docs/roadmap.md` Phase 0 checklist is checked; current CI run is green | Keep the foundation reproducible; any architecture/scope changes must be recorded through the project's ADR process |
-| Phase 0+ | No canonical definition found in `docs/roadmap.md` during this review | **Unregistered — not safe to call complete** | No Phase 0+ section in the current roadmap | Decide whether 0+ is a real phase or a historical label; document its scope, evidence, and exit criteria before using the label |
-| Phase 1 | Architectural validation slice: identity authorization foundation, PermissionReducer, tenant-aware persistence boundaries for the implemented slice | **Implementation slice marked complete; broader security acceptance remains open** | `docs/roadmap.md` Phase 1 checklist checked; `docs/authorization-operation-context-audit.md` explicitly says the permission/security gate remains open | Trace every implemented sensitive route/handler to trusted server-loaded resource context; add relevant positive/negative tests; mark nonexistent handlers as not implemented |
-| Phase 1+ | URL identity, SEO slug/canonical, fallback 301 redirects, redirect history, tenant-scoped short links, SEO metadata/indexability, sitemap/index | **Complete (documented)** | `docs/roadmap.md` Phase 1+ checklist checked | Preserve the listed URL/tenant-isolation tests; do not count CMS, Website Builder, Commerce, CRM, AI, or advanced SEO automation as part of this phase |
-| Phase 2A | Site Type & Capability Profiles; single-site profile selection/persistence and capability provisioning | **Partial / documentation conflict** | `docs/roadmap.md` checks model, persistence, and application service as implemented but leaves profile validation unchecked. `MASTER_CONTEXT.md` still says implementation remains pending until the vertical-slice foundation is present | Reconcile `MASTER_CONTEXT.md` with code and tests; validate Personal, Corporate, Commerce, and Education profiles; prove capability dependencies, tenant scoping, and unsupported-feature boundaries |
-| Phase 2 | Core operating loop: CRM, Commerce + Payment, Inventory + Logistics, Notification + Messaging | **Planned / not accepted as implemented** | Listed as the Phase 2 sequence in `docs/roadmap.md`; this review did not establish acceptance evidence for the full loop | Deliver one end-to-end vertical slice at a time with persisted behavior, contracts/events, authorization, failure handling, and tests |
-| Phase 3 | Content, CMS/Website Builder, Experience, Scheduling, Asset, Document, Search | **Planned / not release-accepted** | Listed in `docs/roadmap.md`; README says frontend and public-web implementations remain outstanding | Demonstrate working page/content lifecycle, structured page composition, public rendering, scheduling/media/document/search flows as included in agreed V1 scope |
-| Phase 4 | Analytics, Business Rules + Workflow, Automation, AI Copilot | **Planned** | Listed in `docs/roadmap.md` with unchecked items | Each capability must act through explicit contracts and enforce the same authorization/audit rules; pass capability-specific tests |
-| Phase 5 | Integrations, subscriptions, public-web read models + Next.js site, production hardening/observability/backup/DR | **Planned** | Listed in `docs/roadmap.md` with unchecked items; README notes public web implementation outstanding | Verify integrations and subscription boundaries, public read models, deployment/observability, backup/restore and disaster recovery before release |
+| Phase 0 | Repository structure, engineering docs, ADRs 0001–0007, Laravel 13 modular monolith, Docker, CI, module-boundary tooling | **Complete (documented)** | `docs/roadmap.md` Phase 0 checklist; green CI | Keep the foundation reproducible; architecture/scope changes require the ADR process |
+| Phase 0+ | No canonical definition in `docs/roadmap.md` | **Unregistered — not safe to call complete** | No Phase 0+ section in the canonical roadmap | Decide whether 0+ is a real phase; define scope, evidence, and exit criteria before using the label |
+| Phase 1 | Architectural validation slice: identity authorization foundation, PermissionReducer, tenant-aware persistence boundaries | **Implementation slice complete; Gate 1 closed for current registered routes** | `docs/authorization-operation-context-audit.md`; auth/session, forged-input, permission-denial, Owner/Super Admin, cross-account, and responsibility lifecycle tests; green CI | Every new sensitive handler must join the same route audit and positive/negative test standard before acceptance |
+| Phase 1+ | URL identity, SEO slug/canonical, fallback 301 redirects, redirect history, tenant-scoped short links, metadata/indexability, sitemap/index | **Complete (documented)** | `docs/roadmap.md` Phase 1+ checklist and automated tests | Preserve URL and tenant-isolation tests; CMS, Website Builder, Commerce, CRM, AI, and advanced SEO automation are outside this phase |
+| Phase 2A | Site Type & Capability Profiles: profile selection, validation, tenant-scoped persistence | **Accepted for profile scope** | `MASTER_CONTEXT.md`, `docs/roadmap.md`, six-type persistence tests, invalid stored-profile tests, explicit/idempotent reservation enablement, tenant-isolation tests; CI passed | Migration reconciliation is a separate Gate 2 scope; acceptance of profiles does not imply business modules exist |
+| Phase 2 | Core operating loop: CRM, Commerce + Payment, Inventory + Logistics, Notification + Messaging | **Planned / not accepted as implemented** | Listed in `docs/roadmap.md`; no full end-to-end operating loop has been accepted | Deliver one vertical slice at a time with persisted behavior, contracts/events, authorization, failure handling, and tests |
+| Phase 3 | Content, CMS/Website Builder, Experience, Scheduling, Asset, Document, Search | **Planned / not release-accepted** | Listed in `docs/roadmap.md`; frontend and public-web implementations remain outstanding | Demonstrate the agreed V1 content/page lifecycle, rendering, scheduling/media/document/search flows |
+| Phase 4 | Analytics, Business Rules + Workflow, Automation, AI Copilot | **Planned** | Listed in `docs/roadmap.md` with unchecked items | Use explicit contracts and the same authorization/audit rules; pass capability-specific tests |
+| Phase 5 | Integrations, subscriptions, public-web read models + Next.js site, production hardening/observability/backup/DR | **Planned** | Listed in `docs/roadmap.md` with unchecked items | Verify integrations, subscriptions, public read models, deployment, observability, backup/restore, and disaster recovery before release |
 
 ## Cross-phase release gates
 
-These gates are mandatory acceptance work and are not interchangeable with the numbered implementation phases.
+These gates are mandatory acceptance work and are distinct from the numbered implementation phases.
 
-| Gate | Scope | Status | Evidence / exit condition |
+| Gate | Scope | Status | Evidence / limitation |
 |---|---|---|---|
-| Gate 1 — Backend security audit | Route/handler-by-handler authorization and trusted resource context | **Open** | `docs/authorization-operation-context-audit.md` says the audit is partial and contextual enforcement is incomplete. Exit only after every implemented sensitive operation has a documented enforcement path and relevant tests |
-| Gate 2 — Site-type migration | All 30 directed transitions among Education, Service, Commerce, News, Personal, Corporate | **Open** | Roadmap checklist remains unchecked. Exit only after automated coverage verifies all 30 paths, member/membership states, assignments, permissions, profile compatibility, idempotency, recovery and reconciliation |
-| Gate 3 — Groups and responsibility templates | Canonical group/template/permission matrix; codes 1290 and 1300; Owner/Super Admin invariants | **Open** | Roadmap checklist remains unchecked. Group 1300 is the common low-privilege General Site Member; 1290 is education class scheduling/management, not a universal group. Assignment, approval, rejection, and revocation now have backend coverage; responsibility-level expiry policy has boundary/malformed-date tests, while full lifecycle acceptance and matrix reconciliation remain open. |
-| Gate 4 — Real business capabilities by site type | Separate real handlers from permission keys and documentation | **Open** | Roadmap checklist remains unchecked. Each accepted capability needs an executable path, persistence, server-side authorization and tests, or an explicit V1 exclusion |
-| Gate 5 — Management UI | React + TypeScript + Vite + TanStack Query connected to verified APIs | **Open** | Roadmap checklist remains unchecked; README says implementation outstanding. Exit after core management journeys and frontend/integration acceptance tests pass |
-| Gate 6 — Final acceptance/release | Full CI, site-type and migration acceptance, security, operations, documentation | **Open** | Release checklist remains unchecked. No release-ready claim until reproducible validation, signed-off evidence and recovery procedures are complete |
+| Gate 1 — Backend security audit | Route/handler authorization, trusted account/member context, positive and negative access tests | **Closed for current registered backend routes** | `docs/authorization-operation-context-audit.md` contains the route-by-route matrix. CI covers session login/logout, forged profile fields, denied permission-protected routes, owner-only delegation visibility, cross-account Super Admin listing, responsibility approval/rejection/revocation, and migration authorization. Business handlers not registered yet are explicitly not treated as delivered features. |
+| Gate 2 — Site-type migration | All 30 directed transitions among Education, Service, Commerce, News, Personal, and Corporate | **Closed for current profile/identity data scope** | `SiteTypeMigrationMatrixTest` exercises all 30 paths and checks source-to-target profile persistence, active/inactive membership coverage, target group compatibility, role links, responsibility assignment state, direct permission overrides, SID changes, and processed/total counts. `SiteTypeMigrationAuthorizationTest` verifies Owner-only checkpoint retry and idempotent completion; `SiteTypeDowngradeMigrationTest` verifies duplicate requests are blocked. The migration does **not** claim to migrate product/order/learning data for business handlers that do not exist yet; those remain in Gate 4. |
+| Gate 3 — Groups and responsibility templates | Group/template/permission matrix; codes 1290 and 1300; Owner/Super Admin invariants | **Closed** | Exact built-in template/permission matrix and catalog/registry tests; group policy tests across all six types; 1290 is Education-only; 1300 is the common low-privilege General Site Member; protected persisted Owner/Super Admin authority, deny precedence, expiry, separation of duties, and responsibility lifecycle tests pass. |
+| Gate 4 — Real business capabilities by site type | Separate executable handlers from permission keys and documentation | **Open** | Each V1 capability needs a real handler, persistence, server-side authorization and tests, or an explicit V1 exclusion. Permission keys alone do not count. |
+| Gate 5 — Management UI | React + TypeScript + Vite + TanStack Query connected to verified APIs | **Open** | Management UI and acceptance journeys remain outstanding. |
+| Gate 6 — Final acceptance/release | Full final-candidate CI, site-type acceptance, security, operations, and documentation | **Open** | No release-ready claim until Gate 4/5 scope, deployment/backup/restore, observability, runbooks, and final acceptance are complete. |
 
 ## Current project position
 
-**Current work priority:** close Gate 1 (backend security audit) while preparing the evidence needed for Gate 2 and Gate 3. Do not start treating Phase 2A as accepted until the conflict between `docs/roadmap.md` and `MASTER_CONTEXT.md` is reconciled. Phase 0+ remains undefined in the canonical roadmap.
+**What is actually done:** Phase 0, Phase 1 foundation, Phase 1+, Phase 2A profile scope, and Gates 1–3 for the backend handlers and identity/profile data that currently exist. The migration workflow now routes every directed site-type transition through durable, queued reconciliation and has automated coverage for all 30 transitions and recovery behavior.
 
-The latest observed CI run is green on code commit `b236371557d42bf5107a401e6e7be3d7946ecbbb`. The responsibility workflow supports rejection with persisted reviewer/time fields, audit events, separation-of-duties checks, and cross-account denial; the responsibility-level expiry constraint has boundary and malformed-date tests. Gate 1 remains open because the route-by-route authorization audit and trusted resource-context wiring are not complete; Gate 3 remains open because complete lifecycle acceptance and full matrix reconciliation still need evidence.
+**What is not done:** the business operating loop (Phase 2), content/CMS and public frontend work (Phase 3), intelligence/automation (Phase 4), platform scale-out (Phase 5), the management UI (Gate 5), and final release preparation (Gate 6). Gate 4 is the next implementation gate: audit each of the six site types and build real business capabilities rather than adding permission keys without handlers.
+
+**Phase 0+ remains undefined.** Do not use it as a completion claim until it is formally registered.
 
 ## Documents used
 
-- `MASTER_CONTEXT.md` — binding product and architecture decisions; it states that it wins over conflicting documents until updated through an ADR.
+- `MASTER_CONTEXT.md` — binding product and architecture decisions.
 - `docs/roadmap.md` — implementation phases and release-critical gates.
-- `docs/authorization-operation-context-audit.md` — latest explicit security-audit status.
-- `docs/site-type-capabilities.md` — single-site profile, group, and migration policy.
+- `docs/authorization-operation-context-audit.md` — route-by-route security matrix.
+- `docs/site-type-capabilities.md` — single-site profile, group, migration, and recovery policy.
+- `docs/access-responsibility-and-operations.md` — ownership, responsibility lifecycle, and permission semantics.
 - `README.md` — current implementation limitations and technology stack.
