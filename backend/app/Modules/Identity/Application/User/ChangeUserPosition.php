@@ -52,7 +52,7 @@ final class ChangeUserPosition
             $isOwner = (int) $account->owner_user_id === $targetUserId;
 
             if ($isOwner !== ($newPosition === PositionCode::OWNER)) {
-                throw new RuntimeException('The Owner position is immutable and cannot be assigned to another user.');
+                abort(422, 'The Owner position is immutable and cannot be assigned to another user.');
             }
 
             $createdAt = $target->getAttribute('created_at');
