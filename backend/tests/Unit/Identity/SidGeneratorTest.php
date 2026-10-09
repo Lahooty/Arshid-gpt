@@ -18,7 +18,7 @@ final class SidGeneratorTest extends TestCase
         );
     }
 
-    public function test_position_change_keeps_original_creation_date_and_uses_change_time(): void
+    public function test_group_change_keeps_original_creation_date_and_uses_change_time(): void
     {
         $createdAt = new DateTimeImmutable('2026-10-07 02:03:00+00:00');
         $changedAt = new DateTimeImmutable('2026-10-09 14:35:00+00:00');
