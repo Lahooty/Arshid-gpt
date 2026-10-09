@@ -7,8 +7,8 @@ namespace Modules\Identity\Application\User;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
 use Modules\Identity\Application\Account\CurrentAccount;
-use Modules\Identity\Domain\Authorization\OwnerAuthorizationPolicy;
 use Modules\Identity\Domain\Authorization\GroupCode;
+use Modules\Identity\Domain\Authorization\OwnerAuthorizationPolicy;
 use RuntimeException;
 
 final class ChangeUserGroup
@@ -24,7 +24,7 @@ final class ChangeUserGroup
         return DB::transaction(function () use ($actor, $targetUserId, $newGroup): User {
             $account = $this->accounts->forUser((int) $actor->getAuthIdentifier());
 
-            if ($account === null || ! $this->ownerPolicy->isOwner(
+            if ($account === null || !$this->ownerPolicy->isOwner(
                 (string) $actor->getAuthIdentifier(),
                 (string) $account->owner_user_id,
             )) {
@@ -38,7 +38,7 @@ final class ChangeUserGroup
                 ->where('status', 'active')
                 ->exists();
 
-            if (! $isActiveMember) {
+            if (!$isActiveMember) {
                 abort(404, 'Active site member not found.');
             }
 
@@ -57,7 +57,7 @@ final class ChangeUserGroup
 
             $createdAt = $target->getAttribute('created_at');
 
-            if (! $createdAt instanceof \DateTimeInterface) {
+            if (!$createdAt instanceof \DateTimeInterface) {
                 throw new RuntimeException('The user creation timestamp is required to generate a SID.');
             }
 
