@@ -28,12 +28,13 @@ final class GroupCodeTest extends TestCase
         self::assertContains(1000, $codes);
         self::assertContains(1010, $codes);
         self::assertContains(1290, $codes);
+        self::assertContains(1300, $codes);
         self::assertSame('Owner', GroupCode::OWNER->label());
         self::assertSame('Senior Writer / Content Manager', GroupCode::SENIOR_WRITER_CONTENT_MANAGER->label());
         self::assertSame('Class Scheduling and Management', GroupCode::CLASS_MANAGER->label());
     }
 
-    public function test_1170_is_used_and_no_code_is_reserved(): void
+    public function test_1170_and_1300_are_used_and_no_code_is_reserved(): void
     {
         $codes = array_map(
             static fn (GroupCode $group): string => $group->value,
@@ -41,6 +42,6 @@ final class GroupCodeTest extends TestCase
         );
 
         self::assertContains('1170', $codes);
-        self::assertCount(30, $codes);
+        self::assertCount(31, $codes);
     }
 }
