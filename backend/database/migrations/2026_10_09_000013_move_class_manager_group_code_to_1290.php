@@ -42,6 +42,28 @@ return new class extends Migration
                     'updated_at' => now(),
                 ]);
         }
+
+        foreach (['content-publisher' => '1070', 'warehouse-manager' => '1040', 'refund-reviewer' => '1030'] as $templateCode => $groupCode) {
+            $workTemplate = DB::table('identity_code_catalog')
+                ->where('namespace', 'responsibility_template')
+                ->where('code', $templateCode)
+                ->first();
+
+            if ($workTemplate === null) {
+                continue;
+            }
+
+            $metadata = json_decode((string) $workTemplate->metadata, true, flags: JSON_THROW_ON_ERROR);
+            $metadata['group_code'] = $groupCode;
+            $metadata['group_mapping'] = 'mapped to group code';
+
+            DB::table('identity_code_catalog')
+                ->where('id', $workTemplate->id)
+                ->update([
+                    'metadata' => json_encode($metadata, JSON_THROW_ON_ERROR),
+                    'updated_at' => now(),
+                ]);
+        }
     }
 
     public function down(): void
@@ -65,6 +87,28 @@ return new class extends Migration
 
             DB::table('identity_code_catalog')
                 ->where('id', $template->id)
+                ->update([
+                    'metadata' => json_encode($metadata, JSON_THROW_ON_ERROR),
+                    'updated_at' => now(),
+                ]);
+        }
+
+        foreach (['content-publisher', 'warehouse-manager', 'refund-reviewer'] as $templateCode) {
+            $workTemplate = DB::table('identity_code_catalog')
+                ->where('namespace', 'responsibility_template')
+                ->where('code', $templateCode)
+                ->first();
+
+            if ($workTemplate === null) {
+                continue;
+            }
+
+            $metadata = json_decode((string) $workTemplate->metadata, true, flags: JSON_THROW_ON_ERROR);
+            $metadata['group_code'] = null;
+            $metadata['group_mapping'] = 'none; work-specific template';
+
+            DB::table('identity_code_catalog')
+                ->where('id', $workTemplate->id)
                 ->update([
                     'metadata' => json_encode($metadata, JSON_THROW_ON_ERROR),
                     'updated_at' => now(),
