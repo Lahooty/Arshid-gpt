@@ -23,8 +23,8 @@ Route::prefix('v1')->group(function (): void {
         Route::post('/auth/logout', [AuthenticationController::class, 'logout'])->name('auth.logout');
         Route::get('/user', [UserController::class, 'show'])->name('user.show');
         Route::patch('/user', [UserController::class, 'update'])->name('user.update');
-        Route::patch('/identity/users/{userId}/position', [UserController::class, 'changePosition'])
-            ->whereNumber('userId')->name('identity.users.position.update');
+        Route::patch('/identity/users/{userId}/group', [UserController::class, 'changeGroup'])
+            ->whereNumber('userId')->name('identity.users.group.update');
         Route::get('/account', [AccountController::class, 'show'])->name('account.show');
 
         Route::get('/identity/permissions/owner-only/{userId}', [OwnerPermissionController::class, 'show'])
