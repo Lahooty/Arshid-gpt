@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Feature\Identity;
 
+use App\Models\User;
 use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
@@ -28,6 +29,22 @@ final class AccountOwnershipInvariantTest extends TestCase
         $this->expectException(QueryException::class);
 
         DB::table('accounts')->where('tenant_id', $tenantId)->update(['owner_user_id' => null]);
+    }
+
+    public function test_account_owner_reference_cannot_be_changed(): void
+    {
+        $owner = app(BootstrapOwner::class)->execute(
+            'Immutable Owner',
+            'account-owner-immutable@example.test',
+            'password',
+            SiteCountryCode::AZ,
+        );
+        $replacement = User::factory()->create(['email' => 'replacement-owner@example.test']);
+        $tenantId = DB::table('accounts')->where('owner_user_id', $owner->id)->value('tenant_id');
+
+        $this->expectException(QueryException::class);
+
+        DB::table('accounts')->where('tenant_id', $tenantId)->update(['owner_user_id' => $replacement->id]);
     }
 
     public function test_account_owner_user_cannot_be_deleted_while_the_account_exists(): void
