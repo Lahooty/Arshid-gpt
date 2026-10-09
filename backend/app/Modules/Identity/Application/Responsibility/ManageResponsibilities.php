@@ -11,6 +11,7 @@ use Modules\Identity\Domain\Authorization\ResponsibilityDefinition;
 
 final class ManageResponsibilities
 {
+    /** @return array<int, array<string, mixed>> */
     public function index(string $tenantId): array
     {
         return DB::table('identity_responsibilities')
@@ -31,6 +32,9 @@ final class ManageResponsibilities
             })->all();
     }
 
+    /** @param array<string, mixed> $input
+     *  @return array<string, mixed>
+     */
     public function create(string $tenantId, int $actorUserId, array $input): array
     {
         $definition = ResponsibilityDefinition::create(
@@ -81,6 +85,7 @@ final class ManageResponsibilities
         });
     }
 
+    /** @return array<string, mixed> */
     public function assign(string $tenantId, int $actorUserId, int $targetUserId, int $responsibilityId): array
     {
         return DB::transaction(function () use ($tenantId, $actorUserId, $targetUserId, $responsibilityId): array {
@@ -118,6 +123,7 @@ final class ManageResponsibilities
         });
     }
 
+    /** @return array<string, mixed> */
     public function approve(string $tenantId, int $approverUserId, int $assignmentId): array
     {
         return DB::transaction(function () use ($tenantId, $approverUserId, $assignmentId): array {
@@ -145,6 +151,7 @@ final class ManageResponsibilities
         });
     }
 
+    /** @return array<string, mixed> */
     public function revoke(string $tenantId, int $actorUserId, int $assignmentId): array
     {
         $assignment = DB::table('identity_membership_responsibilities')
