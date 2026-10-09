@@ -8,6 +8,8 @@ use Modules\Identity\Domain\Authorization\PermissionDecision;
 
 interface PermissionAssignmentRepository
 {
+    public function permissionExists(string $permissionKey): bool;
+
     /** @return array<string, PermissionDecision> */
     public function roleDecisions(string $tenantId, int $userId): array;
 
