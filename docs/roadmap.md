@@ -10,7 +10,7 @@ The following order is the agreed priority sequence for work before declaring th
 
 ### Gate 1 — Complete backend security audit
 
-- [ ] Inventory every API route, controller, handler, and sensitive application operation.
+- [x] Inventory every API route, controller, handler, and sensitive application operation (see `docs/authorization-operation-context-audit.md` route-by-route matrix).
 - [ ] Verify the actual authorization check and policy for each operation; do not infer enforcement from a registered permission key or middleware declaration alone.
 - [ ] Load resource ownership, account scope, lifecycle state, amounts, assignments, and other constraints from persisted server-side records.
 - [ ] Add negative tests for forged request context, cross-account access, inactive membership, unauthorized ownership, pending assignments, and approval/separation-of-duties violations wherever applicable.
@@ -31,12 +31,12 @@ The following order is the agreed priority sequence for work before declaring th
 
 ### Gate 3 — Stabilize groups and responsibility templates
 
-- [ ] Reconcile group codes and all built-in responsibility templates against the canonical source and permission registry.
-- [ ] Verify Group 1300 is the minimal General Site Member template available consistently across all six site types, subject to each site's capabilities.
-- [ ] Verify Group 1290 is the education class scheduling/management responsibility and is not treated as a universal group for unrelated site types.
-- [ ] Verify Owner and Super Admin authority is sourced from protected persisted records, not group codes or client input.
-- [ ] Test assignment, approval, rejection, revocation, expiration, pending state, and separation of duties.
-- [ ] Verify that only active, approved responsibility assignments affect effective permissions and that deny precedence is preserved.
+- [x] Reconcile group codes and all built-in responsibility templates against the canonical source and permission registry (exact matrix/catalog/registry tests).
+- [x] Verify Group 1300 is the minimal General Site Member template available consistently across all six site types, subject to each site's capabilities.
+- [x] Verify Group 1290 is the education class scheduling/management responsibility and is not treated as a universal group for unrelated site types.
+- [x] Verify Owner and Super Admin authority is sourced from protected persisted records, not group codes or client input.
+- [x] Test assignment, approval, rejection, revocation, expiration, pending state, and separation of duties.
+- [x] Verify that only active, approved responsibility assignments affect effective permissions and that deny precedence is preserved.
 
 **Exit criteria:** exact matrix/registry consistency tests and lifecycle/security tests pass; documented behavior matches implementation.
 
@@ -111,7 +111,7 @@ Phase 1+ deliberately does not implement CMS, Website Builder, Commerce, CRM, AI
 - [x] Implement profile selection and tenant-scoped persistence
 - [x] Implement capability profile application service
 - [x] Add domain/application unit coverage
-- [ ] Validate Personal, Corporate, Commerce and Education profiles
+- [x] Validate all six site-type profiles, stored capability invariants, optional reservation enablement, and tenant isolation
 
 ## Phase 2 — Core operating loop
 
