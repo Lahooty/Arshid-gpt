@@ -26,7 +26,6 @@ final class UrlPatternFoundationTest extends TestCase
             'updated_at' => now(),
         ]);
 
-        $this->withServerVariables(['HTTP_HOST' => 'site.test']);
     }
 
     public function test_custom_pattern_supports_time_brand_warehouse_and_manual_components(): void
@@ -82,7 +81,7 @@ final class UrlPatternFoundationTest extends TestCase
         self::assertNotSame($oldPath, $updated->canonicalPath());
 
         $this->registerTenantHost($tenantId);
-        $this->get($oldPath)
+        $this->get('http://site.test'.$oldPath)
             ->assertStatus(301)
             ->assertRedirect($updated->canonicalPath());
     }
@@ -100,7 +99,7 @@ final class UrlPatternFoundationTest extends TestCase
         );
 
         $this->registerTenantHost($tenantId);
-        $this->get($identity->canonicalPath())
+        $this->get('http://site.test'.$identity->canonicalPath())
             ->assertOk()
             ->assertJsonPath('canonical_url', $identity->canonicalPath());
     }

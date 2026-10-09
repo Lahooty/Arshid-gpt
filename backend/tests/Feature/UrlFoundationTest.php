@@ -26,8 +26,6 @@ final class UrlFoundationTest extends TestCase
             'updated_at' => now(),
         ]);
 
-        $this->withServerVariables(['HTTP_HOST' => $hostname]);
-
         return $hostname;
     }
 
@@ -55,7 +53,7 @@ final class UrlFoundationTest extends TestCase
         );
 
         $this->registerTenantHost($tenantId);
-        $this->get('/product/blue-catheter/'.$identity->publicId)
+        $this->get('http://site.test/product/blue-catheter/'.$identity->publicId)
             ->assertStatus(301)
             ->assertRedirect('/product/blue-catheter-plus/'.$identity->publicId);
     }
@@ -71,7 +69,7 @@ final class UrlFoundationTest extends TestCase
         );
 
         $this->registerTenantHost($tenantId);
-        $this->get('/page/'.$identity->publicId)
+        $this->get('http://site.test/page/'.$identity->publicId)
             ->assertStatus(301)
             ->assertRedirect($identity->canonicalPath());
     }
@@ -99,7 +97,7 @@ final class UrlFoundationTest extends TestCase
         );
 
         $this->registerTenantHost($tenantId);
-        $this->get('/s/'.$short->code)
+        $this->get('http://site.test/s/'.$short->code)
             ->assertStatus(302)
             ->assertRedirect('/article/updated-title/'.$identity->publicId);
     }
@@ -116,7 +114,7 @@ final class UrlFoundationTest extends TestCase
         );
 
         $this->registerTenantHost($tenantId);
-        $this->get($identity->canonicalPath(), ['X-Tenant-ID' => $otherTenant])->assertOk();
+        $this->get('http://site.test'.$identity->canonicalPath(), ['X-Tenant-ID' => $otherTenant])->assertOk();
     }
 
     public function test_tenant_isolation_prevents_cross_tenant_url_resolution(): void
@@ -131,7 +129,7 @@ final class UrlFoundationTest extends TestCase
         );
 
         $this->registerTenantHost($otherTenant, 'other.test');
-        $this->get($identity->canonicalPath())->assertNotFound();
+        $this->get('http://other.test'.$identity->canonicalPath())->assertNotFound();
     }
 
     public function test_sitemap_contains_only_indexable_canonical_urls(): void
@@ -154,7 +152,7 @@ final class UrlFoundationTest extends TestCase
         );
 
         $this->registerTenantHost($tenantId);
-        $response = $this->get('/sitemap/product.xml');
+        $response = $this->get('http://site.test/sitemap/product.xml');
 
         $response->assertOk()
             ->assertSee($indexable->canonicalPath(), false)
@@ -169,7 +167,7 @@ final class UrlFoundationTest extends TestCase
         $service->register($tenantId, 'article', 'article-1', 'Article');
 
         $this->registerTenantHost($tenantId);
-        $response = $this->get('/sitemap.xml');
+        $response = $this->get('http://site.test/sitemap.xml');
 
         $response->assertOk()
             ->assertSee('/sitemap/article.xml', false)
