@@ -22,6 +22,7 @@ final class ContentPageController extends Controller
     {
         $tenantId = $this->tenantId($request, $accounts);
         $this->ensurePagesEnabled($tenantId, $siteTypes);
+
         return response()->json(['pages' => array_map(static fn (ContentPage $page): array => $page->toArray(), $pages->listForTenant($tenantId))]);
     }
 
@@ -31,6 +32,7 @@ final class ContentPageController extends Controller
         $this->ensurePagesEnabled($tenantId, $siteTypes);
         $page = $pages->findForTenant($tenantId, $pageId);
         abort_if($page === null, 404, 'Page not found.');
+
         return response()->json(['page' => $page->toArray()]);
     }
 
@@ -40,6 +42,7 @@ final class ContentPageController extends Controller
         $this->ensurePagesEnabled($tenantId, $siteTypes);
         $page = $savePage->execute($tenantId, $this->validatedAttributes($request, $tenantId));
         abort_if($page === null, 500, 'Page creation failed.');
+
         return response()->json(['page' => $page->toArray()], 201);
     }
 
@@ -50,6 +53,7 @@ final class ContentPageController extends Controller
         abort_if($pages->findForTenant($tenantId, $pageId) === null, 404, 'Page not found.');
         $page = $savePage->execute($tenantId, $this->validatedAttributes($request, $tenantId, $pageId), $pageId);
         abort_if($page === null, 404, 'Page not found.');
+
         return response()->json(['page' => $page->toArray()]);
     }
 
@@ -58,6 +62,7 @@ final class ContentPageController extends Controller
         $tenantId = $this->tenantId($request, $accounts);
         $this->ensurePagesEnabled($tenantId, $siteTypes);
         abort_unless($pages->deleteForTenant($tenantId, $pageId), 404, 'Page not found.');
+
         return response()->json(['deleted' => true]);
     }
 
@@ -65,6 +70,7 @@ final class ContentPageController extends Controller
     {
         $account = $accounts->forUser((int) $request->user()->getAuthIdentifier());
         abort_if($account === null, 403, 'Account access denied.');
+
         return (string) $account->tenant_id;
     }
 
@@ -81,6 +87,7 @@ final class ContentPageController extends Controller
         if ($pageId !== null) {
             $slugRule->ignore($pageId);
         }
+
         $validated = $request->validate([
             'title' => ['required', 'string', 'max:255'],
             'slug' => ['required', 'string', 'max:180', 'regex:/^[a-z0-9]+(?:-[a-z0-9]+)*$/', $slugRule],
@@ -91,9 +98,12 @@ final class ContentPageController extends Controller
         ]);
         /** @var list<array{type: string, data: array<string, mixed>}> $blocks */
         $blocks = $validated['blocks'];
+
         return [
-            'title' => (string) $validated['title'], 'slug' => (string) $validated['slug'],
-            'blocks' => $blocks, 'status' => (string) ($validated['status'] ?? 'draft'),
+            'title' => (string) $validated['title'],
+            'slug' => (string) $validated['slug'],
+            'blocks' => $blocks,
+            'status' => (string) ($validated['status'] ?? 'draft'),
         ];
     }
 }

@@ -19,6 +19,7 @@ final class EloquentContentPageRepository implements ContentPageRepository
     public function findForTenant(string $tenantId, int $pageId): ?ContentPage
     {
         $model = StoredContentPage::query()->where('tenant_id', $tenantId)->whereKey($pageId)->first();
+
         return $model === null ? null : $this->toDomain($model);
     }
 
@@ -28,10 +29,14 @@ final class EloquentContentPageRepository implements ContentPageRepository
             ? new StoredContentPage
             : StoredContentPage::query()->where('tenant_id', $page->tenantId)->whereKey($page->id)->firstOrFail();
         $model->fill([
-            'tenant_id' => $page->tenantId, 'title' => $page->title, 'slug' => $page->slug,
-            'blocks' => $page->blocks, 'status' => $page->status,
+            'tenant_id' => $page->tenantId,
+            'title' => $page->title,
+            'slug' => $page->slug,
+            'blocks' => $page->blocks,
+            'status' => $page->status,
         ]);
         $model->save();
+
         return $this->toDomain($model);
     }
 
@@ -45,10 +50,14 @@ final class EloquentContentPageRepository implements ContentPageRepository
         $rawBlocks = $model->blocks;
         /** @var list<array{type: string, data: array<string, mixed>}> $blocks */
         $blocks = is_array($rawBlocks) ? array_values($rawBlocks) : [];
+
         return new ContentPage(
-            id: (int) $model->getKey(), tenantId: (string) $model->tenant_id,
-            title: (string) $model->title, slug: (string) $model->slug,
-            blocks: $blocks, status: (string) $model->status,
+            id: (int) $model->getKey(),
+            tenantId: (string) $model->tenant_id,
+            title: (string) $model->title,
+            slug: (string) $model->slug,
+            blocks: $blocks,
+            status: (string) $model->status,
         );
     }
 }

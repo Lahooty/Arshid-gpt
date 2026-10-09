@@ -10,7 +10,10 @@ interface ContentPageRepository
 {
     /** @return list<ContentPage> */
     public function listForTenant(string $tenantId): array;
+
     public function findForTenant(string $tenantId, int $pageId): ?ContentPage;
+
     public function save(ContentPage $page): ContentPage;
+
     public function deleteForTenant(string $tenantId, int $pageId): bool;
 }

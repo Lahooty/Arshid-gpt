@@ -9,6 +9,7 @@ use Illuminate\Database\Eloquent\Model;
 final class StoredContentPage extends Model
 {
     protected $table = 'content_pages';
+
     protected $fillable = ['tenant_id', 'title', 'slug', 'blocks', 'status'];
 
     protected function casts(): array
