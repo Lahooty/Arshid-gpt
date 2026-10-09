@@ -96,6 +96,36 @@ final class SiteTypeMigrationMatrixTest extends TestCase
                 'updated_at' => now(),
             ]);
 
+            $roleId = DB::table('identity_roles')->insertGetId([
+                'tenant_id' => $tenantId,
+                'name' => 'Migration Matrix Role '.$index,
+                'code' => 'migration_matrix_role_'.$index,
+                'role_class' => 'standard',
+                'level' => 10,
+                'is_system' => false,
+                'grants_all_permissions' => false,
+                'created_at' => now(),
+                'updated_at' => now(),
+            ]);
+            $groupId = DB::table('identity_groups')->insertGetId([
+                'tenant_id' => $tenantId,
+                'name' => 'Migration Matrix Group '.$index,
+                'created_at' => now(),
+                'updated_at' => now(),
+            ]);
+            DB::table('identity_group_roles')->insert([
+                'group_id' => $groupId,
+                'role_id' => $roleId,
+                'created_at' => now(),
+                'updated_at' => now(),
+            ]);
+            DB::table('identity_user_groups')->insert([
+                'membership_id' => $membershipId,
+                'group_id' => $groupId,
+                'created_at' => now(),
+                'updated_at' => now(),
+            ]);
+
             $this->actingAs($owner)
                 ->patchJson('/api/v1/settings/site', [
                     'site_type' => $target->value,
@@ -142,6 +172,10 @@ final class SiteTypeMigrationMatrixTest extends TestCase
                     'responsibility_id' => $responsibilityId,
                     'status' => 'revoked',
                 ]);
+                $this->assertDatabaseMissing('identity_user_groups', [
+                    'membership_id' => $membershipId,
+                    'group_id' => $groupId,
+                ]);
             } else {
                 $this->assertDatabaseHas('identity_user_permission_overrides', [
                     'tenant_id' => $tenantId,
@@ -152,6 +186,10 @@ final class SiteTypeMigrationMatrixTest extends TestCase
                     'membership_id' => $membershipId,
                     'responsibility_id' => $responsibilityId,
                     'status' => 'active',
+                ]);
+                $this->assertDatabaseHas('identity_user_groups', [
+                    'membership_id' => $membershipId,
+                    'group_id' => $groupId,
                 ]);
             }
         }
