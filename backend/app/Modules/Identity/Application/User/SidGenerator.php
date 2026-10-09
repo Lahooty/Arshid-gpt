@@ -16,7 +16,7 @@ final class SidGenerator
      */
     public function generate(
         string $username,
-        GroupCode $positionCode,
+        GroupCode $groupCode,
         DateTimeInterface $createdAt,
         ?DateTimeInterface $eventAt = null,
     ): string {
@@ -28,7 +28,7 @@ final class SidGenerator
 
         return $username
             .$createdAt->format('Ymd')
-            .$positionCode->value
+            .$groupCode->value
             .$eventAt->format('Hi');
     }
 }
