@@ -45,14 +45,18 @@ return new class extends Migration
         }
 
         if (DB::table('tenant_site_domains')
-            ->selectRaw('LOWER(hostname) AS normalized_hostname')
-            ->groupByRaw('LOWER(hostname)')
+            ->selectRaw("LOWER(RTRIM(hostname, '.')) AS normalized_hostname")
+            ->groupByRaw("LOWER(RTRIM(hostname, '.'))")
             ->havingRaw('COUNT(*) > 1')
             ->exists()) {
             throw new RuntimeException(
                 'Single-site migration blocked: duplicate hostnames exist. Reconcile domain assignments before retrying.',
             );
         }
+
+        DB::table('tenant_site_domains')->update([
+            'hostname' => DB::raw("LOWER(RTRIM(hostname, '.'))"),
+        ]);
 
         Schema::table('identity_memberships', function (Blueprint $table): void {
             $table->unique('user_id', 'identity_memberships_user_id_unique');

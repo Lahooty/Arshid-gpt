@@ -69,7 +69,7 @@ final class SiteTypeChangeWarningTest extends TestCase
 
         $this->patchJson('/api/v1/settings/site', ['site_type' => 'corporate'])
             ->assertStatus(409)
-            ->assertJsonPath('warning.code', 'commerce_data_deletion')
+            ->assertJsonPath('warning.code', 'commerce_capabilities_disabled')
             ->assertJsonPath('warning.irreversible', false)
             ->assertJsonPath('warning.confirmation_field', 'confirm_site_type_change');
 
