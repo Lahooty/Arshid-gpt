@@ -47,8 +47,8 @@ final class EloquentContentPageRepository implements ContentPageRepository
 
     private function toDomain(StoredContentPage $model): ContentPage
     {
-        $rawBlocks = $model->blocks;
-        /** @var list<array{type: string, data: array<string, mixed>}> $blocks */
+        $rawBlocks = json_decode((string) $model->getRawOriginal('blocks'), true);
+        /** @var list<mixed> $blocks */
         $blocks = is_array($rawBlocks) ? array_values($rawBlocks) : [];
 
         return new ContentPage(

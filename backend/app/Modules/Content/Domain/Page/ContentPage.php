@@ -8,7 +8,7 @@ use InvalidArgumentException;
 
 final readonly class ContentPage
 {
-    /** @param list<array{type: string, data: array<string, mixed>}> $blocks */
+    /** @param list<mixed> $blocks */
     public function __construct(
         public ?int $id,
         public string $tenantId,
