@@ -6,7 +6,8 @@ use Illuminate\Database\Migrations\Migration;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
-return new class extends Migration {
+return new class extends Migration
+{
     public function up(): void
     {
         if (!Schema::hasTable('users') || !Schema::hasColumn('users', 'sid')) {
@@ -28,7 +29,7 @@ return new class extends Migration {
 
     public function down(): void
     {
-        if (! Schema::hasTable('users') || ! Schema::hasColumn('users', 'sid')) {
+        if (!Schema::hasTable('users') || !Schema::hasColumn('users', 'sid')) {
             return;
         }
 
@@ -41,7 +42,7 @@ return new class extends Migration {
                 DB::table('users')
                     ->where('id', $user->id)
                     ->update([
-                        'sid' => substr((string) $user->sid, 0, - 12),
+                        'sid' => substr((string) $user->sid, 0, -12),
                     ]);
             });
     }
