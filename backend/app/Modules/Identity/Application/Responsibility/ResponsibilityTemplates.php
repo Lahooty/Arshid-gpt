@@ -32,7 +32,7 @@ final class ResponsibilityTemplates
             ],
             'content-publisher' => [
                 'name' => 'Content Publisher',
-                'group_code' => null,
+                'group_code' => '1070',
                 'description' => 'Publish approved content without content-management or site-ownership authority.',
                 'permissions' => [['key' => 'catalog.product.view', 'effect' => 'allow'], ['key' => 'content.publish', 'effect' => 'allow']],
             ],
@@ -56,7 +56,7 @@ final class ResponsibilityTemplates
             ],
             'warehouse-manager' => [
                 'name' => 'Warehouse Manager',
-                'group_code' => null,
+                'group_code' => '1040',
                 'description' => 'Manage warehouse stock and approve controlled stock adjustments.',
                 'permissions' => [['key' => 'inventory.stock.view', 'effect' => 'allow'], ['key' => 'inventory.stock.record', 'effect' => 'allow'], ['key' => 'inventory.stock.adjust', 'effect' => 'allow'], ['key' => 'procurement.suppliers.view', 'effect' => 'allow']],
             ],
@@ -80,7 +80,7 @@ final class ResponsibilityTemplates
             ],
             'refund-reviewer' => [
                 'name' => 'Refund Reviewer',
-                'group_code' => null,
+                'group_code' => '1030',
                 'description' => 'Review and approve refund requests; workflow separation-of-duties rules still apply.',
                 'permissions' => [['key' => 'orders.view', 'effect' => 'allow'], ['key' => 'orders.refund.approve', 'effect' => 'allow']],
             ],
