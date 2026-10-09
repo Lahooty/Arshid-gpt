@@ -23,7 +23,7 @@ The SID is internal and is not returned by the ordinary user API. It is not a pa
 
 ## 2. Position-code catalog
 
-Codes start at `1000` and increase in increments of ten. Code `1170` remains reserved because Senior Writer and Content Manager are one position, not two.
+Codes start at `1000` and increase in increments of ten. Codes are consecutive in increments of ten; there are no reserved codes in the current catalog.
 
 | Code | Position |
 |---:|---|
@@ -44,25 +44,25 @@ Codes start at `1000` and increase in increments of ten. Code `1170` remains res
 | `1140` | Order Manager |
 | `1150` | Procurement |
 | `1160` | Marketing |
-| `1180` | Site and Page Designer |
-| `1190` | Developer |
-| `1200` | Site Manager |
-| `1210` | Human Resources |
-| `1220` | Quality Control |
-| `1230` | Analyst and Reporting |
-| `1240` | Auditor |
-| `1250` | Integration Manager |
-| `1260` | Student |
-| `1270` | Teacher |
-| `1280` | Subscriber |
-| `1290` | Guest Member |
-| `1300` | Class Scheduling and Management |
+| `1170` | Site and Page Designer |
+| `1180` | Developer |
+| `1190` | Site Manager |
+| `1200` | Human Resources |
+| `1210` | Quality Control |
+| `1220` | Analyst and Reporting |
+| `1230` | Auditor |
+| `1240` | Integration Manager |
+| `1250` | Student |
+| `1260` | Teacher |
+| `1270` | Subscriber |
+| `1280` | Guest Member |
+| `1290` | Class Scheduling and Management |
 
 ## 3. Position behavior
 
 - A Writer (`1060`) can create, edit, and approve their own content only within their effective permissions and data scope.
 - A Senior Writer / Content Manager (`1070`) can review and approve content across writers within their assigned scope.
-- The training-site Class Manager (`1300`) is a separate position for organizing and managing classes.
+- The training-site Class Manager (`1290`) is a separate position for organizing and managing classes.
 - Users may have multiple responsibilities. This catalog stores one primary position for initial workspace selection; it does not limit the permission system to one responsibility.
 - Owner is position `1000`. Ownership is an immutable invariant: it cannot be transferred, removed, or downgraded through role, permission, API, workflow, or AI actions.
 - Each separate site has its own database and its own user/SID namespace. This does not create a shared cross-site administrator.
