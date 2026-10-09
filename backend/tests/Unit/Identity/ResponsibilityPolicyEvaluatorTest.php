@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Tests\Unit\Identity;
 
+use Illuminate\Support\Carbon;
+
 use Modules\Identity\Domain\Authorization\ResponsibilityPolicyEvaluator;
 use PHPUnit\Framework\TestCase;
 
@@ -66,6 +68,21 @@ final class ResponsibilityPolicyEvaluatorTest extends TestCase
         self::assertFalse($evaluator->allows(null, ['allowed_statuses' => ['draft']], 42, []));
         self::assertFalse($evaluator->allows(null, ['allowed_statuses' => ['draft']], 42, ['status' => 'published']));
         self::assertTrue($evaluator->allows(null, ['allowed_statuses' => ['draft']], 42, ['status' => 'draft']));
+    }
+
+    public function test_expiration_constraint_is_enforced_and_malformed_expiry_fails_closed(): void
+    {
+        Carbon::setTestNow('2026-10-09 12:00:00 UTC');
+
+        try {
+            $evaluator = new ResponsibilityPolicyEvaluator;
+
+            self::assertTrue($evaluator->allows(null, ['expires_at' => '2026-10-09T12:00:01Z'], 42, []));
+            self::assertFalse($evaluator->allows(null, ['expires_at' => '2026-10-09T12:00:00Z'], 42, []));
+            self::assertFalse($evaluator->allows(null, ['expires_at' => 'not-a-date'], 42, []));
+        } finally {
+            Carbon::setTestNow();
+        }
     }
 
     public function test_unknown_scope_modes_are_denied(): void
