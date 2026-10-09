@@ -167,6 +167,7 @@ final class ResponsibilityApprovalSecurityTest extends TestCase
         }
     }
 
+    /** @param list<array{key: string, effect: string}> $permissions */
     private function createResponsibility(User $owner, string $code, array $permissions = []): int
     {
         return (int) $this->actingAs($owner)->postJson('/api/v1/identity/responsibilities', [
