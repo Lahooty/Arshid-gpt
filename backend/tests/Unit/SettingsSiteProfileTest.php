@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Unit;
 
+use InvalidArgumentException;
 use Modules\Settings\Domain\Site\Capability;
 use Modules\Settings\Domain\Site\SiteCapabilityProfile;
 use Modules\Settings\Domain\Site\SiteType;
@@ -53,7 +54,7 @@ final class SettingsSiteProfileTest extends TestCase
 
     public function test_site_profile_cannot_enable_another_site_types_specialized_capability(): void
     {
-        $this->expectException(\\InvalidArgumentException::class);
+        $this->expectException(InvalidArgumentException::class);
 
         SiteCapabilityProfile::for(SiteType::CORPORATE)->enable(Capability::COMMERCE);
     }
@@ -63,21 +64,21 @@ final class SettingsSiteProfileTest extends TestCase
         try {
             SiteCapabilityProfile::fromStored(SiteType::EDUCATION, ['pages', 'blog']);
             self::fail('An education profile without its required capability must be rejected.');
-        } catch (\\InvalidArgumentException $exception) {
+        } catch (InvalidArgumentException $exception) {
             self::assertStringContainsString('missing required', $exception->getMessage());
         }
 
         try {
             SiteCapabilityProfile::fromStored(SiteType::EDUCATION, ['pages', 'blog', 'education', 'commerce']);
             self::fail('A stored profile cannot mix incompatible site-type capabilities.');
-        } catch (\\InvalidArgumentException $exception) {
+        } catch (InvalidArgumentException $exception) {
             self::assertStringContainsString('another site type', $exception->getMessage());
         }
 
         try {
             SiteCapabilityProfile::fromStored(SiteType::PERSONAL, ['pages', 'blog', 'blog']);
             self::fail('Stored capability profiles cannot contain duplicate capabilities.');
-        } catch (\\InvalidArgumentException $exception) {
+        } catch (InvalidArgumentException $exception) {
             self::assertStringContainsString('duplicates', $exception->getMessage());
         }
     }
