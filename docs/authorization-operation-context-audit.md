@@ -1,10 +1,10 @@
 # Authorization Operation Context Audit
 
-**Status:** Partial implementation inventory. The permission/security gate remains open; this document does not claim every business handler is secured.
+**Status:** Gate 1 complete for every currently registered backend route and implemented sensitive operation, based on the route-by-route matrix and linked positive/negative tests. This approval does not claim that unimplemented business handlers exist or are secured.
 **Branch:** `backend`
-**Latest verified code commit:** `b236371557d42bf5107a401e6e7be3d7946ecbbb` (CI run `37959877473`: success; 158 unit/feature tests with 1,608 assertions; architecture-boundary checks: 2 tests with 168 assertions).
+**Latest verified candidate:** `0267f332a6f703f9b5e4dc25422dd05fd1704af1` (CI run `37961935386`: success; Pint, PHPStan, unit/feature tests, and architecture-boundary checks passed).
 **Recently verified security coverage:** assignment requester cannot approve their own responsibility assignment; inactive membership blocks approval; assignments cannot be approved across accounts; revoked assignments no longer grant permissions; pending assignments can be rejected with persisted reviewer/time and audit history; requesters cannot reject their own assignments and cross-account rejection is denied; responsibility expiry constraints deny at the expiry boundary and fail closed on malformed dates; protected site settings enforce view/update separation; only the Owner can grant or revoke the owner-only site-type-change delegation. The two formerly risky architecture tests now perform real source checks and no longer report zero assertions.
-**Still open:** route-by-route enforcement review and trusted resource-context wiring for every implemented sensitive operation. Business handlers that do not exist remain unimplemented, regardless of registered permission keys.
+**Scope boundary:** no product/order/finance/inventory/logistics/content/learning/integration business handlers are registered yet. Their permission keys remain definitions only and are excluded from Gate 1's implemented-handler sign-off; each such handler must satisfy this audit and its contextual tests before it is treated as delivered.
 
 ## 1. Non-negotiable rules
 
@@ -127,7 +127,7 @@ This matrix enumerates every route currently registered in `backend/routes/api.p
 | POST `/api/v1/identity/responsibility-assignments/{assignmentId}/approve` | `ResponsibilityController::approve` | `auth` + `identity.responsibilities.approve`; tenant-scoped assignment; pending state, active subject membership and separation of duties | `ResponsibilityApprovalSecurityTest` |
 | POST `/api/v1/identity/responsibility-assignments/{assignmentId}/reject` | `ResponsibilityController::reject` | Same scoped approval authority; only pending assignments; requester cannot reject their own assignment | `ResponsibilityApprovalSecurityTest` |
 | DELETE `/api/v1/identity/responsibility-assignments/{assignmentId}` | `ResponsibilityController::revoke` | `auth` + `identity.responsibilities.assign`; tenant-scoped assignment and audit event | `ResponsibilityApprovalSecurityTest` |
-| GET `/api/v1/identity/super-admins` | `SuperAdminController::index` | `auth` + `identity.responsibilities.view`; current-account tenant scope and active authority rows | No dedicated listing authorization/redaction test identified |
+| GET `/api/v1/identity/super-admins` | `SuperAdminController::index` | `auth` + `identity.responsibilities.view`; current-account tenant scope and active authority rows | `SuperAdminAuthorityTest::test_super_admin_listing_is_scoped_to_the_authenticated_account` verifies cross-account isolation |
 | POST `/api/v1/identity/super-admins/{userId}` | `SuperAdminController::store` | `auth`; actual Owner check from `accounts.owner_user_id`; active target membership; transactional assignment and audit | `SuperAdminAuthorityTest` |
 | DELETE `/api/v1/identity/super-admins/{userId}` | `SuperAdminController::destroy` | `auth`; actual Owner check; tenant-scoped active assignment; transactional revoke and audit | `SuperAdminAuthorityTest` |
 | GET `/api/v1/identity/permissions/owner-only/{userId}` | `OwnerPermissionController::show` | `auth`; current account and active target membership; tenant-scoped permission lookup | `OwnerOnlyAuthorizationTest` verifies delegation state is visible only to the Owner or target member |
@@ -182,4 +182,4 @@ Every resource-specific operation must have tests for:
 - [x] Trace every registered route/controller/service and classify account-level vs resource-context authorization in the route-by-route matrix.
 - [x] Wire server-derived account/member context into the existing responsibility-assignment and business-profile handlers; no product/order resource handlers are currently registered.
 - [x] Add negative tests for every permission-protected route plus operation-specific Owner, Super Admin, membership, cross-account, approval, migration, and forged-input cases.
-- [ ] Run Pint, PHPStan, full unit/feature suite and CI on the final candidate commit; resolve every failure/risky test before declaring complete.
+- [x] Run Pint, PHPStan, full unit/feature suite and architecture-boundary checks on the final candidate commit; resolve every failure/risky test before declaring complete (CI run `37961935386`: success).
