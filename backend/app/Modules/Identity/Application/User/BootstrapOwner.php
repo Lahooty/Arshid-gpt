@@ -41,7 +41,7 @@ final class BootstrapOwner
 
             $user->forceFill([
                 'group_code' => $groupCode->value,
-                'sid' => $this->sidGenerator->generate($username, $groupCode, $createdAt),
+                'sid' => $this->sidGenerator->generateUnique($username, $groupCode, $createdAt),
                 'created_at' => $createdAt,
                 'updated_at' => $createdAt,
             ])->save();
