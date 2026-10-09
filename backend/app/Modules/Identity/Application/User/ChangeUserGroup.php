@@ -55,6 +55,21 @@ final class ChangeUserGroup
                 abort(422, 'The Owner group is immutable and cannot be assigned to another user.');
             }
 
+            $hasSuperAdminAuthority = DB::table('identity_super_admins')
+                ->where('tenant_id', $tenantId)
+                ->where('user_id', $targetUserId)
+                ->where('status', 'active')
+                ->exists();
+            $currentlySuperAdminWorkspace = (string) $target->getAttribute('group_code') === GroupCode::SUPER_ADMIN->value;
+
+            if ($newGroup === GroupCode::SUPER_ADMIN && ! $hasSuperAdminAuthority) {
+                abort(422, 'Use the dedicated Owner-controlled Super Admin assignment workflow.');
+            }
+
+            if ($currentlySuperAdminWorkspace && $newGroup !== GroupCode::SUPER_ADMIN && $hasSuperAdminAuthority) {
+                abort(422, 'Revoke Super Admin authority before changing this workspace code.');
+            }
+
             $createdAt = $target->getAttribute('created_at');
 
             if (($createdAt instanceof \DateTimeInterface) === false) {
