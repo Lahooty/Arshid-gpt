@@ -79,4 +79,13 @@ final class EloquentPermissionAssignmentRepository implements PermissionAssignme
             ->where('status', 'active')
             ->exists();
     }
+
+    public function isOwner(string $tenantId, int $userId): bool
+    {
+        return DB::table('accounts')
+            ->where('tenant_id', $tenantId)
+            ->where('owner_user_id', $userId)
+            ->where('status', 'active')
+            ->exists();
+    }
 }

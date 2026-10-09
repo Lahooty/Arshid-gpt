@@ -9,6 +9,7 @@ use DateTimeZone;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Modules\Identity\Application\Account\CurrentAccount;
+use Modules\Identity\Application\Authorization\AuthorizationService;
 use Modules\Settings\Application\Localization\TenantSettingsRepository;
 use Modules\Settings\Application\Site\SelectSiteType;
 use Modules\Settings\Application\Site\SiteCountryRepository;
@@ -45,6 +46,7 @@ final class SiteSettingsController extends Controller
         SelectSiteType $siteTypes,
         SiteCountryRepository $countries,
         TenantSettingsRepository $settings,
+        AuthorizationService $authorization,
     ): JsonResponse {
         $account = $accounts->forUser((int) $request->user()->getAuthIdentifier());
 
@@ -67,6 +69,16 @@ final class SiteSettingsController extends Controller
         $tenantId = (string) $account->tenant_id;
 
         if (isset($validated['site_type'])) {
+            abort_unless(
+                $authorization->allows(
+                    $tenantId,
+                    (int) $request->user()->getAuthIdentifier(),
+                    'settings.site.type.change',
+                ),
+                403,
+                'Only the site owner or a user explicitly delegated by the owner may change the site type.',
+            );
+
             $siteType = SiteType::tryFrom($validated['site_type']);
 
             abort_if($siteType === null, 422, 'Invalid site type.');

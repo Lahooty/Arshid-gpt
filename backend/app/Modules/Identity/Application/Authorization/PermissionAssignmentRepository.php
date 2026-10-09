@@ -17,4 +17,6 @@ interface PermissionAssignmentRepository
     public function roleGrantsAllPermissions(string $tenantId, int $userId): bool;
 
     public function userBelongsToTenant(string $tenantId, int $userId): bool;
+
+    public function isOwner(string $tenantId, int $userId): bool;
 }

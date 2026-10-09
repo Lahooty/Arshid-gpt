@@ -5,6 +5,7 @@ declare(strict_types=1);
 use App\Http\Controllers\Business\BusinessProfileController;
 use App\Http\Controllers\Identity\AccountController;
 use App\Http\Controllers\Identity\AuthenticationController;
+use App\Http\Controllers\Identity\OwnerPermissionController;
 use App\Http\Controllers\Identity\UserController;
 use App\Http\Controllers\Settings\SiteDomainController;
 use App\Http\Controllers\Settings\SiteIdentityController;
@@ -23,6 +24,11 @@ Route::prefix('v1')->group(function (): void {
         Route::get('/user', [UserController::class, 'show'])->name('user.show');
         Route::patch('/user', [UserController::class, 'update'])->name('user.update');
         Route::get('/account', [AccountController::class, 'show'])->name('account.show');
+
+        Route::get('/identity/permissions/owner-only/{userId}', [OwnerPermissionController::class, 'show'])
+            ->whereNumber('userId')->name('identity.permissions.owner-only.show');
+        Route::put('/identity/permissions/owner-only/{userId}', [OwnerPermissionController::class, 'update'])
+            ->whereNumber('userId')->name('identity.permissions.owner-only.update');
 
         Route::get('/business/profile', [BusinessProfileController::class, 'show'])
             ->middleware('permission:business.profile.view')->name('business.profile.show');

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Modules\Identity\Application\Authorization;
 
+use Modules\Identity\Domain\Authorization\OwnerOnlyPermission;
 use Modules\Identity\Domain\Authorization\PermissionDecision;
 use Modules\Identity\Domain\Authorization\PermissionIdentifier;
 use Modules\Identity\Domain\Authorization\PermissionReducer;
@@ -22,6 +23,18 @@ final class AuthorizationService
         }
 
         $permissionKey = PermissionIdentifier::fromKey($permission)->key();
+
+        // Owner-only permissions cannot be inherited from roles, groups, or wildcard/admin roles.
+        // The owner is authoritative; a non-owner requires an explicit per-user ALLOW override.
+        if (OwnerOnlyPermission::contains($permissionKey)) {
+            if ($this->assignments->isOwner($tenantId, $userId)) {
+                return true;
+            }
+
+            return ($this->assignments->userOverrides($tenantId, $userId)[$permissionKey] ?? null)
+                === PermissionDecision::ALLOW;
+        }
+
         $overrides = $this->assignments->userOverrides($tenantId, $userId);
 
         if (($overrides[$permissionKey] ?? null) === PermissionDecision::DENY) {
