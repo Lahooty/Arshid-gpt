@@ -201,6 +201,32 @@ final class ResponsibilityTemplates
         ];
     }
 
+
+    /** @return list<array{code: string, group_code: string, name: string, kind: string, assignable: bool, provisioning: string, authority_source: string}> */
+    public function systemProfiles(): array
+    {
+        return [
+            [
+                'code' => 'owner',
+                'group_code' => '1000',
+                'name' => 'Owner',
+                'kind' => 'system_authority',
+                'assignable' => false,
+                'provisioning' => 'site_creation_only',
+                'authority_source' => 'accounts.owner_user_id',
+            ],
+            [
+                'code' => 'super-admin',
+                'group_code' => '1010',
+                'name' => 'Super Admin',
+                'kind' => 'system_authority',
+                'assignable' => true,
+                'provisioning' => 'owner_approval_required',
+                'authority_source' => 'identity_super_admins',
+            ],
+        ];
+    }
+
     /** @return array<int, array<string, mixed>> */
     public function index(): array
     {
