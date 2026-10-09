@@ -35,6 +35,11 @@ final class AuthorizationServiceTest extends TestCase
             {
                 return true;
             }
+
+            public function isOwner(string $tenantId, int $userId): bool
+            {
+                return false;
+            }
         };
 
         $service = new AuthorizationService($repository, new PermissionReducer);
@@ -63,6 +68,11 @@ final class AuthorizationServiceTest extends TestCase
             }
 
             public function userBelongsToTenant(string $tenantId, int $userId): bool
+            {
+                return false;
+            }
+
+            public function isOwner(string $tenantId, int $userId): bool
             {
                 return false;
             }
