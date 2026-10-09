@@ -7,6 +7,9 @@ namespace Tests\Feature\Identity;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use Modules\Identity\Application\Authorization\AuthorizationService;
+use Modules\Identity\Domain\Authorization\PermissionReducer;
+use Modules\Identity\Infrastructure\Persistence\EloquentPermissionAssignmentRepository;
 use Modules\Identity\Application\User\BootstrapOwner;
 use Modules\Settings\Domain\Site\SiteCountryCode;
 use Tests\TestCase;
@@ -119,10 +122,7 @@ final class ResponsibilityApprovalSecurityTest extends TestCase
         $this->actingAs($owner)->postJson('/api/v1/identity/responsibility-assignments/'.$assignmentId.'/approve')
             ->assertOk()->assertJsonPath('assignment.status', 'active');
 
-        $authorization = new \Modules\Identity\\Application\\Authorization\\AuthorizationService(
-            new \Modules\Identity\\Infrastructure\\Persistence\\EloquentPermissionAssignmentRepository,
-            new \Modules\Identity\\Domain\\Authorization\\PermissionReducer,
-        );
+        $authorization = new AuthorizationService(new EloquentPermissionAssignmentRepository, new PermissionReducer);
         self::assertTrue($authorization->allowsForContext($tenantId, (int) $subject->id, 'catalog.product.view', []));
 
         $this->actingAs($owner)->deleteJson('/api/v1/identity/responsibility-assignments/'.$assignmentId)
