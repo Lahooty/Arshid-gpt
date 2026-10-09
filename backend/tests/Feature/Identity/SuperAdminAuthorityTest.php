@@ -113,6 +113,7 @@ final class SuperAdminAuthorityTest extends TestCase
         $this->actingAs($manager)->postJson('/api/v1/identity/super-admins/'.$candidate->id)
             ->assertForbidden();
     }
+
     public function test_super_admin_listing_is_scoped_to_the_authenticated_account(): void
     {
         $ownerA = app(BootstrapOwner::class)->execute(
@@ -152,5 +153,4 @@ final class SuperAdminAuthorityTest extends TestCase
         );
         self::assertNotSame($tenantA, $tenantB);
     }
-
 }
