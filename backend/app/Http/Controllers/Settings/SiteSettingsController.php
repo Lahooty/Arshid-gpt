@@ -104,12 +104,7 @@ final class SiteSettingsController extends Controller
                     }
                     abort_if(count(array_intersect(array_keys($validated), ['country_code', 'timezone', 'calendar_system', 'locale', 'week_starts_on', 'use_24_hour_clock', 'region', 'city'])) > 0, 422, 'Submit downgrade separately from localization changes.');
                     abort_if(DB::table('identity_site_type_migrations')->where('tenant_id', $tenantId)->whereIn('status', ['running', 'failed'])->exists(), 409, 'A site type migration is already active or requires recovery.');
-                    $allowed = app(SiteTypeGroupPolicy::class)->availableGroupCodes($siteType->value);
-                    $managers = ['1090', '1100', '1200'];
-                    $total = DB::table('identity_memberships')->join('users', 'users.id', '=', 'identity_memberships.user_id')
-                        ->where('identity_memberships.tenant_id', $tenantId)->where('identity_memberships.status', 'active')
-                        ->whereNotIn('users.group_code', ['1000', '1010'])
-                        ->where(function ($query) use ($allowed, $managers): void { $query->whereNotIn('users.group_code', $allowed)->orWhereIn('users.group_code', $managers); })->count();
+                    $total = DB::table('identity_memberships')->where('tenant_id', $tenantId)->where('status', 'active')->count();
                     $id = DB::table('identity_site_type_migrations')->insertGetId([
                         'tenant_id' => $tenantId, 'from_type' => $current->siteType->value, 'target_type' => $siteType->value,
                         'status' => 'running', 'requested_by_user_id' => (int) $request->user()->getAuthIdentifier(),
