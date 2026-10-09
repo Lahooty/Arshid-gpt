@@ -39,7 +39,7 @@ enum GroupCode: string
     case TEACHER = '1260';
     case SUBSCRIBER = '1270';
     case GUEST = '1280';
-    case CLASS_MANAGER = '1300';
+    case CLASS_MANAGER = '1290';
 
     public function workspaceKey(): string
     {
