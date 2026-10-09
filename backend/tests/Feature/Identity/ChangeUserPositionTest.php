@@ -53,12 +53,12 @@ final class ChangeUserPositionTest extends TestCase
 
         $response = $this->actingAs($owner)->patchJson(
             '/api/v1/identity/users/'.$member->id.'/position',
-            ['position_code' => '1300'],
+            ['position_code' => '1290'],
         );
 
         $response->assertOk()
-            ->assertJsonPath('user.position_code', '1300')
-            ->assertJsonPath('workspace.position_code', '1300')
+            ->assertJsonPath('user.position_code', '1290')
+            ->assertJsonPath('workspace.position_code', '1290')
             ->assertJsonPath('workspace.key', 'class-manager');
 
         $member->refresh();
@@ -98,7 +98,7 @@ final class ChangeUserPositionTest extends TestCase
 
         $this->actingAs($actor)->patchJson(
             '/api/v1/identity/users/'.$member->id.'/position',
-            ['position_code' => '1300'],
+            ['position_code' => '1290'],
         )->assertForbidden();
 
         $member->refresh();
