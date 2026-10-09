@@ -23,7 +23,7 @@ Do not interpret “baseline present” as “fully secure”. For these routes,
 | 3 | `GET /api/v1/user` | `UserController::show` | `auth`; returns the authenticated user and derived workspace | **Partial.** No active membership/account check in this handler; decide and test whether profile access remains valid for users without active membership. Review serialized user fields. |
 | 4 | `PATCH /api/v1/user` | `UserController::update` | `auth`; validates name; updates authenticated user through `UpdateUserProfile` | **Baseline present.** Verify only the actor's profile can be changed and model serialization does not expose private fields. |
 | 5 | `PATCH /api/v1/identity/users/{userId}/group` | `UserController::changeGroup` → `ChangeUserGroup` | `auth`; service requires persisted account Owner, active target membership, valid site-type group; protects Owner and Super Admin invariants; regenerates SID | **Owner/service guard.** Add negative tests for non-owner, cross-account/inactive target, Owner reassignment, forged group code and Super Admin bypass. |
-| 6 | `GET /api/v1/account` | `AccountController::show` | `auth`; derives account via `CurrentAccount` | **Partial.** `CurrentAccount` selects the first active membership without explicit account selection; account resolution can be ambiguous if multiple active memberships exist. Review serialized account fields. |
+| 6 | `GET /api/v1/account` | `AccountController::show` | `auth`; derives account via `CurrentAccount`; database unique index now enforces one membership row per `user_id` | **Invariant implemented; verification pending.** Feature tests cover missing/ambiguous memberships and database uniqueness. Confirm the tests and full CI pass; review serialized account fields. |
 | 7 | `GET /api/v1/settings/site-type-migration` | `SiteTypeMigrationController::show` | `auth`; controller requires persisted Owner identity and filters migration by account tenant | **Owner/service guard.** Test non-owner, absent account, and cross-account migration isolation. |
 | 8 | `POST /api/v1/settings/site-type-migration/retry` | `SiteTypeMigrationController::retry` | `auth`; Owner-only; selects latest failed migration and attempts to mark it running before dispatch | **Partial.** Conditional update does not check affected-row count before dispatch. Add concurrency/idempotency handling and a test proving simultaneous retries cannot enqueue duplicate work. |
 | 9 | `GET /api/v1/identity/responsibilities` | `ResponsibilityController::index` | `auth` + `permission:identity.responsibilities.view`; tenant derived server-side | **Scoped / baseline present.** Test permission denial, inactive membership and tenant isolation. |
@@ -57,7 +57,7 @@ Do not interpret “baseline present” as “fully secure”. For these routes,
 
 ## Cross-route findings
 
-1. **Account resolution ambiguity:** `CurrentAccount::forUser()` reads an arbitrary first active membership and then returns that account. Many protected routes rely on this result. This is safe only if the invariant “one active account membership per user in this deployment” is enforced and tested in the database/domain. Otherwise an explicit, trusted account-resolution contract is needed. Do not fix this by trusting a client-supplied tenant ID.
+1. **Single-account identity invariant:** the latest migration adds a unique index on `identity_memberships.user_id`, including inactive membership rows, so one identity cannot be linked to a second account during its lifetime. Existing duplicates cause the migration to stop without deleting data. `CurrentAccount::forUser()` also fails closed when active membership resolution is missing or ambiguous. Feature tests have been committed; their execution and CI result still need confirmation. Do not trust a client-supplied tenant ID.
 2. **Migration retry race:** retry selects a failed row and performs a conditional status update, but does not verify that exactly one row changed before dispatching the job. Add a concurrency-safe transition and tests before accepting the endpoint.
 3. **Owner-only permission disclosure:** the GET endpoint checks the target member but does not explicitly restrict the caller to the Owner or a dedicated read permission.
 4. **Owner-only grant audit:** the PUT endpoint performs a sensitive authority change but does not visibly write an explicit authority audit event in this controller.
@@ -70,7 +70,7 @@ Do not interpret “baseline present” as “fully secure”. For these routes,
 - [x] All 36 routes in `backend/routes/api.php` inventoried.
 - [x] Controller and service enforcement recorded for each route.
 - [x] Concrete review findings separated from unverified test requirements.
-- [ ] Resolve account-resolution invariant or ambiguity and add tests.
+- [ ] Verify the single-account unique-index migration and new identity invariant tests pass in CI.
 - [ ] Make migration retry transition concurrency-safe and test it.
 - [ ] Decide/restrict Owner-only grant disclosure and add explicit audit coverage.
 - [ ] Finish route-specific negative tests: anonymous, inactive membership, cross-account, forged client fields, denied operation and no-mutation assertions.
