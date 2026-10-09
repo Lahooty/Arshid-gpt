@@ -33,9 +33,10 @@ final class ResponsibilityManagementTest extends TestCase
         }
 
         foreach ([['content', 'publish', 'content.publish'], ['catalog.product.seo', 'update', 'catalog.product.seo.update']] as [$resource, $action, $key]) {
-            DB::table('identity_permissions')->insert([
-                'resource' => $resource, 'action' => $action, 'key' => $key, 'created_at' => now(), 'updated_at' => now(),
-            ]);
+            DB::table('identity_permissions')->updateOrInsert(
+                ['key' => $key],
+                ['resource' => $resource, 'action' => $action, 'created_at' => now(), 'updated_at' => now()],
+            );
         }
 
         $content = $this->actingAs($owner)->postJson('/api/v1/identity/responsibilities', [

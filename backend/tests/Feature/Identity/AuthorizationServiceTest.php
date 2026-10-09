@@ -26,11 +26,11 @@ final class AuthorizationServiceTest extends TestCase
             'user_id' => $userId,
             'status' => 'active',
         ]);
-        $permissionId = DB::table('identity_permissions')->insertGetId([
-            'resource' => 'content',
-            'action' => 'publish',
-            'key' => 'content.publish',
-        ]);
+        DB::table('identity_permissions')->updateOrInsert(
+            ['key' => 'content.publish'],
+            ['resource' => 'content', 'action' => 'publish', 'created_at' => now(), 'updated_at' => now()],
+        );
+        $permissionId = (int) DB::table('identity_permissions')->where('key', 'content.publish')->value('id');
         $roleId = DB::table('identity_roles')->insertGetId([
             'tenant_id' => '11111111-1111-4111-8111-111111111111',
             'name' => 'editor',
@@ -75,11 +75,11 @@ final class AuthorizationServiceTest extends TestCase
             'user_id' => $userId,
             'status' => 'active',
         ]);
-        $permissionId = DB::table('identity_permissions')->insertGetId([
-            'resource' => 'content',
-            'action' => 'publish',
-            'key' => 'content.publish',
-        ]);
+        DB::table('identity_permissions')->updateOrInsert(
+            ['key' => 'content.publish'],
+            ['resource' => 'content', 'action' => 'publish', 'created_at' => now(), 'updated_at' => now()],
+        );
+        $permissionId = (int) DB::table('identity_permissions')->where('key', 'content.publish')->value('id');
         $allowRoleId = DB::table('identity_roles')->insertGetId([
             'tenant_id' => '11111111-1111-4111-8111-111111111111',
             'name' => 'allow-editor',
@@ -139,11 +139,11 @@ final class AuthorizationServiceTest extends TestCase
             'user_id' => $userId,
             'status' => 'active',
         ]);
-        $permissionId = DB::table('identity_permissions')->insertGetId([
-            'resource' => 'content',
-            'action' => 'publish',
-            'key' => 'content.publish',
-        ]);
+        DB::table('identity_permissions')->updateOrInsert(
+            ['key' => 'content.publish'],
+            ['resource' => 'content', 'action' => 'publish', 'created_at' => now(), 'updated_at' => now()],
+        );
+        $permissionId = (int) DB::table('identity_permissions')->where('key', 'content.publish')->value('id');
         $roleId = DB::table('identity_roles')->insertGetId([
             'tenant_id' => '22222222-2222-4222-8222-222222222222',
             'name' => 'foreign-editor',
@@ -187,11 +187,11 @@ final class AuthorizationServiceTest extends TestCase
             'user_id' => $userId,
             'status' => 'active',
         ]);
-        $permissionId = DB::table('identity_permissions')->insertGetId([
-            'resource' => 'content',
-            'action' => 'publish',
-            'key' => 'content.publish',
-        ]);
+        DB::table('identity_permissions')->updateOrInsert(
+            ['key' => 'content.publish'],
+            ['resource' => 'content', 'action' => 'publish', 'created_at' => now(), 'updated_at' => now()],
+        );
+        $permissionId = (int) DB::table('identity_permissions')->where('key', 'content.publish')->value('id');
         $roleId = DB::table('identity_roles')->insertGetId([
             'tenant_id' => '11111111-1111-4111-8111-111111111111',
             'name' => 'editor',
