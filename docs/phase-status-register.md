@@ -3,8 +3,8 @@
 **Purpose:** One operational register for phase numbering, current implementation evidence, acceptance criteria, and release gates.
 **Checked:** 2026-10-09
 **Repository:** `Lahooty/Arshid-gpt`, branch `backend`
-**Observed branch head:** `d8ce9db453ed0366c43c8cd6a1b41affb35245e5`
-**Latest observed CI:** [Run 37958785204](https://github.com/Lahooty/Arshid-gpt/actions/runs/37958785204) — success; migrations, Pint, PHPStan, unit/feature tests, and architecture-boundary tests passed.
+**Observed branch head:** `dbf71b67e7b763476d469a824362e4b88e4eefe7`
+**Latest observed CI:** [Run 37959363417](https://github.com/Lahooty/Arshid-gpt/actions/runs/37959363417) — success; migrations, Pint, PHPStan, unit/feature tests, and architecture-boundary tests passed.
 
 ## Status vocabulary
 
@@ -37,7 +37,7 @@ These gates are mandatory acceptance work and are not interchangeable with the n
 |---|---|---|---|
 | Gate 1 — Backend security audit | Route/handler-by-handler authorization and trusted resource context | **Open** | `docs/authorization-operation-context-audit.md` says the audit is partial and contextual enforcement is incomplete. Exit only after every implemented sensitive operation has a documented enforcement path and relevant tests |
 | Gate 2 — Site-type migration | All 30 directed transitions among Education, Service, Commerce, News, Personal, Corporate | **Open** | Roadmap checklist remains unchecked. Exit only after automated coverage verifies all 30 paths, member/membership states, assignments, permissions, profile compatibility, idempotency, recovery and reconciliation |
-| Gate 3 — Groups and responsibility templates | Canonical group/template/permission matrix; codes 1290 and 1300; Owner/Super Admin invariants | **Open** | Roadmap checklist remains unchecked. Group 1300 is the common low-privilege General Site Member; 1290 is education class scheduling/management, not a universal group. Exit after registry/matrix consistency and lifecycle/security tests pass |
+| Gate 3 — Groups and responsibility templates | Canonical group/template/permission matrix; codes 1290 and 1300; Owner/Super Admin invariants | **Open** | Roadmap checklist remains unchecked. Group 1300 is the common low-privilege General Site Member; 1290 is education class scheduling/management, not a universal group. Assignment, approval, rejection, and revocation now have backend coverage; expiry and full matrix reconciliation still need acceptance evidence. |
 | Gate 4 — Real business capabilities by site type | Separate real handlers from permission keys and documentation | **Open** | Roadmap checklist remains unchecked. Each accepted capability needs an executable path, persistence, server-side authorization and tests, or an explicit V1 exclusion |
 | Gate 5 — Management UI | React + TypeScript + Vite + TanStack Query connected to verified APIs | **Open** | Roadmap checklist remains unchecked; README says implementation outstanding. Exit after core management journeys and frontend/integration acceptance tests pass |
 | Gate 6 — Final acceptance/release | Full CI, site-type and migration acceptance, security, operations, documentation | **Open** | Release checklist remains unchecked. No release-ready claim until reproducible validation, signed-off evidence and recovery procedures are complete |
@@ -46,7 +46,7 @@ These gates are mandatory acceptance work and are not interchangeable with the n
 
 **Current work priority:** close Gate 1 (backend security audit) while preparing the evidence needed for Gate 2 and Gate 3. Do not start treating Phase 2A as accepted until the conflict between `docs/roadmap.md` and `MASTER_CONTEXT.md` is reconciled. Phase 0+ remains undefined in the canonical roadmap.
 
-The latest observed CI run is green on commit `d8ce9db453ed0366c43c8cd6a1b41affb35245e5`. The security audit document identifies `02d7b90086241af56aa865a0b3441ba78af80777` as its latest verified code commit and says route-by-route enforcement is still open. Documentation-only commits after that code commit must not be presented as new security verification.
+The latest observed CI run is green on code commit `dbf71b67e7b763476d469a824362e4b88e4eefe7`. The responsibility workflow now supports rejection with persisted reviewer/time fields, audit events, separation-of-duties checks, and cross-account denial. Gate 1 remains open because the route-by-route authorization audit and trusted resource-context wiring are not complete; Gate 3 remains open because lifecycle/expiry and full matrix reconciliation still need acceptance evidence.
 
 ## Documents used
 

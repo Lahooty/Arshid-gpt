@@ -2,8 +2,8 @@
 
 **Status:** Partial implementation inventory. The permission/security gate remains open; this document does not claim every business handler is secured.
 **Branch:** `backend`
-**Latest verified code commit:** `02d7b90086241af56aa865a0b3441ba78af80777` (CI run `37958622553`: success; 155 unit/feature tests with 1,578 assertions; architecture-boundary checks: 2 tests with 168 assertions).
-**Recently verified security coverage:** assignment requester cannot approve their own responsibility assignment; inactive membership blocks approval; assignments cannot be approved across accounts; revoked assignments no longer grant permissions; protected site settings enforce view/update separation; only the Owner can grant or revoke the owner-only site-type-change delegation. The two formerly risky architecture tests now perform real source checks and no longer report zero assertions.
+**Latest verified code commit:** `dbf71b67e7b763476d469a824362e4b88e4eefe7` (CI run `37959363417`: success; 156 unit/feature tests with 1,588 assertions; architecture-boundary checks: 2 tests with 168 assertions).
+**Recently verified security coverage:** assignment requester cannot approve their own responsibility assignment; inactive membership blocks approval; assignments cannot be approved across accounts; revoked assignments no longer grant permissions; pending assignments can be rejected with audit history; requesters cannot reject their own assignments and cross-account rejection is denied; protected site settings enforce view/update separation; only the Owner can grant or revoke the owner-only site-type-change delegation. The two formerly risky architecture tests now perform real source checks and no longer report zero assertions.
 **Still open:** route-by-route enforcement review and trusted resource-context wiring for every implemented sensitive operation. Business handlers that do not exist remain unimplemented, regardless of registered permission keys.
 
 ## 1. Non-negotiable rules
