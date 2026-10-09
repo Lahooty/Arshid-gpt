@@ -50,7 +50,7 @@ final class UserDirectoryApiTest extends TestCase
 
         $response = $this->actingAs($owner)->getJson('/api/v1/identity/users?per_page=10')->assertOk();
 
-        $response->assertJsonPath('meta.per_page', 10);
+        $response->assertJsonPath('per_page', 10);
         $response->assertJsonFragment([
             'id' => $member->id,
             'name' => 'Directory Member',
