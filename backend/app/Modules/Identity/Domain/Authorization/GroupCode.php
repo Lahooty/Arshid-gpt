@@ -40,6 +40,7 @@ enum GroupCode: string
     case SUBSCRIBER = '1270';
     case GUEST = '1280';
     case CLASS_MANAGER = '1290';
+    case SITE_MEMBER = '1310';
 
     public function workspaceKey(): string
     {
@@ -79,6 +80,7 @@ enum GroupCode: string
             self::SUBSCRIBER => 'Subscriber',
             self::GUEST => 'Guest Member',
             self::CLASS_MANAGER => 'Class Scheduling and Management',
+            self::SITE_MEMBER => 'General Site Member',
         };
     }
 }
