@@ -44,6 +44,13 @@ final class AuthorizationService
     /** @param array<string, mixed>|null $context */
     private function decide(string $tenantId, int $userId, string $permission, ?array $context): bool
     {
+        $permissionKey = PermissionIdentifier::fromKey($permission)->key();
+
+        // Unknown permissions must fail closed before Owner, Super Admin, or wildcard-role shortcuts.
+        if (! $this->assignments->permissionExists($permissionKey)) {
+            return false;
+        }
+
         if (! $this->assignments->userBelongsToTenant($tenantId, $userId)) {
             return false;
         }
@@ -54,7 +61,6 @@ final class AuthorizationService
             return true;
         }
 
-        $permissionKey = PermissionIdentifier::fromKey($permission)->key();
         $overrides = $this->assignments->userOverrides($tenantId, $userId);
 
         // Owner-only permissions cannot be inherited from roles, groups, or wildcard/admin roles.
