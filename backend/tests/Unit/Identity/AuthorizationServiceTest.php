@@ -12,10 +12,15 @@ use PHPUnit\Framework\TestCase;
 
 final class AuthorizationServiceTest extends TestCase
 {
-    public function test_owner_grants_unregistered_permission_but_explicit_user_deny_wins(): void
+    public function test_registered_permissions_respect_explicit_user_deny_and_unknown_keys_fail_closed(): void
     {
         $repository = new class implements PermissionAssignmentRepository
         {
+            public function permissionExists(string $permissionKey): bool
+            {
+                return in_array($permissionKey, ['users.view', 'users.delete'], true);
+            }
+
             public function roleDecisions(string $tenantId, int $userId): array
             {
                 return [];
@@ -56,6 +61,7 @@ final class AuthorizationServiceTest extends TestCase
 
         self::assertTrue($service->allows('tenant-1', 1, 'users.view'));
         self::assertFalse($service->allows('tenant-1', 1, 'users.delete'));
+        self::assertFalse($service->allows('tenant-1', 1, 'users.unregistered'));
     }
 
     public function test_actual_owner_has_full_control_even_with_an_explicit_deny_override(): void
