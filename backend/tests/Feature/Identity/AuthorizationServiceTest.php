@@ -22,7 +22,7 @@ final class AuthorizationServiceTest extends TestCase
             'password' => 'hashed',
         ]);
         $membershipId = DB::table('identity_memberships')->insertGetId([
-            'tenant_id' => 'tenant-a',
+            'tenant_id' => '11111111-1111-4111-8111-111111111111',
             'user_id' => $userId,
             'status' => 'active',
         ]);
@@ -32,11 +32,11 @@ final class AuthorizationServiceTest extends TestCase
             'key' => 'content.publish',
         ]);
         $roleId = DB::table('identity_roles')->insertGetId([
-            'tenant_id' => 'tenant-a',
+            'tenant_id' => '11111111-1111-4111-8111-111111111111',
             'name' => 'editor',
         ]);
         $groupId = DB::table('identity_groups')->insertGetId([
-            'tenant_id' => 'tenant-a',
+            'tenant_id' => '11111111-1111-4111-8111-111111111111',
             'name' => 'editors',
         ]);
 
@@ -59,8 +59,8 @@ final class AuthorizationServiceTest extends TestCase
             new PermissionReducer,
         );
 
-        self::assertTrue($service->allows('tenant-a', $userId, 'content.publish'));
-        self::assertFalse($service->allows('tenant-b', $userId, 'content.publish'));
+        self::assertTrue($service->allows('11111111-1111-4111-8111-111111111111', $userId, 'content.publish'));
+        self::assertFalse($service->allows('22222222-2222-4222-8222-222222222222', $userId, 'content.publish'));
     }
 
     public function test_role_deny_beats_role_allow(): void
@@ -71,7 +71,7 @@ final class AuthorizationServiceTest extends TestCase
             'password' => 'hashed',
         ]);
         $membershipId = DB::table('identity_memberships')->insertGetId([
-            'tenant_id' => 'tenant-a',
+            'tenant_id' => '11111111-1111-4111-8111-111111111111',
             'user_id' => $userId,
             'status' => 'active',
         ]);
@@ -81,19 +81,19 @@ final class AuthorizationServiceTest extends TestCase
             'key' => 'content.publish',
         ]);
         $allowRoleId = DB::table('identity_roles')->insertGetId([
-            'tenant_id' => 'tenant-a',
+            'tenant_id' => '11111111-1111-4111-8111-111111111111',
             'name' => 'allow-editor',
         ]);
         $denyRoleId = DB::table('identity_roles')->insertGetId([
-            'tenant_id' => 'tenant-a',
+            'tenant_id' => '11111111-1111-4111-8111-111111111111',
             'name' => 'deny-editor',
         ]);
         $allowGroupId = DB::table('identity_groups')->insertGetId([
-            'tenant_id' => 'tenant-a',
+            'tenant_id' => '11111111-1111-4111-8111-111111111111',
             'name' => 'allow-editors',
         ]);
         $denyGroupId = DB::table('identity_groups')->insertGetId([
-            'tenant_id' => 'tenant-a',
+            'tenant_id' => '11111111-1111-4111-8111-111111111111',
             'name' => 'deny-editors',
         ]);
 
@@ -123,7 +123,7 @@ final class AuthorizationServiceTest extends TestCase
             new PermissionReducer,
         );
 
-        self::assertFalse($service->allows('tenant-a', $userId, 'content.publish'));
+        self::assertFalse($service->allows('11111111-1111-4111-8111-111111111111', $userId, 'content.publish'));
     }
 
     public function test_foreign_tenant_role_and_group_are_ignored(): void
@@ -134,7 +134,7 @@ final class AuthorizationServiceTest extends TestCase
             'password' => 'hashed',
         ]);
         $membershipId = DB::table('identity_memberships')->insertGetId([
-            'tenant_id' => 'tenant-a',
+            'tenant_id' => '11111111-1111-4111-8111-111111111111',
             'user_id' => $userId,
             'status' => 'active',
         ]);
@@ -144,11 +144,11 @@ final class AuthorizationServiceTest extends TestCase
             'key' => 'content.publish',
         ]);
         $roleId = DB::table('identity_roles')->insertGetId([
-            'tenant_id' => 'tenant-b',
+            'tenant_id' => '22222222-2222-4222-8222-222222222222',
             'name' => 'foreign-editor',
         ]);
         $groupId = DB::table('identity_groups')->insertGetId([
-            'tenant_id' => 'tenant-b',
+            'tenant_id' => '22222222-2222-4222-8222-222222222222',
             'name' => 'foreign-editors',
         ]);
 
@@ -171,7 +171,7 @@ final class AuthorizationServiceTest extends TestCase
             new PermissionReducer,
         );
 
-        self::assertFalse($service->allows('tenant-a', $userId, 'content.publish'));
+        self::assertFalse($service->allows('11111111-1111-4111-8111-111111111111', $userId, 'content.publish'));
     }
 
     public function test_user_deny_override_beats_role_allow(): void
@@ -182,7 +182,7 @@ final class AuthorizationServiceTest extends TestCase
             'password' => 'hashed',
         ]);
         $membershipId = DB::table('identity_memberships')->insertGetId([
-            'tenant_id' => 'tenant-a',
+            'tenant_id' => '11111111-1111-4111-8111-111111111111',
             'user_id' => $userId,
             'status' => 'active',
         ]);
@@ -192,11 +192,11 @@ final class AuthorizationServiceTest extends TestCase
             'key' => 'content.publish',
         ]);
         $roleId = DB::table('identity_roles')->insertGetId([
-            'tenant_id' => 'tenant-a',
+            'tenant_id' => '11111111-1111-4111-8111-111111111111',
             'name' => 'editor',
         ]);
         $groupId = DB::table('identity_groups')->insertGetId([
-            'tenant_id' => 'tenant-a',
+            'tenant_id' => '11111111-1111-4111-8111-111111111111',
             'name' => 'editors',
         ]);
 
@@ -214,7 +214,7 @@ final class AuthorizationServiceTest extends TestCase
             'effect' => PermissionDecision::ALLOW->value,
         ]);
         DB::table('identity_user_permission_overrides')->insert([
-            'tenant_id' => 'tenant-a',
+            'tenant_id' => '11111111-1111-4111-8111-111111111111',
             'user_id' => $userId,
             'permission_id' => $permissionId,
             'effect' => PermissionDecision::DENY->value,
@@ -225,6 +225,6 @@ final class AuthorizationServiceTest extends TestCase
             new PermissionReducer,
         );
 
-        self::assertFalse($service->allows('tenant-a', $userId, 'content.publish'));
+        self::assertFalse($service->allows('11111111-1111-4111-8111-111111111111', $userId, 'content.publish'));
     }
 }
