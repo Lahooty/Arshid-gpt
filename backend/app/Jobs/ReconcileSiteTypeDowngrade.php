@@ -28,6 +28,7 @@ final class ReconcileSiteTypeDowngrade implements ShouldQueue
 
     public int $timeout = 900;
 
+    /** @var list<int> */
     public array $backoff = [10, 30, 60];
 
     public function __construct(public readonly int $migrationId) {}
