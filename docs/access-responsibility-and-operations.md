@@ -79,7 +79,7 @@ The database-backed `identity_code_catalog` is the canonical inventory of built-
 - `namespace=group` stores all numeric group codes, labels, categories, lifecycle status, assignability, descriptions, and metadata.
 - `namespace=responsibility_template` stores every built-in responsibility template under its stable slug code and records its required primary group-code mapping in metadata.
 - Every template has a stable template code and a primary group-code mapping. Distinct task templates may share a primary group, while keeping their own permission sets.
-- The numeric group-code pattern uses four-digit codes. Code `1290` is assigned to Class Scheduling and Management. The group-code sequence is defined in the canonical catalog and must remain synchronized with the `GroupCode` enum.
+- The numeric group-code pattern uses four-digit codes. Code `1290` is assigned to Class Scheduling and Management. The group-code sequence is defined in the canonical catalog and must remain synchronized with the `GroupCode` enum. User `SID` format is `username + creation date (Ymd) + group code + event time (Hi) + 12 uppercase hexadecimal random characters`. The random suffix lowers collision probability, while the unique database constraint on `users.sid` enforces uniqueness.
 - Owner (`1000`) is protected and non-assignable. Super Admin (`1010`) is assignable only through the Owner-approved authority workflow; a catalog entry or group code alone never grants authority.
 
 The catalog is seeded by migration and tested against the `GroupCode` enum and the built-in template inventory. The enum remains a compile-time convenience for domain code; changes to either representation must be kept in sync and covered by the catalog consistency test.
