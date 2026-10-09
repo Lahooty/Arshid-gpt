@@ -21,6 +21,11 @@ final class AuthorizationServiceTest extends TestCase
                 return [];
             }
 
+            public function responsibilityAssignments(string $tenantId, int $userId): array
+            {
+                return [];
+            }
+
             public function userOverrides(string $tenantId, int $userId): array
             {
                 return ['users.delete' => PermissionDecision::DENY];
@@ -62,6 +67,11 @@ final class AuthorizationServiceTest extends TestCase
                 return [];
             }
 
+            public function responsibilityAssignments(string $tenantId, int $userId): array
+            {
+                return [];
+            }
+
             public function userOverrides(string $tenantId, int $userId): array
             {
                 return ['users.delete' => PermissionDecision::DENY];
@@ -99,6 +109,11 @@ final class AuthorizationServiceTest extends TestCase
         $repository = new class implements PermissionAssignmentRepository
         {
             public function roleDecisions(string $tenantId, int $userId): array
+            {
+                return [];
+            }
+
+            public function responsibilityAssignments(string $tenantId, int $userId): array
             {
                 return [];
             }
