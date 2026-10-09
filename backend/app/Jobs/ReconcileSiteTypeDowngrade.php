@@ -54,7 +54,7 @@ final class ReconcileSiteTypeDowngrade implements ShouldQueue
                         continue;
                     }
                     $manager = in_array($old, $managers, true) && $old !== '1190';
-                    if (! $manager && in_array($old, $allowed, true)) {
+                    if (!$manager && in_array($old, $allowed, true)) {
                         continue;
                     }
                     $group = in_array($old, $managers, true) ? GroupCode::SITE_MANAGER : GroupCode::SITE_MEMBER;
