@@ -14,7 +14,7 @@ final class SidGeneratorTest extends TestCase
 
         self::assertSame(
             'Amir2026100710000203',
-            (new SidGenerator())->generate('Amir', PositionCode::OWNER, $createdAt),
+            (new SidGenerator)->generate('Amir', PositionCode::OWNER, $createdAt),
         );
     }
 
@@ -25,7 +25,7 @@ final class SidGeneratorTest extends TestCase
 
         self::assertSame(
             'Amir2026100710101435',
-            (new SidGenerator())->generate('Amir', PositionCode::SUPER_ADMIN, $createdAt, $changedAt),
+            (new SidGenerator)->generate('Amir', PositionCode::SUPER_ADMIN, $createdAt, $changedAt),
         );
     }
 
@@ -33,6 +33,6 @@ final class SidGeneratorTest extends TestCase
     {
         $this->expectException(InvalidArgumentException::class);
 
-        (new SidGenerator())->generate('Amir.1', PositionCode::OWNER, new DateTimeImmutable('2026-10-07 02:03:00+00:00'));
+        (new SidGenerator)->generate('Amir.1', PositionCode::OWNER, new DateTimeImmutable('2026-10-07 02:03:00+00:00'));
     }
 }

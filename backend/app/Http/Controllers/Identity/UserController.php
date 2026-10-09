@@ -13,7 +13,16 @@ final class UserController extends Controller
 {
     public function show(Request $request): JsonResponse
     {
-        return response()->json(['user' => $request->user()]);
+        $user = $request->user();
+        $position = PositionCode::tryFrom((string) $user->getAttribute('position_code'));
+
+        return response()->json([
+            'user' => $user,
+            'workspace' => $position === null ? null : [
+                'key' => $position->workspaceKey(),
+                'position_code' => $position->value,
+            ],
+        ]);
     }
 
     public function update(Request $request, UpdateUserProfile $profile): JsonResponse

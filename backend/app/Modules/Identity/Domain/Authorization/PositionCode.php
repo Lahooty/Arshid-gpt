@@ -41,6 +41,11 @@ enum PositionCode: string
     case GUEST = '1290';
     case CLASS_MANAGER = '1300';
 
+    public function workspaceKey(): string
+    {
+        return strtolower(str_replace('_', '-', $this->name));
+    }
+
     public function label(): string
     {
         return match ($this) {
