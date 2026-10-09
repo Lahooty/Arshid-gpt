@@ -51,41 +51,41 @@ This table describes registered keys and the required context contract. It does 
 
 The template catalogue is the source for each template's actual default permission list. Group code is a primary workspace mapping, not an independent grant. Where multiple templates share a group, the active responsibility assignment determines the task-specific grants.
 
-| Group | Template(s) | Initial permission profile |
-|---|---|---|
-| 1000 | Owner | Protected owner authority from `accounts.owner_user_id`; not an assignable template |
-| 1010 | Super Admin | Protected site-wide authority from approved `identity_super_admins` record; never Owner-only authority |
-| 1020 | Sales | Orders view/create and bounded discount application |
-| 1030 | Finance; Refund Reviewer | Financial/payment/invoice/report viewing; refund approval is separate from request |
-| 1040 | Inventory Operator; Warehouse Manager | Stock viewing/recording; stock adjustment and supplier visibility only for the warehouse-manager template |
-| 1050 | Logistics Coordinator | Order view and shipment prepare/dispatch; financial visibility must be state-limited |
-| 1060 | Content Writer | Product view and content update; no implicit publish permission |
-| 1070 | Senior Writer / Content Manager; Content Publisher | Review/publish rights according to the selected template; publisher does not get all content-management rights |
-| 1080 | SEO Specialist | Product view and SEO metadata update |
-| 1090 | Senior Manager | Operational coordination/reporting grants from its template; not unrestricted administration |
-| 1100 | Executive Manager | Site settings view, analytics/reporting and member/responsibility view; not Owner-only control |
-| 1110 | Product and Catalog Manager | Product create/content update and price view/update |
-| 1120 | Data Entry | Product view/content update |
-| 1130 | Customer Support | Support view/reply |
-| 1140 | Order Manager | Order view/update and refund request; approval remains separate |
-| 1150 | Procurement | Supplier view, purchase-order management, stock view |
-| 1160 | Marketing | Campaign view/manage and product view/SEO update |
-| 1170 | Site and Page Designer | Page view/update and media management |
-| 1180 | Developer | Explicit integration view/manage only; no implicit code execution or admin authority |
-| 1190 | Site Manager | Ordinary site settings and member/responsibility view; protected changes remain separately gated |
-| 1200 | Human Resources | HR-specific template permissions only; lifecycle decisions still require policy and audit |
-| 1210 | Quality Control | QC-specific template permissions only |
-| 1220 | Analyst and Reporting | Reporting/analytics permissions only |
-| 1230 | Auditor | Audit/report access according to the template; no implicit mutation permission |
-| 1240 | Integration Manager | Integration-specific permissions only |
-| 1250 | Student | Own enrollment/class and course viewing, subject to resource ownership |
-| 1260 | Teacher | Assigned/authorized class and learning-management permissions; not all classes by default |
-| 1270 | Subscriber | Own-scope subscription/customer permissions only |
-| 1280 | Guest Member | Minimal guest permissions; no cross-member data |
-| 1290 | Class Scheduling and Management | Class management/scheduling permissions within assigned and authorized class scope |
-| 1300 | General Site Member | General member baseline only; no implicit administrative or cross-member access |
+| Group code | Template(s) / authority | Exact template permissions or current status |
+|---:|---|---|
+| 1000 | Owner | Protected authority; sourced only from accounts.owner_user_id. |
+| 1010 | Super Admin | Protected authority; requires Owner-approved active identity_super_admins assignment. |
+| 1020 | Sales | sales → `orders.view`, `orders.create`, `orders.discount.apply` |
+| 1030 | Finance; Refund Reviewer | finance → `orders.view`, `finance.payments.view`, `finance.invoices.view`, `reports.view`<br>refund-reviewer → `orders.view`, `orders.refund.approve` |
+| 1040 | Inventory Operator; Warehouse Manager | inventory-operator → `inventory.stock.view`, `inventory.stock.record`<br>warehouse-manager → `inventory.stock.view`, `inventory.stock.record`, `inventory.stock.adjust`, `procurement.suppliers.view` |
+| 1050 | Logistics Coordinator | logistics-coordinator → `orders.view`, `logistics.shipment.prepare`, `logistics.shipment.dispatch` |
+| 1060 | Content Writer | content-writer → `catalog.product.view`, `catalog.product.content.update` |
+| 1070 | Senior Writer / Content Manager; Content Publisher | senior-content-writer → `catalog.product.view`, `catalog.product.content.update`, `content.review`, `content.publish`<br>content-publisher → `catalog.product.view`, `content.publish` |
+| 1080 | SEO Specialist | seo-specialist → `catalog.product.view`, `catalog.product.seo.update` |
+| 1090 | Senior Manager | senior-manager → `identity.members.view`, `orders.view`, `inventory.stock.view`, `logistics.shipment.prepare`, `reports.view` |
+| 1100 | Executive Manager | executive-manager → `settings.site.view`, `analytics.view`, `reports.view`, `identity.members.view`, `identity.responsibilities.view` |
+| 1110 | Product and Catalog Manager | product-catalog-manager → `catalog.product.view`, `catalog.product.create`, `catalog.product.content.update`, `catalog.product.price.view`, `catalog.product.price.update` |
+| 1120 | Data Entry | data-entry → `catalog.product.view`, `catalog.product.content.update` |
+| 1130 | Customer Support | customer-support → `customer.support.view`, `customer.support.reply` |
+| 1140 | Order Manager | order-manager → `orders.view`, `orders.update`, `orders.refund.request` |
+| 1150 | Procurement | procurement → `procurement.suppliers.view`, `procurement.purchase_orders.manage`, `inventory.stock.view` |
+| 1160 | Marketing | marketing → `marketing.campaigns.view`, `marketing.campaigns.manage`, `catalog.product.view`, `catalog.product.seo.update` |
+| 1170 | Site and Page Designer | site-page-designer → `site.pages.view`, `site.pages.update`, `media.manage` |
+| 1180 | Developer | developer → `integrations.view`, `integrations.manage` |
+| 1190 | Site Manager | site-manager → `settings.site.view`, `settings.site.update`, `identity.members.view`, `identity.responsibilities.view` |
+| 1200 | Human Resources | human-resources → `identity.members.view`, `identity.members.invite` |
+| 1210 | Quality Control | quality-control → `catalog.product.view`, `catalog.product.review`, `orders.view` |
+| 1220 | Analyst and Reporting | analyst-reporting → `analytics.view`, `reports.view` |
+| 1230 | Auditor | auditor → `audit.view`, `reports.view` |
+| 1240 | Integration Manager | integration-manager → `integrations.view`, `integrations.manage` |
+| 1250 | Student | student → `learning.course.view`, `learning.enrollment.own.view`, `learning.class.own.view` |
+| 1260 | Teacher | teacher → `learning.course.view`, `learning.class.assigned.view`, `learning.attendance.manage`, `learning.assignment.manage` |
+| 1270 | Subscriber | subscriber → `account.profile.view`, `orders.own.view` |
+| 1280 | Guest Member | guest → `catalog.product.view` |
+| 1290 | Class Scheduling and Management | class-manager → `learning.course.view`, `learning.class.view`, `learning.class.manage`, `learning.enrollment.manage`, `learning.attendance.view`, `learning.attendance.manage` |
+| 1300 | General Site Member | Group classification exists; baseline member permission template is not yet defined. No permissions are granted by the code itself; define an explicit minimal member baseline before rollout. |
 
-For the final exact matrix, extract each template's complete `permissions` array directly from `ResponsibilityTemplates::definitions()` and reconcile it with the database catalogue and `GroupCode`/site-type catalogue. Do not silently infer grants from group names.
+This matrix was extracted from the current `ResponsibilityTemplates::definitions()` source. It describes template grants, not unconditional grants attached to group codes. Group 1300 needs an explicit minimal baseline policy before it can be treated as an operational permission profile. The permission registry must be reconciled with all listed keys in automated tests.
 
 ## 5. API handler inventory observed at baseline
 
