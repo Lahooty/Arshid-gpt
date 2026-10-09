@@ -46,7 +46,7 @@ final class ReconcileSiteTypeDowngrade implements ShouldQueue
 
         while (true) {
             $ids = DB::table('identity_memberships')->where('tenant_id', $migration->tenant_id)
-                ->where('status', 'active')->where('user_id', '>', $lastUserId)
+                ->where('user_id', '>', $lastUserId)
                 ->orderBy('user_id')->limit(200)->pluck('user_id')->map(fn ($id) => (int) $id)->all();
             if ($ids === []) {
                 break;
@@ -61,6 +61,18 @@ final class ReconcileSiteTypeDowngrade implements ShouldQueue
                     if ($manager === false && in_array($old, $allowed, true)) {
                         continue;
                     }
+                    // group_code and sid are global identity fields. Fail closed rather than
+                    // changing a user whose other tenant membership would be affected.
+                    $otherTenantMembership = DB::table('identity_memberships')
+                        ->where('user_id', $user->id)
+                        ->where('tenant_id', '!=', (string) $migration->tenant_id)
+                        ->exists();
+                    if ($otherTenantMembership) {
+                        throw new RuntimeException(
+                            'Cannot safely migrate a user with memberships in another tenant until group assignment is tenant-scoped (user ID '.$user->id.').'
+                        );
+                    }
+
                     $group = in_array($old, $managers, true) ? GroupCode::SITE_MANAGER : GroupCode::SITE_MEMBER;
                     $created = $user->created_at ? Carbon::parse($user->created_at) : now();
                     $username = preg_match('/^[A-Za-z0-9_-]{1,64}$/', (string) $user->username) ? (string) $user->username : 'user-'.$user->id;
@@ -94,7 +106,6 @@ final class ReconcileSiteTypeDowngrade implements ShouldQueue
             }
             $remaining = DB::table('identity_memberships')->join('users', 'users.id', '=', 'identity_memberships.user_id')
                 ->where('identity_memberships.tenant_id', (string) $migration->tenant_id)
-                ->where('identity_memberships.status', 'active')
                 ->whereNotIn('users.group_code', ['1000', '1010'])
                 ->where(function ($query) use ($allowed, $managers): void {
                     $query->whereNotIn('users.group_code', $allowed)->orWhereIn('users.group_code', array_diff($managers, ['1190']));
