@@ -72,6 +72,18 @@ The system must support:
 
 The default experience is simple. Owner or Super Admin may enable more detailed controls for sensitive businesses. Customization must never override immutable Owner rules or mandatory platform security boundaries.
 
+### 3.1 Canonical code catalog
+
+The database-backed `identity_code_catalog` is the canonical inventory of built-in identity codes. Its unique key is the pair `(namespace, code)`, because group codes and responsibility-template identifiers represent different concepts and must not be conflated.
+
+- `namespace=group` stores all numeric group codes, labels, categories, lifecycle status, assignability, descriptions, and metadata.
+- `namespace=responsibility_template` stores every built-in responsibility template under its stable slug code and records its optional group-code mapping in metadata.
+- Every template has a stable template code. A template may have no group mapping when it is a task-specific responsibility rather than a distinct primary group; this is explicit metadata, not a missing template identifier.
+- The numeric group-code pattern uses four-digit codes. Code `1290` is deliberately reserved and non-assignable until its business meaning is approved; it must not be silently reused. Class Scheduling and Management remains `1300`.
+- Owner (`1000`) is protected and non-assignable. Super Admin (`1010`) is assignable only through the Owner-approved authority workflow; a catalog entry or group code alone never grants authority.
+
+The catalog is seeded by migration and tested against the `GroupCode` enum and the built-in template inventory. The enum remains a compile-time convenience for domain code; changes to either representation must be kept in sync and covered by the catalog consistency test.
+
 ## 4. Permission table and administration
 
 Arshida defines the initial access-level table and allowed upward/downward transitions. Afterward, Owner and Super Admin can manage responsibilities and access levels to meet the organization's needs.
