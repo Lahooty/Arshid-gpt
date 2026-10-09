@@ -31,10 +31,18 @@ final class EnsurePermission
             abort(403, 'Account access denied.');
         }
 
-        if (! $this->authorization->allows(
+        // Only server-side middleware/controllers may populate this attribute after loading the
+        // target resource. Never build authorization context from raw request input here.
+        $context = $request->attributes->get('authorization_context', []);
+        if (! is_array($context)) {
+            $context = [];
+        }
+
+        if (! $this->authorization->allowsForContext(
             (string) $account->tenant_id,
             (int) $user->getAuthIdentifier(),
             $permission,
+            $context,
         )) {
             abort(403, 'Permission denied.');
         }
