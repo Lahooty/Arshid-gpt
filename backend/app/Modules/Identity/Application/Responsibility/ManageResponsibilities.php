@@ -11,7 +11,10 @@ use Modules\Identity\Domain\Authorization\ResponsibilityDefinition;
 
 final class ManageResponsibilities
 {
-    public function __construct(private readonly ResponsibilityAuditLogger $audit) {}
+    public function __construct(
+        private readonly ResponsibilityAuditLogger $audit,
+    ) {
+    }
 
     /** @return array<int, array<string, mixed>> */
     public function index(string $tenantId): array
@@ -97,8 +100,9 @@ final class ManageResponsibilities
         });
     }
 
-    /** @param array<string, mixed> $input
-     *  @return array<string, mixed>
+    /**
+     * @param array<string, mixed> $input
+     * @return array<string, mixed>
      */
     public function createFromTemplate(string $tenantId, int $actorUserId, string $templateCode, array $input, ResponsibilityTemplates $templates): array
     {
