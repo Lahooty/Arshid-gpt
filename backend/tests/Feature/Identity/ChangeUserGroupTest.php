@@ -148,6 +148,4 @@ final class ChangeUserGroupTest extends TestCase
         $member->refresh();
         self::assertSame('1060', $member->group_code);
     }
-
-
 }
