@@ -104,6 +104,47 @@ The current `backend/routes/api.php` includes these controller groups. The route
 
 The current API does not expose a full set of order/product/inventory/shipment business endpoints yet. Do not report these as implemented handlers simply because their permission keys exist.
 
+## 5.1 Route-by-route authorization matrix
+
+This matrix enumerates every route currently registered in `backend/routes/api.php`. “Covered” means a matching test exists in the repository; it does not mean the entire Gate 1 has passed. “Gap” identifies remaining evidence or an explicit review item.
+
+| Method and path | Handler | Enforcement path | Test evidence / remaining gap |
+|---|---|---|---|
+| POST `/api/v1/auth/login` | `AuthenticationController::login` | `guest` middleware; validated credentials; Laravel authentication; session regeneration | No dedicated login failure/session-fixation test identified |
+| POST `/api/v1/auth/logout` | `AuthenticationController::logout` | `auth` middleware; invalidates session and regenerates CSRF token | No dedicated logout/session invalidation test identified |
+| GET `/api/v1/user` | `UserController::show` | `auth`; returns only the authenticated actor's user/workspace | `UserWorkspaceApiTest`; migration-lock behavior also tested |
+| PATCH `/api/v1/user` | `UserController::update` | `auth`; validated name only; application service receives the authenticated actor, not a client-selected user ID | No dedicated test identified for ignored privilege/account fields |
+| PATCH `/api/v1/identity/users/{userId}/group` | `UserController::changeGroup` | `auth`; enum validation; `ChangeUserGroup` checks actor authority, target membership and site-type group policy | `ChangeUserGroupTest`; `SuperAdminAuthorityTest` |
+| GET `/api/v1/account` | `AccountController::show` | `auth`; `CurrentAccount` resolves server-side membership; fails if no unique account context | `SingleAccountIdentityInvariantTest` |
+| GET `/api/v1/settings/site-type-migration` | `SiteTypeMigrationController::show` | `auth`; current account resolved from actor; immutable account Owner check; tenant-scoped migration query | Owner path in `SiteTypeDowngradeMigrationTest`; non-owner denial in `SiteTypeMigrationAuthorizationTest` |
+| POST `/api/v1/settings/site-type-migration/retry` | `SiteTypeMigrationController::retry` | `auth`; current account and Owner check; only a failed migration for that tenant may be selected | Non-owner denial in `SiteTypeMigrationAuthorizationTest`; atomic retry/race test remains open |
+| GET `/api/v1/identity/responsibilities` | `ResponsibilityController::index` | `auth` + `identity.responsibilities.view`; server-resolved tenant | Permission middleware registry test; dedicated denied-route test still needed |
+| POST `/api/v1/identity/responsibilities` | `ResponsibilityController::store` | `auth` + `identity.responsibilities.manage`; input validation and application service | `ResponsibilityManagementTest`; registry test |
+| GET `/api/v1/identity/responsibility-templates` | `ResponsibilityController::templates` | `auth` + `identity.responsibilities.view`; canonical template catalogue | `BuiltInResponsibilityTemplateCatalogTest`; `ResponsibilityManagementTest` |
+| POST `/api/v1/identity/responsibility-templates/{templateCode}` | `ResponsibilityController::storeTemplate` | `auth` + `identity.responsibilities.manage`; template code and scope/constraint validation | `ResponsibilityManagementTest`; registry test |
+| GET `/api/v1/identity/responsibility-audit-events` | `ResponsibilityController::audit` | `auth` + `identity.responsibilities.view`; tenant-scoped audit query | `ResponsibilityManagementTest`; dedicated cross-account audit denial test still needed |
+| POST `/api/v1/identity/users/{userId}/responsibilities` | `ResponsibilityController::assign` | `auth` + `identity.responsibilities.assign`; actor/target account membership and assignment policy in application service | `ResponsibilityManagementTest`; `ResponsibilityApprovalSecurityTest` |
+| POST `/api/v1/identity/responsibility-assignments/{assignmentId}/approve` | `ResponsibilityController::approve` | `auth` + `identity.responsibilities.approve`; tenant-scoped assignment; pending state, active subject membership and separation of duties | `ResponsibilityApprovalSecurityTest` |
+| POST `/api/v1/identity/responsibility-assignments/{assignmentId}/reject` | `ResponsibilityController::reject` | Same scoped approval authority; only pending assignments; requester cannot reject their own assignment | `ResponsibilityApprovalSecurityTest` |
+| DELETE `/api/v1/identity/responsibility-assignments/{assignmentId}` | `ResponsibilityController::revoke` | `auth` + `identity.responsibilities.assign`; tenant-scoped assignment and audit event | `ResponsibilityApprovalSecurityTest` |
+| GET `/api/v1/identity/super-admins` | `SuperAdminController::index` | `auth` + `identity.responsibilities.view`; current-account tenant scope and active authority rows | No dedicated listing authorization/redaction test identified |
+| POST `/api/v1/identity/super-admins/{userId}` | `SuperAdminController::store` | `auth`; actual Owner check from `accounts.owner_user_id`; active target membership; transactional assignment and audit | `SuperAdminAuthorityTest` |
+| DELETE `/api/v1/identity/super-admins/{userId}` | `SuperAdminController::destroy` | `auth`; actual Owner check; tenant-scoped active assignment; transactional revoke and audit | `SuperAdminAuthorityTest` |
+| GET `/api/v1/identity/permissions/owner-only/{userId}` | `OwnerPermissionController::show` | `auth`; current account and active target membership; tenant-scoped permission lookup | Covered indirectly by update response; explicit read-disclosure test/review remains open |
+| PUT `/api/v1/identity/permissions/owner-only/{userId}` | `OwnerPermissionController::update` | `auth`; actual Owner only; active target membership; Owner cannot receive delegated grant; transactional override | `OwnerOnlyAuthorizationTest` |
+| GET `/api/v1/business/profile` | `BusinessProfileController::show` | `auth` + `business.profile.view`; tenant-scoped profile; Commerce capability boundary | `BusinessProfileApiTest` |
+| PATCH `/api/v1/business/profile` | `BusinessProfileController::update` | `auth` + `business.profile.update`; validated fields, tenant scope and Commerce capability | `BusinessProfileApiTest` |
+| GET `/api/v1/settings/site` | `SiteSettingsController::show` | `auth` + `settings.site.view`; `CurrentAccount`; tenant-scoped repositories | `ProtectedSiteSettingsAuthorizationTest`; `SiteTypeDowngradeMigrationTest` |
+| PATCH `/api/v1/settings/site` | `SiteSettingsController::update` | `auth` + `settings.site.update`; site-type change separately permission-checked; destructive downgrade requires Owner confirmation and migration lock | `ProtectedSiteSettingsAuthorizationTest`; `SiteTypeDowngradeMigrationTest`; broader all-30 transition tests remain Gate 2 |
+| GET/PATCH `/api/v1/settings/site/identity` | `SiteIdentityController::show/update` | View/update permissions separated; tenant-scoped identity repository | `ProtectedSiteSettingsAuthorizationTest`; field-level positive cases should remain in regression suite |
+| GET/PATCH `/api/v1/settings/site/domain` | `SiteDomainController::show/update` | View/update permissions separated; tenant-scoped domain repository | `ProtectedSiteSettingsAuthorizationTest`; domain validation/isolation tests |
+| GET/PATCH `/api/v1/settings/site/seo` | `SiteSeoController::show/update` | View/update permissions separated; tenant-scoped SEO repository | `ProtectedSiteSettingsAuthorizationTest`; SEO tests |
+| GET/PATCH `/api/v1/settings/site/sitemap` | `SiteSitemapController::show/update` | View/update permissions separated; tenant-scoped sitemap repository | `ProtectedSiteSettingsAuthorizationTest`; sitemap tests |
+| GET/PATCH `/api/v1/settings/site/urls` | `SiteUrlSettingsController::show/update` | View/update permissions separated; tenant-scoped URL settings repository | `ProtectedSiteSettingsAuthorizationTest`; URL foundation tests |
+| GET `/api/v1/regions` | `SiteRegionController::index` | Intentionally public read-only reference data; no tenant mutation | `SettingsSiteRegionsApiTest` |
+
+The matrix is an implementation inventory, not a blanket security sign-off. The remaining Gate 1 blockers are explicit: dedicated auth/session tests; a few endpoint-specific denial/read-disclosure cases; atomic migration retry behavior; and the final trace from each existing sensitive handler to its tests. Permission keys for product, orders, finance, inventory, logistics, content, learning and integrations remain definitions only wherever no matching business handler exists.
+
 ## 6. Required trusted-context contract
 
 A handler may call `allowsForContext($tenantId, $actorId, $permission, $context)` only after it has:
