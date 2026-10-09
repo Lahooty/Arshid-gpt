@@ -51,6 +51,24 @@ A person can be Instructor in one class/context and Student in another class/con
 
 Position switching must be explicit and must load the permissions and available operations for the active position. It must not require duplicate accounts.
 
+## Site type and eligible user groups
+
+The selected site type controls which operational group codes may be newly assigned. Group codes are workspace/catalog labels only and never grant permissions by themselves. Owner (1000) and Super Admin (1010) remain governed by their separate protected authority workflows.
+
+| Site type | Additional eligible groups | 
+|---|---|
+| Personal | None beyond common groups |
+| Corporate | None beyond common groups |
+| Commerce | Sales 1020, Finance 1030, Inventory 1040, Logistics 1050, Product/Catalog Manager 1110, Order Manager 1140, Procurement 1150 |
+| Service | Sales 1020, Finance 1030 |
+| Education | Finance 1030, Student 1250, Teacher 1260, Class Scheduling and Management 1290 |
+
+Common groups available for all site types: 1060, 1070, 1080, 1090, 1100, 1120, 1130, 1160, 1170, 1180, 1190, 1200, 1210, 1220, 1230, 1240, 1270, 1280.
+
+The application rejects assigning a specialized group that is not eligible for the current site type. When no site profile exists yet, the compatibility check is skipped for legacy/bootstrap compatibility.
+
+Changing a site's type must not silently delete users, rewrite their group codes, revoke responsibilities, or grant permissions. A future type-change reconciliation flow must report incompatible existing assignments and require deliberate review. Site type controls eligibility for future assignments; it does not itself migrate users or grant permissions.
+
 ## Provisioning rules
 
 1. The single site's profile provisions only its declared capabilities and dependencies.
