@@ -65,4 +65,32 @@ final class PermissionReducerTest extends TestCase
         self::assertSame('slug.update', $permission->action);
         self::assertSame('content.slug.update', $permission->key());
     }
+
+    public function test_account_owner_overrides_an_ordinary_deny(): void
+    {
+        self::assertSame(
+            PermissionDecision::ALLOW,
+            (new PermissionReducer)->decideForAccount(
+                new PermissionIdentifier('content', 'publish'),
+                'owner-id',
+                'owner-id',
+                ['content.publish' => PermissionDecision::DENY],
+                ['content.publish' => PermissionDecision::DENY],
+            ),
+        );
+    }
+
+    public function test_super_admin_is_not_owner_and_does_not_bypass_denies(): void
+    {
+        self::assertSame(
+            PermissionDecision::DENY,
+            (new PermissionReducer)->decideForAccount(
+                new PermissionIdentifier('content', 'publish'),
+                'super-admin-id',
+                'owner-id',
+                ['content.publish' => PermissionDecision::DENY],
+                [],
+            ),
+        );
+    }
 }
