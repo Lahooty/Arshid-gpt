@@ -9,6 +9,8 @@ use Illuminate\Support\Facades\DB;
 use Modules\Identity\Application\Account\CurrentAccount;
 use Modules\Identity\Domain\Authorization\GroupCode;
 use Modules\Identity\Domain\Authorization\OwnerAuthorizationPolicy;
+use Modules\Identity\Domain\Authorization\SiteTypeGroupPolicy;
+use Modules\Settings\Application\Site\SiteProfileRepository;
 use RuntimeException;
 
 final class ChangeUserGroup
@@ -17,6 +19,8 @@ final class ChangeUserGroup
         private readonly CurrentAccount $accounts,
         private readonly OwnerAuthorizationPolicy $ownerPolicy,
         private readonly SidGenerator $sidGenerator,
+        private readonly SiteProfileRepository $siteProfiles,
+        private readonly SiteTypeGroupPolicy $siteTypeGroupPolicy,
     ) {}
 
     public function execute(User $actor, int $targetUserId, GroupCode $newGroup): User
@@ -32,6 +36,15 @@ final class ChangeUserGroup
             }
 
             $tenantId = (string) $account->tenant_id;
+            $siteProfile = $this->siteProfiles->get($tenantId);
+
+            if (
+                $siteProfile !== null
+                && ! in_array($newGroup, [GroupCode::OWNER, GroupCode::SUPER_ADMIN], true)
+                && ! $this->siteTypeGroupPolicy->allows($siteProfile->siteType->value, $newGroup)
+            ) {
+                abort(422, 'This group is not available for the selected site type.');
+            }
             $isActiveMember = DB::table('identity_memberships')
                 ->where('tenant_id', $tenantId)
                 ->where('user_id', $targetUserId)
