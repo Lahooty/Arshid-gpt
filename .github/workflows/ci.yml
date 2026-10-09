@@ -72,6 +72,12 @@ jobs:
           REDIS_HOST: 127.0.0.1
         run: php artisan migrate --force
 
+      - name: Temporary Pint formatting diagnostic
+        working-directory: backend
+        run: |
+          vendor/bin/pint database/migrations/2026_10_09_000018_enforce_account_owner_and_responsibility_context.php
+          git diff -- database/migrations/2026_10_09_000018_enforce_account_owner_and_responsibility_context.php
+
       - name: Pint (lint)
         working-directory: backend
         run: vendor/bin/pint --test
