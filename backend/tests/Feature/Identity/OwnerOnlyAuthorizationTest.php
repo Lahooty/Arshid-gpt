@@ -9,8 +9,8 @@ use Illuminate\Support\Facades\DB;
 use Modules\Identity\Application\Authorization\AuthorizationService;
 use Modules\Identity\Application\User\BootstrapOwner;
 use Modules\Identity\Domain\Authorization\PermissionReducer;
-use Modules\Settings\Domain\Site\SiteCountryCode;
 use Modules\Identity\Infrastructure\Persistence\EloquentPermissionAssignmentRepository;
+use Modules\Settings\Domain\Site\SiteCountryCode;
 use Tests\TestCase;
 
 final class OwnerOnlyAuthorizationTest extends TestCase
