@@ -7,48 +7,48 @@ namespace App\Http\Controllers\Identity;
 use App\Http\Controllers\Controller;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use Modules\Identity\Application\User\ChangeUserPosition;
+use Modules\Identity\Application\User\ChangeUserGroup;
 use Modules\Identity\Application\User\UpdateUserProfile;
-use Modules\Identity\Domain\Authorization\PositionCode;
+use Modules\Identity\Domain\Authorization\GroupCode;
 
 final class UserController extends Controller
 {
     public function show(Request $request): JsonResponse
     {
         $user = $request->user();
-        $position = PositionCode::tryFrom((string) $user->getAttribute('position_code'));
+        $group = GroupCode::tryFrom((string) $user->getAttribute('group_code'));
 
         return response()->json([
             'user' => $user,
-            'workspace' => $position === null ? null : [
-                'key' => $position->workspaceKey(),
-                'position_code' => $position->value,
+            'workspace' => $group === null ? null : [
+                'key' => $group->workspaceKey(),
+                'group_code' => $group->value,
             ],
         ]);
     }
 
-    public function changePosition(Request $request, int $userId, ChangeUserPosition $changePosition): JsonResponse
+    public function changeGroup(Request $request, int $userId, ChangeUserGroup $changeGroup): JsonResponse
     {
         $validated = $request->validate([
-            'position_code' => ['required', 'string', 'size:4'],
+            'group_code' => ['required', 'string', 'size:4'],
         ]);
 
-        $position = PositionCode::tryFrom($validated['position_code']);
+        $group = GroupCode::tryFrom($validated['group_code']);
 
-        if ($position === null) {
+        if ($group === null) {
             return response()->json([
-                'message' => 'The selected position code is invalid.',
+                'message' => 'The selected group code is invalid.',
             ], 422);
         }
 
-        $user = $changePosition->execute($request->user(), $userId, $position);
-        $currentPosition = PositionCode::tryFrom((string) $user->getAttribute('position_code'));
+        $user = $changeGroup->execute($request->user(), $userId, $group);
+        $currentGroup = GroupCode::tryFrom((string) $user->getAttribute('group_code'));
 
         return response()->json([
             'user' => $user,
-            'workspace' => $currentPosition === null ? null : [
-                'key' => $currentPosition->workspaceKey(),
-                'position_code' => $currentPosition->value,
+            'workspace' => $currentGroup === null ? null : [
+                'key' => $currentGroup->workspaceKey(),
+                'group_code' => $currentGroup->value,
             ],
         ]);
     }
