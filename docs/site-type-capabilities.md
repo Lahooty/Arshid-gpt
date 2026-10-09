@@ -15,6 +15,7 @@ Site Type -> Capability Profile -> Enabled/Provisioned Capabilities
 | Commerce | Core content | Commerce |
 | Service | Core content | Service |
 | Education | Core content | Education |
+| News | Core content, editorial publishing | News |
 | Any eligible profile | Existing capabilities | Reservation when explicitly enabled |
 
 ## Commerce capability
@@ -63,13 +64,23 @@ The selected site type controls which operational group codes may be newly assig
 | Service | Sales 1020, Finance 1030 |
 | Education | Finance 1030, Student 1250, Teacher 1260, Class Scheduling and Management 1290 |
 
-Common groups available for all site types: 1060, 1070, 1080, 1090, 1100, 1120, 1130, 1160, 1170, 1180, 1190, 1200, 1210, 1220, 1230, 1240, 1270, 1280, 1300 (General Site Member).
+Common groups available for all six site types: 1060, 1070, 1080, 1090, 1100, 1120, 1130, 1160, 1170, 1180, 1190, 1200, 1210, 1220, 1230, 1240, 1270, 1280, 1300.
+
+### Group 1300 — General Site Member
+
+1300 is the common, low-privilege General Site Member group for ordinary registered members across all six site types. It is not reserved for downgrade events and is not an authorization grant. Actual permissions must be decided by authorization policies and explicit assignments. Its global catalog definition must remain available; migration changes only affected assignments.
+
+News uses common editorial roles; it has no extra specialized group codes at this stage. The six site types have 30 directed migration paths: each type can migrate to each of the other five types; same-type changes are not migrations. Every path must be evaluated against source and destination capabilities, and upgrades and downgrades are not assumed to be symmetric.
 
 The application rejects assigning a specialized group that is not eligible for the current site type. When no site profile exists yet, the compatibility check is skipped for legacy/bootstrap compatibility.
 
 ### Owner-approved downgrade reconciliation
 
-A downgrade that removes capabilities is a separate Owner-only operation and requires explicit confirmation (`confirm_group_migration`). It creates a durable migration record and runs on the queue in batches of 200 active memberships. The site is globally blocked with HTTP 503 while the migration is running or failed; only the Owner migration-status and retry endpoints remain available. The selected site profile is not changed until every batch succeeds. On failure, the site stays blocked and the Owner must retry; the job resumes from its last committed user ID.
+A downgrade that removes capabilities is a separate Owner-only operation and requires explicit confirmation (`confirm_group_migration`) plus any capability-specific destructive-data confirmation. It creates a durable migration record and runs on the queue in batches of 200 active memberships. The site is globally blocked with HTTP 503 while the migration is running or failed; only the Owner migration-status and retry endpoints remain available. The selected site profile is not changed until every batch succeeds. On failure, the site stays blocked and the Owner must retry; the job resumes from its last committed user ID.
+
+**Multi-tenant safety constraint:** `users.group_code` and `users.sid` are global identity fields in the current schema. The migration job must never rewrite them for a user who has memberships in another tenant. Such a case must fail closed and keep the site blocked until group assignment is modeled per membership. A successful migration must not be reported while this constraint is unresolved.
+
+Migration acceptance requires all membership states to be accounted for; target group compatibility; review/revocation of role links, responsibilities, direct permission overrides, and security identifiers according to approved policy; zero incompatible assignments; verified handling of removed-capability data; and a recoverable failure state. `completed` is valid only after all checks pass.
 
 Members whose primary group is no longer eligible move to Site Manager (1190) only when their previous primary group is one of the recognized management groups (1090, 1100, 1190, 1200); all other affected members move to General Site Member (1300). Owner (1000) and Super Admin (1010) are never rewritten. For each migrated member, site-specific group-role links are removed, active/pending responsibility assignments are revoked, direct permission overrides are removed, and the SID is regenerated. These security changes require explicit Owner confirmation. The global group catalog remains intact for other site types. A queue worker must be running for the migration to complete.
 
