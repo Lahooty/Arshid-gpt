@@ -105,7 +105,7 @@ final class ReconcileSiteTypeDowngrade implements ShouldQueue
 
             $profiles->save((string) $migration->tenant_id, SiteCapabilityProfile::for($target));
             DB::table('identity_site_type_migrations')->where('id', $this->migrationId)->update([
-                'status' => 'completed', 'completed_at' => now(), 'failure_reason' => null, 'updated_at' => now(),
+                'status' => 'completed', 'active_lock' => null, 'completed_at' => now(), 'failure_reason' => null, 'updated_at' => now(),
             ]);
         });
     }
