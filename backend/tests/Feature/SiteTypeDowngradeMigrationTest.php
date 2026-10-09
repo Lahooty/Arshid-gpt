@@ -35,7 +35,7 @@ final class SiteTypeDowngradeMigrationTest extends TestCase
         DB::table('identity_memberships')->insert(['tenant_id' => $tenantId, 'user_id' => $member->id, 'status' => 'active', 'created_at' => now(), 'updated_at' => now()]);
         $this->actingAs($owner)->patchJson('/api/v1/settings/site', ['site_type' => 'personal', 'confirm_group_migration' => true])
             ->assertStatus(202)->assertJsonPath('status', 'running');
-        self::assertSame(SiteType::EDUCATION, app(SelectSiteType::class)->current($tenantId)?->siteType);
+        self::assertSame(SiteType::EDUCATION, app(SelectSiteType::class)->current($tenantId)->siteType);
         Queue::assertPushed(ReconcileSiteTypeDowngrade::class);
         $this->getJson('/api/v1/user')->assertStatus(503)->assertJsonPath('error.code', 'SITE_TYPE_MIGRATION_IN_PROGRESS');
         $this->getJson('/api/v1/settings/site-type-migration')->assertOk()->assertJsonPath('migration.status', 'running');
