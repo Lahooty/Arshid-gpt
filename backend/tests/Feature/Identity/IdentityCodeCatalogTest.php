@@ -26,11 +26,13 @@ final class IdentityCodeCatalogTest extends TestCase
             self::assertSame($groupCode->label(), $rows->get($groupCode->value)->label);
         }
 
-        self::assertCount(30, $rows);
+        self::assertCount(31, $rows);
         self::assertSame('Class Scheduling and Management', $rows->get('1290')->label);
         self::assertSame('active', $rows->get('1290')->status);
         self::assertTrue((bool) $rows->get('1290')->is_assignable);
-        self::assertFalse($rows->has('1300'));
+        self::assertSame('General Site Member', $rows->get('1300')->label);
+        self::assertSame('active', $rows->get('1300')->status);
+        self::assertFalse($rows->has('1310'));
     }
 
     public function test_every_builtin_responsibility_template_has_a_catalog_entry_and_valid_group_mapping(): void
