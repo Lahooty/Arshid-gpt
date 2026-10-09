@@ -5,11 +5,15 @@ declare(strict_types=1);
 namespace App\Http\Controllers\Settings;
 
 use App\Http\Controllers\Controller;
+use App\Jobs\ReconcileSiteTypeDowngrade;
 use DateTimeZone;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Modules\Identity\Application\Account\CurrentAccount;
 use Modules\Identity\Application\Authorization\AuthorizationService;
+use Modules\Identity\Domain\Authorization\GroupCode;
+use Modules\Identity\Domain\Authorization\SiteTypeGroupPolicy;
 use Modules\Settings\Application\Localization\TenantSettingsRepository;
 use Modules\Settings\Application\Site\SelectSiteType;
 use Modules\Settings\Application\Site\SiteCountryRepository;
@@ -56,6 +60,7 @@ final class SiteSettingsController extends Controller
             'site_type' => ['sometimes', 'string'],
             'confirm_site_type_change' => ['sometimes', 'boolean'],
             'confirm_irreversible_deletion' => ['sometimes', 'boolean'],
+            'confirm_group_migration' => ['sometimes', 'boolean'],
             'country_code' => ['sometimes', 'string', 'size:2'],
             'timezone' => ['sometimes', 'string', 'max:64'],
             'calendar_system' => ['sometimes', 'string'],
@@ -85,6 +90,36 @@ final class SiteSettingsController extends Controller
 
             $current = $siteTypes->current($tenantId);
             $warning = SiteTypeChangeWarning::between($current?->siteType, $siteType);
+
+            if ($current !== null && $current->siteType !== $siteType) {
+                $oldCapabilities = array_map(static fn ($capability): string => $capability->value, $current->siteType->capabilities());
+                $newCapabilities = array_map(static fn ($capability): string => $capability->value, $siteType->capabilities());
+                if (array_diff($oldCapabilities, $newCapabilities) !== []) {
+                    abort_unless((int) $account->owner_user_id === (int) $request->user()->getAuthIdentifier(), 403, 'Only the Owner may approve a site downgrade.');
+                    if ($warning !== null && ! ($validated[$warning->confirmationField] ?? false)) {
+                        return response()->json(['error' => ['code' => 'SITE_TYPE_CHANGE_CONFIRMATION_REQUIRED'], 'warning' => $warning->toArray()], 409);
+                    }
+                    if (! ($validated['confirm_group_migration'] ?? false)) {
+                        return response()->json(['error' => ['code' => 'SITE_TYPE_GROUP_MIGRATION_CONFIRMATION_REQUIRED'], 'confirmation_field' => 'confirm_group_migration', 'requires_owner_confirmation' => true], 409);
+                    }
+                    abort_if(count(array_intersect(array_keys($validated), ['country_code', 'timezone', 'calendar_system', 'locale', 'week_starts_on', 'use_24_hour_clock', 'region', 'city'])) > 0, 422, 'Submit downgrade separately from localization changes.');
+                    abort_if(DB::table('identity_site_type_migrations')->where('tenant_id', $tenantId)->whereIn('status', ['running', 'failed'])->exists(), 409, 'A site type migration is already active or requires recovery.');
+                    $allowed = app(SiteTypeGroupPolicy::class)->availableGroupCodes($siteType->value);
+                    $managers = ['1090', '1100', '1200'];
+                    $total = DB::table('identity_memberships')->join('users', 'users.id', '=', 'identity_memberships.user_id')
+                        ->where('identity_memberships.tenant_id', $tenantId)->where('identity_memberships.status', 'active')
+                        ->whereNotIn('users.group_code', ['1000', '1010'])
+                        ->where(function ($query) use ($allowed, $managers): void { $query->whereNotIn('users.group_code', $allowed)->orWhereIn('users.group_code', $managers); })->count();
+                    $id = DB::table('identity_site_type_migrations')->insertGetId([
+                        'tenant_id' => $tenantId, 'from_type' => $current->siteType->value, 'target_type' => $siteType->value,
+                        'status' => 'running', 'requested_by_user_id' => (int) $request->user()->getAuthIdentifier(),
+                        'approved_by_user_id' => (int) $request->user()->getAuthIdentifier(), 'last_user_id' => 0,
+                        'total_members' => $total, 'processed_members' => 0, 'started_at' => now(), 'created_at' => now(), 'updated_at' => now(),
+                    ]);
+                    ReconcileSiteTypeDowngrade::dispatch((int) $id);
+                    return response()->json(['migration_id' => (int) $id, 'status' => 'running', 'current_site_type' => $current->siteType->value, 'target_site_type' => $siteType->value, 'processed_members' => 0, 'total_members' => $total], 202);
+                }
+            }
 
             if ($warning !== null && ! ($validated[$warning->confirmationField] ?? false)) {
                 return response()->json([
