@@ -1,0 +1,46 @@
+<?php
+declare(strict_types=1);
+namespace Tests\Feature;
+use App\Jobs\ReconcileSiteTypeDowngrade;
+use App\Models\User;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Queue;
+use Modules\Identity\Application\Account\CurrentAccount;
+use Modules\Identity\Application\User\BootstrapOwner;
+use Modules\Settings\Application\Site\SelectSiteType;
+use Modules\Settings\Domain\Site\SiteCountryCode;
+use Modules\Settings\Domain\Site\SiteType;
+use Tests\TestCase;
+final class SiteTypeDowngradeMigrationTest extends TestCase
+{
+    use RefreshDatabase;
+    public function test_owner_confirmation_queues_downgrade_and_blocks_site_until_completion(): void
+    {
+        Queue::fake();
+        $owner = app(BootstrapOwner::class)->execute('Education Owner', 'education-owner@example.com', 'password', SiteCountryCode::AZ);
+        $account = app(CurrentAccount::class)->forUser((int) $owner->getAuthIdentifier());
+        self::assertNotNull($account);
+        $tenantId = (string) $account->tenant_id;
+        app(SelectSiteType::class)->execute($tenantId, SiteType::EDUCATION);
+        $member = User::factory()->create(['group_code' => '1250']);
+        DB::table('identity_memberships')->insert(['tenant_id' => $tenantId, 'user_id' => $member->id, 'status' => 'active', 'created_at' => now(), 'updated_at' => now()]);
+        $this->actingAs($owner)->patchJson('/api/v1/settings/site', ['site_type' => 'personal', 'confirm_group_migration' => true])
+            ->assertStatus(202)->assertJsonPath('status', 'running');
+        self::assertSame(SiteType::EDUCATION, app(SelectSiteType::class)->current($tenantId)?->siteType);
+        Queue::assertPushed(ReconcileSiteTypeDowngrade::class);
+        $this->getJson('/api/v1/user')->assertStatus(503)->assertJsonPath('error.code', 'SITE_TYPE_MIGRATION_IN_PROGRESS');
+        $this->getJson('/api/v1/settings/site-type-migration')->assertOk()->assertJsonPath('migration.status', 'running');
+    }
+    public function test_downgrade_requires_explicit_owner_confirmation(): void
+    {
+        $owner = app(BootstrapOwner::class)->execute('Education Owner Two', 'education-owner-two@example.com', 'password', SiteCountryCode::AZ);
+        $account = app(CurrentAccount::class)->forUser((int) $owner->getAuthIdentifier());
+        self::assertNotNull($account);
+        $tenantId = (string) $account->tenant_id;
+        app(SelectSiteType::class)->execute($tenantId, SiteType::EDUCATION);
+        $this->actingAs($owner)->patchJson('/api/v1/settings/site', ['site_type' => 'personal'])
+            ->assertStatus(409)->assertJsonPath('error.code', 'SITE_TYPE_GROUP_MIGRATION_CONFIRMATION_REQUIRED');
+        self::assertDatabaseMissing('identity_site_type_migrations', ['tenant_id' => $tenantId]);
+    }
+}
