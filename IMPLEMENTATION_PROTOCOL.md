@@ -28,12 +28,13 @@ Infrastructure (Eloquent models, mappers, repositories, Event Bus, Outbox)
 - Eloquent models live in infrastructure and are never passed across context boundaries (rule 2).
 - Cross-context access: application contracts and events only (rules 3–5). No shared tables, no joins (rules 3–4).
 
-## 3. Tenancy rules in code
+## 3. Account isolation and single-site scope in code
 
-- Independent sites use separate databases. Within a site's database, any retained tenant-owned table carries a `tenant_id` and appropriate constraints/indexes.
-- Tenant context is resolved from the authenticated membership and bound into the request/application context. Middleware and repository scoping enforce it.
-- Client-supplied tenant identifiers are treated as untrusted hints at most; they never drive data access on their own (rule 9).
-- Tests must include tenant-isolation cases: user A can never read or mutate tenant B's data, including through IDs leaked from elsewhere.
+- Arshida V1 manages one website per deployment/account. Do not implement a site registry, multiple website records under one account, cross-site administration, or per-request switching among site databases.
+- Within the single site's database, retained tenant-owned tables may carry `tenant_id` as an internal account/data-isolation boundary, with appropriate constraints and indexes. This is not a multi-site CMS mechanism.
+- Tenant context is resolved from authenticated membership and bound into request/application context. Middleware and repository scoping enforce it.
+- Client-supplied tenant identifiers are untrusted and must never drive data access on their own.
+- Tests must include isolation cases: a user must never read or mutate data outside their authorized account scope.
 
 ## 4. AI integration rules
 
