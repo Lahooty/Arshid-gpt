@@ -69,24 +69,19 @@ final class SingleAccountIdentityInvariantTest extends TestCase
         DB::table('identity_memberships')->where('user_id', $owner->id)->delete();
         self::assertNull($resolver->forUser((int) $owner->id));
 
-        DB::table('identity_memberships')->insert([
-            'tenant_id' => (string) Str::uuid(),
-            'user_id' => $owner->id,
-            'status' => 'active',
-            'created_at' => now(),
-            'updated_at' => now(),
-        ]);
-        DB::table('identity_memberships')->insert([
-            'tenant_id' => (string) Str::uuid(),
-            'user_id' => $owner->id,
-            'status' => 'inactive',
-            'created_at' => now(),
-            'updated_at' => now(),
-        ]);
-
         Schema::table('identity_memberships', function ($table): void {
             $table->dropUnique('identity_memberships_user_id_unique');
         });
+
+        foreach (['active', 'active'] as $status) {
+            DB::table('identity_memberships')->insert([
+                'tenant_id' => (string) Str::uuid(),
+                'user_id' => $owner->id,
+                'status' => $status,
+                'created_at' => now(),
+                'updated_at' => now(),
+            ]);
+        }
 
         self::assertNull($resolver->forUser((int) $owner->id));
     }
