@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace Tests\Unit\Identity;
 
 use Illuminate\Support\Carbon;
-
 use Modules\Identity\Domain\Authorization\ResponsibilityPolicyEvaluator;
 use PHPUnit\Framework\TestCase;
 
