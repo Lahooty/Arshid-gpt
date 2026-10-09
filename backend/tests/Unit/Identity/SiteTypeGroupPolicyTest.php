@@ -13,7 +13,7 @@ final class SiteTypeGroupPolicyTest extends TestCase
 {
     public function test_common_groups_are_available_for_every_site_type(): void
     {
-        $policy = new SiteTypeGroupPolicy();
+        $policy = new SiteTypeGroupPolicy;
 
         foreach (["personal", "corporate", "commerce", "service", "education"] as $siteType) {
             self::assertTrue($policy->allows($siteType, GroupCode::WRITER));
@@ -23,7 +23,7 @@ final class SiteTypeGroupPolicyTest extends TestCase
 
     public function test_commerce_groups_are_not_available_to_personal_or_education_sites(): void
     {
-        $policy = new SiteTypeGroupPolicy();
+        $policy = new SiteTypeGroupPolicy;
 
         self::assertTrue($policy->allows("commerce", GroupCode::SALES));
         self::assertTrue($policy->allows("commerce", GroupCode::INVENTORY));
@@ -33,7 +33,7 @@ final class SiteTypeGroupPolicyTest extends TestCase
 
     public function test_education_groups_are_available_only_to_education_sites(): void
     {
-        $policy = new SiteTypeGroupPolicy();
+        $policy = new SiteTypeGroupPolicy;
 
         self::assertTrue($policy->allows("education", GroupCode::STUDENT));
         self::assertTrue($policy->allows("education", GroupCode::TEACHER));
@@ -44,7 +44,7 @@ final class SiteTypeGroupPolicyTest extends TestCase
 
     public function test_service_site_has_service_appropriate_groups_without_inventory(): void
     {
-        $policy = new SiteTypeGroupPolicy();
+        $policy = new SiteTypeGroupPolicy;
 
         self::assertTrue($policy->allows("service", GroupCode::SALES));
         self::assertTrue($policy->allows("service", GroupCode::FINANCE));
@@ -56,6 +56,6 @@ final class SiteTypeGroupPolicyTest extends TestCase
     {
         $this->expectException(InvalidArgumentException::class);
 
-        (new SiteTypeGroupPolicy())->availableGroupCodes("unknown");
+        (new SiteTypeGroupPolicy)->availableGroupCodes("unknown");
     }
 }
