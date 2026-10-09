@@ -10,6 +10,11 @@ use Modules\Identity\Domain\Authorization\PermissionDecision;
 
 final class EloquentPermissionAssignmentRepository implements PermissionAssignmentRepository
 {
+    public function permissionExists(string $permissionKey): bool
+    {
+        return DB::table('identity_permissions')->where('key', $permissionKey)->exists();
+    }
+
     public function roleDecisions(string $tenantId, int $userId): array
     {
         $rows = DB::table('identity_role_permissions')
