@@ -1,0 +1,77 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Tests\Feature\Identity;
+
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
+use Modules\Identity\Domain\Authorization\GroupCode;
+use Tests\TestCase;
+
+final class IdentityCodeCatalogTest extends TestCase
+{
+    use RefreshDatabase;
+
+    public function test_catalog_contains_every_group_code_and_explicitly_reserves_1290(): void
+    {
+        $rows = DB::table('identity_code_catalog')
+            ->where('namespace', 'group')
+            ->get()
+            ->keyBy('code');
+
+        foreach (GroupCode::cases() as $groupCode) {
+            self::assertTrue($rows->has($groupCode->value), 'Missing group code '.$groupCode->value);
+            self::assertSame($groupCode->label(), $rows->get($groupCode->value)->label);
+        }
+
+        self::assertCount(31, $rows);
+        self::assertSame('reserved', $rows->get('1290')->status);
+        self::assertFalse((bool) $rows->get('1290')->is_assignable);
+        self::assertSame('reserved_code', $rows->get('1290')->category);
+    }
+
+    public function test_every_builtin_responsibility_template_has_a_catalog_entry_and_valid_group_mapping(): void
+    {
+        $templates = DB::table('identity_code_catalog')
+            ->where('namespace', 'responsibility_template')
+            ->get();
+
+        self::assertCount(31, $templates);
+
+        $groups = DB::table('identity_code_catalog')
+            ->where('namespace', 'group')
+            ->where('status', 'active')
+            ->pluck('code')
+            ->all();
+
+        foreach ($templates as $template) {
+            $metadata = json_decode((string) $template->metadata, true, flags: JSON_THROW_ON_ERROR);
+            $groupCode = $metadata['group_code'] ?? null;
+
+            if ($groupCode !== null) {
+                self::assertContains(
+                    $groupCode,
+                    $groups,
+                    sprintf('Template "%s" points to an unknown or inactive group code.', $template->code),
+                );
+            }
+        }
+
+        self::assertTrue($templates->contains('code', 'content-publisher'));
+        self::assertTrue($templates->contains('code', 'warehouse-manager'));
+        self::assertTrue($templates->contains('code', 'refund-reviewer'));
+    }
+
+    public function test_group_and_template_namespaces_can_reuse_labels_without_code_collisions(): void
+    {
+        self::assertSame(
+            0,
+            DB::table('identity_code_catalog')
+                ->select('namespace', 'code')
+                ->groupBy('namespace', 'code')
+                ->havingRaw('COUNT(*) > 1')
+                ->count(),
+        );
+    }
+}
