@@ -4,7 +4,7 @@ This document is the single source of truth for what Arshida is and how it is bu
 
 ## 1. What Arshida is
 
-Arshida is an **AI-Native Business Operating System**: a multi-tenant platform that runs the core operations of a business — content, commerce, CRM, inventory, logistics, payments, documents, messaging, scheduling, automation, analytics — with AI acting as a permission-controlled Copilot/Agent inside the same operational model as human users.
+Arshida is an **AI-Native Business Operating System**: a platform that runs the core operations of a business — content, commerce, CRM, inventory, logistics, payments, documents, messaging, scheduling, automation, analytics — with AI acting as a permission-controlled Copilot/Agent inside the same operational model as human users. Each independent site (for example, a store, corporate site, or personal site) has its own database and user/SID namespace; no cross-site administrator or shared site database is assumed.
 
 CMS and **Website Builder** are core product capabilities, not optional add-ons: page composition as structured data (never arbitrary HTML as the source of truth), rendered publicly through Next.js. See ADR 0007.
 
@@ -77,7 +77,7 @@ The canonical numbered list lives in `AGENTS.md` and `IMPLEMENTATION_PROTOCOL.md
 - Domain richness lives in the domain layer; controllers and repositories stay thin (rules 1, 2, 10, 11).
 - Contexts are strictly encapsulated: no shared tables, no cross-context joins; integration via public contracts and domain events through the Event Bus (rules 3–6).
 - `OutboxMessage` is infrastructure, not a domain aggregate (rule 7).
-- Tenant isolation is mandatory; tenant identity comes from authenticated membership, never from client input (rules 8, 9).
+- Independent sites use separate databases and user/SID namespaces. Within one site's database, any retained `tenant_id` context must be derived from authenticated server-side membership/context, never client input.
 - AI is permission-controlled, with no unrestricted DB access and no arbitrary SQL (rules 12–14).
 - Production changes require human approval and flow only through application migrations (rules 15–17).
 - Critical tests are never deleted or weakened (rule 18).
@@ -86,7 +86,7 @@ The canonical numbered list lives in `AGENTS.md` and `IMPLEMENTATION_PROTOCOL.md
 ## 6. Current state
 
 - Repository foundation restored (this commit). Documentation complete.
-- Architecture decisions recorded as ADRs: 0001 modular architecture (custom, no nwidart), 0002 multi-tenancy (shared DB + `tenant_id`, RLS deferred), 0003 authentication (Sanctum), 0004 API naming (snake_case), 0005 test organization (module-local + root cross-cutting), 0006 admin frontend (React + TS + Vite + TanStack Query), 0007 CMS/Website Builder boundary.
+- Architecture decisions recorded as ADRs: 0001 modular architecture (custom, no nwidart), 0002 site database isolation (separate DB per independent site; retained `tenant_id` is local to a site's DB; RLS is optional defense-in-depth), 0003 authentication (Sanctum), 0004 API naming (snake_case), 0005 test organization (module-local + root cross-cutting), 0006 admin frontend (React + TS + Vite + TanStack Query), 0007 CMS/Website Builder boundary.
 - **Current implementation baseline:** the repository foundation is present; Site Type & Capability Profiles are now defined as the next implementation slice in ADR 0008 and `docs/site-type-capabilities.md`.
 - **Important:** the current branch contains the architectural/product contract for Phase 2A; application implementation remains pending until the required vertical-slice foundation is present.
 - Next implementation step: profile selection/persistence, capability dependency/provisioning service, and tests, without speculative Commerce/Service/Education modules.

@@ -1,6 +1,6 @@
 # Architecture
 
-Arshida is an AI-native, multi-tenant business operating system built with Domain-Driven Design, an Event-Driven Architecture, and a Modular Monolith topology for V1.
+Arshida is an AI-native business operating system built with Domain-Driven Design, an Event-Driven Architecture, and a Modular Monolith topology for V1. Each independent site runs with its own database and user/SID namespace; any retained `tenant_id` scopes data only inside that site's database.
 
 ## 1. System overview
 
@@ -63,7 +63,7 @@ Why a monolith: the domain is still being discovered. Boundaries are enforced by
 | Component | Role |
 |---|---|
 | Laravel 13 (PHP 8.3–8.5) | HTTP, console, queue, scheduler, DI container |
-| PostgreSQL | System of record; per-tenant scoping via `tenant_id`; JSONB where genuinely schemaless data is needed |
+| PostgreSQL | System of record for one deployed site; independent sites use separate databases; retained `tenant_id` scopes data inside that site's database; JSONB only where genuinely schemaless data is needed |
 | Eloquent | Persistence only; models live in infrastructure, mapped to/from domain objects |
 | Laravel Migrations | Exclusive schema-change path (rule 17) |
 | Redis | Cache, queue broker, scheduler/lock support |
@@ -104,7 +104,7 @@ Admin Builder → Page/Component Model → structured page representation
 ## 8. What this architecture deliberately excludes (V1)
 
 - Microservices / separate deployables per context.
-- Shared database access between contexts.
+- Cross-context table access or joins.
 - AI direct database access or arbitrary SQL (see `security.md`).
 - Production database changes outside application migrations.
 - Arbitrary HTML as the canonical page representation (see §6).

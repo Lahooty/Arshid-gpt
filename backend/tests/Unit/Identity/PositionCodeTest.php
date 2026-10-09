@@ -7,7 +7,7 @@ use PHPUnit\Framework\TestCase;
 
 final class PositionCodeTest extends TestCase
 {
-    public function test_position_codes_are_unique_and_increment_by_ten(): void
+    public function test_position_codes_are_unique_and_use_ten_point_steps(): void
     {
         $codes = array_map(
             static fn (PositionCode $position): int => (int) $position->value,
@@ -15,6 +15,16 @@ final class PositionCodeTest extends TestCase
         );
 
         self::assertCount(count(array_unique($codes)), $codes);
+        self::assertSame($codes, array_values(array_unique($codes)));
+        foreach ($codes as $code) {
+            self::assertSame(0, $code % 10);
+        }
+        $sortedCodes = $codes;
+        sort($sortedCodes);
+        self::assertSame($sortedCodes, $codes);
+        foreach (array_slice($codes, 1) as $index => $code) {
+            self::assertContains($code - $codes[$index], [10, 20]);
+        }
         self::assertContains(1000, $codes);
         self::assertContains(1010, $codes);
         self::assertContains(1300, $codes);

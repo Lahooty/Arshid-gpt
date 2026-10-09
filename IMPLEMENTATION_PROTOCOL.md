@@ -30,7 +30,7 @@ Infrastructure (Eloquent models, mappers, repositories, Event Bus, Outbox)
 
 ## 3. Tenancy rules in code
 
-- Every tenant-owned table carries a `tenant_id` and appropriate constraints/indexes.
+- Independent sites use separate databases. Within a site's database, any retained tenant-owned table carries a `tenant_id` and appropriate constraints/indexes.
 - Tenant context is resolved from the authenticated membership and bound into the request/application context. Middleware and repository scoping enforce it.
 - Client-supplied tenant identifiers are treated as untrusted hints at most; they never drive data access on their own (rule 9).
 - Tests must include tenant-isolation cases: user A can never read or mutate tenant B's data, including through IDs leaked from elsewhere.
