@@ -1,4 +1,4 @@
-# ADR 0008 — Site Type and Capability Profiles
+# ADR 0008 — Single-Site Type and Capability Profiles
 
 - **Status:** Accepted
 - **Date:** 2026-10-08
@@ -6,7 +6,7 @@
 
 ## Context
 
-Arshida serves materially different website use cases. A site should not receive every product capability merely because the platform supports it. The selected site type must determine the initial capability profile so an ordinary corporate or personal site does not install or provision commerce, reservation, or education features unnecessarily.
+Arshida V1 configures exactly one website per deployment/account. That website can be personal, corporate, commerce, service, or education in nature. Its type determines the initial capability profile so an ordinary corporate or personal site does not enable commerce, reservation, or education features unnecessarily. This is configuration of one site, not support for creating or managing multiple sites.
 
 The common content foundation is shared, while specialized capabilities are layered on top.
 
@@ -40,11 +40,11 @@ Site Type -> Capability Profile -> Enabled/Provisioned Capabilities
 
 The selected profile controls what is installed, enabled, provisioned, exposed in the admin UI, and made available to the public application.
 
-A site must not download/install unrelated feature packages merely because those features exist in Arshida.
+The single configured site must not provision unrelated capabilities merely because those features exist in Arshida.
 
 ### 4. Capabilities remain independently addressable
 
-Site type is not equivalent to module/context. A tenant can later enable an additional capability through an explicit application operation. Existing site data must remain valid when capabilities are added or removed.
+Site type is not equivalent to module/context. The one configured site can later enable an additional capability through an explicit application operation. This does not create another site. Existing site data must remain valid when capabilities are added or removed.
 
 ### 5. Education uses contextual positions
 
@@ -82,7 +82,7 @@ Notification delivery is not embedded in the Order aggregate.
 
 ## Consequences
 
-- Installation/provisioning stays lean and deterministic.
+- The one-site installation/provisioning stays lean and deterministic.
 - CMS remains reusable across site types.
 - Specialized capabilities can evolve independently.
 - Education avoids duplicate identities while allowing contextual roles.
