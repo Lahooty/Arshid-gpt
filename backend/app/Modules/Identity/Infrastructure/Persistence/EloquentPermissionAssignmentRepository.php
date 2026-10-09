@@ -105,6 +105,7 @@ final class EloquentPermissionAssignmentRepository implements PermissionAssignme
             ->where('status', 'active')
             ->exists();
     }
+
     public function isSuperAdmin(string $tenantId, int $userId): bool
     {
         return DB::table('identity_super_admins')
@@ -118,5 +119,4 @@ final class EloquentPermissionAssignmentRepository implements PermissionAssignme
             ->where('identity_memberships.status', 'active')
             ->exists();
     }
-
 }
