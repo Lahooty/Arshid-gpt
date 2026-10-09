@@ -8,10 +8,10 @@ use App\Models\User;
 use Illuminate\Support\Facades\DB;
 use Modules\Identity\Application\Account\CurrentAccount;
 use Modules\Identity\Domain\Authorization\OwnerAuthorizationPolicy;
-use Modules\Identity\Domain\Authorization\PositionCode;
+use Modules\Identity\Domain\Authorization\GroupCode;
 use RuntimeException;
 
-final class ChangeUserPosition
+final class ChangeUserGroup
 {
     public function __construct(
         private readonly CurrentAccount $accounts,
@@ -19,16 +19,16 @@ final class ChangeUserPosition
         private readonly SidGenerator $sidGenerator,
     ) {}
 
-    public function execute(User $actor, int $targetUserId, PositionCode $newPosition): User
+    public function execute(User $actor, int $targetUserId, GroupCode $newGroup): User
     {
-        return DB::transaction(function () use ($actor, $targetUserId, $newPosition): User {
+        return DB::transaction(function () use ($actor, $targetUserId, $newGroup): User {
             $account = $this->accounts->forUser((int) $actor->getAuthIdentifier());
 
             if ($account === null || ! $this->ownerPolicy->isOwner(
                 (string) $actor->getAuthIdentifier(),
                 (string) $account->owner_user_id,
             )) {
-                abort(403, 'Only the site owner may change a member position.');
+                abort(403, 'Only the site owner may change a member group.');
             }
 
             $tenantId = (string) $account->tenant_id;
@@ -51,8 +51,8 @@ final class ChangeUserPosition
 
             $isOwner = (int) $account->owner_user_id === $targetUserId;
 
-            if ($isOwner !== ($newPosition === PositionCode::OWNER)) {
-                abort(422, 'The Owner position is immutable and cannot be assigned to another user.');
+            if ($isOwner !== ($newGroup === GroupCode::OWNER)) {
+                abort(422, 'The Owner group is immutable and cannot be assigned to another user.');
             }
 
             $createdAt = $target->getAttribute('created_at');
@@ -70,10 +70,10 @@ final class ChangeUserPosition
 
             $target->forceFill([
                 'username' => $username,
-                'position_code' => $newPosition->value,
+                'group_code' => $newGroup->value,
                 'sid' => $this->sidGenerator->generate(
                     $username,
-                    $newPosition,
+                    $newGroup,
                     $createdAt,
                     $changedAt,
                 ),
