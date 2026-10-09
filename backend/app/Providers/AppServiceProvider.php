@@ -42,6 +42,7 @@ class AppServiceProvider extends ServiceProvider
     public function register(): void
     {
         $this->app->bind(SiteRegionRepository::class, JsonSiteRegionRepository::class);
+        $this->app->bind(ContentPageRepository::class, EloquentContentPageRepository::class);
         $this->app->bind(SiteProfileRepository::class, EloquentSiteProfileRepository::class);
         $this->app->bind(SiteCountryRepository::class, EloquentSiteCountryRepository::class);
         $this->app->bind(SiteDomainRepository::class, EloquentSiteDomainRepository::class);
