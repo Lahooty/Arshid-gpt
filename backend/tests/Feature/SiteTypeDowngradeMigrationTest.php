@@ -11,7 +11,10 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Queue;
 use Modules\Identity\Application\Account\CurrentAccount;
 use Modules\Identity\Application\User\BootstrapOwner;
+use Modules\Identity\Application\User\SidGenerator;
+use Modules\Identity\Domain\Authorization\SiteTypeGroupPolicy;
 use Modules\Settings\Application\Site\SelectSiteType;
+use Modules\Settings\Application\Site\SiteProfileRepository;
 use Modules\Settings\Domain\Site\SiteCountryCode;
 use Modules\Settings\Domain\Site\SiteType;
 use Tests\TestCase;
@@ -36,6 +39,19 @@ final class SiteTypeDowngradeMigrationTest extends TestCase
         Queue::assertPushed(ReconcileSiteTypeDowngrade::class);
         $this->getJson('/api/v1/user')->assertStatus(503)->assertJsonPath('error.code', 'SITE_TYPE_MIGRATION_IN_PROGRESS');
         $this->getJson('/api/v1/settings/site-type-migration')->assertOk()->assertJsonPath('migration.status', 'running');
+
+        $migrationId = (int) DB::table('identity_site_type_migrations')->where('tenant_id', $tenantId)->value('id');
+        (new ReconcileSiteTypeDowngrade($migrationId))->handle(
+            app(SiteTypeGroupPolicy::class),
+            app(SidGenerator::class),
+            app(SiteProfileRepository::class),
+        );
+
+        $member->refresh();
+        self::assertSame('1310', $member->group_code);
+        self::assertSame(SiteType::PERSONAL, app(SelectSiteType::class)->current($tenantId)?->siteType);
+        self::assertDatabaseHas('identity_site_type_migrations', ['id' => $migrationId, 'status' => 'completed']);
+        $this->getJson('/api/v1/user')->assertOk();
     }
 
     public function test_downgrade_requires_explicit_owner_confirmation(): void
