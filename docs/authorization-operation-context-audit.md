@@ -83,9 +83,9 @@ The template catalogue is the source for each template's actual default permissi
 | 1270 | Subscriber | subscriber → `account.profile.view`, `orders.own.view` |
 | 1280 | Guest Member | guest → `catalog.product.view` |
 | 1290 | Class Scheduling and Management | class-manager → `learning.course.view`, `learning.class.view`, `learning.class.manage`, `learning.enrollment.manage`, `learning.attendance.view`, `learning.attendance.manage` |
-| 1300 | General Site Member | Group classification exists; baseline member permission template is not yet defined. No permissions are granted by the code itself; define an explicit minimal member baseline before rollout. |
+| 1300 | General Site Member | `general-site-member` → `account.profile.view`, `orders.own.view` (own records only; order capability and resource ownership must be enforced by handlers) |
 
-This matrix was extracted from the current `ResponsibilityTemplates::definitions()` source. It describes template grants, not unconditional grants attached to group codes. Group 1300 needs an explicit minimal baseline policy before it can be treated as an operational permission profile. The permission registry must be reconciled with all listed keys in automated tests.
+This matrix was extracted from the current `ResponsibilityTemplates::definitions()` source. It describes template grants, not unconditional grants attached to group codes. Group 1300 now has an explicit minimal built-in template; its own-record permissions are not safe until each relevant handler enforces persisted ownership and site capability. The permission registry must be reconciled with all listed keys in automated tests.
 
 ## 5. API handler inventory observed at baseline
 
