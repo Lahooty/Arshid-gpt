@@ -113,4 +113,44 @@ final class SuperAdminAuthorityTest extends TestCase
         $this->actingAs($manager)->postJson('/api/v1/identity/super-admins/'.$candidate->id)
             ->assertForbidden();
     }
+    public function test_super_admin_listing_is_scoped_to_the_authenticated_account(): void
+    {
+        $ownerA = app(BootstrapOwner::class)->execute(
+            'Listing Owner A',
+            'super-admin-list-owner-a@example.test',
+            'password',
+            SiteCountryCode::AZ,
+        );
+        $ownerB = app(BootstrapOwner::class)->execute(
+            'Listing Owner B',
+            'super-admin-list-owner-b@example.test',
+            'password',
+            SiteCountryCode::AZ,
+        );
+        $tenantA = (string) DB::table('accounts')->where('owner_user_id', $ownerA->id)->value('tenant_id');
+        $tenantB = (string) DB::table('accounts')->where('owner_user_id', $ownerB->id)->value('tenant_id');
+
+        $memberA = User::factory()->create(['name' => 'Account A Super Admin']);
+        $memberB = User::factory()->create(['name' => 'Account B Super Admin']);
+        foreach ([[$tenantA, $memberA], [$tenantB, $memberB]] as [$tenantId, $member]) {
+            DB::table('identity_memberships')->insert([
+                'tenant_id' => $tenantId,
+                'user_id' => $member->id,
+                'status' => 'active',
+                'created_at' => now(),
+                'updated_at' => now(),
+            ]);
+        }
+
+        $this->actingAs($ownerA)->postJson('/api/v1/identity/super-admins/'.$memberA->id)->assertCreated();
+        $this->actingAs($ownerB)->postJson('/api/v1/identity/super-admins/'.$memberB->id)->assertCreated();
+
+        $response = $this->actingAs($ownerA)->getJson('/api/v1/identity/super-admins')->assertOk();
+        self::assertSame(
+            [(int) $memberA->id],
+            array_map('intval', array_column($response->json('super_admins'), 'user_id')),
+        );
+        self::assertNotSame($tenantA, $tenantB);
+    }
+
 }
