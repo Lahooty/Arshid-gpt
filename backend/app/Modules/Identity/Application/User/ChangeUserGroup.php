@@ -25,10 +25,10 @@ final class ChangeUserGroup
         return DB::transaction(function () use ($actor, $targetUserId, $newGroup): User {
             $account = $this->accounts->forUser((int) $actor->getAuthIdentifier());
 
-            if ($account === null || ! $this->ownerPolicy->isOwner(
+            if ($account === null || $this->ownerPolicy->isOwner(
                 (string) $actor->getAuthIdentifier(),
                 (string) $account->owner_user_id,
-            )) {
+            ) === false) {
                 abort(403, 'Only the site owner may change a member group.');
             }
 
@@ -39,7 +39,7 @@ final class ChangeUserGroup
                 ->where('status', 'active')
                 ->exists();
 
-            if (! $isActiveMember) {
+            if ($isActiveMember === false) {
                 abort(404, 'Active site member not found.');
             }
 
