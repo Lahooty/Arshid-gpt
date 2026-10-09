@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Feature;
 
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Modules\Url\Application\UrlIdentityService;
 use Modules\Url\Domain\Url\Slug;
@@ -13,6 +14,20 @@ use Tests\TestCase;
 final class UrlPatternFoundationTest extends TestCase
 {
     use RefreshDatabase;
+
+    private function registerTenantHost(string $tenantId): void
+    {
+        DB::table('tenant_site_domains')->insert([
+            'tenant_id' => $tenantId,
+            'hostname' => 'site.test',
+            'is_primary' => true,
+            'https_only' => true,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        $this->withServerVariables(['HTTP_HOST' => 'site.test']);
+    }
 
     public function test_custom_pattern_supports_time_brand_warehouse_and_manual_components(): void
     {
@@ -66,7 +81,8 @@ final class UrlPatternFoundationTest extends TestCase
 
         self::assertNotSame($oldPath, $updated->canonicalPath());
 
-        $this->get($oldPath, ['X-Tenant-ID' => $tenantId])
+        $this->registerTenantHost($tenantId);
+        $this->get($oldPath)
             ->assertStatus(301)
             ->assertRedirect($updated->canonicalPath());
     }
@@ -83,7 +99,8 @@ final class UrlPatternFoundationTest extends TestCase
             components: ['prefix' => 'srv'],
         );
 
-        $this->get($identity->canonicalPath(), ['X-Tenant-ID' => $tenantId])
+        $this->registerTenantHost($tenantId);
+        $this->get($identity->canonicalPath())
             ->assertOk()
             ->assertJsonPath('canonical_url', $identity->canonicalPath());
     }
