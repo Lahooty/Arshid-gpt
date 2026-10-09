@@ -17,7 +17,8 @@ final class ChangeUserGroup
         private readonly CurrentAccount $accounts,
         private readonly OwnerAuthorizationPolicy $ownerPolicy,
         private readonly SidGenerator $sidGenerator,
-    ) {}
+    ) {
+    }
 
     public function execute(User $actor, int $targetUserId, GroupCode $newGroup): User
     {
