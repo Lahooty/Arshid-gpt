@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace Tests\Feature;
 
+use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Modules\Identity\Application\Account\CurrentAccount;
 use Modules\Identity\Application\User\BootstrapOwner;
 use Modules\Settings\Application\Site\SelectSiteType;
@@ -53,6 +55,45 @@ final class BusinessProfileApiTest extends TestCase
             ->assertJsonPath('profile.entity_type', 'organization')
             ->assertJsonPath('profile.address', '10 Main Street, Baku')
             ->assertJsonPath('profile.phone', '+994501234567');
+    }
+
+    public function test_non_owner_without_business_profile_permission_cannot_read_or_update_profile(): void
+    {
+        $owner = app(BootstrapOwner::class)->execute(
+            'Store Owner',
+            'permission-owner@example.com',
+            'password',
+            SiteCountryCode::AZ,
+        );
+
+        $account = app(CurrentAccount::class)->forUser((int) $owner->getAuthIdentifier());
+        self::assertNotNull($account);
+        app(SelectSiteType::class)->execute((string) $account->tenant_id, SiteType::COMMERCE);
+
+        $member = User::factory()->create();
+        DB::table('identity_memberships')->insert([
+            'tenant_id' => (string) $account->tenant_id,
+            'user_id' => (int) $member->getAuthIdentifier(),
+            'status' => 'active',
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        $this->actingAs($member)
+            ->getJson('/api/v1/business/profile')
+            ->assertForbidden();
+
+        $this->patchJson('/api/v1/business/profile', [
+            'entity_type' => 'organization',
+            'name' => 'Unauthorized Change',
+            'address' => 'Unauthorized address',
+            'phone' => '+994501234567',
+        ])->assertForbidden();
+
+        self::assertDatabaseMissing('tenant_business_profiles', [
+            'tenant_id' => (string) $account->tenant_id,
+            'name' => 'Unauthorized Change',
+        ]);
     }
 
     public function test_non_commerce_site_cannot_access_business_profile(): void

@@ -186,6 +186,12 @@ final class ResponsibilityTemplates
                 'description' => 'Access own account profile and own order history only.',
                 'permissions' => [['key' => 'account.profile.view', 'effect' => 'allow'], ['key' => 'orders.own.view', 'effect' => 'allow']],
             ],
+            'general-site-member' => [
+                'name' => 'General Site Member',
+                'group_code' => '1300',
+                'description' => 'Access own account profile and own order history only where the site exposes orders; never grants access to another member’s records.',
+                'permissions' => [['key' => 'account.profile.view', 'effect' => 'allow'], ['key' => 'orders.own.view', 'effect' => 'allow']],
+            ],
             'guest' => [
                 'name' => 'Guest Member',
                 'group_code' => '1280',
