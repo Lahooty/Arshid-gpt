@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Modules\\Identity\\Domain\\Authorization;
+namespace Modules\Identity\Domain\Authorization;
 
 use InvalidArgumentException;
 
