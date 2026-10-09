@@ -12,8 +12,6 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Modules\Identity\Application\Account\CurrentAccount;
 use Modules\Identity\Application\Authorization\AuthorizationService;
-use Modules\Identity\Domain\Authorization\GroupCode;
-use Modules\Identity\Domain\Authorization\SiteTypeGroupPolicy;
 use Modules\Settings\Application\Localization\TenantSettingsRepository;
 use Modules\Settings\Application\Site\SelectSiteType;
 use Modules\Settings\Application\Site\SiteCountryRepository;
