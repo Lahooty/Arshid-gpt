@@ -27,19 +27,19 @@ enum PositionCode: string
     case ORDER_MANAGER = '1140';
     case PROCUREMENT = '1150';
     case MARKETING = '1160';
-    case SITE_PAGE_DESIGNER = '1180';
-    case DEVELOPER = '1190';
-    case SITE_MANAGER = '1200';
-    case HUMAN_RESOURCES = '1210';
-    case QUALITY_CONTROL = '1220';
-    case ANALYST_REPORTING = '1230';
-    case AUDITOR = '1240';
-    case INTEGRATION_MANAGER = '1250';
-    case STUDENT = '1260';
-    case TEACHER = '1270';
-    case SUBSCRIBER = '1280';
-    case GUEST = '1290';
-    case CLASS_MANAGER = '1300';
+    case SITE_PAGE_DESIGNER = '1170';
+    case DEVELOPER = '1180';
+    case SITE_MANAGER = '1190';
+    case HUMAN_RESOURCES = '1200';
+    case QUALITY_CONTROL = '1210';
+    case ANALYST_REPORTING = '1220';
+    case AUDITOR = '1230';
+    case INTEGRATION_MANAGER = '1240';
+    case STUDENT = '1250';
+    case TEACHER = '1260';
+    case SUBSCRIBER = '1270';
+    case GUEST = '1280';
+    case CLASS_MANAGER = '1290';
 
     public function workspaceKey(): string
     {
