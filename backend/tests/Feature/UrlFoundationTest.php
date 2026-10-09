@@ -108,6 +108,26 @@ final class UrlFoundationTest extends TestCase
             ->assertRedirect('/article/updated-title/'.$identity->publicId);
     }
 
+    public function test_client_cannot_select_another_site_using_x_tenant_id(): void
+    {
+        $tenantId = (string) Str::uuid();
+        $otherTenant = (string) Str::uuid();
+        $identity = app(UrlIdentityService::class)->register(
+            $tenantId,
+            'page',
+            'page-123',
+            'Current Site',
+        );
+
+        $this->get(
+            $identity->canonicalPath(),
+            [
+                'Host' => $this->registerTenantHost($tenantId),
+                'X-Tenant-ID' => $otherTenant,
+            ],
+        )->assertOk();
+    }
+
     public function test_tenant_isolation_prevents_cross_tenant_url_resolution(): void
     {
         $ownerTenant = (string) Str::uuid();
