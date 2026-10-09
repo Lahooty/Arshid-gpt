@@ -15,7 +15,7 @@ final class SiteTypeGroupPolicyTest extends TestCase
     {
         $policy = new SiteTypeGroupPolicy;
 
-        foreach (["personal", "corporate", "commerce", "service", "education"] as $siteType) {
+        foreach (['personal', 'corporate', 'commerce', 'service', 'education'] as $siteType) {
             self::assertTrue($policy->allows($siteType, GroupCode::WRITER));
             self::assertTrue($policy->allows($siteType, GroupCode::GUEST));
         }
@@ -25,37 +25,37 @@ final class SiteTypeGroupPolicyTest extends TestCase
     {
         $policy = new SiteTypeGroupPolicy;
 
-        self::assertTrue($policy->allows("commerce", GroupCode::SALES));
-        self::assertTrue($policy->allows("commerce", GroupCode::INVENTORY));
-        self::assertFalse($policy->allows("personal", GroupCode::SALES));
-        self::assertFalse($policy->allows("education", GroupCode::INVENTORY));
+        self::assertTrue($policy->allows('commerce', GroupCode::SALES));
+        self::assertTrue($policy->allows('commerce', GroupCode::INVENTORY));
+        self::assertFalse($policy->allows('personal', GroupCode::SALES));
+        self::assertFalse($policy->allows('education', GroupCode::INVENTORY));
     }
 
     public function test_education_groups_are_available_only_to_education_sites(): void
     {
         $policy = new SiteTypeGroupPolicy;
 
-        self::assertTrue($policy->allows("education", GroupCode::STUDENT));
-        self::assertTrue($policy->allows("education", GroupCode::TEACHER));
-        self::assertTrue($policy->allows("education", GroupCode::CLASS_MANAGER));
-        self::assertFalse($policy->allows("commerce", GroupCode::STUDENT));
-        self::assertFalse($policy->allows("service", GroupCode::CLASS_MANAGER));
+        self::assertTrue($policy->allows('education', GroupCode::STUDENT));
+        self::assertTrue($policy->allows('education', GroupCode::TEACHER));
+        self::assertTrue($policy->allows('education', GroupCode::CLASS_MANAGER));
+        self::assertFalse($policy->allows('commerce', GroupCode::STUDENT));
+        self::assertFalse($policy->allows('service', GroupCode::CLASS_MANAGER));
     }
 
     public function test_service_site_has_service_appropriate_groups_without_inventory(): void
     {
         $policy = new SiteTypeGroupPolicy;
 
-        self::assertTrue($policy->allows("service", GroupCode::SALES));
-        self::assertTrue($policy->allows("service", GroupCode::FINANCE));
-        self::assertFalse($policy->allows("service", GroupCode::INVENTORY));
-        self::assertFalse($policy->allows("service", GroupCode::STUDENT));
+        self::assertTrue($policy->allows('service', GroupCode::SALES));
+        self::assertTrue($policy->allows('service', GroupCode::FINANCE));
+        self::assertFalse($policy->allows('service', GroupCode::INVENTORY));
+        self::assertFalse($policy->allows('service', GroupCode::STUDENT));
     }
 
     public function test_unknown_site_type_is_rejected(): void
     {
         $this->expectException(InvalidArgumentException::class);
 
-        (new SiteTypeGroupPolicy)->availableGroupCodes("unknown");
+        (new SiteTypeGroupPolicy)->availableGroupCodes('unknown');
     }
 }
