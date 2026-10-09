@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Http\Controllers\Identity;
 
 use App\Http\Controllers\Controller;
+use App\Models\User;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -62,7 +63,7 @@ final class SuperAdminController extends Controller
             ->first();
         abort_if($membership === null, 404, 'Active site member not found.');
 
-        $target = \App\Models\User::query()->find($userId);
+        $target = User::query()->find($userId);
         abort_if($target === null, 404, 'User not found.');
 
         $previousCode = GroupCode::tryFrom((string) $target->getAttribute('group_code'));
@@ -155,7 +156,7 @@ final class SuperAdminController extends Controller
                 ->first();
             abort_if($assignment === null, 404, 'Active Super Admin assignment not found.');
 
-            $target = \App\Models\User::query()->whereKey($userId)->lockForUpdate()->first();
+            $target = User::query()->whereKey($userId)->lockForUpdate()->first();
             abort_if($target === null, 404, 'User not found.');
 
             DB::table('identity_super_admins')->where('id', $assignment->id)->update([
