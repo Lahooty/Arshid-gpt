@@ -81,7 +81,7 @@ final class SiteTypeChangeWarningTest extends TestCase
             'confirm_group_migration' => true,
         ])->assertStatus(202)->assertJsonPath('status', 'running');
 
-        self::assertSame(SiteType::COMMERCE, $siteTypes->current($tenantId)->siteType);
+        self::assertDatabaseHas('tenant_site_profiles', ['tenant_id' => $tenantId, 'site_type' => 'commerce']);
         Queue::assertPushed(ReconcileSiteTypeDowngrade::class);
     }
 }
