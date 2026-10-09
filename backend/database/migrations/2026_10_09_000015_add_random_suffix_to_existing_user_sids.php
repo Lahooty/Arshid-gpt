@@ -10,7 +10,7 @@ return new class extends Migration
 {
     public function up(): void
     {
-        if (!Schema::hasTable('users') || !Schema::hasColumn('users', 'sid')) {
+        if (! Schema::hasTable('users') || ! Schema::hasColumn('users', 'sid')) {
             return;
         }
 
@@ -29,7 +29,7 @@ return new class extends Migration
 
     public function down(): void
     {
-        if (!Schema::hasTable('users') || !Schema::hasColumn('users', 'sid')) {
+        if (! Schema::hasTable('users') || ! Schema::hasColumn('users', 'sid')) {
             return;
         }
 
