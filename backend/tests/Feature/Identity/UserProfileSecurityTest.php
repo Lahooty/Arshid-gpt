@@ -43,7 +43,7 @@ final class UserProfileSecurityTest extends TestCase
             ->patchJson('/api/v1/user', [
                 'name' => 'After Name',
                 'group_code' => '1010',
-                'tenant_id' => 'forged-account',
+                'tenant_id' => 'f4e5c7a2-31d9-4a7b-9f42-82f7a2a1c0de',
                 'owner_user_id' => $member->id,
                 'is_owner' => true,
                 'grants_all_permissions' => true,
@@ -58,7 +58,7 @@ final class UserProfileSecurityTest extends TestCase
             'status' => 'active',
         ]);
         $this->assertDatabaseMissing('accounts', [
-            'tenant_id' => 'forged-account',
+            'tenant_id' => 'f4e5c7a2-31d9-4a7b-9f42-82f7a2a1c0de',
             'owner_user_id' => $member->id,
         ]);
         self::assertSame($owner->id, DB::table('accounts')->where('tenant_id', $tenantId)->value('owner_user_id'));
