@@ -80,11 +80,22 @@ final class ReconcileSiteTypeDowngrade implements ShouldQueue
                 ]);
             });
         }
-        DB::transaction(function () use ($migration, $target, $profiles): void {
+        DB::transaction(function () use ($migration, $target, $profiles, $allowed, $managers): void {
             $row = DB::table('identity_site_type_migrations')->where('id', $this->migrationId)->lockForUpdate()->first();
             if ($row === null || $row->status !== 'running') {
                 return;
             }
+            $remaining = DB::table('identity_memberships')->join('users', 'users.id', '=', 'identity_memberships.user_id')
+                ->where('identity_memberships.tenant_id', (string) $migration->tenant_id)
+                ->where('identity_memberships.status', 'active')
+                ->whereNotIn('users.group_code', ['1000', '1010'])
+                ->where(function ($query) use ($allowed, $managers): void {
+                    $query->whereNotIn('users.group_code', $allowed)->orWhereIn('users.group_code', array_diff($managers, ['1190']));
+                })->exists();
+            if ($remaining) {
+                throw new \\RuntimeException('Downgrade verification found incompatible group assignments.');
+            }
+
             $profiles->save((string) $migration->tenant_id, SiteCapabilityProfile::for($target));
             DB::table('identity_site_type_migrations')->where('id', $this->migrationId)->update([
                 'status' => 'completed', 'completed_at' => now(), 'failure_reason' => null, 'updated_at' => now(),
