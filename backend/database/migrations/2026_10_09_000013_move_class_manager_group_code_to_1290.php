@@ -1,0 +1,88 @@
+<?php
+
+declare(strict_types=1);
+
+use Illuminate\Database\Migrations\Migration;
+use Illuminate\Support\Facades\DB;
+
+return new class extends Migration
+{
+    public function up(): void
+    {
+        // Remove the placeholder reservation first so the existing class-manager
+        // row can move to 1290 without violating the (namespace, code) unique key.
+        DB::table('identity_code_catalog')
+            ->where('namespace', 'group')
+            ->where('code', '1290')
+            ->where('category', 'reserved_code')
+            ->delete();
+
+        DB::table('identity_code_catalog')
+            ->where('namespace', 'group')
+            ->where('code', '1300')
+            ->update([
+                'code' => '1290',
+                'updated_at' => now(),
+            ]);
+
+        $template = DB::table('identity_code_catalog')
+            ->where('namespace', 'responsibility_template')
+            ->where('code', 'class-manager')
+            ->first();
+
+        if ($template !== null) {
+            $metadata = json_decode((string) $template->metadata, true, flags: JSON_THROW_ON_ERROR);
+            $metadata['group_code'] = '1290';
+            $metadata['group_mapping'] = 'mapped to group code';
+
+            DB::table('identity_code_catalog')
+                ->where('id', $template->id)
+                ->update([
+                    'metadata' => json_encode($metadata, JSON_THROW_ON_ERROR),
+                    'updated_at' => now(),
+                ]);
+        }
+    }
+
+    public function down(): void
+    {
+        DB::table('identity_code_catalog')
+            ->where('namespace', 'group')
+            ->where('code', '1290')
+            ->update([
+                'code' => '1300',
+                'updated_at' => now(),
+            ]);
+
+        $template = DB::table('identity_code_catalog')
+            ->where('namespace', 'responsibility_template')
+            ->where('code', 'class-manager')
+            ->first();
+
+        if ($template !== null) {
+            $metadata = json_decode((string) $template->metadata, true, flags: JSON_THROW_ON_ERROR);
+            $metadata['group_code'] = '1300';
+
+            DB::table('identity_code_catalog')
+                ->where('id', $template->id)
+                ->update([
+                    'metadata' => json_encode($metadata, JSON_THROW_ON_ERROR),
+                    'updated_at' => now(),
+                ]);
+        }
+
+        DB::table('identity_code_catalog')->insert([
+            'namespace' => 'group',
+            'code' => '1290',
+            'label' => 'Reserved — Unassigned',
+            'category' => 'reserved_code',
+            'description' => 'Intentionally reserved; do not assign until its business meaning is approved.',
+            'status' => 'reserved',
+            'is_system' => true,
+            'is_assignable' => false,
+            'metadata' => json_encode(['pattern' => '4-digit numeric code', 'source' => 'GroupCode'], JSON_THROW_ON_ERROR),
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+    }
+};
