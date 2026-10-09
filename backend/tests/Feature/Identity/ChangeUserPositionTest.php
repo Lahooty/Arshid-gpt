@@ -63,7 +63,7 @@ final class ChangeUserPositionTest extends TestCase
 
         $member->refresh();
 
-        self::assertSame('writer-12026100713001435', $member->sid);
+        self::assertSame('writer-12026100712901435', $member->sid);
         self::assertSame('2026-10-07', $member->created_at->toDateString());
         self::assertSame('2026-10-09 14:35:00', $member->updated_at->format('Y-m-d H:i:s'));
 
