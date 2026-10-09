@@ -2,15 +2,15 @@
 
 declare(strict_types=1);
 
-namespace Modules\\Identity\\Application\\User;
+namespace Modules\Identity\Application\User;
 
-use App\\Models\\User;
-use Illuminate\\Support\\Facades\\DB;
-use Illuminate\\Support\\Str;
-use Modules\\Identity\\Domain\\Authorization\\PositionCode;
-use Modules\\Identity\\Domain\\Authorization\\RoleClass;
-use Modules\\Identity\\Domain\\Person\\Person;
-use Modules\\Settings\\Domain\\Site\\SiteCountryCode;
+use App\Models\User;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
+use Modules\Identity\Domain\Authorization\PositionCode;
+use Modules\Identity\Domain\Authorization\RoleClass;
+use Modules\Identity\Domain\Person\Person;
+use Modules\Settings\Domain\Site\SiteCountryCode;
 
 final class BootstrapOwner
 {

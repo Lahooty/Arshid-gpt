@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Modules\\Identity\\Domain\\Authorization;
+namespace Modules\Identity\Domain\Authorization;
 
 /**
  * Stable primary-position codes used to select a user's initial workspace.

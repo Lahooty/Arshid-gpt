@@ -2,8 +2,8 @@
 
 declare(strict_types=1);
 
-use Modules\\Identity\\Domain\\Authorization\\PositionCode;
-use PHPUnit\\Framework\\TestCase;
+use Modules\Identity\Domain\Authorization\PositionCode;
+use PHPUnit\Framework\TestCase;
 
 final class PositionCodeTest extends TestCase
 {
