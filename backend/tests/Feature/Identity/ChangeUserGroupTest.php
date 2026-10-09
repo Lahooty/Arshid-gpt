@@ -9,6 +9,8 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
+use Modules\Settings\Application\Site\SelectSiteType;
+use Modules\Settings\Domain\Site\SiteType;
 use Tests\TestCase;
 
 final class ChangeUserGroupTest extends TestCase
@@ -104,4 +106,48 @@ final class ChangeUserGroupTest extends TestCase
         $member->refresh();
         self::assertSame('1060', $member->group_code);
     }
+
+    public function test_site_type_blocks_assigning_an_incompatible_group(): void
+    {
+        $owner = User::factory()->create([
+            'username' => 'commerce-owner',
+            'group_code' => '1000',
+        ]);
+        $member = User::factory()->create([
+            'username' => 'commerce-member',
+            'group_code' => '1060',
+        ]);
+
+        $tenantId = (string) Str::uuid();
+        DB::table('accounts')->insert([
+            'tenant_id' => $tenantId,
+            'owner_user_id' => $owner->id,
+            'name' => 'Commerce Site',
+            'status' => 'active',
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        foreach ([$owner, $member] as $user) {
+            DB::table('identity_memberships')->insert([
+                'tenant_id' => $tenantId,
+                'user_id' => $user->id,
+                'status' => 'active',
+                'created_at' => now(),
+                'updated_at' => now(),
+            ]);
+        }
+
+        app(SelectSiteType::class)->execute($tenantId, SiteType::COMMERCE);
+
+        $this->actingAs($owner)->patchJson(
+            '/api/v1/identity/users/'.$member->id.'/group',
+            ['group_code' => '1290'],
+        )->assertUnprocessable();
+
+        $member->refresh();
+        self::assertSame('1060', $member->group_code);
+    }
+
+
 }
