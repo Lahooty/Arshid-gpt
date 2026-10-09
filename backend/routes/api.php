@@ -32,6 +32,13 @@ Route::prefix('v1')->group(function (): void {
             ->middleware('permission:identity.responsibilities.view')->name('identity.responsibilities.index');
         Route::post('/identity/responsibilities', [ResponsibilityController::class, 'store'])
             ->middleware('permission:identity.responsibilities.manage')->name('identity.responsibilities.store');
+        Route::get('/identity/responsibility-templates', [ResponsibilityController::class, 'templates'])
+            ->middleware('permission:identity.responsibilities.view')->name('identity.responsibility-templates.index');
+        Route::post('/identity/responsibility-templates/{templateCode}', [ResponsibilityController::class, 'storeTemplate'])
+            ->where('templateCode', '[a-z][a-z0-9-]{1,63}')
+            ->middleware('permission:identity.responsibilities.manage')->name('identity.responsibility-templates.store');
+        Route::get('/identity/responsibility-audit-events', [ResponsibilityController::class, 'audit'])
+            ->middleware('permission:identity.responsibilities.view')->name('identity.responsibility-audit-events.index');
         Route::post('/identity/users/{userId}/responsibilities', [ResponsibilityController::class, 'assign'])
             ->whereNumber('userId')->middleware('permission:identity.responsibilities.assign')->name('identity.users.responsibilities.assign');
         Route::post('/identity/responsibility-assignments/{assignmentId}/approve', [ResponsibilityController::class, 'approve'])

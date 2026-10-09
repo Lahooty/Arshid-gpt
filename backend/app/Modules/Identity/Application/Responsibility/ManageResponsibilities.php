@@ -11,6 +11,8 @@ use Modules\Identity\Domain\Authorization\ResponsibilityDefinition;
 
 final class ManageResponsibilities
 {
+    public function __construct(private readonly ResponsibilityAuditLogger $audit) {}
+
     /** @return array<int, array<string, mixed>> */
     public function index(string $tenantId): array
     {
@@ -44,8 +46,11 @@ final class ManageResponsibilities
             isset($input['description']) ? (string) $input['description'] : null,
         );
         $permissions = $input['permissions'] ?? [];
+        $scope = $input['scope'] ?? ['mode' => 'all'];
+        $constraints = $input['constraints'] ?? [];
+        $origin = ($input['origin'] ?? 'custom') === 'template' ? 'template' : 'custom';
 
-        return DB::transaction(function () use ($tenantId, $actorUserId, $definition, $permissions): array {
+        return DB::transaction(function () use ($tenantId, $actorUserId, $definition, $permissions, $scope, $constraints, $origin): array {
             if (DB::table('identity_responsibilities')->where('tenant_id', $tenantId)->where('code', $definition->code)->exists()) {
                 throw ValidationException::withMessages(['code' => ['This responsibility code already exists in this account.']]);
             }
@@ -71,8 +76,10 @@ final class ManageResponsibilities
             $now = now();
             $id = DB::table('identity_responsibilities')->insertGetId([
                 'tenant_id' => $tenantId, 'code' => $definition->code, 'name' => $definition->name,
-                'description' => $definition->description, 'origin' => 'custom', 'status' => 'active',
-                'created_by_user_id' => $actorUserId, 'created_at' => $now, 'updated_at' => $now,
+                'description' => $definition->description, 'origin' => $origin, 'status' => 'active',
+                'scope' => json_encode($scope, JSON_THROW_ON_ERROR), 'constraints' => json_encode($constraints, JSON_THROW_ON_ERROR),
+                'version' => 1, 'created_by_user_id' => $actorUserId, 'updated_by_user_id' => $actorUserId,
+                'created_at' => $now, 'updated_at' => $now,
             ]);
 
             foreach ($permissions as $permission) {
@@ -82,8 +89,30 @@ final class ManageResponsibilities
                 ]);
             }
 
+            $this->audit->record($tenantId, $actorUserId, 'responsibility.created', null, (int) $id, null, [
+                'code' => $definition->code, 'origin' => $origin, 'permission_count' => count($permissions),
+            ]);
+
             return (array) DB::table('identity_responsibilities')->where('id', $id)->first();
         });
+    }
+
+    /** @param array<string, mixed> $input
+     *  @return array<string, mixed>
+     */
+    public function createFromTemplate(string $tenantId, int $actorUserId, string $templateCode, array $input, ResponsibilityTemplates $templates): array
+    {
+        $template = $templates->get($templateCode);
+
+        return $this->create($tenantId, $actorUserId, [
+            'code' => (string) ($input['code'] ?? $templateCode),
+            'name' => (string) ($input['name'] ?? $template['name']),
+            'description' => $input['description'] ?? $template['description'],
+            'permissions' => $template['permissions'],
+            'scope' => $input['scope'] ?? ['mode' => 'all'],
+            'constraints' => $input['constraints'] ?? [],
+            'origin' => 'template',
+        ]);
     }
 
     /** @return array<string, mixed> */
@@ -120,6 +149,8 @@ final class ManageResponsibilities
                 ]);
             }
 
+            $this->audit->record($tenantId, $actorUserId, 'responsibility.assigned', $targetUserId, $responsibilityId, $id, ['status' => 'pending']);
+
             return (array) DB::table('identity_membership_responsibilities')->where('id', $id)->first();
         });
     }
@@ -134,7 +165,7 @@ final class ManageResponsibilities
                 ->where('identity_memberships.tenant_id', $tenantId)
                 ->where('identity_responsibilities.tenant_id', $tenantId)
                 ->where('identity_membership_responsibilities.id', $assignmentId)
-                ->select('identity_membership_responsibilities.*', 'identity_memberships.status as membership_status', 'identity_responsibilities.status as responsibility_status')
+                ->select('identity_membership_responsibilities.*', 'identity_memberships.user_id as subject_user_id', 'identity_memberships.status as membership_status', 'identity_responsibilities.status as responsibility_status')
                 ->lockForUpdate()->first();
 
             abort_if($assignment === null, 404, 'Responsibility assignment not found in this account.');
@@ -148,6 +179,8 @@ final class ManageResponsibilities
                 'approved_at' => now(), 'updated_at' => now(),
             ]);
 
+            $this->audit->record($tenantId, $approverUserId, 'responsibility.assignment_approved', (int) $assignment->subject_user_id, (int) $assignment->responsibility_id, $assignmentId);
+
             return (array) DB::table('identity_membership_responsibilities')->where('id', $assignmentId)->first();
         });
     }
@@ -160,12 +193,15 @@ final class ManageResponsibilities
             ->join('identity_responsibilities', 'identity_responsibilities.id', '=', 'identity_membership_responsibilities.responsibility_id')
             ->where('identity_memberships.tenant_id', $tenantId)->where('identity_responsibilities.tenant_id', $tenantId)
             ->where('identity_membership_responsibilities.id', $assignmentId)
-            ->select('identity_membership_responsibilities.id')->first();
+            ->select('identity_membership_responsibilities.id', 'identity_membership_responsibilities.status', 'identity_membership_responsibilities.responsibility_id', 'identity_memberships.user_id')->first();
         abort_if($assignment === null, 404, 'Responsibility assignment not found in this account.');
+        abort_unless(in_array($assignment->status, ['pending', 'active'], true), 409, 'Only pending or active assignments can be revoked.');
 
         DB::table('identity_membership_responsibilities')->where('id', $assignmentId)->update([
             'status' => 'revoked', 'revoked_by_user_id' => $actorUserId, 'revoked_at' => now(), 'updated_at' => now(),
         ]);
+
+        $this->audit->record($tenantId, $actorUserId, 'responsibility.assignment_revoked', (int) $assignment->user_id, (int) $assignment->responsibility_id, $assignmentId);
 
         return (array) DB::table('identity_membership_responsibilities')->where('id', $assignmentId)->first();
     }

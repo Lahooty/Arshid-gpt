@@ -222,3 +222,18 @@ Each implementation slice must follow `AGENTS.md` and `IMPLEMENTATION_PROTOCOL.m
 - Mismatches prevent closure and are resolved under the organization's own policy.
 - Safely reversible technical changes support rollback for up to 30 days.
 - The implementation remains a modular monolith and does not become a mandatory full ERP.
+
+
+## 12. Implemented responsibility contract (October 2026)
+
+The responsibility API now exposes a template catalog and application-append-only audit history in addition to custom definitions and reviewed assignments.
+
+- GET /api/v1/identity/responsibility-templates returns curated templates, registered permission keys, missing keys, and readiness. A template is not silently weakened if a required permission is missing.
+- POST /api/v1/identity/responsibility-templates/{templateCode} creates a site-local copy with optional scope and constraints.
+- GET /api/v1/identity/responsibility-audit-events?limit=100 returns a tenant-scoped, newest-first audit feed (maximum 200).
+- Definitions store a scope, constraints, origin, and version. Scope modes are all, assigned, and allowlist; constraints support amount, quantity, discount percentage, allowed status values, and expiration.
+- Creation, assignment, approval, and revocation append audit events. The application exposes no update/delete operation for audit events.
+- ResponsibilityPolicyEvaluator provides the shared domain predicate for evaluating a responsibility's scope and constraints against an operation context. Resource-specific business handlers must call this predicate when enforcing scoped access; generic permission middleware alone is not a substitute for resource-level authorization.
+- Built-in templates are starter patterns, not additional privilege. Refund request and approval are separate capabilities, and sensitive workflows must still enforce separation of duties.
+
+This is the finalized backend contract for the current identity foundation. A dedicated React/TypeScript management interface and wiring the scoped evaluator into each resource-specific business operation remain separate implementation slices; neither is claimed complete by this backend change.
