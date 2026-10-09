@@ -92,7 +92,7 @@ final class SiteTypeMigrationAuthorizationTest extends TestCase
             'total_members' => 2,
         ]);
         self::assertSame('1300', $member->fresh()->group_code);
-        self::assertSame(SiteType::PERSONAL, app(SelectSiteType::class)->current($tenantId)?->siteType);
+        self::assertSame(SiteType::PERSONAL, app(SelectSiteType::class)->current($tenantId)->siteType);
 
         $job->handle(
             app(SiteTypeGroupPolicy::class),
