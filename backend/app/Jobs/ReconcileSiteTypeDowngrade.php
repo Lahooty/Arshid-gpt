@@ -92,6 +92,15 @@ final class ReconcileSiteTypeDowngrade implements ShouldQueue
             if ($row === null || $row->status !== 'running') {
                 return;
             }
+            $membershipCount = DB::table('identity_memberships')
+                ->where('tenant_id', (string) $migration->tenant_id)
+                ->count();
+
+            if ((int) $row->processed_members !== (int) $row->total_members
+                || $membershipCount !== (int) $row->total_members) {
+                throw new RuntimeException('Migration verification found membership records that were not fully processed.');
+            }
+
             $remaining = DB::table('identity_memberships')->join('users', 'users.id', '=', 'identity_memberships.user_id')
                 ->where('identity_memberships.tenant_id', (string) $migration->tenant_id)
                 ->whereNotIn('users.group_code', ['1000', '1010'])
