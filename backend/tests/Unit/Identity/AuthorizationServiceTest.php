@@ -21,11 +21,6 @@ final class AuthorizationServiceTest extends TestCase
                 return in_array($permissionKey, ['users.view', 'users.delete'], true);
             }
 
-            public function permissionExists(string $permissionKey): bool
-            {
-                return in_array($permissionKey, ['users.delete', 'settings.site.type.change'], true);
-            }
-
             public function roleDecisions(string $tenantId, int $userId): array
             {
                 return [];
@@ -69,13 +64,13 @@ final class AuthorizationServiceTest extends TestCase
         self::assertFalse($service->allows('tenant-1', 1, 'users.unregistered'));
     }
 
-    public function test_actual_owner_has_full_control_even_with_an_explicit_deny_override(): void
+    public function test_actual_owner_has_full_control_for_registered_permissions_but_not_unknown_keys(): void
     {
         $repository = new class implements PermissionAssignmentRepository
         {
             public function permissionExists(string $permissionKey): bool
             {
-                return true;
+                return in_array($permissionKey, ['users.delete', 'settings.site.type.change'], true);
             }
 
             public function roleDecisions(string $tenantId, int $userId): array
