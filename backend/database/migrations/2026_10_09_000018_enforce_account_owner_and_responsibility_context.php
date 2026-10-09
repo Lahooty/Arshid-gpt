@@ -6,14 +6,13 @@ use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
-use RuntimeException;
 
 return new class extends Migration
 {
     public function up(): void
     {
         if (DB::table('accounts')->whereNull('owner_user_id')->exists()) {
-            throw new RuntimeException(
+            throw new \RuntimeException(
                 'Cannot enforce account ownership: accounts.owner_user_id contains NULL. '
                 .'Reconcile each account with its verified owner before retrying this migration.',
             );
