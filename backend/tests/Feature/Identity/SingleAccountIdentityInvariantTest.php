@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Feature\Identity;
 
 use Illuminate\Database\QueryException;
+use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
@@ -69,7 +70,7 @@ final class SingleAccountIdentityInvariantTest extends TestCase
         DB::table('identity_memberships')->where('user_id', $owner->id)->delete();
         self::assertNull($resolver->forUser((int) $owner->id));
 
-        Schema::table('identity_memberships', function ($table): void {
+        Schema::table('identity_memberships', function (Blueprint $table): void {
             $table->dropUnique('identity_memberships_user_id_unique');
         });
 
