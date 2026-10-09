@@ -93,7 +93,7 @@ final class ReconcileSiteTypeDowngrade implements ShouldQueue
                     $query->whereNotIn('users.group_code', $allowed)->orWhereIn('users.group_code', array_diff($managers, ['1190']));
                 })->exists();
             if ($remaining) {
-                throw new \\RuntimeException('Downgrade verification found incompatible group assignments.');
+                throw new \RuntimeException('Downgrade verification found incompatible group assignments.');
             }
 
             $profiles->save((string) $migration->tenant_id, SiteCapabilityProfile::for($target));
