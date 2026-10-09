@@ -46,6 +46,13 @@ Route::prefix('v1')->group(function (): void {
         Route::delete('/identity/responsibility-assignments/{assignmentId}', [ResponsibilityController::class, 'revoke'])
             ->whereNumber('assignmentId')->middleware('permission:identity.responsibilities.assign')->name('identity.responsibility-assignments.revoke');
 
+        Route::get('/identity/super-admins', [SuperAdminController::class, 'index'])
+            ->middleware('permission:identity.responsibilities.view')->name('identity.super-admins.index');
+        Route::post('/identity/super-admins/{userId}', [SuperAdminController::class, 'store'])
+            ->whereNumber('userId')->name('identity.super-admins.store');
+        Route::delete('/identity/super-admins/{userId}', [SuperAdminController::class, 'destroy'])
+            ->whereNumber('userId')->name('identity.super-admins.destroy');
+
         Route::get('/identity/permissions/owner-only/{userId}', [OwnerPermissionController::class, 'show'])
             ->whereNumber('userId')->name('identity.permissions.owner-only.show');
         Route::put('/identity/permissions/owner-only/{userId}', [OwnerPermissionController::class, 'update'])
