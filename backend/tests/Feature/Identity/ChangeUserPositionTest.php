@@ -52,7 +52,7 @@ final class ChangeUserGroupTest extends TestCase
         }
 
         $response = $this->actingAs($owner)->patchJson(
-            '/api/v1/identity/users/'.$member->id.'/position',
+            '/api/v1/identity/users/'.$member->id.'/group',
             ['group_code' => '1290'],
         );
 
@@ -97,7 +97,7 @@ final class ChangeUserGroupTest extends TestCase
         }
 
         $this->actingAs($actor)->patchJson(
-            '/api/v1/identity/users/'.$member->id.'/position',
+            '/api/v1/identity/users/'.$member->id.'/group',
             ['group_code' => '1290'],
         )->assertForbidden();
 
