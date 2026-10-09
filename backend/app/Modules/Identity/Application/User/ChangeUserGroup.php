@@ -58,7 +58,7 @@ final class ChangeUserGroup
 
             $createdAt = $target->getAttribute('created_at');
 
-            if (! $createdAt instanceof \DateTimeInterface) {
+            if (($createdAt instanceof \DateTimeInterface) === false) {
                 throw new RuntimeException('The user creation timestamp is required to generate a SID.');
             }
 
