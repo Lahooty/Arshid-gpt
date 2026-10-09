@@ -39,9 +39,19 @@ final class ReconcileSiteTypeDowngrade implements ShouldQueue
         if ($migration === null || $migration->status !== 'running') {
             return;
         }
+        $source = SiteType::from((string) $migration->from_type);
         $target = SiteType::from((string) $migration->target_type);
         $allowed = $policy->availableGroupCodes($target->value);
-        $managers = ['1090', '1100', '1190', '1200'];
+        $sourceCapabilities = array_map(
+            static fn ($capability): string => $capability->value,
+            $source->capabilities(),
+        );
+        $targetCapabilities = array_map(
+            static fn ($capability): string => $capability->value,
+            $target->capabilities(),
+        );
+        $isDowngrade = array_diff($sourceCapabilities, $targetCapabilities) !== [];
+        $managers = $isDowngrade ? ['1090', '1100', '1190', '1200'] : [];
         $lastUserId = (int) $migration->last_user_id;
 
         while (true) {
