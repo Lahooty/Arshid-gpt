@@ -26,11 +26,27 @@ final readonly class SiteCapabilityProfile
 
     public function enable(Capability $capability): self
     {
-        if ($capability->requiresExplicitEnablement() || ! $this->has($capability)) {
-            return new self($this->siteType, [...$this->capabilities, $capability]);
+        if ($this->has($capability)) {
+            return $this;
         }
 
-        return $this;
+        $siteSpecific = [
+            Capability::COMMERCE,
+            Capability::SERVICE,
+            Capability::EDUCATION,
+            Capability::NEWS,
+        ];
+
+        if (in_array($capability, $siteSpecific, true)
+            && ! in_array($capability, $this->siteType->capabilities(), true)) {
+            throw new InvalidArgumentException('A site profile cannot enable a capability owned by another site type.');
+        }
+
+        if (! $capability->requiresExplicitEnablement()) {
+            throw new InvalidArgumentException('This capability is not available as an optional profile capability.');
+        }
+
+        return new self($this->siteType, [...$this->capabilities, $capability]);
     }
 
     /** @return list<string> */
@@ -55,6 +71,26 @@ final readonly class SiteCapabilityProfile
             },
             $capabilities,
         ));
+
+        $values = array_map(static fn (Capability $capability): string => $capability->value, $resolved);
+        if (count($values) !== count(array_unique($values))) {
+            throw new InvalidArgumentException('Stored capability profiles cannot contain duplicates.');
+        }
+
+        $required = array_map(
+            static fn (Capability $capability): string => $capability->value,
+            $siteType->capabilities(),
+        );
+        if (array_diff($required, $values) !== []) {
+            throw new InvalidArgumentException('Stored capability profile is missing required site-type capabilities.');
+        }
+
+        $siteSpecific = ['commerce', 'service', 'education', 'news'];
+        $storedSpecific = array_values(array_intersect($values, $siteSpecific));
+        $requiredSpecific = array_values(array_intersect($required, $siteSpecific));
+        if (array_diff($storedSpecific, $requiredSpecific) !== []) {
+            throw new InvalidArgumentException('Stored capability profile contains a capability owned by another site type.');
+        }
 
         return new self($siteType, $resolved);
     }
