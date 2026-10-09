@@ -102,6 +102,36 @@ final class OwnerOnlyAuthorizationTest extends TestCase
         self::assertTrue($authorization->allows($tenantId, $userId, 'settings.site.type.change'));
     }
 
+    public function test_owner_only_delegation_status_is_visible_only_to_owner_or_target_member(): void
+    {
+        $owner = app(BootstrapOwner::class)->execute(
+            'Owner',
+            'owner-only-read-owner@example.test',
+            'password',
+            SiteCountryCode::AZ,
+        );
+        $tenantId = (string) DB::table('accounts')->where('owner_user_id', $owner->id)->value('tenant_id');
+        $memberA = User::factory()->create(['name' => 'Member A']);
+        $memberB = User::factory()->create(['name' => 'Member B']);
+
+        foreach ([$memberA, $memberB] as $member) {
+            DB::table('identity_memberships')->insert([
+                'tenant_id' => $tenantId,
+                'user_id' => $member->id,
+                'status' => 'active',
+                'created_at' => now(),
+                'updated_at' => now(),
+            ]);
+        }
+
+        $endpointForB = '/api/v1/identity/permissions/owner-only/'.$memberB->id;
+        $this->actingAs($memberA)->getJson($endpointForB)->assertForbidden();
+        $this->actingAs($memberA)->getJson('/api/v1/identity/permissions/owner-only/'.$memberA->id)
+            ->assertOk()->assertJsonPath('can_manage', false);
+        $this->actingAs($owner)->getJson($endpointForB)
+            ->assertOk()->assertJsonPath('can_manage', true);
+    }
+
     public function test_only_owner_can_manage_owner_only_permission_delegation_via_api(): void
     {
         $owner = app(BootstrapOwner::class)->execute(

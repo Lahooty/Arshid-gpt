@@ -30,6 +30,13 @@ final class OwnerPermissionController extends Controller
 
         abort_unless($member, 404, 'Active site member not found.');
 
+        $actorUserId = (int) $request->user()->getAuthIdentifier();
+        abort_unless(
+            $actorUserId === (int) $account->owner_user_id || $actorUserId === $userId,
+            403,
+            'Only the Owner or the target member may view this delegation.',
+        );
+
         $permission = DB::table('identity_permissions')
             ->where('key', OwnerOnlyPermission::SITE_TYPE_CHANGE)
             ->first();
