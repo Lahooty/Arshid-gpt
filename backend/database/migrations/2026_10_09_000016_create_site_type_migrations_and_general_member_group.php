@@ -35,7 +35,7 @@ return new class extends Migration
             [
                 'label' => 'General Site Member',
                 'category' => 'common_group',
-                'description' => 'Low-privilege workspace for ordinary registered site members after a confirmed site downgrade.',
+                'description' => 'Low-privilege workspace for ordinary registered site members across all six site types; also the fallback for members whose previous group is unavailable after a confirmed migration.',
                 'status' => 'active',
                 'is_system' => true,
                 'is_assignable' => true,
