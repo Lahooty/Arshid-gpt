@@ -30,7 +30,7 @@ return new class extends Migration
         });
 
         DB::table('identity_code_catalog')->updateOrInsert(
-            ['namespace' => 'group', 'code' => '1310'],
+            ['namespace' => 'group', 'code' => '1300'],
             [
                 'label' => 'General Site Member',
                 'category' => 'common_group',
@@ -48,6 +48,6 @@ return new class extends Migration
     public function down(): void
     {
         Schema::dropIfExists('identity_site_type_migrations');
-        DB::table('identity_code_catalog')->where('namespace', 'group')->where('code', '1310')->delete();
+        DB::table('identity_code_catalog')->where('namespace', 'group')->where('code', '1300')->delete();
     }
 };
