@@ -139,5 +139,4 @@ final class OwnerOnlyAuthorizationTest extends TestCase
             'permission_id' => $permissionId,
         ]);
     }
-
 }
