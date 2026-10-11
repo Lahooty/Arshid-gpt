@@ -24,7 +24,7 @@ final class UserController extends Controller
             'group_code' => ['sometimes', 'string', 'size:4'],
             'role_id' => ['sometimes', 'integer', 'min:1'],
             'joined_from' => ['sometimes', 'date'],
-            'joined_to' => ['sometimes', 'date', 'after_or_equal:joined_from'],
+            'joined_to' => ['sometimes', 'date'],
             'sort' => ['sometimes', 'in:name,joined_at,email'],
             'direction' => ['sometimes', 'in:asc,desc'],
         ]);
