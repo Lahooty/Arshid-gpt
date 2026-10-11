@@ -117,8 +117,15 @@ final class UserManagementController extends Controller
 
         $roleId = DB::transaction(function () use ($tenantId, $validated, $permissionRows): int {
             $roleId = (int) DB::table('identity_roles')->insertGetId([
-                'tenant_id' => $tenantId, 'name' => trim($validated['name']),
-                'created_at' => now(), 'updated_at' => now(),
+                'tenant_id' => $tenantId,
+                'name' => trim($validated['name']),
+                'code' => 'custom_'.Str::lower(Str::random(16)),
+                'role_class' => 'custom',
+                'level' => 0,
+                'is_system' => false,
+                'grants_all_permissions' => false,
+                'created_at' => now(),
+                'updated_at' => now(),
             ]);
             foreach ($permissionRows as $permission) {
                 $permissionId = DB::table('identity_permissions')->where('key', $permission['key'])->value('id');
