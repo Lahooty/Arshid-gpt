@@ -31,7 +31,6 @@ final class UserDirectoryApiTest extends TestCase
             'username' => 'directory-member',
             'group_code' => '1300',
             'sid' => '1300-20261009-ABCD',
-            'position_code' => '1300',
         ]);
         DB::table('identity_memberships')->insert([
             'tenant_id' => $tenantId,
@@ -57,7 +56,6 @@ final class UserDirectoryApiTest extends TestCase
             'email' => 'directory-member@example.test',
             'username' => 'directory-member',
             'group_code' => '1300',
-            'position_code' => '1300',
             'sid' => '1300-20261009-ABCD',
             'membership_status' => 'inactive',
         ]);
