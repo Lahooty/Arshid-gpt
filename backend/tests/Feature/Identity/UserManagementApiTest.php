@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\\Feature\\Identity;
 
 use Illuminate\\Foundation\\Testing\\RefreshDatabase;
+use App\\Models\\User;
 use Illuminate\\Support\\Facades\\DB;
 use Modules\\Identity\\Application\\User\\BootstrapOwner;
 use Modules\\Settings\\Domain\\Site\\SiteCountryCode;
@@ -57,5 +58,49 @@ final class UserManagementApiTest extends TestCase
         $this->actingAs($ownerA)->postJson('/api/v1/identity/invitations', ['email' => 'a-member@example.test'])->assertCreated();
         $this->actingAs($ownerB)->getJson('/api/v1/identity/invitations')->assertOk()
             ->assertJsonMissing(['email' => 'a-member@example.test']);
+    }
+
+    public function test_owner_can_create_roles_groups_and_assign_a_member(): void
+    {
+        $owner = app(BootstrapOwner::class)->execute('Group Owner', 'group-owner@example.test', 'password', SiteCountryCode::AZ);
+        $member = User::factory()->create(['name' => 'Grouped Member', 'email' => 'grouped-member@example.test']);
+        $tenantId = (string) DB::table('accounts')->where('owner_user_id', $owner->id)->value('tenant_id');
+        DB::table('identity_memberships')->insert([
+            'tenant_id' => $tenantId, 'user_id' => $member->id, 'status' => 'active',
+            'created_at' => now(), 'updated_at' => now(),
+        ]);
+
+        $role = $this->actingAs($owner)->postJson('/api/v1/identity/roles', [
+            'name' => 'Content Editor',
+            'permissions' => [['key' => 'identity.members.view', 'effect' => 'allow']],
+        ])->assertCreated()->json();
+
+        $group = $this->actingAs($owner)->postJson('/api/v1/identity/groups', [
+            'name' => 'Editorial Team', 'role_ids' => [$role['id']],
+        ])->assertCreated()->json();
+
+        $this->actingAs($owner)->postJson('/api/v1/identity/groups/'.$group['id'].'/members', [
+            'user_id' => $member->id,
+        ])->assertOk()->assertJsonPath('status', 'assigned');
+
+        $this->actingAs($owner)->getJson('/api/v1/identity/groups')->assertOk()
+            ->assertJsonFragment(['name' => 'Editorial Team'])
+            ->assertJsonFragment(['email' => 'grouped-member@example.test']);
+    }
+
+    public function test_successful_login_and_logout_are_recorded_in_activity_log(): void
+    {
+        $owner = app(BootstrapOwner::class)->execute('Login Audit Owner', 'login-audit@example.test', 'password', SiteCountryCode::AZ);
+
+        $this->postJson('/api/v1/auth/login', ['email' => 'login-audit@example.test', 'password' => 'password'])->assertOk();
+        $tenantId = (string) DB::table('accounts')->where('owner_user_id', $owner->id)->value('tenant_id');
+        $this->assertDatabaseHas('identity_activity_logs', [
+            'tenant_id' => $tenantId, 'actor_user_id' => $owner->id, 'event_key' => 'identity.auth.login.succeeded',
+        ]);
+
+        $this->postJson('/api/v1/auth/logout')->assertOk();
+        $this->assertDatabaseHas('identity_activity_logs', [
+            'tenant_id' => $tenantId, 'actor_user_id' => $owner->id, 'event_key' => 'identity.auth.logout',
+        ]);
     }
 }
