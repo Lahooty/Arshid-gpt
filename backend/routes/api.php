@@ -7,6 +7,7 @@ use App\Http\Controllers\Content\ContentPageController;
 use App\Http\Controllers\Identity\AccountController;
 use App\Http\Controllers\Identity\AuthenticationController;
 use App\Http\Controllers\Identity\OwnerPermissionController;
+use App\Http\Controllers\Identity\PermissionCatalogController;
 use App\Http\Controllers\Identity\ResponsibilityController;
 use App\Http\Controllers\Identity\SuperAdminController;
 use App\Http\Controllers\Identity\UserController;
