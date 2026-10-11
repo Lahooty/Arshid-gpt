@@ -114,10 +114,11 @@ final class UserManagementController extends Controller
         if ($knownKeys->count() !== $keys->count()) {
             return response()->json(['message' => 'یک یا چند مجوز ناشناخته است.'], 422);
         }
-        if ($keys->contains(static fn (string $key): bool =>
-            str_starts_with($key, 'identity.super-admin.')
-            || str_starts_with($key, 'identity.permissions.owner-only.')
-            || str_starts_with($key, 'identity.owner-only.'))) {
+        if ($keys->contains(static function (string $key): bool {
+            return str_starts_with($key, 'identity.super-admin.')
+                || str_starts_with($key, 'identity.permissions.owner-only.')
+                || str_starts_with($key, 'identity.owner-only.');
+        })) {
             return response()->json(['message' => 'اختیارات مالک و مدیر ارشد از نقش عمومی قابل واگذاری نیست.'], 422);
         }
 
@@ -169,10 +170,11 @@ final class UserManagementController extends Controller
         if ($knownKeys->count() !== $keys->count()) {
             return response()->json(['message' => 'یک یا چند مجوز ناشناخته است.'], 422);
         }
-        if ($keys->contains(static fn (string $key): bool =>
-            str_starts_with($key, 'identity.super-admin.')
-            || str_starts_with($key, 'identity.permissions.owner-only.')
-            || str_starts_with($key, 'identity.owner-only.'))) {
+        if ($keys->contains(static function (string $key): bool {
+            return str_starts_with($key, 'identity.super-admin.')
+                || str_starts_with($key, 'identity.permissions.owner-only.')
+                || str_starts_with($key, 'identity.owner-only.');
+        })) {
             return response()->json(['message' => 'اختیارات مالک و مدیر ارشد از نقش عمومی قابل واگذاری نیست.'], 422);
         }
 
