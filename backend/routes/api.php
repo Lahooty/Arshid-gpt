@@ -41,10 +41,16 @@ Route::prefix('v1')->middleware('web')->group(function (): void {
             ->middleware('permission:identity.roles.view')->name('identity.roles.index');
         Route::post('/identity/roles', [UserManagementController::class, 'createRole'])
             ->middleware('permission:identity.roles.manage')->name('identity.roles.store');
+        Route::patch('/identity/roles/{roleId}', [UserManagementController::class, 'updateRole'])
+            ->whereNumber('roleId')->middleware('permission:identity.roles.manage')->name('identity.roles.update');
         Route::get('/identity/groups', [UserManagementController::class, 'groups'])
             ->middleware('permission:identity.groups.view')->name('identity.groups.index');
         Route::post('/identity/groups', [UserManagementController::class, 'createGroup'])
             ->middleware('permission:identity.groups.manage')->name('identity.groups.store');
+        Route::post('/identity/groups/{groupId}/members', [UserManagementController::class, 'assignGroupMember'])
+            ->whereNumber('groupId')->middleware('permission:identity.groups.manage')->name('identity.groups.members.store');
+        Route::delete('/identity/groups/{groupId}/members/{userId}', [UserManagementController::class, 'removeGroupMember'])
+            ->whereNumber('groupId')->whereNumber('userId')->middleware('permission:identity.groups.manage')->name('identity.groups.members.destroy');
         Route::get('/identity/invitations', [UserManagementController::class, 'invitations'])
             ->middleware('permission:identity.invitations.view')->name('identity.invitations.index');
         Route::post('/identity/invitations', [UserManagementController::class, 'createInvitation'])
