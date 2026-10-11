@@ -56,10 +56,18 @@ final class UserController extends Controller
                     ->orWhere('u.sid', 'like', $term);
             });
         }
-        if (isset($validated['status'])) $members->where('m.status', $validated['status']);
-        if (isset($validated['group_code'])) $members->where('u.group_code', $validated['group_code']);
-        if (isset($validated['joined_from'])) $members->whereDate('m.created_at', '>=', $validated['joined_from']);
-        if (isset($validated['joined_to'])) $members->whereDate('m.created_at', '<=', $validated['joined_to']);
+        if (isset($validated['status'])) {
+            $members->where('m.status', $validated['status']);
+        }
+        if (isset($validated['group_code'])) {
+            $members->where('u.group_code', $validated['group_code']);
+        }
+        if (isset($validated['joined_from'])) {
+            $members->whereDate('m.created_at', '>=', $validated['joined_from']);
+        }
+        if (isset($validated['joined_to'])) {
+            $members->whereDate('m.created_at', '<=', $validated['joined_to']);
+        }
         if (isset($validated['role_id'])) {
             $members->whereExists(static function ($query) use ($validated, $account): void {
                 $query->selectRaw('1')
