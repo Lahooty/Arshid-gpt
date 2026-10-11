@@ -19,6 +19,14 @@ final class UserController extends Controller
     {
         $validated = $request->validate([
             'per_page' => ['sometimes', 'integer', 'min:1', 'max:100'],
+            'q' => ['sometimes', 'string', 'max:160'],
+            'status' => ['sometimes', 'in:active,inactive,suspended,pending'],
+            'group_code' => ['sometimes', 'string', 'size:4'],
+            'role_id' => ['sometimes', 'integer', 'min:1'],
+            'joined_from' => ['sometimes', 'date'],
+            'joined_to' => ['sometimes', 'date', 'after_or_equal:joined_from'],
+            'sort' => ['sometimes', 'in:name,joined_at,email'],
+            'direction' => ['sometimes', 'in:asc,desc'],
         ]);
 
         $account = $accounts->forUser((int) $request->user()->getAuthIdentifier());
@@ -27,23 +35,52 @@ final class UserController extends Controller
         $members = DB::table('identity_memberships as m')
             ->join('users as u', 'u.id', '=', 'm.user_id')
             ->where('m.tenant_id', (string) $account->tenant_id)
-            ->orderBy('u.name')
-            ->orderBy('u.id')
             ->select([
                 'u.id',
                 'u.name',
                 'u.email',
                 'u.username',
-                'u.position_code',
                 'u.group_code',
                 'u.sid',
                 'u.status as identity_status',
                 'm.status as membership_status',
                 'm.created_at as joined_at',
-            ])
-            ->paginate((int) ($validated['per_page'] ?? 25));
+            ]);
 
-        return response()->json($members);
+        if (isset($validated['q']) && trim($validated['q']) !== '') {
+            $term = '%'.addcslashes(trim($validated['q']), '%_\\\\').'%';
+            $members->where(static function ($query) use ($term): void {
+                $query->where('u.name', 'like', $term)
+                    ->orWhere('u.email', 'like', $term)
+                    ->orWhere('u.username', 'like', $term)
+                    ->orWhere('u.sid', 'like', $term);
+            });
+        }
+        if (isset($validated['status'])) $members->where('m.status', $validated['status']);
+        if (isset($validated['group_code'])) $members->where('u.group_code', $validated['group_code']);
+        if (isset($validated['joined_from'])) $members->whereDate('m.created_at', '>=', $validated['joined_from']);
+        if (isset($validated['joined_to'])) $members->whereDate('m.created_at', '<=', $validated['joined_to']);
+        if (isset($validated['role_id'])) {
+            $members->whereExists(static function ($query) use ($validated, $account): void {
+                $query->selectRaw('1')
+                    ->from('identity_user_groups as ug')
+                    ->join('identity_group_roles as gr', 'gr.group_id', '=', 'ug.group_id')
+                    ->join('identity_roles as r', 'r.id', '=', 'gr.role_id')
+                    ->whereColumn('ug.membership_id', 'm.id')
+                    ->where('r.id', $validated['role_id'])
+                    ->where('r.tenant_id', (string) $account->tenant_id);
+            });
+        }
+
+        $sortColumn = match ($validated['sort'] ?? 'name') {
+            'joined_at' => 'm.created_at',
+            'email' => 'u.email',
+            default => 'u.name',
+        };
+
+        $members->orderBy($sortColumn, $validated['direction'] ?? 'asc')->orderBy('u.id');
+
+        return response()->json($members->paginate((int) ($validated['per_page'] ?? 25))->withQueryString());
     }
 
     public function show(Request $request): JsonResponse
