@@ -86,7 +86,7 @@ final class UserManagementController extends Controller
                 ->join('identity_permissions as p', 'p.id', '=', 'rp.permission_id')
                 ->where('rp.role_id', $role->id)->orderBy('p.key')->get(['p.key', 'rp.effect']);
 
-            return ['id' => $role->id, 'name' => $role->name, 'permissions' => $permissions];
+            return ['id' => $role->id, 'name' => $role->name, 'role_class' => $role->role_class, 'is_system' => (bool) $role->is_system, 'permissions' => $permissions];
         });
 
         return response()->json(['data' => $items]);
@@ -145,6 +145,7 @@ final class UserManagementController extends Controller
         $tenantId = $this->tenantId($request, $accounts);
         $role = DB::table('identity_roles')->where('tenant_id', $tenantId)->where('id', $roleId)->first();
         abort_if($role === null, 404, 'Role not found in this account.');
+        abort_if($role->role_class === 'owner' || (bool) $role->is_system, 403, 'System roles cannot be edited.');
 
         $permissionRows = collect($validated['permissions'] ?? []);
         $keys = $permissionRows->pluck('key')->unique()->values();
@@ -209,7 +210,8 @@ final class UserManagementController extends Controller
         ]);
         $tenantId = $this->tenantId($request, $accounts);
         $roleIds = array_values(array_unique($validated['role_ids'] ?? []));
-        $validCount = DB::table('identity_roles')->where('tenant_id', $tenantId)->whereIn('id', $roleIds)->count();
+        $validCount = DB::table('identity_roles')->where('tenant_id', $tenantId)->whereIn('id', $roleIds)
+            ->where('role_class', '!=', 'owner')->where('is_system', false)->count();
 
         if ($validCount !== count($roleIds)) {
             return response()->json(['message' => 'نقش نامعتبر یا متعلق به سایت دیگری انتخاب شده است.'], 422);
