@@ -177,11 +177,20 @@ final class UserManagementController extends Controller
         $tenantId = $this->tenantId($request, $accounts);
         $groups = DB::table('identity_groups')->where('tenant_id', $tenantId)->orderBy('name')->get();
 
-        return response()->json(['data' => $groups->map(static function (object $group): array {
+        return response()->json(['data' => $groups->map(static function (object $group) use ($tenantId): array {
             $roles = DB::table('identity_group_roles as gr')
                 ->join('identity_roles as r', 'r.id', '=', 'gr.role_id')
-                ->where('gr.group_id', $group->id)->orderBy('r.name')->get(['r.id', 'r.name']);
-            return ['id' => $group->id, 'name' => $group->name, 'roles' => $roles];
+                ->where('gr.group_id', $group->id)
+                ->where('r.tenant_id', $tenantId)
+                ->orderBy('r.name')->get(['r.id', 'r.name']);
+            $members = DB::table('identity_user_groups as ug')
+                ->join('identity_memberships as m', 'm.id', '=', 'ug.membership_id')
+                ->join('users as u', 'u.id', '=', 'm.user_id')
+                ->where('ug.group_id', $group->id)
+                ->where('m.tenant_id', $tenantId)
+                ->orderBy('u.name')->get(['u.id', 'u.name', 'u.email']);
+
+            return ['id' => $group->id, 'name' => $group->name, 'roles' => $roles, 'members' => $members];
         })]);
     }
 
