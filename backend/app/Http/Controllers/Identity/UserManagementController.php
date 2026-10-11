@@ -39,6 +39,8 @@ final class UserManagementController extends Controller
             return response()->json(['message' => 'این ایمیل از قبل عضو این سایت است.'], 422);
         }
 
+        $configuredExpiry = DB::table('identity_settings')->where('tenant_id', $tenantId)->where('key', 'invitation_expiry_days')->value('value');
+        $expiryDays = min(30, max(1, (int) (json_decode((string) $configuredExpiry, true) ?? 7)));
         $rawToken = Str::random(64);
         $id = DB::table('identity_invitations')->insertGetId([
             'tenant_id' => $tenantId,
@@ -46,7 +48,7 @@ final class UserManagementController extends Controller
             'token_hash' => hash('sha256', $rawToken),
             'invited_by' => (int) $request->user()->getAuthIdentifier(),
             'status' => 'pending',
-            'expires_at' => now()->addDays(7),
+            'expires_at' => now()->addDays($expiryDays),
             'created_at' => now(),
             'updated_at' => now(),
         ]);
@@ -126,6 +128,50 @@ final class UserManagementController extends Controller
         return response()->json(['id' => $roleId, 'name' => trim($validated['name'])], 201);
     }
 
+    public function updateRole(Request $request, int $roleId, CurrentAccount $accounts): JsonResponse
+    {
+        $validated = $request->validate([
+            'name' => ['sometimes', 'required', 'string', 'min:2', 'max:100'],
+            'permissions' => ['sometimes', 'array', 'max:250'],
+            'permissions.*.key' => ['required', 'string', 'max:201'],
+            'permissions.*.effect' => ['required', 'in:allow,deny'],
+        ]);
+        $tenantId = $this->tenantId($request, $accounts);
+        $role = DB::table('identity_roles')->where('tenant_id', $tenantId)->where('id', $roleId)->first();
+        abort_if($role === null, 404, 'Role not found in this account.');
+
+        $permissionRows = collect($validated['permissions'] ?? []);
+        $keys = $permissionRows->pluck('key')->unique()->values();
+        $knownKeys = DB::table('identity_permissions')->whereIn('key', $keys)->pluck('key');
+        if ($knownKeys->count() !== $keys->count()) {
+            return response()->json(['message' => 'یک یا چند مجوز ناشناخته است.'], 422);
+        }
+        if ($keys->contains(static fn (string $key): bool =>
+            str_starts_with($key, 'identity.super-admin.')
+            || str_starts_with($key, 'identity.permissions.owner-only.')
+            || str_starts_with($key, 'identity.owner-only.'))) {
+            return response()->json(['message' => 'اختیارات مالک و مدیر ارشد از نقش عمومی قابل واگذاری نیست.'], 422);
+        }
+
+        DB::transaction(function () use ($roleId, $validated, $permissionRows): void {
+            if (isset($validated['name'])) {
+                DB::table('identity_roles')->where('id', $roleId)->update(['name' => trim($validated['name']), 'updated_at' => now()]);
+            }
+            if (array_key_exists('permissions', $validated)) {
+                DB::table('identity_role_permissions')->where('role_id', $roleId)->delete();
+                foreach ($permissionRows as $permission) {
+                    $permissionId = DB::table('identity_permissions')->where('key', $permission['key'])->value('id');
+                    DB::table('identity_role_permissions')->insert([
+                        'role_id' => $roleId, 'permission_id' => $permissionId, 'effect' => $permission['effect'],
+                        'created_at' => now(), 'updated_at' => now(),
+                    ]);
+                }
+            }
+        });
+        $this->log($request, $tenantId, 'identity.role.updated', null, ['role_id' => $roleId]);
+        return response()->json(['id' => $roleId, 'name' => $validated['name'] ?? $role->name]);
+    }
+
     public function groups(Request $request, CurrentAccount $accounts): JsonResponse
     {
         $tenantId = $this->tenantId($request, $accounts);
@@ -169,6 +215,35 @@ final class UserManagementController extends Controller
 
         $this->log($request, $tenantId, 'identity.group.created', null, ['group_id' => $groupId]);
         return response()->json(['id' => $groupId, 'name' => trim($validated['name'])], 201);
+    }
+
+    public function assignGroupMember(Request $request, int $groupId, CurrentAccount $accounts): JsonResponse
+    {
+        $validated = $request->validate(['user_id' => ['required', 'integer', 'min:1']]);
+        $tenantId = $this->tenantId($request, $accounts);
+        $group = DB::table('identity_groups')->where('tenant_id', $tenantId)->where('id', $groupId)->first();
+        abort_if($group === null, 404, 'Group not found in this account.');
+        $membership = DB::table('identity_memberships')->where('tenant_id', $tenantId)->where('user_id', $validated['user_id'])->first();
+        abort_if($membership === null, 422, 'User is not a member of this account.');
+
+        DB::table('identity_user_groups')->insertOrIgnore([
+            'membership_id' => $membership->id, 'group_id' => $groupId, 'created_at' => now(), 'updated_at' => now(),
+        ]);
+        $this->log($request, $tenantId, 'identity.group.member_assigned', (int) $validated['user_id'], ['group_id' => $groupId]);
+        return response()->json(['status' => 'assigned']);
+    }
+
+    public function removeGroupMember(Request $request, int $groupId, int $userId, CurrentAccount $accounts): JsonResponse
+    {
+        $tenantId = $this->tenantId($request, $accounts);
+        $group = DB::table('identity_groups')->where('tenant_id', $tenantId)->where('id', $groupId)->first();
+        abort_if($group === null, 404, 'Group not found in this account.');
+        $membership = DB::table('identity_memberships')->where('tenant_id', $tenantId)->where('user_id', $userId)->first();
+        abort_if($membership === null, 404, 'Membership not found in this account.');
+        $deleted = DB::table('identity_user_groups')->where('membership_id', $membership->id)->where('group_id', $groupId)->delete();
+        abort_if($deleted === 0, 404, 'User is not assigned to this group.');
+        $this->log($request, $tenantId, 'identity.group.member_removed', $userId, ['group_id' => $groupId]);
+        return response()->json(['status' => 'removed']);
     }
 
     public function activity(Request $request, CurrentAccount $accounts): JsonResponse
