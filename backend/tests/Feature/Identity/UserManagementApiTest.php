@@ -1,0 +1,61 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Tests\\Feature\\Identity;
+
+use Illuminate\\Foundation\\Testing\\RefreshDatabase;
+use Illuminate\\Support\\Facades\\DB;
+use Modules\\Identity\\Application\\User\\BootstrapOwner;
+use Modules\\Settings\\Domain\\Site\\SiteCountryCode;
+use Tests\\TestCase;
+
+final class UserManagementApiTest extends TestCase
+{
+    use RefreshDatabase;
+
+    public function test_owner_can_create_list_and_revoke_tenant_scoped_invitations(): void
+    {
+        $owner = app(BootstrapOwner::class)->execute('Invite Owner', 'invite-owner@example.test', 'password', SiteCountryCode::AZ);
+        $response = $this->actingAs($owner)->postJson('/api/v1/identity/invitations', ['email' => 'new-member@example.test'])
+            ->assertCreated()->assertJsonPath('delivery', 'copy_link');
+
+        $invitationId = (int) $response->json('invitation.id');
+        $this->assertNotEmpty($response->json('token'));
+        $this->assertSame(hash('sha256', (string) $response->json('token')), DB::table('identity_invitations')->where('id', $invitationId)->value('token_hash'));
+
+        $this->actingAs($owner)->getJson('/api/v1/identity/invitations')->assertOk()
+            ->assertJsonFragment(['email' => 'new-member@example.test', 'status' => 'pending']);
+
+        $this->actingAs($owner)->deleteJson('/api/v1/identity/invitations/'.$invitationId)->assertOk()
+            ->assertJsonPath('status', 'revoked');
+    }
+
+    public function test_user_management_settings_are_persisted_per_account(): void
+    {
+        $owner = app(BootstrapOwner::class)->execute('Settings Owner', 'user-settings-owner@example.test', 'password', SiteCountryCode::AZ);
+
+        $this->actingAs($owner)->patchJson('/api/v1/identity/settings', [
+            'settings' => [
+                'registration_enabled' => true,
+                'require_email_verification' => true,
+                'password_min_length' => 14,
+                'invitation_expiry_days' => 10,
+            ],
+        ])->assertOk();
+
+        $tenantId = (string) DB::table('accounts')->where('owner_user_id', $owner->id)->value('tenant_id');
+        $this->assertSame('14', (string) DB::table('identity_settings')->where('tenant_id', $tenantId)->where('key', 'password_min_length')->value('value'));
+        $this->assertSame('10', (string) DB::table('identity_settings')->where('tenant_id', $tenantId)->where('key', 'invitation_expiry_days')->value('value'));
+    }
+
+    public function test_invitation_listing_is_limited_to_current_account(): void
+    {
+        $ownerA = app(BootstrapOwner::class)->execute('Invite Owner A', 'invite-owner-a@example.test', 'password', SiteCountryCode::AZ);
+        $ownerB = app(BootstrapOwner::class)->execute('Invite Owner B', 'invite-owner-b@example.test', 'password', SiteCountryCode::AZ);
+
+        $this->actingAs($ownerA)->postJson('/api/v1/identity/invitations', ['email' => 'a-member@example.test'])->assertCreated();
+        $this->actingAs($ownerB)->getJson('/api/v1/identity/invitations')->assertOk()
+            ->assertJsonMissing(['email' => 'a-member@example.test']);
+    }
+}
