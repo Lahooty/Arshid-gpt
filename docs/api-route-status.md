@@ -79,3 +79,24 @@ Do not interpret “baseline present” as “fully secure”. For these routes,
 - [ ] Run Pint, PHPStan, unit/feature tests and verify the GitHub Actions run before marking any route accepted.
 
 **Acceptance rule:** This document is a route-status baseline, not a security sign-off. Do not mark the audit complete based solely on authentication middleware or a green general CI run.
+
+
+## User management slice (2026-10-11)
+
+The following Identity API routes were added to the backend branch and are protected by registered permission middleware. They are implemented but not yet CI-verified on the current branch tip.
+
+| Method | Route | Permission | Purpose |
+|---|---|---|---|
+| GET | /api/v1/identity/permissions | identity.roles.view | Read the registered permission catalogue |
+| GET / POST | /api/v1/identity/roles | identity.roles.view / identity.roles.manage | List roles and create a role |
+| PATCH | /api/v1/identity/roles/{roleId} | identity.roles.manage | Update role name and permission effects |
+| GET / POST | /api/v1/identity/groups | identity.groups.view / identity.groups.manage | List groups and create a group |
+| POST / DELETE | /api/v1/identity/groups/{groupId}/members[/{userId}] | identity.groups.manage | Add/remove an account member from a group |
+| GET / POST | /api/v1/identity/invitations | identity.invitations.view / identity.members.create | List invitations and create a hashed-token invitation |
+| DELETE | /api/v1/identity/invitations/{invitationId} | identity.invitations.manage | Revoke a pending invitation |
+| GET | /api/v1/identity/activity | identity.activity.view | Read account-scoped audit events |
+| GET / PATCH | /api/v1/identity/settings | identity.settings.view / identity.settings.manage | Read and persist user policy settings |
+
+The member directory also supports q, status, group_code, role_id, joined_from, joined_to, sort, direction, and capped per_page filters. Role-based filtering includes the current account's role scope.
+
+**Known limits:** invitation creation currently returns a one-time token for manual copying; automated email delivery and public invitation acceptance/account activation are not yet wired. Registration/email/mobile verification settings are persisted, but enforcement in a registration lifecycle is not yet complete. These endpoints require feature tests for owner/member allow/deny and cross-account isolation plus a green CI run before release sign-off.
