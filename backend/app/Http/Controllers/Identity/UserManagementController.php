@@ -86,7 +86,13 @@ final class UserManagementController extends Controller
                 ->join('identity_permissions as p', 'p.id', '=', 'rp.permission_id')
                 ->where('rp.role_id', $role->id)->orderBy('p.key')->get(['p.key', 'rp.effect']);
 
-            return ['id' => $role->id, 'name' => $role->name, 'role_class' => $role->role_class, 'is_system' => (bool) $role->is_system, 'permissions' => $permissions];
+            return [
+                'id' => $role->id,
+                'name' => $role->name,
+                'role_class' => $role->role_class,
+                'is_system' => (bool) $role->is_system,
+                'permissions' => $permissions,
+            ];
         });
 
         return response()->json(['data' => $items]);
@@ -138,7 +144,10 @@ final class UserManagementController extends Controller
         });
 
         $this->log($request, $tenantId, 'identity.role.created', null, ['role_id' => $roleId]);
-        return response()->json(['id' => $roleId, 'name' => trim($validated['name'])], 201);
+        return response()->json([
+            'id' => $roleId,
+            'name' => trim($validated['name']),
+        ], 201);
     }
 
     public function updateRole(Request $request, int $roleId, CurrentAccount $accounts): JsonResponse
@@ -183,7 +192,10 @@ final class UserManagementController extends Controller
             }
         });
         $this->log($request, $tenantId, 'identity.role.updated', null, ['role_id' => $roleId]);
-        return response()->json(['id' => $roleId, 'name' => $validated['name'] ?? $role->name]);
+        return response()->json([
+            'id' => $roleId,
+            'name' => $validated['name'] ?? $role->name,
+        ]);
     }
 
     public function groups(Request $request, CurrentAccount $accounts): JsonResponse
@@ -286,12 +298,18 @@ final class UserManagementController extends Controller
             ->where('l.tenant_id', $tenantId)
             ->select(['l.id', 'l.event_key', 'l.metadata', 'l.ip_address', 'l.created_at', 'actor.name as actor_name', 'target.name as target_name']);
 
-        if (isset($validated['event_key'])) $query->where('l.event_key', $validated['event_key']);
+        if (isset($validated['event_key'])) {
+            $query->where('l.event_key', $validated['event_key']);
+        }
         if (isset($validated['user_id'])) $query->where(static function ($sub) use ($validated): void {
             $sub->where('l.actor_user_id', $validated['user_id'])->orWhere('l.target_user_id', $validated['user_id']);
         });
-        if (isset($validated['from'])) $query->where('l.created_at', '>=', $validated['from']);
-        if (isset($validated['to'])) $query->where('l.created_at', '<=', $validated['to']);
+        if (isset($validated['from'])) {
+            $query->where('l.created_at', '>=', $validated['from']);
+        }
+        if (isset($validated['to'])) {
+            $query->where('l.created_at', '<=', $validated['to']);
+        }
 
         return response()->json($query->orderByDesc('l.created_at')->paginate((int) ($validated['per_page'] ?? 25)));
     }
