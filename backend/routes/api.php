@@ -35,6 +35,29 @@ Route::prefix('v1')->middleware('web')->group(function (): void {
             ->whereNumber('userId')->name('identity.users.group.update');
         Route::get('/account', [AccountController::class, 'show'])->name('account.show');
 
+        Route::get('/identity/permissions', [PermissionCatalogController::class, 'index'])
+            ->middleware('permission:identity.roles.view')->name('identity.permissions.index');
+        Route::get('/identity/roles', [UserManagementController::class, 'roles'])
+            ->middleware('permission:identity.roles.view')->name('identity.roles.index');
+        Route::post('/identity/roles', [UserManagementController::class, 'createRole'])
+            ->middleware('permission:identity.roles.manage')->name('identity.roles.store');
+        Route::get('/identity/groups', [UserManagementController::class, 'groups'])
+            ->middleware('permission:identity.groups.view')->name('identity.groups.index');
+        Route::post('/identity/groups', [UserManagementController::class, 'createGroup'])
+            ->middleware('permission:identity.groups.manage')->name('identity.groups.store');
+        Route::get('/identity/invitations', [UserManagementController::class, 'invitations'])
+            ->middleware('permission:identity.invitations.view')->name('identity.invitations.index');
+        Route::post('/identity/invitations', [UserManagementController::class, 'createInvitation'])
+            ->middleware('permission:identity.members.create')->name('identity.invitations.store');
+        Route::delete('/identity/invitations/{invitationId}', [UserManagementController::class, 'revokeInvitation'])
+            ->whereNumber('invitationId')->middleware('permission:identity.invitations.manage')->name('identity.invitations.destroy');
+        Route::get('/identity/activity', [UserManagementController::class, 'activity'])
+            ->middleware('permission:identity.activity.view')->name('identity.activity.index');
+        Route::get('/identity/settings', [UserManagementController::class, 'settings'])
+            ->middleware('permission:identity.settings.view')->name('identity.settings.index');
+        Route::patch('/identity/settings', [UserManagementController::class, 'updateSettings'])
+            ->middleware('permission:identity.settings.manage')->name('identity.settings.update');
+
         Route::get('/identity/responsibilities', [ResponsibilityController::class, 'index'])
             ->middleware('permission:identity.responsibilities.view')->name('identity.responsibilities.index');
         Route::post('/identity/responsibilities', [ResponsibilityController::class, 'store'])
