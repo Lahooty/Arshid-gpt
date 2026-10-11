@@ -64,7 +64,9 @@ return new class extends Migration
         });
 
         foreach (self::PERMISSIONS as $key) {
-            if (DB::table('identity_permissions')->where('key', $key)->exists()) continue;
+            if (DB::table('identity_permissions')->where('key', $key)->exists()) {
+                continue;
+            }
             $separator = strrpos($key, '.');
             DB::table('identity_permissions')->insert([
                 'key' => $key, 'resource' => substr($key, 0, $separator),
@@ -73,7 +75,9 @@ return new class extends Migration
         }
 
         if (Schema::hasTable('identity_operation_permission_keys')) {
-            foreach (self::PERMISSIONS as $key) DB::table('identity_operation_permission_keys')->insertOrIgnore(['key' => $key]);
+            foreach (self::PERMISSIONS as $key) {
+                DB::table('identity_operation_permission_keys')->insertOrIgnore(['key' => $key]);
+            }
         }
     }
 
@@ -84,14 +88,18 @@ return new class extends Migration
         Schema::dropIfExists('identity_invitations');
         foreach (self::PERMISSIONS as $key) {
             $id = DB::table('identity_permissions')->where('key', $key)->value('id');
-            if ($id === null) continue;
+            if ($id === null) {
+                continue;
+            }
             $referenced = DB::table('identity_role_permissions')->where('permission_id', $id)->exists()
                 || DB::table('identity_user_permission_overrides')->where('permission_id', $id)->exists()
                 || (Schema::hasTable('identity_responsibility_permissions')
                     && DB::table('identity_responsibility_permissions')->where('permission_id', $id)->exists());
-            if (!$referenced) {
+            if (! $referenced) {
                 DB::table('identity_permissions')->where('id', $id)->delete();
-                if (Schema::hasTable('identity_operation_permission_keys')) DB::table('identity_operation_permission_keys')->where('key', $key)->delete();
+                if (Schema::hasTable('identity_operation_permission_keys')) {
+                    DB::table('identity_operation_permission_keys')->where('key', $key)->delete();
+                }
             }
         }
     }
