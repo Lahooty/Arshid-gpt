@@ -183,3 +183,17 @@ Every resource-specific operation must have tests for:
 - [x] Wire server-derived account/member context into the existing responsibility-assignment and business-profile handlers; no product/order resource handlers are currently registered.
 - [x] Add negative tests for every permission-protected route plus operation-specific Owner, Super Admin, membership, cross-account, approval, migration, and forged-input cases.
 - [x] Run Pint, PHPStan, full unit/feature suite and architecture-boundary checks on the final candidate commit; resolve every failure/risky test before declaring complete (CI run `37961935386`: success).
+
+
+## 6. User-management routes added on 2026-10-11 — pending security sign-off
+
+The current implementation adds the following route families: permission catalogue; role list/create/update; group list/create and member assign/remove; invitation list/create/revoke; activity log read; user-policy settings read/update. These routes are **not covered by the earlier Gate 1 completion statement** until the latest code has passed CI and the following are verified:
+
+- owner/member allowed and denied cases for every new permission-protected endpoint;
+- cross-account tests for role/group/invitation/activity/settings reads and writes;
+- system/Owner-class roles cannot be edited or assigned through generic groups, and owner-only capabilities cannot be granted through generic role editing;
+- invitation expiry/revocation/token-hash behavior and absence of token disclosure in logs;
+- settings that are only persisted are not represented as enforced until their lifecycle handlers consume them;
+- all new controller operations conform to the Identity application-service boundary and the API route-status/permission matrix stays synchronized.
+
+The current invitation API supports token creation, manual one-time token copying, listing, and revocation. Automated email delivery and public acceptance/account activation are not implemented yet. Do not treat this addition as release-ready until the outstanding tests, architectural review, and green CI are complete.
