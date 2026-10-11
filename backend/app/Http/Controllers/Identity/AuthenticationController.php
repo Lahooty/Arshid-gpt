@@ -12,7 +12,7 @@ use Illuminate\Validation\ValidationException;
 
 final class AuthenticationController extends Controller
 {
-    public function login(Request $request): JsonResponse
+    public function login(Request $request, CurrentAccount $accounts): JsonResponse
     {
         $credentials = $request->validate([
             'email' => ['required', 'email'],
@@ -29,14 +29,42 @@ final class AuthenticationController extends Controller
         $user = $request->user();
 
         $user->forceFill(['last_login_at' => now()])->save();
+        $account = $accounts->forUser((int) $user->getAuthIdentifier());
+        if ($account !== null && Schema::hasTable('identity_activity_logs')) {
+            DB::table('identity_activity_logs')->insert([
+                'tenant_id' => (string) $account->tenant_id,
+                'actor_user_id' => (int) $user->getAuthIdentifier(),
+                'target_user_id' => (int) $user->getAuthIdentifier(),
+                'event_key' => 'identity.auth.login.succeeded',
+                'metadata' => json_encode([], JSON_THROW_ON_ERROR),
+                'ip_address' => $request->ip(),
+                'user_agent' => mb_substr((string) $request->userAgent(), 0, 512),
+                'created_at' => now(),
+            ]);
+        }
 
         return response()->json([
             'user' => $user,
         ]);
     }
 
-    public function logout(Request $request): JsonResponse
+    public function logout(Request $request, CurrentAccount $accounts): JsonResponse
     {
+        $user = $request->user();
+        $account = $user === null ? null : $accounts->forUser((int) $user->getAuthIdentifier());
+        if ($user !== null && $account !== null && Schema::hasTable('identity_activity_logs')) {
+            DB::table('identity_activity_logs')->insert([
+                'tenant_id' => (string) $account->tenant_id,
+                'actor_user_id' => (int) $user->getAuthIdentifier(),
+                'target_user_id' => (int) $user->getAuthIdentifier(),
+                'event_key' => 'identity.auth.logout',
+                'metadata' => json_encode([], JSON_THROW_ON_ERROR),
+                'ip_address' => $request->ip(),
+                'user_agent' => mb_substr((string) $request->userAgent(), 0, 512),
+                'created_at' => now(),
+            ]);
+        }
+
         Auth::logout();
         $request->session()->invalidate();
         $request->session()->regenerateToken();
