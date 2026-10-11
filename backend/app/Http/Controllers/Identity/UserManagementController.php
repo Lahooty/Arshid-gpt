@@ -1,0 +1,254 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\\Http\\Controllers\\Identity;
+
+use App\\Http\\Controllers\\Controller;
+use Illuminate\\Http\\JsonResponse;
+use Illuminate\\Http\\Request;
+use Illuminate\\Support\\Facades\\DB;
+use Illuminate\\Support\\Str;
+use Modules\\Identity\\Application\\Account\\CurrentAccount;
+
+final class UserManagementController extends Controller
+{
+    public function invitations(Request $request, CurrentAccount $accounts): JsonResponse
+    {
+        $tenantId = $this->tenantId($request, $accounts);
+
+        return response()->json(DB::table('identity_invitations')
+            ->where('tenant_id', $tenantId)
+            ->orderByDesc('created_at')
+            ->paginate(min(100, max(1, (int) $request->query('per_page', 25)))));
+    }
+
+    public function createInvitation(Request $request, CurrentAccount $accounts): JsonResponse
+    {
+        $validated = $request->validate(['email' => ['required', 'email:rfc', 'max:254']]);
+        $tenantId = $this->tenantId($request, $accounts);
+        $email = mb_strtolower(trim($validated['email']));
+
+        $alreadyMember = DB::table('identity_memberships as m')
+            ->join('users as u', 'u.id', '=', 'm.user_id')
+            ->where('m.tenant_id', $tenantId)
+            ->whereRaw('LOWER(u.email) = ?', [$email])
+            ->exists();
+
+        if ($alreadyMember) {
+            return response()->json(['message' => 'این ایمیل از قبل عضو این سایت است.'], 422);
+        }
+
+        $rawToken = Str::random(64);
+        $id = DB::table('identity_invitations')->insertGetId([
+            'tenant_id' => $tenantId,
+            'email' => $email,
+            'token_hash' => hash('sha256', $rawToken),
+            'invited_by' => (int) $request->user()->getAuthIdentifier(),
+            'status' => 'pending',
+            'expires_at' => now()->addDays(7),
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        $this->log($request, $tenantId, 'identity.invitation.created', null, ['invitation_id' => $id, 'email' => $email]);
+
+        return response()->json([
+            'invitation' => DB::table('identity_invitations')->where('id', $id)->first(),
+            'token' => $rawToken,
+            'delivery' => 'copy_link',
+            'message' => 'دعوت‌نامه ساخته شد؛ ارسال ایمیل خودکار هنوز به سرویس ایمیل متصل نشده است.',
+        ], 201);
+    }
+
+    public function revokeInvitation(Request $request, int $invitationId, CurrentAccount $accounts): JsonResponse
+    {
+        $tenantId = $this->tenantId($request, $accounts);
+        $updated = DB::table('identity_invitations')
+            ->where('id', $invitationId)->where('tenant_id', $tenantId)
+            ->where('status', 'pending')
+            ->update(['status' => 'revoked', 'revoked_at' => now(), 'updated_at' => now()]);
+
+        abort_if($updated === 0, 404, 'دعوت‌نامه فعال پیدا نشد.');
+        $this->log($request, $tenantId, 'identity.invitation.revoked', null, ['invitation_id' => $invitationId]);
+
+        return response()->json(['status' => 'revoked']);
+    }
+
+    public function roles(Request $request, CurrentAccount $accounts): JsonResponse
+    {
+        $tenantId = $this->tenantId($request, $accounts);
+        $roles = DB::table('identity_roles')->where('tenant_id', $tenantId)->orderBy('name')->get();
+        $items = $roles->map(static function (object $role): array {
+            $permissions = DB::table('identity_role_permissions as rp')
+                ->join('identity_permissions as p', 'p.id', '=', 'rp.permission_id')
+                ->where('rp.role_id', $role->id)->orderBy('p.key')->get(['p.key', 'rp.effect']);
+
+            return ['id' => $role->id, 'name' => $role->name, 'permissions' => $permissions];
+        });
+
+        return response()->json(['data' => $items]);
+    }
+
+    public function createRole(Request $request, CurrentAccount $accounts): JsonResponse
+    {
+        $validated = $request->validate([
+            'name' => ['required', 'string', 'min:2', 'max:100'],
+            'permissions' => ['sometimes', 'array', 'max:250'],
+            'permissions.*.key' => ['required', 'string', 'max:201'],
+            'permissions.*.effect' => ['required', 'in:allow,deny'],
+        ]);
+        $tenantId = $this->tenantId($request, $accounts);
+        $permissionRows = collect($validated['permissions'] ?? []);
+        $keys = $permissionRows->pluck('key')->unique()->values();
+        $knownKeys = DB::table('identity_permissions')->whereIn('key', $keys)->pluck('key');
+
+        if ($knownKeys->count() !== $keys->count()) {
+            return response()->json(['message' => 'یک یا چند مجوز ناشناخته است.'], 422);
+        }
+
+        $roleId = DB::transaction(function () use ($tenantId, $validated, $permissionRows): int {
+            $roleId = (int) DB::table('identity_roles')->insertGetId([
+                'tenant_id' => $tenantId, 'name' => trim($validated['name']),
+                'created_at' => now(), 'updated_at' => now(),
+            ]);
+            foreach ($permissionRows as $permission) {
+                $permissionId = DB::table('identity_permissions')->where('key', $permission['key'])->value('id');
+                DB::table('identity_role_permissions')->insert([
+                    'role_id' => $roleId, 'permission_id' => $permissionId, 'effect' => $permission['effect'],
+                    'created_at' => now(), 'updated_at' => now(),
+                ]);
+            }
+            return $roleId;
+        });
+
+        $this->log($request, $tenantId, 'identity.role.created', null, ['role_id' => $roleId]);
+        return response()->json(['id' => $roleId, 'name' => trim($validated['name'])], 201);
+    }
+
+    public function groups(Request $request, CurrentAccount $accounts): JsonResponse
+    {
+        $tenantId = $this->tenantId($request, $accounts);
+        $groups = DB::table('identity_groups')->where('tenant_id', $tenantId)->orderBy('name')->get();
+
+        return response()->json(['data' => $groups->map(static function (object $group): array {
+            $roles = DB::table('identity_group_roles as gr')
+                ->join('identity_roles as r', 'r.id', '=', 'gr.role_id')
+                ->where('gr.group_id', $group->id)->orderBy('r.name')->get(['r.id', 'r.name']);
+            return ['id' => $group->id, 'name' => $group->name, 'roles' => $roles];
+        })]);
+    }
+
+    public function createGroup(Request $request, CurrentAccount $accounts): JsonResponse
+    {
+        $validated = $request->validate([
+            'name' => ['required', 'string', 'min:2', 'max:100'],
+            'role_ids' => ['sometimes', 'array', 'max:100'],
+            'role_ids.*' => ['integer', 'distinct'],
+        ]);
+        $tenantId = $this->tenantId($request, $accounts);
+        $roleIds = array_values(array_unique($validated['role_ids'] ?? []));
+        $validCount = DB::table('identity_roles')->where('tenant_id', $tenantId)->whereIn('id', $roleIds)->count();
+
+        if ($validCount !== count($roleIds)) {
+            return response()->json(['message' => 'نقش نامعتبر یا متعلق به سایت دیگری انتخاب شده است.'], 422);
+        }
+
+        $groupId = DB::transaction(function () use ($tenantId, $validated, $roleIds): int {
+            $groupId = (int) DB::table('identity_groups')->insertGetId([
+                'tenant_id' => $tenantId, 'name' => trim($validated['name']),
+                'created_at' => now(), 'updated_at' => now(),
+            ]);
+            foreach ($roleIds as $roleId) {
+                DB::table('identity_group_roles')->insert([
+                    'group_id' => $groupId, 'role_id' => $roleId, 'created_at' => now(), 'updated_at' => now(),
+                ]);
+            }
+            return $groupId;
+        });
+
+        $this->log($request, $tenantId, 'identity.group.created', null, ['group_id' => $groupId]);
+        return response()->json(['id' => $groupId, 'name' => trim($validated['name'])], 201);
+    }
+
+    public function activity(Request $request, CurrentAccount $accounts): JsonResponse
+    {
+        $tenantId = $this->tenantId($request, $accounts);
+        $validated = $request->validate([
+            'event_key' => ['sometimes', 'string', 'max:120'],
+            'user_id' => ['sometimes', 'integer', 'min:1'],
+            'from' => ['sometimes', 'date'],
+            'to' => ['sometimes', 'date', 'after_or_equal:from'],
+            'per_page' => ['sometimes', 'integer', 'min:1', 'max:100'],
+        ]);
+        $query = DB::table('identity_activity_logs as l')
+            ->leftJoin('users as actor', 'actor.id', '=', 'l.actor_user_id')
+            ->leftJoin('users as target', 'target.id', '=', 'l.target_user_id')
+            ->where('l.tenant_id', $tenantId)
+            ->select(['l.id', 'l.event_key', 'l.metadata', 'l.ip_address', 'l.created_at', 'actor.name as actor_name', 'target.name as target_name']);
+
+        if (isset($validated['event_key'])) $query->where('l.event_key', $validated['event_key']);
+        if (isset($validated['user_id'])) $query->where(static function ($sub) use ($validated): void {
+            $sub->where('l.actor_user_id', $validated['user_id'])->orWhere('l.target_user_id', $validated['user_id']);
+        });
+        if (isset($validated['from'])) $query->where('l.created_at', '>=', $validated['from']);
+        if (isset($validated['to'])) $query->where('l.created_at', '<=', $validated['to']);
+
+        return response()->json($query->orderByDesc('l.created_at')->paginate((int) ($validated['per_page'] ?? 25)));
+    }
+
+    public function settings(Request $request, CurrentAccount $accounts): JsonResponse
+    {
+        $tenantId = $this->tenantId($request, $accounts);
+        $rows = DB::table('identity_settings')->where('tenant_id', $tenantId)->orderBy('key')->get(['key', 'value', 'updated_at']);
+
+        return response()->json(['settings' => $rows->map(static fn (object $row): array => [
+            'key' => $row->key, 'value' => json_decode((string) $row->value, true), 'updated_at' => $row->updated_at,
+        ])]);
+    }
+
+    public function updateSettings(Request $request, CurrentAccount $accounts): JsonResponse
+    {
+        $validated = $request->validate([
+            'settings' => ['required', 'array', 'min:1', 'max:30'],
+            'settings.registration_enabled' => ['sometimes', 'boolean'],
+            'settings.require_email_verification' => ['sometimes', 'boolean'],
+            'settings.require_mobile_verification' => ['sometimes', 'boolean'],
+            'settings.password_min_length' => ['sometimes', 'integer', 'min:10', 'max:128'],
+            'settings.allow_self_deletion' => ['sometimes', 'boolean'],
+            'settings.invitation_expiry_days' => ['sometimes', 'integer', 'min:1', 'max:30'],
+        ]);
+        $tenantId = $this->tenantId($request, $accounts);
+        $allowed = ['registration_enabled', 'require_email_verification', 'require_mobile_verification', 'password_min_length', 'allow_self_deletion', 'invitation_expiry_days'];
+        $settings = array_intersect_key($validated['settings'], array_flip($allowed));
+
+        DB::transaction(function () use ($settings, $tenantId, $request): void {
+            foreach ($settings as $key => $value) {
+                DB::table('identity_settings')->updateOrInsert(
+                    ['tenant_id' => $tenantId, 'key' => $key],
+                    ['value' => json_encode($value, JSON_THROW_ON_ERROR), 'updated_by' => (int) $request->user()->getAuthIdentifier(), 'updated_at' => now(), 'created_at' => now()],
+                );
+            }
+        });
+
+        $this->log($request, $tenantId, 'identity.settings.updated', null, ['keys' => array_keys($settings)]);
+        return $this->settings($request, $accounts);
+    }
+
+    private function tenantId(Request $request, CurrentAccount $accounts): string
+    {
+        $account = $accounts->forUser((int) $request->user()->getAuthIdentifier());
+        abort_if($account === null, 403, 'Account access denied.');
+        return (string) $account->tenant_id;
+    }
+
+    private function log(Request $request, string $tenantId, string $eventKey, ?int $targetUserId, array $metadata): void
+    {
+        DB::table('identity_activity_logs')->insert([
+            'tenant_id' => $tenantId, 'actor_user_id' => (int) $request->user()->getAuthIdentifier(),
+            'target_user_id' => $targetUserId, 'event_key' => $eventKey,
+            'metadata' => json_encode($metadata, JSON_THROW_ON_ERROR), 'ip_address' => $request->ip(),
+            'user_agent' => mb_substr((string) $request->userAgent(), 0, 512), 'created_at' => now(),
+        ]);
+    }
+}
