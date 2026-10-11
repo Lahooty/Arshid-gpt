@@ -301,9 +301,12 @@ final class UserManagementController extends Controller
         if (isset($validated['event_key'])) {
             $query->where('l.event_key', $validated['event_key']);
         }
-        if (isset($validated['user_id'])) $query->where(static function ($sub) use ($validated): void {
-            $sub->where('l.actor_user_id', $validated['user_id'])->orWhere('l.target_user_id', $validated['user_id']);
-        });
+        if (isset($validated['user_id'])) {
+            $query->where(static function ($sub) use ($validated): void {
+                $sub->where('l.actor_user_id', $validated['user_id'])
+                    ->orWhere('l.target_user_id', $validated['user_id']);
+            });
+        }
         if (isset($validated['from'])) {
             $query->where('l.created_at', '>=', $validated['from']);
         }
