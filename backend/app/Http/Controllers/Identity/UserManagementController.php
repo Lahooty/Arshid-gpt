@@ -270,7 +270,7 @@ final class UserManagementController extends Controller
             'event_key' => ['sometimes', 'string', 'max:120'],
             'user_id' => ['sometimes', 'integer', 'min:1'],
             'from' => ['sometimes', 'date'],
-            'to' => ['sometimes', 'date', 'after_or_equal:from'],
+            'to' => ['sometimes', 'date'],
             'per_page' => ['sometimes', 'integer', 'min:1', 'max:100'],
         ]);
         $query = DB::table('identity_activity_logs as l')
