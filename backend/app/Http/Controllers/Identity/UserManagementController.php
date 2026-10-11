@@ -36,6 +36,7 @@ final class UserManagementController extends Controller
             ->exists();
 
         if ($alreadyMember) {
+
             return response()->json(['message' => 'این ایمیل از قبل عضو این سایت است.'], 422);
         }
 
@@ -112,13 +113,16 @@ final class UserManagementController extends Controller
         $knownKeys = DB::table('identity_permissions')->whereIn('key', $keys)->pluck('key');
 
         if ($knownKeys->count() !== $keys->count()) {
+
             return response()->json(['message' => 'یک یا چند مجوز ناشناخته است.'], 422);
         }
         if ($keys->contains(static function (string $key): bool {
+
             return str_starts_with($key, 'identity.super-admin.')
                 || str_starts_with($key, 'identity.permissions.owner-only.')
                 || str_starts_with($key, 'identity.owner-only.');
         })) {
+
             return response()->json(['message' => 'اختیارات مالک و مدیر ارشد از نقش عمومی قابل واگذاری نیست.'], 422);
         }
 
@@ -141,10 +145,12 @@ final class UserManagementController extends Controller
                     'created_at' => now(), 'updated_at' => now(),
                 ]);
             }
+
             return $roleId;
         });
 
         $this->log($request, $tenantId, 'identity.role.created', null, ['role_id' => $roleId]);
+
         return response()->json([
             'id' => $roleId,
             'name' => trim($validated['name']),
@@ -168,13 +174,16 @@ final class UserManagementController extends Controller
         $keys = $permissionRows->pluck('key')->unique()->values();
         $knownKeys = DB::table('identity_permissions')->whereIn('key', $keys)->pluck('key');
         if ($knownKeys->count() !== $keys->count()) {
+
             return response()->json(['message' => 'یک یا چند مجوز ناشناخته است.'], 422);
         }
         if ($keys->contains(static function (string $key): bool {
+
             return str_starts_with($key, 'identity.super-admin.')
                 || str_starts_with($key, 'identity.permissions.owner-only.')
                 || str_starts_with($key, 'identity.owner-only.');
         })) {
+
             return response()->json(['message' => 'اختیارات مالک و مدیر ارشد از نقش عمومی قابل واگذاری نیست.'], 422);
         }
 
@@ -194,6 +203,7 @@ final class UserManagementController extends Controller
             }
         });
         $this->log($request, $tenantId, 'identity.role.updated', null, ['role_id' => $roleId]);
+
         return response()->json([
             'id' => $roleId,
             'name' => $validated['name'] ?? $role->name,
@@ -235,6 +245,7 @@ final class UserManagementController extends Controller
             ->where('role_class', '!=', 'owner')->where('is_system', false)->count();
 
         if ($validCount !== count($roleIds)) {
+
             return response()->json(['message' => 'نقش نامعتبر یا متعلق به سایت دیگری انتخاب شده است.'], 422);
         }
 
@@ -248,10 +259,12 @@ final class UserManagementController extends Controller
                     'group_id' => $groupId, 'role_id' => $roleId, 'created_at' => now(), 'updated_at' => now(),
                 ]);
             }
+
             return $groupId;
         });
 
         $this->log($request, $tenantId, 'identity.group.created', null, ['group_id' => $groupId]);
+
         return response()->json(['id' => $groupId, 'name' => trim($validated['name'])], 201);
     }
 
@@ -268,6 +281,7 @@ final class UserManagementController extends Controller
             'membership_id' => $membership->id, 'group_id' => $groupId, 'created_at' => now(), 'updated_at' => now(),
         ]);
         $this->log($request, $tenantId, 'identity.group.member_assigned', (int) $validated['user_id'], ['group_id' => $groupId]);
+
         return response()->json(['status' => 'assigned']);
     }
 
@@ -281,6 +295,7 @@ final class UserManagementController extends Controller
         $deleted = DB::table('identity_user_groups')->where('membership_id', $membership->id)->where('group_id', $groupId)->delete();
         abort_if($deleted === 0, 404, 'User is not assigned to this group.');
         $this->log($request, $tenantId, 'identity.group.member_removed', $userId, ['group_id' => $groupId]);
+
         return response()->json(['status' => 'removed']);
     }
 
@@ -354,6 +369,7 @@ final class UserManagementController extends Controller
         });
 
         $this->log($request, $tenantId, 'identity.settings.updated', null, ['keys' => array_keys($settings)]);
+
         return $this->settings($request, $accounts);
     }
 
@@ -361,6 +377,7 @@ final class UserManagementController extends Controller
     {
         $account = $accounts->forUser((int) $request->user()->getAuthIdentifier());
         abort_if($account === null, 403, 'Account access denied.');
+
         return (string) $account->tenant_id;
     }
 
