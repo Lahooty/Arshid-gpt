@@ -86,7 +86,7 @@ final class MediaLibraryService
             ->when(($filters['trash'] ?? false) === true, fn ($q) => $q->whereNotNull('deleted_at'), fn ($q) => $q->whereNull('deleted_at'))
             ->when(isset($filters['folder_id']), fn ($q) => $q->where('folder_id', $filters['folder_id']))
             ->when(isset($filters['mime_type']), fn ($q) => $q->where('mime_type', 'like', $filters['mime_type'].'%'))
-            ->when(isset($filters['search']), fn ($q) => $q->whereRaw('LOWER(original_filename) LIKE LOWER(?)', '%'.str_replace(['%', '_'], ['\\%', '\\_'], $filters['search']).'%'))
+            ->when(isset($filters['search']), fn ($q) => $q->whereRaw('LOWER(original_filename) LIKE LOWER(?)', ['%'.str_replace(['%', '_'], ['\\%', '\\_'], $filters['search']).'%']))
             ->when(isset($filters['after']), fn ($q) => $q->where('id', '<', $filters['after']))
             ->orderByDesc('id');
 
