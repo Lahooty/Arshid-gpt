@@ -92,6 +92,8 @@ final class UserManagementApiTest extends TestCase
     {
         $owner = app(BootstrapOwner::class)->execute('SID Privacy Owner', 'sid-privacy@example.test', 'StrongPass9!', SiteCountryCode::AZ);
 
+        $this->assertMatchesRegularExpression('/^[A-Za-z0-9]+$/', (string) $owner->username);
+
         $response = $this->actingAs($owner)->getJson('/api/v1/identity/users')->assertOk();
         $response->assertJsonMissingPath('data.0.sid');
         $this->assertStringNotContainsString('"sid"', $response->getContent());
