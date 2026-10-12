@@ -1,0 +1,410 @@
+openapi: 3.1.0
+info:
+  title: Arshida Media Library API
+  version: 1.0.0
+  description: Separate site-content and user-owned media libraries. Tenant and user scope are always resolved by the server.
+servers:
+  - url: /api/v1
+security:
+  - sessionCookie: []
+paths:
+  /site-media/assets:
+    get:
+      summary: List site media assets
+      parameters:
+        - $ref: '#/components/parameters/Search'
+        - $ref: '#/components/parameters/FolderId'
+        - $ref: '#/components/parameters/Trash'
+      responses:
+        '200': { description: Media list, content: { application/json: { schema: { $ref: '#/components/schemas/AssetList' } } } }
+        '403': { description: Permission denied }
+    post:
+      summary: Upload a site media asset
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file]
+              properties:
+                file: { type: string, format: binary }
+                folder_id: { type: integer, nullable: true }
+      responses:
+        '201': { description: Asset created }
+        '422': { description: File type or size rejected }
+  /site-media/assets/bulk:
+    post:
+      summary: Bulk soft-delete site assets
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [action, asset_ids]
+              properties:
+                action: { type: string, enum: [trash] }
+                asset_ids: { type: array, minItems: 1, maxItems: 100, items: { type: integer } }
+      responses:
+        '200': { description: Number of affected assets }
+        '404': { description: One or more assets are outside the library }
+  /site-media/assets/{assetId}:
+    parameters:
+      - $ref: '#/components/parameters/AssetId'
+    delete:
+      summary: Move a site asset to trash
+      responses:
+        '200': { description: Asset trashed }
+        '404': { description: Asset not found }
+  /site-media/assets/{assetId}/preview:
+    parameters:
+      - $ref: '#/components/parameters/AssetId'
+    get:
+      summary: Stream a private image preview
+      responses:
+        '200': { description: Image bytes, content: { image/webp: {}, image/jpeg: {}, image/png: {} } }
+        '404': { description: Asset not found in the site library }
+  /site-media/assets/{assetId}/versions:
+    parameters:
+      - $ref: '#/components/parameters/AssetId'
+    post:
+      summary: Replace source with a new immutable version
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file]
+              properties:
+                file: { type: string, format: binary }
+      responses:
+        '200': { description: New version accepted for processing }
+  /site-media/assets/{assetId}/restore:
+    parameters:
+      - $ref: '#/components/parameters/AssetId'
+    post:
+      summary: Restore a site asset from trash
+      responses:
+        '200': { description: Asset restored }
+  /site-media/folders:
+    get:
+      summary: List site folders
+      responses:
+        '200': { description: Folder tree nodes }
+    post:
+      summary: Create site folder
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name]
+              properties:
+                name: { type: string, maxLength: 160 }
+                parent_id: { type: integer, nullable: true }
+      responses:
+        '201': { description: Folder created }
+  /site-media/folders/{folderId}/move:
+    parameters:
+      - in: path
+        name: folderId
+        required: true
+        schema: { type: integer, minimum: 1 }
+    patch:
+      summary: Move/reorder a site folder in the hierarchy
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                parent_id: { type: integer, nullable: true }
+                sort_order: { type: integer, minimum: 0 }
+      responses:
+        '200': { description: Folder moved }
+        '422': { description: Cycle or invalid hierarchy }
+  /site-media/usages/alt:
+    patch:
+      summary: Set or clear a contextual Alt override for one content usage
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [asset_id, content_type, content_id]
+              properties:
+                asset_id: { type: integer }
+                content_type: { type: string, maxLength: 100 }
+                content_id: { type: string, maxLength: 100 }
+                usage_key: { type: string, maxLength: 100, default: body }
+                alt: { type: string, nullable: true, maxLength: 2000 }
+      responses:
+        '200': { description: Usage Alt saved }
+  /site-media/watermarks:
+    get:
+      summary: List site watermark presets
+      responses:
+        '200': { description: Watermark profiles }
+    post:
+      summary: Create site watermark preset
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/WatermarkInput' }
+      responses:
+        '201': { description: Preset created and affected derivatives queued for regeneration }
+  /site-media/watermarks/{presetId}:
+    parameters:
+      - in: path
+        name: presetId
+        required: true
+        schema: { type: integer, minimum: 1 }
+    patch:
+      summary: Update site watermark preset and regenerate affected derivatives
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/WatermarkInput' }
+      responses:
+        '200': { description: Preset updated }
+    delete:
+      summary: Delete site watermark preset and regenerate fallback derivatives
+      responses:
+        '200': { description: Preset deleted }
+  /user-media/assets:
+    get:
+      summary: List the authenticated user's media assets
+      parameters:
+        - $ref: '#/components/parameters/Search'
+        - $ref: '#/components/parameters/FolderId'
+        - $ref: '#/components/parameters/Trash'
+      responses:
+        '200': { description: User media list }
+    post:
+      summary: Upload media owned by the authenticated user
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file]
+              properties:
+                file: { type: string, format: binary }
+                folder_id: { type: integer, nullable: true }
+      responses:
+        '201': { description: Asset created }
+  /user-media/assets/{assetId}:
+    parameters:
+      - $ref: '#/components/parameters/AssetId'
+    delete:
+      summary: Move a user-owned asset to trash
+      responses:
+        '200': { description: Asset trashed }
+  /user-media/assets/{assetId}/preview:
+    parameters:
+      - $ref: '#/components/parameters/AssetId'
+    get:
+      summary: Stream a private preview for the authenticated user's asset
+      responses:
+        '200': { description: Image bytes }
+  /user-media/assets/{assetId}/versions:
+    parameters:
+      - $ref: '#/components/parameters/AssetId'
+    post:
+      summary: Create a new immutable user asset version
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file]
+              properties:
+                file: { type: string, format: binary }
+      responses:
+        '200': { description: New version accepted }
+  /user-media/assets/{assetId}/restore:
+    parameters:
+      - $ref: '#/components/parameters/AssetId'
+    post:
+      summary: Restore a user asset from trash
+      responses:
+        '200': { description: Asset restored }
+  /user-media/assets/bulk:
+    post:
+      summary: Bulk soft-delete user assets
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [action, asset_ids]
+              properties:
+                action: { type: string, enum: [trash] }
+                asset_ids: { type: array, minItems: 1, maxItems: 100, items: { type: integer } }
+      responses:
+        '200': { description: Number of affected assets }
+  /user-media/folders:
+    get:
+      summary: List the authenticated user's folders
+      responses:
+        '200': { description: Folder nodes }
+    post:
+      summary: Create a user-owned folder
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name]
+              properties:
+                name: { type: string, maxLength: 160 }
+                parent_id: { type: integer, nullable: true }
+      responses:
+        '201': { description: Folder created }
+  /user-media/folders/{folderId}/move:
+    parameters:
+      - in: path
+        name: folderId
+        required: true
+        schema: { type: integer }
+    patch:
+      summary: Move/reorder a user folder
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                parent_id: { type: integer, nullable: true }
+                sort_order: { type: integer, minimum: 0 }
+      responses:
+        '200': { description: Folder moved }
+  /user-media/watermarks:
+    get:
+      summary: List user watermark presets
+      responses:
+        '200': { description: User presets }
+    post:
+      summary: Create a user watermark preset
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/WatermarkInput' }
+      responses:
+        '201': { description: Preset created }
+  /user-media/watermarks/{presetId}:
+    parameters:
+      - in: path
+        name: presetId
+        required: true
+        schema: { type: integer }
+    patch:
+      summary: Update user watermark preset
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/WatermarkInput' }
+      responses:
+        '200': { description: Preset updated }
+    delete:
+      summary: Delete user watermark preset
+      responses:
+        '200': { description: Preset deleted }
+  /user/profile-media/{kind}:
+    parameters:
+      - in: path
+        name: kind
+        required: true
+        schema: { type: string, enum: [avatar, cover] }
+    patch:
+      summary: Set profile avatar/cover from the authenticated user's media library only
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                asset_id: { type: integer, nullable: true }
+      responses:
+        '200': { description: Profile media assigned }
+        '404': { description: Asset is not an image owned by the authenticated user }
+components:
+  securitySchemes:
+    sessionCookie:
+      type: apiKey
+      in: cookie
+      name: arshida_session
+  parameters:
+    AssetId:
+      in: path
+      name: assetId
+      required: true
+      schema: { type: integer, minimum: 1 }
+    Search:
+      in: query
+      name: search
+      schema: { type: string, maxLength: 180 }
+    FolderId:
+      in: query
+      name: folder_id
+      schema: { type: integer, minimum: 1 }
+    Trash:
+      in: query
+      name: trash
+      schema: { type: boolean, default: false }
+  schemas:
+    AssetList:
+      type: object
+      properties:
+        library: { type: string, enum: [site, user] }
+        data:
+          type: array
+          items: { $ref: '#/components/schemas/MediaAsset' }
+        next_cursor: { type: string, nullable: true }
+    MediaAsset:
+      type: object
+      required: [id, original_filename, mime_type, file_size, processing_status]
+      properties:
+        id: { type: integer }
+        original_filename: { type: string }
+        mime_type: { type: string }
+        file_size: { type: integer }
+        width: { type: integer, nullable: true }
+        height: { type: integer, nullable: true }
+        folder_id: { type: integer, nullable: true }
+        processing_status: { type: string, enum: [pending, ready, failed] }
+        alt_override: { type: string, nullable: true }
+    WatermarkInput:
+      type: object
+      required: [name, kind, level]
+      properties:
+        name: { type: string, maxLength: 120 }
+        kind: { type: string, enum: [text, image] }
+        level: { type: string, enum: [random, hard, light, super_light] }
+        text: { type: string, nullable: true, maxLength: 1000 }
+        logo_asset_id: { type: integer, nullable: true }
+        folder_id: { type: integer, nullable: true }
+        opacity: { type: number, minimum: 1, maximum: 100, default: 35 }
+        size_percent: { type: integer, minimum: 1, maximum: 100, default: 24 }
+        margin_px: { type: integer, minimum: 0, maximum: 1000, default: 24 }
+        rotation: { type: integer, minimum: -180, maximum: 180, default: 0 }
+        position_strategy: { type: string, enum: [random, tiled, bottom-right, bottom-left, top-right, top-left, center] }
+        variants:
+          type: array
+          items: { type: string, enum: [thumbnail, medium, large, original] }
+        is_default: { type: boolean, default: false }
