@@ -40,6 +40,19 @@ final class MediaLibraryController extends Controller
         return response()->json(['asset' => $asset], 201);
     }
 
+    public function profileMedia(Request $request, CurrentAccount $accounts, MediaLibraryService $media): JsonResponse
+    {
+        [$tenantId, $ownerId] = $this->userContext($request, $accounts);
+        return response()->json(['profile_media' => $media->profileMedia($tenantId, $ownerId)]);
+    }
+
+    public function bindProfileMedia(Request $request, string $kind, CurrentAccount $accounts, MediaLibraryService $media): JsonResponse
+    {
+        [$tenantId, $ownerId] = $this->userContext($request, $accounts);
+        $validated = $request->validate(['asset_id' => ['required', 'integer', 'min:1']]);
+        return response()->json(['profile_media' => $media->bindProfileMedia($tenantId, $ownerId, $kind, (int) $validated['asset_id'])]);
+    }
+
     public function preview(Request $request, string $library, int $assetId, CurrentAccount $accounts, MediaLibraryService $media): \\Symfony\\Component\\HttpFoundation\\Response
     {
         [$tenantId, $ownerId, $type] = $this->context($request, $library, $accounts);
