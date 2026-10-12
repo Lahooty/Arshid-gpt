@@ -6,6 +6,7 @@ namespace Modules\Identity\Application\User;
 
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use Modules\Identity\Application\Account\CurrentAccount;
 use Modules\Identity\Domain\Authorization\GroupCode;
 use Modules\Identity\Domain\Authorization\OwnerAuthorizationPolicy;
@@ -92,8 +93,12 @@ final class ChangeUserGroup
             $changedAt = now();
             $username = (string) $target->getAttribute('username');
 
-            if (preg_match('/^[A-Za-z0-9_-]{1,64}$/', $username) !== 1) {
-                $username = 'user-'.$targetUserId;
+            if (preg_match('/^[A-Za-z0-9]{1,64}$/', $username) !== 1) {
+                $username = Str::lower(preg_replace('/[^A-Za-z0-9]/', '', $username) ?? '');
+                $username = $username !== '' ? substr($username, 0, 52) : 'user'.$targetUserId;
+                while (User::query()->where('username', $username)->whereKeyNot($targetUserId)->exists()) {
+                    $username = substr($username, 0, 56).Str::lower(Str::random(6));
+                }
             }
 
             $target->forceFill([
