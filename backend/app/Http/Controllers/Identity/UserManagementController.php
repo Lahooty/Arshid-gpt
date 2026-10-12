@@ -108,7 +108,9 @@ final class UserManagementController extends Controller
             'permissions.*.effect' => ['required', 'in:allow,deny'],
         ]);
         $tenantId = $this->tenantId($request, $accounts);
-        $permissionRows = collect($validated['permissions'] ?? []);
+        /** @var list<array{key: string, effect: 'allow'|'deny'}> $permissions */
+        $permissions = $validated['permissions'] ?? [];
+        $permissionRows = collect($permissions);
         $keys = $permissionRows->pluck('key')->unique()->values();
         $knownKeys = DB::table('identity_permissions')->whereIn('key', $keys)->pluck('key');
 
@@ -381,6 +383,7 @@ final class UserManagementController extends Controller
         return (string) $account->tenant_id;
     }
 
+    /** @param array<string, mixed> $metadata */
     private function log(Request $request, string $tenantId, string $eventKey, ?int $targetUserId, array $metadata): void
     {
         DB::table('identity_activity_logs')->insert([
