@@ -105,15 +105,22 @@ final class UserController extends Controller
         ]);
     }
 
-    public function changePassword(Request $request): JsonResponse
+    public function changePassword(Request $request, CurrentAccount $accounts): JsonResponse
     {
+        $account = $accounts->forUser((int) $request->user()->getAuthIdentifier());
+        $configuredLength = $account === null ? null : DB::table('identity_settings')
+            ->where('tenant_id', (string) $account->tenant_id)
+            ->where('key', 'password_min_length')
+            ->value('value');
+        $minimumLength = max(8, min(128, (int) (json_decode((string) $configuredLength, true) ?? 8)));
+
         $validated = $request->validate([
             'current_password' => ['required', 'string'],
             'password' => [
                 'required',
                 'string',
                 'confirmed',
-                Password::min(8)->letters()->numbers()->symbols(),
+                Password::min($minimumLength)->letters()->numbers()->symbols(),
             ],
         ]);
 
@@ -121,6 +128,18 @@ final class UserController extends Controller
         abort_unless(Hash::check($validated['current_password'], (string) $user->getAuthPassword()), 422, 'رمز فعلی صحیح نیست.');
 
         $user->forceFill(['password' => $validated['password']])->save();
+        if ($account !== null && DB::getSchemaBuilder()->hasTable('identity_activity_logs')) {
+            DB::table('identity_activity_logs')->insert([
+                'tenant_id' => (string) $account->tenant_id,
+                'actor_user_id' => (int) $user->getAuthIdentifier(),
+                'target_user_id' => (int) $user->getAuthIdentifier(),
+                'event_key' => 'identity.auth.password_changed',
+                'metadata' => json_encode([], JSON_THROW_ON_ERROR),
+                'ip_address' => $request->ip(),
+                'user_agent' => mb_substr((string) $request->userAgent(), 0, 512),
+                'created_at' => now(),
+            ]);
+        }
 
         return response()->json(['status' => 'password_updated']);
     }
