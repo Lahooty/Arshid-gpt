@@ -48,6 +48,12 @@ abstract class AbstractMediaController extends Controller
         return response()->json(['asset' => (new MediaAssetResource($asset))->resolve($request)], 201);
     }
 
+    public function versions(Request $request, int $assetId, CurrentAccount $accounts, MediaLibraryService $media): JsonResponse
+    {
+        [$tenantId, $ownerId] = $this->context($request, $accounts);
+        return response()->json(['versions' => $media->versions($tenantId, $this->libraryType(), $ownerId, $assetId)]);
+    }
+
     public function newVersion(Request $request, int $assetId, CurrentAccount $accounts, MediaLibraryService $media): JsonResponse
     {
         [$tenantId, $ownerId] = $this->context($request, $accounts);
