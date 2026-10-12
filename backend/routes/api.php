@@ -26,6 +26,30 @@ Route::prefix('v1')->middleware('web')->group(function (): void {
     Route::post('/auth/login', [AuthenticationController::class, 'login'])->middleware('guest')->name('auth.login');
 
     Route::middleware('auth')->group(function (): void {
+
+        Route::prefix('site-media')->group(function (): void {
+            Route::get('/assets', [SiteMediaController::class, 'index'])->middleware('permission:site_media.assets.view')->name('site-media.assets.index');
+            Route::post('/assets', [SiteMediaController::class, 'upload'])->middleware('permission:site_media.assets.create')->name('site-media.assets.store');
+            Route::post('/assets/bulk', [SiteMediaController::class, 'bulk'])->middleware('permission:site_media.assets.delete')->name('site-media.assets.bulk');
+            Route::get('/assets/{assetId}/preview', [SiteMediaController::class, 'preview'])->whereNumber('assetId')->middleware('permission:site_media.assets.view')->name('site-media.assets.preview');
+            Route::delete('/assets/{assetId}', [SiteMediaController::class, 'destroy'])->whereNumber('assetId')->middleware('permission:site_media.assets.delete')->name('site-media.assets.destroy');
+            Route::post('/assets/{assetId}/restore', [SiteMediaController::class, 'restore'])->whereNumber('assetId')->middleware('permission:site_media.assets.restore')->name('site-media.assets.restore');
+            Route::get('/folders', [SiteMediaController::class, 'folders'])->middleware('permission:site_media.folders.view')->name('site-media.folders.index');
+            Route::post('/folders', [SiteMediaController::class, 'createFolder'])->middleware('permission:site_media.folders.manage')->name('site-media.folders.store');
+            Route::patch('/usages/alt', [SiteMediaController::class, 'updateUsageAlt'])->middleware('permission:site_media.assets.update')->name('site-media.usages.alt.update');
+        });
+
+        Route::prefix('user-media')->group(function (): void {
+            Route::get('/assets', [UserMediaController::class, 'index'])->middleware('permission:user_media.assets.view')->name('user-media.assets.index');
+            Route::post('/assets', [UserMediaController::class, 'upload'])->middleware('permission:user_media.assets.create')->name('user-media.assets.store');
+            Route::post('/assets/bulk', [UserMediaController::class, 'bulk'])->middleware('permission:user_media.assets.delete')->name('user-media.assets.bulk');
+            Route::get('/assets/{assetId}/preview', [UserMediaController::class, 'preview'])->whereNumber('assetId')->middleware('permission:user_media.assets.view')->name('user-media.assets.preview');
+            Route::delete('/assets/{assetId}', [UserMediaController::class, 'destroy'])->whereNumber('assetId')->middleware('permission:user_media.assets.delete')->name('user-media.assets.destroy');
+            Route::post('/assets/{assetId}/restore', [UserMediaController::class, 'restore'])->whereNumber('assetId')->middleware('permission:user_media.assets.restore')->name('user-media.assets.restore');
+            Route::get('/folders', [UserMediaController::class, 'folders'])->middleware('permission:user_media.folders.view')->name('user-media.folders.index');
+            Route::post('/folders', [UserMediaController::class, 'createFolder'])->middleware('permission:user_media.folders.manage')->name('user-media.folders.store');
+        });
+
         Route::get('/settings/site-type-migration', [SiteTypeMigrationController::class, 'show'])->name('settings.site-type-migration.show');
         Route::post('/settings/site-type-migration/retry', [SiteTypeMigrationController::class, 'retry'])->name('settings.site-type-migration.retry');
         Route::post('/auth/logout', [AuthenticationController::class, 'logout'])->name('auth.logout');
