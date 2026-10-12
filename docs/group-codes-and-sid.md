@@ -17,9 +17,9 @@ Example: `Amir2026100710000203`
 - `02`: hour, 2 a.m.
 - `03`: minute 3
 
-On a group change, retain the original creation date, put the new group code in the SID, and use the event hour/minute at the end. The username component is restricted to ASCII letters, digits, underscores, and hyphens so the concatenated fields remain valid.
+On a group change, retain the original creation date, put the new group code in the SID, and use the event hour/minute at the end. The public username/identifier is unique and restricted to ASCII letters and digits only (`A-Z`, `a-z`, `0-9`); it must not contain spaces, underscores, hyphens, or other punctuation.
 
-The SID is internal and is not returned by the ordinary user API. It is not a password, session token, or authorization proof. The backend uses the authenticated user and the stored group code to select the appropriate workspace/API payload; every operation must still pass server-side permission and scope checks. A client-supplied or altered SID never grants access.
+The SID is strictly internal and must never be returned by any display-oriented API, including APIs used by the Owner or Super Admin. Do not select it into API result sets; internal server-side lookups may use it only when required. The public identifier is `username`, which is unique and contains ASCII letters and digits only. It is not a password, session token, or authorization proof. The backend uses the authenticated user and the stored group code to select the appropriate workspace/API payload; every operation must still pass server-side permission and scope checks. A client-supplied or altered SID never grants access.
 
 ## 2. Group-code catalog
 
@@ -70,8 +70,8 @@ Codes start at `1000` and increase in increments of ten. Codes are consecutive i
 ## 4. User table fields
 
 The users table adds:
-- `username`: unique login/display identifier used in SID generation.
-- `sid`: unique internal composite identifier; hidden from normal user serialization.
+- `username`: unique public identifier containing ASCII letters and digits only; this is the identifier shown in the UI and used where a public user identifier is required.
+- `sid`: unique internal composite identifier; never expose it through display APIs or UI, even to the Owner or Super Admin.
 - `group_code`: primary group code used to choose the initial workspace/API payload.
 
 The migration leaves these fields nullable for legacy records. New Owner bootstrap creates all three. Existing users need a controlled backfill before these fields can be made non-null.
