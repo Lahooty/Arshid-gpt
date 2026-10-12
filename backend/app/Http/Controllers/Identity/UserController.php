@@ -8,6 +8,8 @@ use App\Http\Controllers\Controller;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Hash;
+use Illuminate\Validation\Rules\Password;
 use Modules\Identity\Application\Account\CurrentAccount;
 use Modules\Identity\Application\User\ChangeUserGroup;
 use Modules\Identity\Application\User\UpdateUserProfile;
@@ -41,7 +43,6 @@ final class UserController extends Controller
                 'u.email',
                 'u.username',
                 'u.group_code',
-                'u.sid',
                 'u.status as identity_status',
                 'm.status as membership_status',
                 'm.created_at as joined_at',
@@ -52,8 +53,7 @@ final class UserController extends Controller
             $members->where(static function ($query) use ($term): void {
                 $query->where('u.name', 'like', $term)
                     ->orWhere('u.email', 'like', $term)
-                    ->orWhere('u.username', 'like', $term)
-                    ->orWhere('u.sid', 'like', $term);
+                    ->orWhere('u.username', 'like', $term);
             });
         }
         if (isset($validated['status'])) {
@@ -103,6 +103,26 @@ final class UserController extends Controller
                 'group_code' => $group->value,
             ],
         ]);
+    }
+
+    public function changePassword(Request $request): JsonResponse
+    {
+        $validated = $request->validate([
+            'current_password' => ['required', 'string'],
+            'password' => [
+                'required',
+                'string',
+                'confirmed',
+                Password::min(8)->letters()->numbers()->symbols(),
+            ],
+        ]);
+
+        $user = $request->user();
+        abort_unless(Hash::check($validated['current_password'], (string) $user->getAuthPassword()), 422, 'رمز فعلی صحیح نیست.');
+
+        $user->forceFill(['password' => $validated['password']])->save();
+
+        return response()->json(['status' => 'password_updated']);
     }
 
     public function changeGroup(Request $request, int $userId, ChangeUserGroup $changeGroup): JsonResponse
