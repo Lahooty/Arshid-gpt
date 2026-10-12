@@ -319,15 +319,69 @@ final class MediaLibraryService
         return app(MediaAltTextResolver::class)->resolve($override, $pageH1, (string) $asset->original_name);
     }
 
-    public function saveAltUsage(string $tenantId, int $actorId, int $assetId, string $contentType, string $contentId, string $usageKey, ?string $alt): array
+    /** @return array{asset_id: int, reused: bool, usages: list<array<string, mixed>>, previous_alt: string|null} */
+    public function altUsageHistory(string $tenantId, int $assetId): array
     {
         abort_unless(SiteMediaAsset::query()->forTenant($tenantId)->whereKey($assetId)->exists(), 404, 'Site media asset not found.');
-        $record = DB::table('site_media_usages')->updateOrInsert(
+        $usages = DB::table('site_media_usages')
+            ->where('tenant_id', $tenantId)
+            ->where('asset_id', $assetId)
+            ->orderByDesc('updated_at')
+            ->orderByDesc('id')
+            ->get(['id', 'content_type', 'content_id', 'usage_key', 'alt_override', 'alt_override_set', 'updated_at'])
+            ->map(static fn (object $usage): array => [
+                'id' => (int) $usage->id,
+                'content_type' => (string) $usage->content_type,
+                'content_id' => (string) $usage->content_id,
+                'usage_key' => (string) $usage->usage_key,
+                'alt' => (bool) $usage->alt_override_set && trim((string) $usage->alt_override) !== '' ? trim((string) $usage->alt_override) : null,
+                'updated_at' => $usage->updated_at,
+            ])->all();
+        $previousAlt = null;
+        foreach ($usages as $usage) {
+            if (is_string($usage['alt']) && trim($usage['alt']) !== '') {
+                $previousAlt = $usage['alt'];
+                break;
+            }
+        }
+
+        return ['asset_id' => $assetId, 'reused' => count($usages) > 0, 'usages' => $usages, 'previous_alt' => $previousAlt];
+    }
+
+    public function saveAltUsage(
+        string $tenantId,
+        int $actorId,
+        int $assetId,
+        string $contentType,
+        string $contentId,
+        string $usageKey,
+        string $altMode,
+        ?int $previousUsageId,
+        ?string $alt,
+    ): array {
+        abort_unless(SiteMediaAsset::query()->forTenant($tenantId)->whereKey($assetId)->exists(), 404, 'Site media asset not found.');
+
+        if ($altMode === 'previous') {
+            $previous = DB::table('site_media_usages')
+                ->where('tenant_id', $tenantId)
+                ->where('asset_id', $assetId)
+                ->where('id', $previousUsageId)
+                ->where('alt_override_set', true)
+                ->whereNotNull('alt_override')
+                ->first(['alt_override']);
+            abort_if($previous === null || trim((string) $previous->alt_override) === '', 422, 'No reusable Alt text exists for this image.');
+            $alt = trim((string) $previous->alt_override);
+        }
+
+        abort_if(! is_string($alt) || trim($alt) === '', 422, 'Alt text is required.');
+        $alt = trim($alt);
+
+        DB::table('site_media_usages')->updateOrInsert(
             ['tenant_id' => $tenantId, 'asset_id' => $assetId, 'content_type' => $contentType, 'content_id' => $contentId, 'usage_key' => $usageKey],
-            ['alt_override' => $alt === null || trim($alt) === '' ? null : trim($alt), 'alt_override_set' => $alt !== null && trim($alt) !== '', 'updated_at' => now(), 'created_at' => now()],
+            ['alt_override' => $alt, 'alt_override_set' => true, 'updated_at' => now(), 'created_at' => now()],
         );
-        $this->audit($tenantId, $actorId, LibraryType::SITE, $assetId, null, 'asset.alt_usage_updated', ['content_type' => $contentType, 'content_id' => $contentId, 'usage_key' => $usageKey]);
-        return ['saved' => (bool) $record];
+        $this->audit($tenantId, $actorId, LibraryType::SITE, $assetId, null, 'asset.alt_usage_updated', ['content_type' => $contentType, 'content_id' => $contentId, 'usage_key' => $usageKey, 'alt_mode' => $altMode]);
+        return ['saved' => true, 'alt' => $alt, 'alt_mode' => $altMode];
     }
 
     private function find(string $tenantId, LibraryType $library, ?int $ownerId, int $assetId): SiteMediaAsset|UserMediaAsset|null
