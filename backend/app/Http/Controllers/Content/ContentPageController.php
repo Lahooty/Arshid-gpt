@@ -8,7 +8,9 @@ use App\Http\Controllers\Controller;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
+use Modules\Asset\Application\Media\MediaLibraryService;
 use Modules\Content\Application\Page\ContentPageRepository;
 use Modules\Content\Application\Page\SaveContentPage;
 use Modules\Content\Domain\Page\ContentPage;
@@ -36,24 +38,40 @@ final class ContentPageController extends Controller
         return response()->json(['page' => $page->toArray()]);
     }
 
-    public function store(Request $request, CurrentAccount $accounts, SelectSiteType $siteTypes, SaveContentPage $savePage): JsonResponse
+    public function store(Request $request, CurrentAccount $accounts, SelectSiteType $siteTypes, SaveContentPage $savePage, MediaLibraryService $media): JsonResponse
     {
         $tenantId = $this->tenantId($request, $accounts);
         $this->ensurePagesEnabled($tenantId, $siteTypes);
-        $page = $savePage->execute($tenantId, $this->validatedAttributes($request, $tenantId));
-        abort_if($page === null, 500, 'Page creation failed.');
+        $attributes = $this->validatedAttributes($request, $tenantId);
+        $usages = $this->validatedMediaUsages($request);
 
+        $page = DB::transaction(function () use ($tenantId, $attributes, $usages, $savePage, $media, $request): ?ContentPage {
+            $saved = $savePage->execute($tenantId, $attributes);
+            abort_if($saved === null, 500, 'Page creation failed.');
+            $this->recordMediaUsages($tenantId, (int) $request->user()->getAuthIdentifier(), (int) $saved->id, $usages, $media);
+            return $saved;
+        });
+
+        abort_if($page === null, 500, 'Page creation failed.');
         return response()->json(['page' => $page->toArray()], 201);
     }
 
-    public function update(Request $request, int $pageId, CurrentAccount $accounts, SelectSiteType $siteTypes, ContentPageRepository $pages, SaveContentPage $savePage): JsonResponse
+    public function update(Request $request, int $pageId, CurrentAccount $accounts, SelectSiteType $siteTypes, ContentPageRepository $pages, SaveContentPage $savePage, MediaLibraryService $media): JsonResponse
     {
         $tenantId = $this->tenantId($request, $accounts);
         $this->ensurePagesEnabled($tenantId, $siteTypes);
         abort_if($pages->findForTenant($tenantId, $pageId) === null, 404, 'Page not found.');
-        $page = $savePage->execute($tenantId, $this->validatedAttributes($request, $tenantId, $pageId), $pageId);
-        abort_if($page === null, 404, 'Page not found.');
+        $attributes = $this->validatedAttributes($request, $tenantId, $pageId);
+        $usages = $this->validatedMediaUsages($request);
 
+        $page = DB::transaction(function () use ($tenantId, $attributes, $usages, $savePage, $media, $request, $pageId): ?ContentPage {
+            $saved = $savePage->execute($tenantId, $attributes, $pageId);
+            abort_if($saved === null, 404, 'Page not found.');
+            $this->recordMediaUsages($tenantId, (int) $request->user()->getAuthIdentifier(), $pageId, $usages, $media);
+            return $saved;
+        });
+
+        abort_if($page === null, 404, 'Page not found.');
         return response()->json(['page' => $page->toArray()]);
     }
 
@@ -78,6 +96,39 @@ final class ContentPageController extends Controller
     {
         $profile = $siteTypes->current($tenantId);
         abort_unless($profile !== null && $profile->has(Capability::PAGES), 409, 'Pages are not enabled for this site.');
+    }
+
+    /** @return list<array{asset_id:int,usage_key:string,alt_mode:string,previous_usage_id?:int,alt?:string}> */
+    private function validatedMediaUsages(Request $request): array
+    {
+        $validated = $request->validate([
+            'media_usages' => ['sometimes', 'array', 'max:100'],
+            'media_usages.*.asset_id' => ['required', 'integer', 'min:1'],
+            'media_usages.*.usage_key' => ['required', 'string', 'max:100'],
+            'media_usages.*.alt_mode' => ['required', 'string', 'in:previous,h1,manual'],
+            'media_usages.*.previous_usage_id' => ['required_if:media_usages.*.alt_mode,previous', 'nullable', 'integer', 'min:1'],
+            'media_usages.*.alt' => ['required_if:media_usages.*.alt_mode,h1,manual', 'nullable', 'string', 'max:2000'],
+        ]);
+
+        return array_values($validated['media_usages'] ?? []);
+    }
+
+    /** @param list<array{asset_id:int,usage_key:string,alt_mode:string,previous_usage_id?:int,alt?:string}> $usages */
+    private function recordMediaUsages(string $tenantId, int $actorId, int $pageId, array $usages, MediaLibraryService $media): void
+    {
+        foreach ($usages as $usage) {
+            $media->saveAltUsage(
+                $tenantId,
+                $actorId,
+                (int) $usage['asset_id'],
+                'content_page',
+                (string) $pageId,
+                (string) $usage['usage_key'],
+                (string) $usage['alt_mode'],
+                isset($usage['previous_usage_id']) ? (int) $usage['previous_usage_id'] : null,
+                isset($usage['alt']) ? (string) $usage['alt'] : null,
+            );
+        }
     }
 
     /** @return array{title: string, slug: string, blocks: list<array{type: string, data: array<string, mixed>}>, status: string} */
