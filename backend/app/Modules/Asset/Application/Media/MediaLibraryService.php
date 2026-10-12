@@ -96,6 +96,96 @@ final class MediaLibraryService
             'next_cursor' => $items->count() === min((int) ($filters['per_page'] ?? 30), 100) ? (string) $items->last()->id : null];
     }
 
+
+    /** @return array{bytes: string, mime_type: string} */
+    public function preview(string $tenantId, LibraryType $library, ?int $ownerId, int $assetId): array
+    {
+        $asset = MediaAssetModel::query()->forLibrary($tenantId, $library->value, $ownerId)->find($assetId);
+        if ($asset === null) {
+            throw new NotFoundHttpException('Media asset not found in this library.');
+        }
+        abort_unless(str_starts_with((string) $asset->mime_type, 'image/'), 415, 'Only image previews are supported.');
+        $derivative = DB::table('media_derivatives')->where('media_asset_id', $asset->id)
+            ->where('asset_version', $asset->current_version)->where('variant', 'thumbnail')->first();
+        if ($derivative !== null) {
+            return ['bytes' => Storage::disk($derivative->disk)->get($derivative->storage_path), 'mime_type' => (string) $derivative->mime_type];
+        }
+
+        return ['bytes' => Storage::disk((string) $asset->disk)->get((string) $asset->storage_path), 'mime_type' => (string) $asset->mime_type];
+    }
+
+    public function updateAlt(string $tenantId, int $actorId, LibraryType $library, ?int $ownerId, int $assetId, ?string $alt): array
+    {
+        $asset = MediaAssetModel::query()->forLibrary($tenantId, $library->value, $ownerId)->find($assetId);
+        if ($asset === null) {
+            throw new NotFoundHttpException('Media asset not found in this library.');
+        }
+        $asset->forceFill(['alt_override' => $alt === null || trim($alt) === '' ? null : trim($alt)])->save();
+        $this->audit($tenantId, $actorId, $library, $assetId, $asset->folder_id, 'asset.alt_updated', ['has_override' => filled($alt)]);
+
+        return $asset->fresh()->toArray();
+    }
+
+    /** @param list<int> $assetIds */
+    public function bulkTrash(string $tenantId, int $actorId, LibraryType $library, ?int $ownerId, array $assetIds): int
+    {
+        $ids = array_values(array_unique($assetIds));
+        $assets = MediaAssetModel::query()->forLibrary($tenantId, $library->value, $ownerId)->whereIn('id', $ids)->get();
+        if ($assets->count() !== count($ids)) {
+            throw new NotFoundHttpException('One or more assets were not found in this library.');
+        }
+        foreach ($assets as $asset) {
+            $asset->delete();
+            $this->audit($tenantId, $actorId, $library, (int) $asset->id, $asset->folder_id, 'asset.trashed');
+        }
+
+        return $assets->count();
+    }
+
+    public function saveNewVersion(string $tenantId, int $actorId, LibraryType $library, ?int $ownerId, int $assetId, UploadedFile $file): array
+    {
+        $asset = MediaAssetModel::query()->forLibrary($tenantId, $library->value, $ownerId)->find($assetId);
+        if ($asset === null) {
+            throw new NotFoundHttpException('Media asset not found in this library.');
+        }
+        $realPath = $file->getRealPath();
+        $checksum = is_string($realPath) ? hash_file('sha256', $realPath) : false;
+        if (! is_string($checksum)) {
+            throw new \\RuntimeException('Unable to calculate media checksum.');
+        }
+        $disk = (string) $asset->disk;
+        $version = (int) $asset->current_version + 1;
+        $newPath = $library->value.'/'.$tenantId.'/'.($ownerId ?? 'site').'/'.now()->format('Y/m').'/'.Str::uuid().'.'.$file->guessExtension();
+        $stored = Storage::disk($disk)->putFileAs(dirname($newPath), $file, basename($newPath), ['visibility' => 'private']);
+        if ($stored === false) {
+            throw new \\RuntimeException('Unable to store new media version.');
+        }
+        try {
+            DB::transaction(function () use ($asset, $actorId, $stored, $version, $checksum, $file): void {
+                DB::table('media_asset_versions')->insert([
+                    'media_asset_id' => $asset->id, 'version' => $asset->current_version,
+                    'disk' => $asset->disk, 'storage_path' => $asset->storage_path,
+                    'checksum_sha256' => $asset->checksum_sha256, 'file_size' => $asset->file_size,
+                    'created_by' => $actorId, 'change_summary' => json_encode(['replaced_by_version' => $version], JSON_THROW_ON_ERROR),
+                    'created_at' => now(),
+                ]);
+                $asset->forceFill([
+                    'storage_path' => $stored, 'original_filename' => mb_substr($file->getClientOriginalName(), 0, 255),
+                    'mime_type' => (string) $file->getMimeType(), 'extension' => $file->guessExtension(),
+                    'file_size' => (int) $file->getSize(), 'checksum_sha256' => $checksum,
+                    'current_version' => $version, 'processing_status' => 'pending',
+                ])->save();
+            });
+        } catch (\\Throwable $exception) {
+            Storage::disk($disk)->delete($stored);
+            throw $exception;
+        }
+        $this->audit($tenantId, $actorId, $library, $assetId, $asset->folder_id, 'asset.version_created', ['version' => $version]);
+        ProcessMediaAssetJob::dispatch($assetId, $tenantId, $library->value, $ownerId);
+
+        return $asset->fresh()->toArray();
+    }
+
     public function moveToTrash(string $tenantId, int $actorId, LibraryType $library, ?int $ownerId, int $assetId): void
     {
         $asset = MediaAssetModel::query()->forLibrary($tenantId, $library->value, $ownerId)->find($assetId);
