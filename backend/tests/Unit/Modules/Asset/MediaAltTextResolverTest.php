@@ -19,8 +19,8 @@ final class MediaAltTextResolverTest extends TestCase
         self::assertSame('Page H1', (new MediaAltTextResolver())->resolve(' ', 'Page H1', 'photo_01.webp'));
     }
 
-    public function test_filename_is_last_resort(): void
+    public function test_filename_is_not_used_as_alt_fallback(): void
     {
-        self::assertSame('team photo', (new MediaAltTextResolver())->resolve(null, null, 'team-photo.webp'));
+        self::assertSame('', (new MediaAltTextResolver())->resolve(null, null, 'team-photo.webp'));
     }
 }
