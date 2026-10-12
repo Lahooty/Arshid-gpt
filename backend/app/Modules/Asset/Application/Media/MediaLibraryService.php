@@ -190,12 +190,21 @@ final class MediaLibraryService
     public function bulkTrash(string $tenantId, int $actorId, LibraryType $library, ?int $ownerId, array $assetIds): int
     {
         $ids = array_values(array_unique($assetIds));
-        $count = 0;
-        foreach ($ids as $id) {
-            $this->trash($tenantId, $actorId, $library, $ownerId, $id);
-            $count++;
+        $query = $library === LibraryType::SITE
+            ? SiteMediaAsset::query()->forTenant($tenantId)
+            : UserMediaAsset::query()->forOwner($tenantId, (int) $ownerId);
+        $assets = $query->whereIn('id', $ids)->get();
+        if ($assets->count() !== count($ids)) {
+            throw new NotFoundHttpException('One or more assets were not found in this library.');
         }
-        return $count;
+
+        return DB::transaction(function () use ($assets, $tenantId, $actorId, $library): int {
+            foreach ($assets as $asset) {
+                $asset->delete();
+                $this->audit($tenantId, $actorId, $library, (int) $asset->id, $asset->folder_id, 'asset.trashed');
+            }
+            return $assets->count();
+        });
     }
 
     public function restore(string $tenantId, int $actorId, LibraryType $library, ?int $ownerId, int $assetId): void
