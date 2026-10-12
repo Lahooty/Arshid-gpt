@@ -237,17 +237,21 @@ final class MediaLibraryService
     /** @param array<string, mixed> $metadata */
     private function audit(string $tenantId, int $actorId, LibraryType $library, ?int $assetId, ?int $folderId, string $action, array $metadata = []): void
     {
-        $table = $library === LibraryType::SITE ? 'site_media_audit_events' : 'user_media_audit_events';
-        DB::table($table)->insert([
+        $values = [
             'tenant_id' => $tenantId,
             'actor_user_id' => $actorId,
             'asset_id' => $assetId,
-            'folder_id' => $library === LibraryType::SITE ? $folderId : null,
             'request_id' => request()->attributes->get('request_id'),
             'action' => $action,
             'metadata' => json_encode($metadata, JSON_THROW_ON_ERROR),
             'created_at' => now(),
-            ...($library === LibraryType::USER ? ['owner_user_id' => $library === LibraryType::USER ? (int) request()->user()->getAuthIdentifier() : null] : []),
-        ]);
+        ];
+        if ($library === LibraryType::SITE) {
+            $values['folder_id'] = $folderId;
+            DB::table('site_media_audit_events')->insert($values);
+            return;
+        }
+        $values['owner_user_id'] = (int) request()->user()->getAuthIdentifier();
+        DB::table('user_media_audit_events')->insert($values);
     }
 }
