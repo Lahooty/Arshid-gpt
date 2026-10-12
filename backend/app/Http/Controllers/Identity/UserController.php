@@ -105,6 +105,23 @@ final class UserController extends Controller
         ]);
     }
 
+    public function passwordPolicy(Request $request, CurrentAccount $accounts): JsonResponse
+    {
+        $account = $accounts->forUser((int) $request->user()->getAuthIdentifier());
+        $configuredLength = $account === null ? null : DB::table('identity_settings')
+            ->where('tenant_id', (string) $account->tenant_id)
+            ->where('key', 'password_min_length')
+            ->value('value');
+        $minimumLength = max(8, min(128, (int) (json_decode((string) $configuredLength, true) ?? 8)));
+
+        return response()->json([
+            'min_length' => $minimumLength,
+            'requires_letter' => true,
+            'requires_number' => true,
+            'requires_symbol' => true,
+        ]);
+    }
+
     public function changePassword(Request $request, CurrentAccount $accounts): JsonResponse
     {
         $account = $accounts->forUser((int) $request->user()->getAuthIdentifier());
