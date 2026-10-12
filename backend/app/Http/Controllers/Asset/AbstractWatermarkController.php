@@ -7,7 +7,7 @@ namespace App\Http\Controllers\Asset;
 use App\Http\Controllers\Controller;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use App\Http\Resources\Asset\WatermarkPresetResource;
+use Symfony\Component\HttpFoundation\Response;
 use Modules\Asset\Application\Media\WatermarkPresetService;
 use Modules\Asset\Domain\Media\LibraryType;
 use Modules\Identity\Application\Account\CurrentAccount;
@@ -19,6 +19,7 @@ abstract class AbstractWatermarkController extends Controller
     public function index(Request $request, CurrentAccount $accounts, WatermarkPresetService $presets): JsonResponse
     {
         [$tenantId, $ownerId] = $this->context($request, $accounts);
+
         return response()->json(['profiles' => $presets->list($tenantId, $this->libraryType(), $ownerId)]);
     }
 
@@ -27,12 +28,28 @@ abstract class AbstractWatermarkController extends Controller
         [$tenantId, $ownerId] = $this->context($request, $accounts);
         $input = $this->validated($request);
         $config = $input['config'] ?? [];
-        if (isset($input['opacity'])) $config['opacity'] = (float) $input['opacity'] / 100;
-        foreach (['size_percent', 'margin_px', 'position_strategy', 'rotation', 'variants'] as $key) {
-            if (array_key_exists($key, $input)) $config[$key] = $input[$key];
+
+        if (isset($input['opacity'])) {
+            $config['opacity'] = (float) $input['opacity'] / 100;
         }
+
+        foreach (['size_percent', 'margin_px', 'position_strategy', 'rotation', 'variants'] as $key) {
+            if (array_key_exists($key, $input)) {
+                $config[$key] = $input[$key];
+            }
+        }
+
         $input['config'] = $config;
-        return response()->json(['profile' => $presets->store($tenantId, (int) $request->user()->getAuthIdentifier(), $this->libraryType(), $ownerId, $input)], 201);
+
+        return response()->json([
+            'profile' => $presets->store(
+                $tenantId,
+                (int) $request->user()->getAuthIdentifier(),
+                $this->libraryType(),
+                $ownerId,
+                $input,
+            ),
+        ], 201);
     }
 
     public function update(Request $request, int $presetId, CurrentAccount $accounts, WatermarkPresetService $presets): JsonResponse
@@ -40,14 +57,32 @@ abstract class AbstractWatermarkController extends Controller
         [$tenantId, $ownerId] = $this->context($request, $accounts);
         $input = $this->validated($request, false);
         $config = $input['config'] ?? [];
-        if (isset($input['opacity'])) $config['opacity'] = (float) $input['opacity'] / 100;
-        foreach (['size_percent', 'margin_px', 'position_strategy', 'rotation', 'variants'] as $key) {
-            if (array_key_exists($key, $input)) $config[$key] = $input[$key];
-        }
-        if ($config !== []) $input['config'] = $config;
-        return response()->json(['profile' => $presets->update($tenantId, (int) $request->user()->getAuthIdentifier(), $this->libraryType(), $ownerId, $presetId, $input)]);
-    }
 
+        if (isset($input['opacity'])) {
+            $config['opacity'] = (float) $input['opacity'] / 100;
+        }
+
+        foreach (['size_percent', 'margin_px', 'position_strategy', 'rotation', 'variants'] as $key) {
+            if (array_key_exists($key, $input)) {
+                $config[$key] = $input[$key];
+            }
+        }
+
+        if ($config !== []) {
+            $input['config'] = $config;
+        }
+
+        return response()->json([
+            'profile' => $presets->update(
+                $tenantId,
+                (int) $request->user()->getAuthIdentifier(),
+                $this->libraryType(),
+                $ownerId,
+                $presetId,
+                $input,
+            ),
+        ]);
+    }
 
     public function preview(Request $request, CurrentAccount $accounts, WatermarkPresetService $presets): Response
     {
@@ -67,19 +102,38 @@ abstract class AbstractWatermarkController extends Controller
             'variants.*' => ['string', 'in:thumbnail,medium,large,original'],
         ]);
         $config = [];
-        if (isset($input['opacity'])) $config['opacity'] = (float) $input['opacity'] / 100;
-        foreach (['size_percent', 'margin_px', 'rotation', 'position_strategy', 'variants'] as $key) {
-            if (array_key_exists($key, $input)) $config[$key] = $input[$key];
+
+        if (isset($input['opacity'])) {
+            $config['opacity'] = (float) $input['opacity'] / 100;
         }
+
+        foreach (['size_percent', 'margin_px', 'rotation', 'position_strategy', 'variants'] as $key) {
+            if (array_key_exists($key, $input)) {
+                $config[$key] = $input[$key];
+            }
+        }
+
         $input['config'] = $config;
-        $bytes = $presets->preview($tenantId, (int) $request->user()->getAuthIdentifier(), $this->libraryType(), $ownerId, $input);
-        return response($bytes, 200, ['Content-Type' => 'image/webp', 'Cache-Control' => 'no-store', 'X-Content-Type-Options' => 'nosniff']);
+        $bytes = $presets->preview(
+            $tenantId,
+            (int) $request->user()->getAuthIdentifier(),
+            $this->libraryType(),
+            $ownerId,
+            $input,
+        );
+
+        return response($bytes, 200, [
+            'Content-Type' => 'image/webp',
+            'Cache-Control' => 'no-store',
+            'X-Content-Type-Options' => 'nosniff',
+        ]);
     }
 
     public function destroy(Request $request, int $presetId, CurrentAccount $accounts, WatermarkPresetService $presets): JsonResponse
     {
         [$tenantId, $ownerId] = $this->context($request, $accounts);
         $presets->delete($tenantId, (int) $request->user()->getAuthIdentifier(), $this->libraryType(), $ownerId, $presetId);
+
         return response()->json(['deleted' => true]);
     }
 
@@ -110,6 +164,10 @@ abstract class AbstractWatermarkController extends Controller
     {
         $account = $accounts->forUser((int) $request->user()->getAuthIdentifier());
         abort_if($account === null, 403, 'Account access denied.');
-        return [(string) $account->tenant_id, $this->libraryType() === LibraryType::USER ? (int) $request->user()->getAuthIdentifier() : null];
+
+        return [
+            (string) $account->tenant_id,
+            $this->libraryType() === LibraryType::USER ? (int) $request->user()->getAuthIdentifier() : null,
+        ];
     }
 }
