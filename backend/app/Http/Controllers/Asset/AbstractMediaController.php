@@ -44,6 +44,15 @@ abstract class AbstractMediaController extends Controller
         return response()->json(['asset' => $asset], 201);
     }
 
+    public function newVersion(Request $request, int $assetId, CurrentAccount $accounts, MediaLibraryService $media): JsonResponse
+    {
+        [$tenantId, $ownerId] = $this->context($request, $accounts);
+        $validated = $request->validate([
+            'file' => ['required', 'file', 'max:'.config('media.limits.max_file_size_kb', 51200), 'mimetypes:'.implode(',', config('media.limits.allowed_mimes', []))],
+        ]);
+        return response()->json(['asset' => $media->saveNewVersion($tenantId, (int) $request->user()->getAuthIdentifier(), $this->libraryType(), $ownerId, $assetId, $validated['file'])]);
+    }
+
     public function folders(Request $request, CurrentAccount $accounts, MediaLibraryService $media): JsonResponse
     {
         [$tenantId, $ownerId] = $this->context($request, $accounts);
