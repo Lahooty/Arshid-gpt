@@ -82,3 +82,20 @@ The requested target is React 19.3+ with TypeScript, Tailwind CSS and shadcn/ui,
 ## Future AI phase
 
 AI image generation is explicitly out of the current scope. The Asset contract should allow a future source/provenance field and AI-generated assets, but do not add AI generation endpoints, model providers, prompt storage, or billing logic in this slice.
+
+
+## Implementation status (2026-10-12)
+
+The initial implementation is being developed on `feature/media-library-v1` in parallel with the Admin SPA. The migration `2026_10_12_000000_create_separate_media_libraries.php` is the source of truth for separate `site_media_*` and `user_media_*` tables; do not replace these with a shared table plus a library discriminator.
+
+Implemented in the current branch:
+- Separate site/user tables, private storage disks, tenant scoping, and owner scoping for user media.
+- Upload validation using server-sniffed MIME types and configurable byte/dimension limits.
+- Folder create, move/reorder, hierarchy-cycle prevention, soft delete/restore, and atomic bulk trash.
+- Immutable source version records and queued derivative generation for thumbnail/medium/large/full-resolution WebP outputs.
+- Four watermark levels with text or same-library logo source, opacity/size/margin/rotation/position settings, per-variant policies, preset CRUD, and derivative reprocessing from clean originals.
+- Contextual Site Media Alt overrides in `site_media_usages`; the Asset application resolver prioritizes explicit override, then the page H1 supplied by the Content contract, then the filename.
+- Identity-owned avatar/cover references validated through the Asset application contract; assignment accepts only images in the authenticated user's own User Media Library.
+- Separate API prefixes and a generated OpenAPI 3.1 contract at `docs/openapi/media-library.yaml`.
+
+Before production release, CI must be green and the remaining acceptance work must be verified: live server-rendered watermark preview, end-to-end browser tests for upload/folder/restore/profile flows, authorization tests for cross-tenant and cross-user access, CDN delivery configuration, and a final migration/rollback review. The frontend upload progress currently reports completed files in the queue, not byte-level transfer progress.
