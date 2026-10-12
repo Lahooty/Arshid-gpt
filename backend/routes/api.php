@@ -100,6 +100,15 @@ Route::prefix('v1')->middleware('web')->group(function (): void {
         Route::put('/identity/permissions/owner-only/{userId}', [OwnerPermissionController::class, 'update'])
             ->whereNumber('userId')->name('identity.permissions.owner-only.update');
 
+        Route::get('/media/libraries/{library}/assets', [MediaLibraryController::class, 'index'])->whereIn('library', ['site', 'user'])->middleware('permission:asset.library.view')->name('media.assets.index');
+        Route::post('/media/libraries/{library}/assets', [MediaLibraryController::class, 'upload'])->whereIn('library', ['site', 'user'])->middleware('permission:asset.library.upload')->name('media.assets.store');
+        Route::delete('/media/libraries/{library}/assets/{assetId}', [MediaLibraryController::class, 'destroy'])->whereIn('library', ['site', 'user'])->whereNumber('assetId')->middleware('permission:asset.library.delete')->name('media.assets.destroy');
+        Route::post('/media/libraries/{library}/assets/{assetId}/restore', [MediaLibraryController::class, 'restore'])->whereIn('library', ['site', 'user'])->whereNumber('assetId')->middleware('permission:asset.library.restore')->name('media.assets.restore');
+        Route::get('/media/libraries/{library}/folders', [MediaLibraryController::class, 'folders'])->whereIn('library', ['site', 'user'])->middleware('permission:asset.library.view')->name('media.folders.index');
+        Route::post('/media/libraries/{library}/folders', [MediaLibraryController::class, 'createFolder'])->whereIn('library', ['site', 'user'])->middleware('permission:asset.folders.manage')->name('media.folders.store');
+        Route::get('/media/watermark-profiles', [WatermarkProfileController::class, 'index'])->middleware('permission:asset.watermark.view')->name('media.watermarks.index');
+        Route::post('/media/watermark-profiles', [WatermarkProfileController::class, 'store'])->middleware('permission:asset.watermark.manage')->name('media.watermarks.store');
+
         Route::get('/content/pages', [ContentPageController::class, 'index'])->middleware('permission:content.pages.view')->name('content.pages.index');
         Route::post('/content/pages', [ContentPageController::class, 'store'])->middleware('permission:content.pages.create')->name('content.pages.store');
         Route::get('/content/pages/{pageId}', [ContentPageController::class, 'show'])->whereNumber('pageId')->middleware('permission:content.pages.view')->name('content.pages.show');
