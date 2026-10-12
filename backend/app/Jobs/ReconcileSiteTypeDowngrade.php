@@ -11,6 +11,7 @@ use Illuminate\Queue\InteractsWithQueue;
 use Illuminate\Queue\SerializesModels;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use Modules\Identity\Application\User\SidGenerator;
 use Modules\Identity\Domain\Authorization\GroupCode;
 use Modules\Identity\Domain\Authorization\SiteTypeGroupPolicy;
@@ -73,7 +74,14 @@ final class ReconcileSiteTypeDowngrade implements ShouldQueue
                     }
                     $group = in_array($old, $managers, true) ? GroupCode::SITE_MANAGER : GroupCode::SITE_MEMBER;
                     $created = $user->created_at ? Carbon::parse($user->created_at) : now();
-                    $username = preg_match('/^[A-Za-z0-9_-]{1,64}$/', (string) $user->username) ? (string) $user->username : 'user-'.$user->id;
+                    $username = (string) $user->username;
+                    if (preg_match('/^[A-Za-z0-9]{1,64}$/', $username) !== 1) {
+                        $username = Str::lower(preg_replace('/[^A-Za-z0-9]/', '', $username) ?? '');
+                        $username = $username !== '' ? substr($username, 0, 52) : 'user'.$user->id;
+                        while (DB::table('users')->where('username', $username)->where('id', '<>', $user->id)->exists()) {
+                            $username = substr($username, 0, 56).Str::lower(Str::random(6));
+                        }
+                    }
                     DB::table('users')->where('id', $user->id)->update([
                         'username' => $username, 'group_code' => $group->value,
                         'sid' => $sidGenerator->generateUnique($username, $group, $created, now()), 'updated_at' => now(),
