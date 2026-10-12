@@ -100,20 +100,6 @@ Route::prefix('v1')->middleware('web')->group(function (): void {
         Route::put('/identity/permissions/owner-only/{userId}', [OwnerPermissionController::class, 'update'])
             ->whereNumber('userId')->name('identity.permissions.owner-only.update');
 
-        Route::get('/user/media-profile', [MediaLibraryController::class, 'profileMedia'])->name('user.media-profile.index');
-        Route::put('/user/media-profile/{kind}', [MediaLibraryController::class, 'bindProfileMedia'])->whereIn('kind', ['avatar', 'cover'])->name('user.media-profile.bind');
-        Route::get('/media/libraries/{library}/assets', [MediaLibraryController::class, 'index'])->whereIn('library', ['site', 'user'])->middleware('permission:asset.library.view')->name('media.assets.index');
-        Route::post('/media/libraries/{library}/assets/bulk', [MediaLibraryController::class, 'bulk'])->whereIn('library', ['site', 'user'])->middleware('permission:asset.library.delete')->name('media.assets.bulk');
-        Route::post('/media/libraries/{library}/assets', [MediaLibraryController::class, 'upload'])->whereIn('library', ['site', 'user'])->middleware('permission:asset.library.upload')->name('media.assets.store');
-        Route::get('/media/libraries/{library}/assets/{assetId}/preview', [MediaLibraryController::class, 'preview'])->whereIn('library', ['site', 'user'])->whereNumber('assetId')->middleware('permission:asset.library.view')->name('media.assets.preview');
-        Route::patch('/media/libraries/{library}/assets/{assetId}/alt', [MediaLibraryController::class, 'updateAlt'])->whereIn('library', ['site', 'user'])->whereNumber('assetId')->middleware('permission:asset.library.update')->name('media.assets.alt.update');
-        Route::post('/media/libraries/{library}/assets/{assetId}/versions', [MediaLibraryController::class, 'newVersion'])->whereIn('library', ['site', 'user'])->whereNumber('assetId')->middleware('permission:asset.library.update')->name('media.assets.versions.store');
-        Route::delete('/media/libraries/{library}/assets/{assetId}', [MediaLibraryController::class, 'destroy'])->whereIn('library', ['site', 'user'])->whereNumber('assetId')->middleware('permission:asset.library.delete')->name('media.assets.destroy');
-        Route::post('/media/libraries/{library}/assets/{assetId}/restore', [MediaLibraryController::class, 'restore'])->whereIn('library', ['site', 'user'])->whereNumber('assetId')->middleware('permission:asset.library.restore')->name('media.assets.restore');
-        Route::get('/media/libraries/{library}/folders', [MediaLibraryController::class, 'folders'])->whereIn('library', ['site', 'user'])->middleware('permission:asset.library.view')->name('media.folders.index');
-        Route::post('/media/libraries/{library}/folders', [MediaLibraryController::class, 'createFolder'])->whereIn('library', ['site', 'user'])->middleware('permission:asset.folders.manage')->name('media.folders.store');
-        Route::get('/media/watermark-profiles', [WatermarkProfileController::class, 'index'])->middleware('permission:asset.watermark.view')->name('media.watermarks.index');
-        Route::post('/media/watermark-profiles', [WatermarkProfileController::class, 'store'])->middleware('permission:asset.watermark.manage')->name('media.watermarks.store');
 
         Route::get('/content/pages', [ContentPageController::class, 'index'])->middleware('permission:content.pages.view')->name('content.pages.index');
         Route::post('/content/pages', [ContentPageController::class, 'store'])->middleware('permission:content.pages.create')->name('content.pages.store');
