@@ -286,7 +286,8 @@ final class MediaLibraryService
         $this->audit($tenantId, $actorId, $library, $assetId, $asset->folder_id, 'asset.version_created', ['version_number' => $nextVersion]);
         ProcessMediaAssetJob::dispatch($assetId, $tenantId, $library->value, $ownerId);
 
-        return $this->normalize($asset->fresh(), $library);
+        $fresh = $asset->fresh() ?? $asset;
+        return $this->normalize($fresh, $library);
     }
 
 
