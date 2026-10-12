@@ -68,6 +68,10 @@ paths:
   /site-media/assets/{assetId}/versions:
     parameters:
       - $ref: '#/components/parameters/AssetId'
+    get:
+      summary: List immutable site asset versions
+      responses:
+        '200': { description: Version history }
     post:
       summary: Replace source with a new immutable version
       requestBody:
@@ -145,6 +149,22 @@ paths:
                 alt: { type: string, nullable: true, maxLength: 2000 }
       responses:
         '200': { description: Usage Alt saved }
+  /site-media/watermarks/preview:
+    post:
+      summary: Render a temporary site watermark preview without saving a profile
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+                - $ref: '#/components/schemas/WatermarkInput'
+                - type: object
+                  required: [sample_asset_id]
+                  properties:
+                    sample_asset_id: { type: integer }
+      responses:
+        '200': { description: Rendered WebP preview, content: { image/webp: {} } }
   /site-media/watermarks:
     get:
       summary: List site watermark presets
@@ -218,6 +238,10 @@ paths:
   /user-media/assets/{assetId}/versions:
     parameters:
       - $ref: '#/components/parameters/AssetId'
+    get:
+      summary: List immutable user asset versions
+      responses:
+        '200': { description: Version history }
     post:
       summary: Create a new immutable user asset version
       requestBody:
@@ -291,6 +315,22 @@ paths:
                 sort_order: { type: integer, minimum: 0 }
       responses:
         '200': { description: Folder moved }
+  /user-media/watermarks/preview:
+    post:
+      summary: Render a temporary user watermark preview without saving a profile
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+                - $ref: '#/components/schemas/WatermarkInput'
+                - type: object
+                  required: [sample_asset_id]
+                  properties:
+                    sample_asset_id: { type: integer }
+      responses:
+        '200': { description: Rendered WebP preview, content: { image/webp: {} } }
   /user-media/watermarks:
     get:
       summary: List user watermark presets
