@@ -2,6 +2,10 @@
 
 declare(strict_types=1);
 
+use App\Http\Controllers\Asset\SiteMediaController;
+use App\Http\Controllers\Asset\UserMediaController;
+use App\Http\Controllers\Asset\SiteWatermarkController;
+use App\Http\Controllers\Asset\UserWatermarkController;
 use App\Http\Controllers\Business\BusinessProfileController;
 use App\Http\Controllers\Content\ContentPageController;
 use App\Http\Controllers\Identity\AccountController;
