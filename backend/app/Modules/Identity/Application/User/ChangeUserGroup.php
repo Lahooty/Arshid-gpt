@@ -96,7 +96,7 @@ final class ChangeUserGroup
             if (preg_match('/^[A-Za-z0-9]{1,64}$/', $username) !== 1) {
                 $username = Str::lower(preg_replace('/[^A-Za-z0-9]/', '', $username) ?? '');
                 $username = $username !== '' ? substr($username, 0, 52) : 'user'.$targetUserId;
-                while (User::query()->where('username', $username)->whereKeyNot($targetUserId)->exists()) {
+                while (User::query()->where('username', $username)->where('id', '<>', $targetUserId)->exists()) {
                     $username = substr($username, 0, 56).Str::lower(Str::random(6));
                 }
             }
