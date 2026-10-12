@@ -35,6 +35,7 @@ Route::prefix('v1')->middleware('web')->group(function (): void {
             Route::get('/assets', [SiteMediaController::class, 'index'])->middleware('permission:site_media.assets.view')->name('site-media.assets.index');
             Route::post('/assets', [SiteMediaController::class, 'upload'])->middleware('permission:site_media.assets.create')->name('site-media.assets.store');
             Route::post('/assets/bulk', [SiteMediaController::class, 'bulk'])->middleware('permission:site_media.assets.delete')->name('site-media.assets.bulk');
+            Route::get('/assets/{assetId}/usages', [SiteMediaController::class, 'usageHistory'])->whereNumber('assetId')->middleware('permission:site_media.assets.view')->name('site-media.assets.usages.index');
             Route::get('/assets/{assetId}/versions', [SiteMediaController::class, 'versions'])->whereNumber('assetId')->middleware('permission:site_media.assets.view')->name('site-media.assets.versions.index');
             Route::post('/assets/{assetId}/versions', [SiteMediaController::class, 'newVersion'])->whereNumber('assetId')->middleware('permission:site_media.assets.update')->name('site-media.assets.versions.store');
             Route::get('/assets/{assetId}/preview', [SiteMediaController::class, 'preview'])->whereNumber('assetId')->middleware('permission:site_media.assets.view')->name('site-media.assets.preview');
