@@ -47,10 +47,13 @@ All account-owned rows are tenant scoped. Foreign keys remain inside their ownin
 
 ## Alt text
 
-- `alt_override` is nullable and optional on the asset usage/reference, not necessarily globally on the asset.
-- Effective alt precedence: manual usage override → content H1/title supplied by Content contract → empty string.
-- A manually entered empty string is distinguishable from “no override” if accessibility requires intentional decorative-image semantics; use a separate override flag or a tri-state value.
-- Never use filename alone as the required fallback, and never copy one page's H1 to all usages of the same image.
+- Alt is required for every image usage in the editor workflow; an empty manual value cannot be saved.
+- Alt is stored per usage key/page in `site_media_usages`; editing one usage must never mutate the same asset's other page usages.
+- The server exposes `GET /site-media/assets/{assetId}/usages` so reuse detection and reusable Alt suggestions are based on persisted usage records, not client guesses.
+- When configuring a usage, the UI presents exactly three choices: **استفاده از Alt قبلی**, **درج خودکار (استفاده از H1)**, and **درج دستی**. The previous-Alt choice is unavailable unless the server finds a prior non-empty Alt for the same asset.
+- The H1 choice resolves the selected page from the Content repository on the server; it does not trust a client-supplied title. Manual Alt is trimmed and rejected when empty. Previous Alt is resolved by a tenant- and asset-scoped usage ID on the server.
+- Manual entry offers browser autocomplete suggestions from that image's saved usage Alt values. Suggestions remain editable and do not automatically overwrite another usage.
+- Never use filename alone as a required fallback, and never copy one page's H1 to all usages of the same image.
 
 ## Watermark model
 
