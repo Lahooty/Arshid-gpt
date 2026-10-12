@@ -98,6 +98,10 @@ final class UserManagementApiTest extends TestCase
         $response = $this->actingAs($owner)->getJson('/api/v1/identity/users')->assertOk();
         $response->assertJsonMissingPath('data.0.sid');
         $this->assertStringNotContainsString('"sid"', $response->getContent());
+
+        $profile = $this->actingAs($owner)->getJson('/api/v1/user')->assertOk();
+        $profile->assertJsonMissingPath('user.sid');
+        $this->assertStringNotContainsString('"sid"', $profile->getContent());
     }
 
     public function test_user_can_change_password_only_with_complex_confirmed_password(): void
