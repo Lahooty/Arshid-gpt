@@ -120,7 +120,18 @@ final class WatermarkRenderer
         imagefill($overlay, 0, 0, imagecolorallocatealpha($overlay, 0, 0, 0, 127));
         $font = (string) config('media.watermark_font', '/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf');
         if (! is_file($font)) $font = resource_path('fonts/DejaVuSans.ttf');
-        if (! is_file($font)) {\n            $color = imagecolorallocatealpha($overlay, 255, 255, 255, max(0, min(127, 127 - (int) round($opacity * 127))));\n            foreach ($this->positions($strategy, $width, $height, imagefontwidth(5) * strlen($text), imagefontheight(5), $margin) as [$x, $y]) {\n                imagestring($overlay, 5, $x, $y, $text, $color);\n            }\n            ob_start();\n            imagepng($overlay);\n            $bytes = ob_get_clean();\n            imagedestroy($overlay);\n            if (is_string($bytes) && $bytes !== '') $image->place((new ImageManager(new Driver()))->read($bytes), 'top-left', 0, 0);\n            return;\n        }
+        if (! is_file($font)) {
+            $color = imagecolorallocatealpha($overlay, 255, 255, 255, max(0, min(127, 127 - (int) round($opacity * 127))));
+            foreach ($this->positions($strategy, $width, $height, imagefontwidth(5) * strlen($text), imagefontheight(5), $margin) as [$x, $y]) {
+                imagestring($overlay, 5, $x, $y, $text, $color);
+            }
+            ob_start();
+            imagepng($overlay);
+            $bytes = ob_get_clean();
+            imagedestroy($overlay);
+            if (is_string($bytes) && $bytes !== '') $image->place((new ImageManager(new Driver()))->read($bytes), 'top-left', 0, 0);
+            return;
+        }
         $fontSize = max(12, (int) ($width * $sizePercent / 100 / 5));
         $color = imagecolorallocatealpha($overlay, 255, 255, 255, max(0, min(127, 127 - (int) round($opacity * 127))));
         $box = imagettfbbox($fontSize, $rotation, $font, $text);
