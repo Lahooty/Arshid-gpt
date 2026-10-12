@@ -14,7 +14,7 @@ final class MediaAssetModel extends Model
 
     protected $table = 'media_assets';
 
-    protected $guarded = ['id', 'tenant_id', 'library_type', 'owner_user_id', 'created_by'];
+    protected $guarded = ['id'];
 
     protected function casts(): array
     {
