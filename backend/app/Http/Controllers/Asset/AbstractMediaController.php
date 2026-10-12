@@ -69,6 +69,16 @@ abstract class AbstractMediaController extends Controller
         return response()->json(['folder' => $media->createFolder($tenantId, (int) $request->user()->getAuthIdentifier(), $this->libraryType(), $ownerId, $validated['name'], isset($validated['parent_id']) ? (int) $validated['parent_id'] : null)], 201);
     }
 
+    public function moveFolder(Request $request, int $folderId, CurrentAccount $accounts, MediaLibraryService $media): JsonResponse
+    {
+        [$tenantId, $ownerId] = $this->context($request, $accounts);
+        $validated = $request->validate([
+            'parent_id' => ['nullable', 'integer', 'min:1'],
+            'sort_order' => ['sometimes', 'integer', 'min:0', 'max:1000000'],
+        ]);
+        return response()->json(['folder' => $media->moveFolder($tenantId, (int) $request->user()->getAuthIdentifier(), $this->libraryType(), $ownerId, $folderId, isset($validated['parent_id']) ? (int) $validated['parent_id'] : null, (int) ($validated['sort_order'] ?? 0))]);
+    }
+
     public function destroy(Request $request, int $assetId, CurrentAccount $accounts, MediaLibraryService $media): JsonResponse
     {
         [$tenantId, $ownerId] = $this->context($request, $accounts);
