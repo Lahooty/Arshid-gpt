@@ -39,8 +39,8 @@ final class SidGenerator
         DateTimeInterface $createdAt,
         ?DateTimeInterface $eventAt = null,
     ): string {
-        if (preg_match('/^[A-Za-z0-9_-]{1,64}$/', $username) !== 1) {
-            throw new \InvalidArgumentException('SID username must contain only ASCII letters, digits, underscores, or hyphens.');
+        if (preg_match('/^[A-Za-z0-9]{1,64}$/', $username) !== 1) {
+            throw new \InvalidArgumentException('Public username must contain only ASCII letters and digits.');
         }
 
         $eventAt ??= $createdAt;
