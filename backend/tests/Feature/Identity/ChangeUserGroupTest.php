@@ -65,7 +65,7 @@ final class ChangeUserGroupTest extends TestCase
 
         $member->refresh();
 
-        self::assertMatchesRegularExpression('/^writer-12026100712901435[A-F0-9]{12}$/', $member->sid);
+        self::assertMatchesRegularExpression('/^writer12026100712901435[A-F0-9]{12}$/', $member->sid);
         self::assertSame('2026-10-07', $member->created_at->toDateString());
         self::assertSame('2026-10-09 14:35:00', $member->updated_at->format('Y-m-d H:i:s'));
         self::assertSame(1, DB::table('identity_memberships')->where('user_id', $member->id)->count());
