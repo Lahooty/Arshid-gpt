@@ -249,4 +249,39 @@ final class MediaLibraryService
             'created_at' => now(),
         ]);
     }
+
+    /** @return array<string, mixed> */
+    public function bindProfileMedia(string $tenantId, int $userId, string $kind, int $assetId): array
+    {
+        abort_unless(in_array($kind, ['avatar', 'cover'], true), 404, 'Profile media kind not found.');
+        $asset = MediaAssetModel::query()->forLibrary($tenantId, LibraryType::USER->value, $userId)->find($assetId);
+        if ($asset === null) {
+            throw new NotFoundHttpException('Profile images must be selected from the authenticated user media library.');
+        }
+        abort_unless(str_starts_with((string) $asset->mime_type, 'image/'), 422, 'Profile media must be an image.');
+
+        DB::table('media_user_profile_bindings')->updateOrInsert(
+            ['tenant_id' => $tenantId, 'user_id' => $userId, 'kind' => $kind],
+            ['media_asset_id' => $assetId, 'created_at' => now(), 'updated_at' => now()],
+        );
+        $this->audit($tenantId, $userId, LibraryType::USER, $assetId, $asset->folder_id, 'profile_media.bound', ['kind' => $kind]);
+
+        return ['kind' => $kind, 'asset_id' => $assetId, 'alt' => $asset->alt_override];
+    }
+
+    /** @return list<array<string, mixed>> */
+    public function profileMedia(string $tenantId, int $userId): array
+    {
+        return DB::table('media_user_profile_bindings as binding')
+            ->join('media_assets as asset', 'asset.id', '=', 'binding.media_asset_id')
+            ->where('binding.tenant_id', $tenantId)
+            ->where('binding.user_id', $userId)
+            ->where('asset.tenant_id', $tenantId)
+            ->where('asset.library_type', LibraryType::USER->value)
+            ->where('asset.owner_user_id', $userId)
+            ->whereNull('asset.deleted_at')
+            ->select(['binding.kind', 'binding.media_asset_id as asset_id', 'asset.original_filename', 'asset.alt_override'])
+            ->get()->map(static fn ($row): array => (array) $row)->all();
+    }
+
 }
