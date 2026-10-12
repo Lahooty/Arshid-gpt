@@ -14,6 +14,7 @@ use Modules\Identity\Application\Account\CurrentAccount;
 use Modules\Identity\Application\User\ChangeUserGroup;
 use Modules\Identity\Application\User\UpdateUserProfile;
 use Modules\Identity\Domain\Authorization\GroupCode;
+use Modules\Asset\Application\Contracts\UserMediaAssetReference;
 
 final class UserController extends Controller
 {
@@ -198,7 +199,7 @@ final class UserController extends Controller
         ]);
     }
 
-    public function updateProfileMedia(Request $request, string $kind, CurrentAccount $accounts, \\Modules\\Asset\\Application\\Contracts\\UserMediaAssetReference $media): JsonResponse
+    public function updateProfileMedia(Request $request, string $kind, CurrentAccount $accounts, UserMediaAssetReference $media): JsonResponse
     {
         abort_unless(in_array($kind, ['avatar', 'cover'], true), 404, 'Profile media kind not found.');
         $validated = $request->validate(['asset_id' => ['nullable', 'integer', 'min:1']]);
