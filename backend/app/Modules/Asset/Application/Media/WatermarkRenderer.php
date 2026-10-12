@@ -16,7 +16,7 @@ final class WatermarkRenderer
      * It supports image-logo overlays; text watermarks are rendered through GD into a transparent
      * overlay so opacity and rotation are real pixels, not CSS presentation.
      */
-    public function apply(object $image, MediaAssetModel $asset, string $variant): object
+    public function apply(ImageInterface $image, MediaAssetModel $asset, string $variant): ImageInterface
     {
         $profile = DB::table('media_watermark_profiles')
             ->where('tenant_id', $asset->tenant_id)
@@ -99,7 +99,7 @@ final class WatermarkRenderer
         return $positions;
     }
 
-    private function drawTextOverlay(object $image, string $text, int $opacity, int $sizePercent, int $rotation, string $strategy, int $margin): void
+    private function drawTextOverlay(ImageInterface $image, string $text, int $opacity, int $sizePercent, int $rotation, string $strategy, int $margin): void
     {
         if (! function_exists('imagecreatetruecolor') || ! function_exists('imagettftext')) {
             // Image overlays still work without FreeType; text is omitted rather than rendered with an
