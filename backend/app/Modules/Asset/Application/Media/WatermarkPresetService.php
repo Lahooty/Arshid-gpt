@@ -48,9 +48,6 @@ final class WatermarkPresetService
         new WatermarkPreset($kind, $level, $text, $config);
 
         $logoAssetId = isset($input['logo_asset_id']) ? (int) $input['logo_asset_id'] : null;
-        if ($library === LibraryType::SITE && array_key_exists('folder_id', $input) && $input['folder_id'] !== null && ! SiteMediaFolder::query()->forTenant($tenantId)->whereKey($input['folder_id'])->exists()) {
-            throw new NotFoundHttpException('Watermark folder not found in site media library.');
-        }
         if ($kind === 'image') {
             $logoExists = $library === LibraryType::SITE
                 ? SiteMediaAsset::query()->forTenant($tenantId)->whereKey($logoAssetId)->where('mime_type', 'like', 'image/%')->exists()
@@ -93,6 +90,9 @@ final class WatermarkPresetService
         if ($library === LibraryType::USER) $query->where('owner_user_id', $ownerId);
         $current = $query->first();
         if ($current === null) throw new NotFoundHttpException('Watermark preset not found.');
+        if ($library === LibraryType::SITE && array_key_exists('folder_id', $input) && $input['folder_id'] !== null && ! SiteMediaFolder::query()->forTenant($tenantId)->whereKey($input['folder_id'])->exists()) {
+            throw new NotFoundHttpException('Watermark folder not found in site media library.');
+        }
         $currentConfig = json_decode((string) $current->config, true);
         $config = array_merge(is_array($currentConfig) ? $currentConfig : [], (array) ($input['config'] ?? []));
         $kind = (string) ($input['kind'] ?? $current->kind);
