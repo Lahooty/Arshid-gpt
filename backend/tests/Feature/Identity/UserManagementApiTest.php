@@ -7,6 +7,7 @@ namespace Tests\Feature\Identity;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Hash;
 use Modules\Identity\Application\User\BootstrapOwner;
 use Modules\Settings\Domain\Site\SiteCountryCode;
 use Tests\TestCase;
@@ -121,7 +122,7 @@ final class UserManagementApiTest extends TestCase
             'password_confirmation' => 'NewPass9!',
         ])->assertOk()->assertJsonPath('status', 'password_updated');
 
-        $this->assertTrue(\Illuminate\Support\Facades\Hash::check('NewPass9!', $user->fresh()->password));
+        $this->assertTrue(Hash::check('NewPass9!', $user->fresh()->password));
     }
 
     public function test_successful_login_and_logout_are_recorded_in_activity_log(): void
