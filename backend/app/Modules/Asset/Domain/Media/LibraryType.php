@@ -11,7 +11,7 @@ enum LibraryType: string
 
     public function disk(): string
     {
-        return $this === self::SITE ? 'media-site' : 'media-user';
+        return (string) config($this === self::SITE ? 'media.disks.site' : 'media.disks.user', $this === self::SITE ? 'media-site' : 'media-user');
     }
 
     public function routePrefix(): string
