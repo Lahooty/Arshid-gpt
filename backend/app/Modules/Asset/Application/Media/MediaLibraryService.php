@@ -11,6 +11,7 @@ use Illuminate\Support\Str;
 use Modules\Asset\Domain\Media\LibraryType;
 use Modules\Asset\Infrastructure\Persistence\Eloquent\MediaAssetModel;
 use Modules\Asset\Infrastructure\Persistence\Eloquent\MediaFolderModel;
+use Modules\Asset\Infrastructure\Queue\ProcessMediaAssetJob;
 use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
@@ -72,6 +73,8 @@ final class MediaLibraryService
             'mime_type' => $asset->mime_type,
         ]);
 
+        ProcessMediaAssetJob::dispatch((int) $asset->id, $tenantId, $library->value, $ownerId);
+
         return $asset->toArray();
     }
 
@@ -80,10 +83,10 @@ final class MediaLibraryService
     {
         $query = MediaAssetModel::query()->forLibrary($tenantId, $library->value, $ownerId)
             ->withTrashed()
-            ->whereNull('deleted_at')
+            ->when(($filters['trash'] ?? false) === true, fn ($q) => $q->whereNotNull('deleted_at'), fn ($q) => $q->whereNull('deleted_at'))
             ->when(isset($filters['folder_id']), fn ($q) => $q->where('folder_id', $filters['folder_id']))
             ->when(isset($filters['mime_type']), fn ($q) => $q->where('mime_type', 'like', $filters['mime_type'].'%'))
-            ->when(isset($filters['search']), fn ($q) => $q->where('original_filename', 'ilike', '%'.str_replace(['%', '_'], ['\\%', '\\_'], $filters['search']).'%'))
+            ->when(isset($filters['search']), fn ($q) => $q->whereRaw('LOWER(original_filename) LIKE LOWER(?)', '%'.str_replace(['%', '_'], ['\\%', '\\_'], $filters['search']).'%'))
             ->when(isset($filters['after']), fn ($q) => $q->where('id', '<', $filters['after']))
             ->orderByDesc('id');
 
