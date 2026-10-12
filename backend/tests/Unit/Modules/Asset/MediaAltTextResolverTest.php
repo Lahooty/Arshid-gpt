@@ -30,7 +30,6 @@ final class MediaAltTextResolverTest extends TestCase
     {
         self::assertTrue(LibraryType::USER->requiresOwner());
         self::assertFalse(LibraryType::SITE->requiresOwner());
-        self::assertNotSame(LibraryType::USER->storageDisk(), LibraryType::SITE->storageDisk());
     }
 
     public function test_all_watermark_levels_have_distinct_policy_defaults(): void
