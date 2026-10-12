@@ -7,6 +7,7 @@ namespace App\Http\Controllers\Asset;
 use App\Http\Controllers\Controller;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use App\Http\Resources\Asset\WatermarkPresetResource;
 use Modules\Asset\Application\Media\WatermarkPresetService;
 use Modules\Asset\Domain\Media\LibraryType;
 use Modules\Identity\Application\Account\CurrentAccount;
