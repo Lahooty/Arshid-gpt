@@ -14,7 +14,7 @@ final class MediaFolderModel extends Model
 
     protected $table = 'media_folders';
 
-    protected $guarded = ['id', 'tenant_id', 'library_type', 'owner_user_id'];
+    protected $guarded = ['id'];
 
     public function scopeForLibrary(Builder $query, string $tenantId, string $libraryType, ?int $ownerUserId): Builder
     {
