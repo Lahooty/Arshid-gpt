@@ -268,7 +268,7 @@ final class MediaLibraryService
 
         $realPath = $file->getRealPath();
         $checksum = is_string($realPath) ? hash_file('sha256', $realPath) : false;
-        if (! is_string($checksum)) throw new \\RuntimeException('Unable to calculate media checksum.');
+        if (! is_string($checksum)) throw new \RuntimeException('Unable to calculate media checksum.');
         $versionTable = $library === LibraryType::SITE ? 'site_media_asset_versions' : 'user_media_asset_versions';
         $versionQuery = DB::table($versionTable)->where('tenant_id', $tenantId)->where('asset_id', $assetId);
         if ($library === LibraryType::USER) $versionQuery->where('owner_user_id', $ownerId);
@@ -277,7 +277,7 @@ final class MediaLibraryService
         $prefix = $library === LibraryType::SITE ? 'site-media/'.$tenantId : 'user-media/'.$tenantId.'/'.$ownerId;
         $path = $prefix.'/'.now()->format('Y/m').'/'.Str::uuid().'.'.($file->guessExtension() ?: 'bin');
         $stored = Storage::disk($disk)->putFileAs(dirname($path), $file, basename($path), ['visibility' => 'private']);
-        if ($stored === false) throw new \\RuntimeException('Unable to store media version.');
+        if ($stored === false) throw new \RuntimeException('Unable to store media version.');
 
         try {
             DB::transaction(function () use ($tenantId, $actorId, $library, $ownerId, $asset, $versionTable, $nextVersion, $disk, $stored, $checksum, $file): void {
