@@ -110,6 +110,58 @@ final class WatermarkPresetService
         return (array) DB::table($table)->where('id', $presetId)->first();
     }
 
+
+    /** Render a temporary preview without persisting the preset or modifying the source asset. */
+    public function preview(string $tenantId, int $actorId, LibraryType $library, ?int $ownerId, array $input): string
+    {
+        $sampleId = (int) $input['sample_asset_id'];
+        $asset = $library === LibraryType::SITE
+            ? SiteMediaAsset::query()->forTenant($tenantId)->find($sampleId)
+            : UserMediaAsset::query()->forOwner($tenantId, (int) $ownerId)->find($sampleId);
+        abort_unless($asset !== null && str_starts_with((string) $asset->mime_type, 'image/'), 422, 'Preview sample must be an image in the selected library.');
+
+        $kind = (string) $input['kind'];
+        $level = (string) $input['level'];
+        $text = isset($input['text']) ? (string) $input['text'] : null;
+        $config = (array) ($input['config'] ?? []);
+        new WatermarkPreset($kind, $level, $text, $config);
+        $logoId = isset($input['logo_asset_id']) ? (int) $input['logo_asset_id'] : null;
+        if ($kind === 'image') {
+            $logoExists = $library === LibraryType::SITE
+                ? SiteMediaAsset::query()->forTenant($tenantId)->whereKey($logoId)->where('mime_type', 'like', 'image/%')->exists()
+                : UserMediaAsset::query()->forOwner($tenantId, (int) $ownerId)->whereKey($logoId)->where('mime_type', 'like', 'image/%')->exists();
+            abort_unless($logoExists, 422, 'Watermark logo must be selected from the same media library.');
+        }
+
+        $table = $library === LibraryType::SITE ? 'site_media_watermark_presets' : 'user_media_watermark_presets';
+        DB::beginTransaction();
+        try {
+            $record = [
+                'tenant_id' => $tenantId,
+                'name' => '__ephemeral_preview__',
+                'kind' => $kind,
+                'level' => $level,
+                'text' => $text,
+                'logo_asset_id' => $logoId,
+                'config' => json_encode($config, JSON_THROW_ON_ERROR),
+                'is_default' => true,
+                'config_version' => 1,
+                'created_at' => now(),
+                'updated_at' => now(),
+            ];
+            if ($library === LibraryType::SITE) $record['folder_id'] = $asset->folder_id;
+            else $record['owner_user_id'] = $ownerId;
+            DB::table($table)->insert($record);
+
+            $manager = new \\Intervention\\Image\\ImageManager(new \\Intervention\\Image\\Drivers\\Gd\\Driver());
+            $image = $manager->read(Storage::disk((string) $asset->storage_disk)->get((string) $asset->original_path));
+            $rendered = app(WatermarkRenderer::class)->apply($image, $asset, $library, 'large', $ownerId);
+            return (string) $rendered->toWebp(quality: 84);
+        } finally {
+            DB::rollBack();
+        }
+    }
+
     public function delete(string $tenantId, int $actorId, LibraryType $library, ?int $ownerId, int $presetId): void
     {
         $table = $library === LibraryType::SITE ? 'site_media_watermark_presets' : 'user_media_watermark_presets';
