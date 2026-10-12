@@ -114,7 +114,7 @@ final class BootstrapOwner
 
     private function uniqueUsername(string $value): string
     {
-        $base = Str::slug($value);
+        $base = Str::lower(preg_replace('/[^A-Za-z0-9]/', '', Str::ascii($value)) ?? '');
         if ($base === '') {
             $base = 'user';
         }
@@ -122,7 +122,7 @@ final class BootstrapOwner
 
         while (User::query()->where('username', $username)->exists()) {
             $suffix = Str::lower(Str::random(6));
-            $username = substr($base, 0, 57).'-'.$suffix;
+            $username = substr($base, 0, 58).$suffix;
         }
 
         return $username;
