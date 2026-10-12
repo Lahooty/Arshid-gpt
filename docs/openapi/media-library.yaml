@@ -131,22 +131,35 @@ paths:
       responses:
         '200': { description: Folder moved }
         '422': { description: Cycle or invalid hierarchy }
+  /site-media/assets/{assetId}/usages:
+    get:
+      summary: Detect prior usage and return per-usage Alt suggestions for one site image
+      parameters:
+        - in: path
+          name: assetId
+          required: true
+          schema: { type: integer, minimum: 1 }
+      responses:
+        '200': { description: Usage history and reusable Alt suggestion }
+        '404': { description: Site media asset not found }
   /site-media/usages/alt:
     patch:
-      summary: Set or clear a contextual Alt override for one content usage
+      summary: Save a required contextual Alt using a previous Alt, page H1, or manual text
       requestBody:
         required: true
         content:
           application/json:
             schema:
               type: object
-              required: [asset_id, content_type, content_id]
+              required: [asset_id, content_type, content_id, alt_mode]
               properties:
                 asset_id: { type: integer }
-                content_type: { type: string, maxLength: 100 }
-                content_id: { type: string, maxLength: 100 }
+                content_type: { type: string, enum: [content_page] }
+                content_id: { type: string, maxLength: 100, description: Existing Content page ID }
                 usage_key: { type: string, maxLength: 100, default: body }
-                alt: { type: string, nullable: true, maxLength: 2000 }
+                alt_mode: { type: string, enum: [previous, h1, manual] }
+                previous_usage_id: { type: integer, description: Required when alt_mode is previous }
+                alt: { type: string, maxLength: 2000, description: Required and non-empty when alt_mode is manual }
       responses:
         '200': { description: Usage Alt saved }
   /site-media/watermarks/preview:
