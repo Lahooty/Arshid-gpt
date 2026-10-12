@@ -26,6 +26,7 @@ return [
         'thumbnail' => ['width' => 320, 'height' => 320, 'fit' => 'cover', 'format' => 'webp'],
         'medium' => ['width' => 960, 'height' => 960, 'fit' => 'contain', 'format' => 'webp'],
         'large' => ['width' => 1920, 'height' => 1920, 'fit' => 'contain', 'format' => 'webp'],
+        'original' => ['width' => 0, 'height' => 0, 'fit' => 'original', 'format' => 'webp'],
     ],
     'watermark_levels' => [
         'random' => ['opacity' => 45, 'size_percent' => 20, 'position_strategy' => 'random'],
