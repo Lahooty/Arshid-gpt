@@ -21,7 +21,7 @@ final class MediaLibraryController extends Controller
             'mime_type' => ['sometimes', 'string', 'max:100'],
             'search' => ['sometimes', 'string', 'max:180'],
             'after' => ['sometimes', 'integer', 'min:1'],
-            'per_page' => ['sometimes', 'integer', 'min:1', 'max:100'],
+            'per_page' => ['sometimes', 'integer', 'min:1', 'max:100'],\n            'trash' => ['sometimes', 'boolean'],
         ]);
 
         return response()->json(['library' => $type->value, ...$media->list($tenantId, $type, $ownerId, $filters)]);
@@ -38,6 +38,35 @@ final class MediaLibraryController extends Controller
         $asset = $media->upload($tenantId, (int) $request->user()->getAuthIdentifier(), $type, $ownerId, $validated['file'], $validated['folder_id'] ?? null, $validated['alt'] ?? null);
 
         return response()->json(['asset' => $asset], 201);
+    }
+
+    public function updateAlt(Request $request, string $library, int $assetId, CurrentAccount $accounts, MediaLibraryService $media): JsonResponse
+    {
+        [$tenantId, $ownerId, $type] = $this->context($request, $library, $accounts);
+        $validated = $request->validate(['alt' => ['nullable', 'string', 'max:2000']]);
+        return response()->json(['asset' => $media->updateAlt($tenantId, (int) $request->user()->getAuthIdentifier(), $type, $ownerId, $assetId, $validated['alt'] ?? null)]);
+    }
+
+    public function bulk(Request $request, string $library, CurrentAccount $accounts, MediaLibraryService $media): JsonResponse
+    {
+        [$tenantId, $ownerId, $type] = $this->context($request, $library, $accounts);
+        $validated = $request->validate([
+            'action' => ['required', 'in:trash'],
+            'asset_ids' => ['required', 'array', 'min:1', 'max:100'],
+            'asset_ids.*' => ['required', 'integer', 'min:1', 'distinct'],
+        ]);
+        $count = $media->bulkTrash($tenantId, (int) $request->user()->getAuthIdentifier(), $type, $ownerId, $validated['asset_ids']);
+        abort_if($count !== count($validated['asset_ids']), 404, 'One or more assets were not found in this library.');
+        return response()->json(['affected' => $count]);
+    }
+
+    public function newVersion(Request $request, string $library, int $assetId, CurrentAccount $accounts, MediaLibraryService $media): JsonResponse
+    {
+        [$tenantId, $ownerId, $type] = $this->context($request, $library, $accounts);
+        $validated = $request->validate([
+            'file' => ['required', 'file', 'max:'.config('media.limits.max_file_size_kb', 51200), 'mimetypes:'.implode(',', config('media.limits.allowed_mimes', []))],
+        ]);
+        return response()->json(['asset' => $media->saveNewVersion($tenantId, (int) $request->user()->getAuthIdentifier(), $type, $ownerId, $assetId, $validated['file'])], 200);
     }
 
     public function folders(Request $request, string $library, CurrentAccount $accounts, MediaLibraryService $media): JsonResponse
