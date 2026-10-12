@@ -153,7 +153,7 @@ final class WatermarkPresetService
             else $record['owner_user_id'] = $ownerId;
             DB::table($table)->insert($record);
 
-            $manager = new \\Intervention\\Image\\ImageManager(new \\Intervention\\Image\\Drivers\\Gd\\Driver());
+            $manager = new \Intervention\Image\ImageManager(new \Intervention\Image\Drivers\Gd\Driver());
             $image = $manager->read(Storage::disk((string) $asset->storage_disk)->get((string) $asset->original_path));
             $rendered = app(WatermarkRenderer::class)->apply($image, $asset, $library, 'large', $ownerId);
             return (string) $rendered->toWebp(quality: 84);
