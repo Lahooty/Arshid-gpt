@@ -197,4 +197,22 @@ final class UserController extends Controller
             'user' => $profile->execute($request->user(), $validated['name']),
         ]);
     }
+
+    public function updateProfileMedia(Request $request, string $kind, CurrentAccount $accounts, \\Modules\\Asset\\Application\\Contracts\\UserMediaAssetReference $media): JsonResponse
+    {
+        abort_unless(in_array($kind, ['avatar', 'cover'], true), 404, 'Profile media kind not found.');
+        $validated = $request->validate(['asset_id' => ['nullable', 'integer', 'min:1']]);
+        $user = $request->user();
+        $account = $accounts->forUser((int) $user->getAuthIdentifier());
+        abort_if($account === null, 403, 'Account access denied.');
+        $assetId = isset($validated['asset_id']) ? (int) $validated['asset_id'] : null;
+        if ($assetId !== null) {
+            $media->findOwnedImage((string) $account->tenant_id, (int) $user->getAuthIdentifier(), $assetId);
+        }
+        $column = $kind === 'avatar' ? 'avatar_media_asset_id' : 'cover_media_asset_id';
+        $user->forceFill([$column => $assetId])->save();
+
+        return response()->json(['profile_media' => ['kind' => $kind, 'asset_id' => $assetId]]);
+    }
+
 }
