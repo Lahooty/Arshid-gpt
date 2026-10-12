@@ -40,6 +40,17 @@ final class MediaLibraryController extends Controller
         return response()->json(['asset' => $asset], 201);
     }
 
+    public function preview(Request $request, string $library, int $assetId, CurrentAccount $accounts, MediaLibraryService $media): \\Symfony\\Component\\HttpFoundation\\Response
+    {
+        [$tenantId, $ownerId, $type] = $this->context($request, $library, $accounts);
+        $preview = $media->preview($tenantId, $type, $ownerId, $assetId);
+        return response($preview['bytes'], 200, [
+            'Content-Type' => $preview['mime_type'],
+            'Cache-Control' => 'private, max-age=60',
+            'X-Content-Type-Options' => 'nosniff',
+        ]);
+    }
+
     public function updateAlt(Request $request, string $library, int $assetId, CurrentAccount $accounts, MediaLibraryService $media): JsonResponse
     {
         [$tenantId, $ownerId, $type] = $this->context($request, $library, $accounts);
