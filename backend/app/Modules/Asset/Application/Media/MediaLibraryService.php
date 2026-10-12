@@ -241,6 +241,24 @@ final class MediaLibraryService
     }
 
 
+
+    /** @return list<array{version_number: int, file_size: int, created_at: string|null, checksum_sha256: string}> */
+    public function versions(string $tenantId, LibraryType $library, ?int $ownerId, int $assetId): array
+    {
+        if ($this->find($tenantId, $library, $ownerId, $assetId) === null) {
+            throw new NotFoundHttpException('Media asset not found in this library.');
+        }
+        $table = $library === LibraryType::SITE ? 'site_media_asset_versions' : 'user_media_asset_versions';
+        $query = DB::table($table)->where('tenant_id', $tenantId)->where('asset_id', $assetId);
+        if ($library === LibraryType::USER) $query->where('owner_user_id', $ownerId);
+        return $query->orderByDesc('version_number')->get()->map(static fn ($version): array => [
+            'version_number' => (int) $version->version_number,
+            'file_size' => (int) $version->byte_size,
+            'created_at' => $version->created_at === null ? null : (string) $version->created_at,
+            'checksum_sha256' => (string) $version->checksum_sha256,
+        ])->all();
+    }
+
     public function saveNewVersion(string $tenantId, int $actorId, LibraryType $library, ?int $ownerId, int $assetId, UploadedFile $file): array
     {
         $asset = $library === LibraryType::SITE
