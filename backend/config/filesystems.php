@@ -47,6 +47,30 @@ return [
             'report' => false,
         ],
 
+        'media-site' => [
+            'driver' => env('MEDIA_SITE_DRIVER', 'local'),
+            'root' => env('MEDIA_SITE_ROOT', storage_path('app/private/media/site')),
+            'visibility' => 'private',
+            'throw' => true,
+            'report' => true,
+        ],
+
+        'media-user' => [
+            'driver' => env('MEDIA_USER_DRIVER', 'local'),
+            'root' => env('MEDIA_USER_ROOT', storage_path('app/private/media/users')),
+            'visibility' => 'private',
+            'throw' => true,
+            'report' => true,
+        ],
+
+        'media-originals' => [
+            'driver' => env('MEDIA_ORIGINALS_DRIVER', 'local'),
+            'root' => env('MEDIA_ORIGINALS_ROOT', storage_path('app/private/media/originals')),
+            'visibility' => 'private',
+            'throw' => true,
+            'report' => true,
+        ],
+
         's3' => [
             'driver' => 's3',
             'key' => env('AWS_ACCESS_KEY_ID'),
