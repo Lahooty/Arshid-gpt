@@ -97,7 +97,7 @@ Implemented in the current branch:
 - Folder create, move/reorder, hierarchy-cycle prevention, soft delete/restore, and atomic bulk trash.
 - Immutable source version records and queued derivative generation for thumbnail/medium/large/full-resolution WebP outputs.
 - Four watermark levels with text or same-library logo source, opacity/size/margin/rotation/position settings, per-variant policies, preset CRUD, and derivative reprocessing from clean originals.
-- Contextual Site Media Alt overrides in `site_media_usages`; the Asset application resolver prioritizes explicit override, then the page H1 supplied by the Content contract, then the filename.
+- Contextual Site Media Alt is stored per usage in `site_media_usages`; the Asset application resolver prioritizes an explicit non-empty override, then the page H1 supplied by the Content contract. It never treats the filename as meaningful Alt text; missing content context resolves to an empty value, while editor saves require a non-empty Alt.
 - Identity-owned avatar/cover references validated through the Asset application contract; assignment accepts only images in the authenticated user's own User Media Library.
 - Separate API prefixes and a generated OpenAPI 3.1 contract at `docs/openapi/media-library.yaml`.
 
