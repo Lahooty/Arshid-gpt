@@ -172,7 +172,9 @@ final class UserManagementController extends Controller
         abort_if($role === null, 404, 'Role not found in this account.');
         abort_if($role->role_class === 'owner' || (bool) $role->is_system, 403, 'System roles cannot be edited.');
 
-        $permissionRows = collect($validated['permissions'] ?? []);
+        /** @var list<array{key: string, effect: 'allow'|'deny'}> $permissions */
+        $permissions = $validated['permissions'] ?? [];
+        $permissionRows = collect($permissions);
         $keys = $permissionRows->pluck('key')->unique()->values();
         $knownKeys = DB::table('identity_permissions')->whereIn('key', $keys)->pluck('key');
         if ($knownKeys->count() !== $keys->count()) {
