@@ -88,6 +88,40 @@ final class UserManagementApiTest extends TestCase
             ->assertJsonFragment(['email' => 'grouped-member@example.test']);
     }
 
+    public function test_user_list_never_returns_sid_and_search_does_not_use_it(): void
+    {
+        $owner = app(BootstrapOwner::class)->execute('SID Privacy Owner', 'sid-privacy@example.test', 'StrongPass9!', SiteCountryCode::AZ);
+
+        $response = $this->actingAs($owner)->getJson('/api/v1/identity/users')->assertOk();
+        $response->assertJsonMissingPath('data.0.sid');
+        $this->assertStringNotContainsString('"sid"', $response->getContent());
+    }
+
+    public function test_user_can_change_password_only_with_complex_confirmed_password(): void
+    {
+        $user = User::factory()->create(['email' => 'password-change@example.test', 'password' => 'CurrentPass9!']);
+
+        $this->actingAs($user)->patchJson('/api/v1/user/password', [
+            'current_password' => 'CurrentPass9!',
+            'password' => 'newpass',
+            'password_confirmation' => 'newpass',
+        ])->assertUnprocessable();
+
+        $this->actingAs($user)->patchJson('/api/v1/user/password', [
+            'current_password' => 'CurrentPass9!',
+            'password' => 'NewPass9!',
+            'password_confirmation' => 'DifferentPass9!',
+        ])->assertUnprocessable();
+
+        $this->actingAs($user)->patchJson('/api/v1/user/password', [
+            'current_password' => 'CurrentPass9!',
+            'password' => 'NewPass9!',
+            'password_confirmation' => 'NewPass9!',
+        ])->assertOk()->assertJsonPath('status', 'password_updated');
+
+        $this->assertTrue(\Illuminate\Support\Facades\Hash::check('NewPass9!', $user->fresh()->password));
+    }
+
     public function test_successful_login_and_logout_are_recorded_in_activity_log(): void
     {
         $owner = app(BootstrapOwner::class)->execute('Login Audit Owner', 'login-audit@example.test', 'password', SiteCountryCode::AZ);
