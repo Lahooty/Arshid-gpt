@@ -7,13 +7,12 @@ namespace App\Http\Resources\Asset;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
-/** @property array<string, mixed> $resource */
 final class MediaAssetResource extends JsonResource
 {
     /** @return array<string, mixed> */
     public function toArray(Request $request): array
     {
-        $asset = is_array($this->resource) ? $this->resource : $this->resource->toArray();
+        $asset = (array) $this->resource;
         return [
             'id' => (int) ($asset['id'] ?? 0),
             'original_filename' => (string) ($asset['original_filename'] ?? $asset['original_name'] ?? ''),
