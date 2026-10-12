@@ -355,7 +355,7 @@ final class UserManagementController extends Controller
             'settings.registration_enabled' => ['sometimes', 'boolean'],
             'settings.require_email_verification' => ['sometimes', 'boolean'],
             'settings.require_mobile_verification' => ['sometimes', 'boolean'],
-            'settings.password_min_length' => ['sometimes', 'integer', 'min:10', 'max:128'],
+            'settings.password_min_length' => ['sometimes', 'integer', 'min:8', 'max:128'],
             'settings.allow_self_deletion' => ['sometimes', 'boolean'],
             'settings.invitation_expiry_days' => ['sometimes', 'integer', 'min:1', 'max:30'],
         ]);
