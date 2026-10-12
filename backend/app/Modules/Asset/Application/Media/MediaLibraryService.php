@@ -198,6 +198,55 @@ final class MediaLibraryService
         return ['bytes' => Storage::disk($asset->storage_disk)->get($asset->original_path), 'mime_type' => (string) $asset->mime_type];
     }
 
+
+    public function saveNewVersion(string $tenantId, int $actorId, LibraryType $library, ?int $ownerId, int $assetId, UploadedFile $file): array
+    {
+        $asset = $library === LibraryType::SITE
+            ? SiteMediaAsset::query()->forTenant($tenantId)->find($assetId)
+            : UserMediaAsset::query()->forOwner($tenantId, (int) $ownerId)->find($assetId);
+        if ($asset === null) throw new NotFoundHttpException('Media asset not found in this library.');
+
+        $realPath = $file->getRealPath();
+        $checksum = is_string($realPath) ? hash_file('sha256', $realPath) : false;
+        if (! is_string($checksum)) throw new \\RuntimeException('Unable to calculate media checksum.');
+        $versionTable = $library === LibraryType::SITE ? 'site_media_asset_versions' : 'user_media_asset_versions';
+        $versionQuery = DB::table($versionTable)->where('tenant_id', $tenantId)->where('asset_id', $assetId);
+        if ($library === LibraryType::USER) $versionQuery->where('owner_user_id', $ownerId);
+        $nextVersion = ((int) $versionQuery->max('version_number')) + 1;
+        $disk = (string) $asset->storage_disk;
+        $prefix = $library === LibraryType::SITE ? 'site-media/'.$tenantId : 'user-media/'.$tenantId.'/'.$ownerId;
+        $path = $prefix.'/'.now()->format('Y/m').'/'.Str::uuid().'.'.($file->guessExtension() ?: 'bin');
+        $stored = Storage::disk($disk)->putFileAs(dirname($path), $file, basename($path), ['visibility' => 'private']);
+        if ($stored === false) throw new \\RuntimeException('Unable to store media version.');
+
+        try {
+            DB::transaction(function () use ($tenantId, $actorId, $library, $ownerId, $asset, $versionTable, $nextVersion, $disk, $stored, $checksum, $file): void {
+                $version = [
+                    'tenant_id' => $tenantId, 'asset_id' => $asset->id, 'version_number' => $nextVersion,
+                    'storage_disk' => $disk, 'original_path' => $stored, 'checksum_sha256' => $checksum,
+                    'byte_size' => (int) $file->getSize(), 'created_at' => now(),
+                ];
+                if ($library === LibraryType::SITE) $version['created_by_user_id'] = $actorId;
+                else $version['owner_user_id'] = $ownerId;
+                DB::table($versionTable)->insert($version);
+
+                $asset->forceFill([
+                    'original_name' => mb_substr($file->getClientOriginalName(), 0, 255),
+                    'mime_type' => (string) $file->getMimeType(), 'extension' => $file->guessExtension(),
+                    'byte_size' => (int) $file->getSize(), 'checksum_sha256' => $checksum,
+                    'storage_disk' => $disk, 'original_path' => $stored, 'processing_status' => 'pending',
+                ])->save();
+            });
+        } catch (\\Throwable $exception) {
+            Storage::disk($disk)->delete($stored);
+            throw $exception;
+        }
+        $this->audit($tenantId, $actorId, $library, $assetId, $asset->folder_id, 'asset.version_created', ['version_number' => $nextVersion]);
+        ProcessMediaAssetJob::dispatch($assetId, $tenantId, $library->value, $ownerId);
+
+        return $this->normalize($asset->fresh(), $library);
+    }
+
     public function saveAltUsage(string $tenantId, int $actorId, int $assetId, string $contentType, string $contentId, string $usageKey, ?string $alt): array
     {
         abort_unless(SiteMediaAsset::query()->forTenant($tenantId)->whereKey($assetId)->exists(), 404, 'Site media asset not found.');
