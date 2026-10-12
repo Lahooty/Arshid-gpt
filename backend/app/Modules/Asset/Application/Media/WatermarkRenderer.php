@@ -10,7 +10,6 @@ use Intervention\Image\Drivers\Gd\Driver;
 use Intervention\Image\ImageManager;
 use Intervention\Image\Interfaces\ImageInterface;
 use Modules\Asset\Domain\Media\LibraryType;
-use Modules\Asset\Domain\Watermark\WatermarkPreset;
 use Modules\Asset\Infrastructure\Persistence\Models\SiteMediaAsset;
 use Modules\Asset\Infrastructure\Persistence\Models\UserMediaAsset;
 
@@ -22,11 +21,16 @@ final class WatermarkRenderer
         $query = DB::table($table)->where('tenant_id', $asset->tenant_id);
         if ($library === LibraryType::SITE) {
             $query->where(function ($q) use ($asset): void {
-                $q->where('folder_id', $asset->folder_id)->orWhereNull('folder_id');
+                if ($asset->folder_id !== null) $q->where('folder_id', $asset->folder_id);
+                $q->orWhere(function ($default): void {
+                    $default->whereNull('folder_id')->where('is_default', true);
+                });
             })->orderByRaw('CASE WHEN folder_id IS NULL THEN 1 ELSE 0 END');
         } else {
             $query->where(function ($q) use ($ownerId): void {
-                $q->where('owner_user_id', $ownerId)->orWhereNull('owner_user_id');
+                $q->where('owner_user_id', $ownerId)->orWhere(function ($default): void {
+                    $default->whereNull('owner_user_id')->where('is_default', true);
+                });
             })->orderByRaw('CASE WHEN owner_user_id IS NULL THEN 1 ELSE 0 END');
         }
         $preset = $query->orderByDesc('is_default')->orderByDesc('id')->first();
@@ -116,7 +120,7 @@ final class WatermarkRenderer
         imagefill($overlay, 0, 0, imagecolorallocatealpha($overlay, 0, 0, 0, 127));
         $font = (string) config('media.watermark_font', '/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf');
         if (! is_file($font)) $font = resource_path('fonts/DejaVuSans.ttf');
-        if (! is_file($font)) { imagedestroy($overlay); return; }
+        if (! is_file($font)) {\n            $color = imagecolorallocatealpha($overlay, 255, 255, 255, max(0, min(127, 127 - (int) round($opacity * 127))));\n            foreach ($this->positions($strategy, $width, $height, imagefontwidth(5) * strlen($text), imagefontheight(5), $margin) as [$x, $y]) {\n                imagestring($overlay, 5, $x, $y, $text, $color);\n            }\n            ob_start();\n            imagepng($overlay);\n            $bytes = ob_get_clean();\n            imagedestroy($overlay);\n            if (is_string($bytes) && $bytes !== '') $image->place((new ImageManager(new Driver()))->read($bytes), 'top-left', 0, 0);\n            return;\n        }
         $fontSize = max(12, (int) ($width * $sizePercent / 100 / 5));
         $color = imagecolorallocatealpha($overlay, 255, 255, 255, max(0, min(127, 127 - (int) round($opacity * 127))));
         $box = imagettfbbox($fontSize, $rotation, $font, $text);
