@@ -12,7 +12,7 @@ final class MediaFolderResource extends JsonResource
     /** @return array<string, mixed> */
     public function toArray(Request $request): array
     {
-        $folder = is_array($this->resource) ? $this->resource : $this->resource->toArray();
+        $folder = (array) $this->resource;
         return [
             'id' => (int) ($folder['id'] ?? 0),
             'parent_id' => isset($folder['parent_id']) ? (int) $folder['parent_id'] : null,
