@@ -143,6 +143,39 @@ final class MediaLibraryService
         return $folder->toArray();
     }
 
+
+    public function moveFolder(string $tenantId, int $actorId, LibraryType $library, ?int $ownerId, int $folderId, ?int $parentId, int $sortOrder): array
+    {
+        $folder = $library === LibraryType::SITE
+            ? SiteMediaFolder::query()->forTenant($tenantId)->find($folderId)
+            : UserMediaFolder::query()->forOwner($tenantId, (int) $ownerId)->find($folderId);
+        if ($folder === null) throw new NotFoundHttpException('Folder not found in this library.');
+
+        if ($parentId !== null) {
+            if ($parentId === $folderId) abort(422, 'A folder cannot be its own parent.');
+            $parent = $library === LibraryType::SITE
+                ? SiteMediaFolder::query()->forTenant($tenantId)->find($parentId)
+                : UserMediaFolder::query()->forOwner($tenantId, (int) $ownerId)->find($parentId);
+            if ($parent === null) throw new NotFoundHttpException('Target parent folder not found.');
+            $ancestorId = $parent->parent_id;
+            $depth = 0;
+            while ($ancestorId !== null && $depth < 100) {
+                if ((int) $ancestorId === $folderId) abort(422, 'Moving this folder would create a hierarchy cycle.');
+                $ancestor = $library === LibraryType::SITE
+                    ? SiteMediaFolder::query()->forTenant($tenantId)->find((int) $ancestorId)
+                    : UserMediaFolder::query()->forOwner($tenantId, (int) $ownerId)->find((int) $ancestorId);
+                $ancestorId = $ancestor?->parent_id;
+                $depth++;
+            }
+            if ($depth >= 100) abort(422, 'Folder hierarchy depth limit exceeded.');
+        }
+
+        $folder->forceFill(['parent_id' => $parentId, 'sort_order' => max(0, min(1000000, $sortOrder))])->save();
+        $this->audit($tenantId, $actorId, $library, null, $folderId, 'folder.moved', ['parent_id' => $parentId, 'sort_order' => $sortOrder]);
+
+        return $folder->toArray();
+    }
+
     public function trash(string $tenantId, int $actorId, LibraryType $library, ?int $ownerId, int $assetId): void
     {
         $asset = $this->find($tenantId, $library, $ownerId, $assetId);
