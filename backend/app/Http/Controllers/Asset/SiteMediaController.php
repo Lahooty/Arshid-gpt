@@ -8,6 +8,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Modules\Asset\Application\Media\MediaLibraryService;
 use Modules\Asset\Domain\Media\LibraryType;
+use Modules\Content\Application\Page\ContentPageRepository;
 use Modules\Identity\Application\Account\CurrentAccount;
 
 final class SiteMediaController extends AbstractMediaController
