@@ -59,6 +59,7 @@ Route::prefix('v1')->middleware('web')->group(function (): void {
         Route::post('/auth/logout', [AuthenticationController::class, 'logout'])->name('auth.logout');
         Route::get('/user', [UserController::class, 'show'])->name('user.show');
         Route::patch('/user', [UserController::class, 'update'])->name('user.update');
+        Route::patch('/user/profile-media/{kind}', [UserController::class, 'updateProfileMedia'])->whereIn('kind', ['avatar', 'cover'])->name('user.profile-media.update');
         Route::get('/user/password-policy', [UserController::class, 'passwordPolicy'])->name('user.password-policy.show');
         Route::patch('/user/password', [UserController::class, 'changePassword'])->middleware('throttle:6,1')->name('user.password.update');
         Route::get('/identity/users', [UserController::class, 'index'])
