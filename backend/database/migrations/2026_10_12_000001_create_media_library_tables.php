@@ -111,7 +111,7 @@ return new class extends Migration
             $table->index(['tenant_id', 'scope_type', 'scope_id', 'enabled'], 'media_watermark_scope_idx');
         });
 
-        Schema::create('media_audit_logs', function (Blueprint $table): void {
+        Schema::table('media_derivatives', function (Blueprint $table): void {\n            $table->foreign('watermark_profile_id')->references('id')->on('media_watermark_profiles')->nullOnDelete();\n        });\n\n        Schema::create('media_audit_logs', function (Blueprint $table): void {
             $table->bigIncrements('id');
             $table->string('tenant_id', 64)->index();
             $table->string('library_type', 16);
