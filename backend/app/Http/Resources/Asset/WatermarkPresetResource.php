@@ -12,7 +12,7 @@ final class WatermarkPresetResource extends JsonResource
     /** @return array<string, mixed> */
     public function toArray(Request $request): array
     {
-        $preset = is_array($this->resource) ? $this->resource : (array) $this->resource;
+        $preset = (array) $this->resource;
         $config = $preset['config'] ?? [];
         if (is_string($config)) $config = json_decode($config, true) ?: [];
         return [
