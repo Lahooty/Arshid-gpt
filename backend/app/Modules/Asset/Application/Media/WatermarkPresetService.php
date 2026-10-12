@@ -85,7 +85,8 @@ final class WatermarkPresetService
         if ($library === LibraryType::USER) $query->where('owner_user_id', $ownerId);
         $current = $query->first();
         if ($current === null) throw new NotFoundHttpException('Watermark preset not found.');
-        $currentConfig = json_decode((string) $current->config, true);\n        $config = array_merge(is_array($currentConfig) ? $currentConfig : [], (array) ($input['config'] ?? []));
+        $currentConfig = json_decode((string) $current->config, true);
+        $config = array_merge(is_array($currentConfig) ? $currentConfig : [], (array) ($input['config'] ?? []));
         $kind = (string) ($input['kind'] ?? $current->kind);
         $level = (string) ($input['level'] ?? $current->level);
         $text = array_key_exists('text', $input) ? $input['text'] : $current->text;
