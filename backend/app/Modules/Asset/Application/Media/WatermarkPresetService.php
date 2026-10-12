@@ -5,9 +5,11 @@ declare(strict_types=1);
 namespace Modules\Asset\Application\Media;
 
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 use Modules\Asset\Domain\Media\LibraryType;
 use Modules\Asset\Domain\Watermark\WatermarkPreset;
 use Modules\Asset\Infrastructure\Persistence\Models\SiteMediaAsset;
+use Modules\Asset\Infrastructure\Persistence\Models\SiteMediaFolder;
 use Modules\Asset\Infrastructure\Persistence\Models\UserMediaAsset;
 use Modules\Asset\Infrastructure\Queue\ProcessMediaAssetJob;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
@@ -36,6 +38,9 @@ final class WatermarkPresetService
      */
     public function store(string $tenantId, int $actorId, LibraryType $library, ?int $ownerId, array $input): array
     {
+        if ($library === LibraryType::SITE && isset($input['folder_id']) && ! SiteMediaFolder::query()->forTenant($tenantId)->whereKey($input['folder_id'])->exists()) {
+            throw new NotFoundHttpException('Watermark folder not found in site media library.');
+        }
         $kind = (string) $input['kind'];
         $level = (string) $input['level'];
         $text = isset($input['text']) ? (string) $input['text'] : null;
@@ -43,6 +48,9 @@ final class WatermarkPresetService
         new WatermarkPreset($kind, $level, $text, $config);
 
         $logoAssetId = isset($input['logo_asset_id']) ? (int) $input['logo_asset_id'] : null;
+        if ($library === LibraryType::SITE && array_key_exists('folder_id', $input) && $input['folder_id'] !== null && ! SiteMediaFolder::query()->forTenant($tenantId)->whereKey($input['folder_id'])->exists()) {
+            throw new NotFoundHttpException('Watermark folder not found in site media library.');
+        }
         if ($kind === 'image') {
             $logoExists = $library === LibraryType::SITE
                 ? SiteMediaAsset::query()->forTenant($tenantId)->whereKey($logoAssetId)->where('mime_type', 'like', 'image/%')->exists()
@@ -103,6 +111,7 @@ final class WatermarkPresetService
             'config_version' => (int) $current->config_version + 1, 'updated_at' => now(),
         ];
         if (array_key_exists('logo_asset_id', $input)) $values['logo_asset_id'] = $input['logo_asset_id'];
+        if ($library === LibraryType::SITE && array_key_exists('folder_id', $input)) $values['folder_id'] = $input['folder_id'];
         $query->update($values);
         $this->audit($tenantId, $actorId, $library, 'watermark.updated', ['preset_id' => $presetId]);
         $this->reprocess($tenantId, $library, $ownerId, $library === LibraryType::SITE ? ($current->folder_id === null ? null : (int) $current->folder_id) : null);
