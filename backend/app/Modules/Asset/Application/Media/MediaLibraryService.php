@@ -280,6 +280,17 @@ final class MediaLibraryService
         return $this->normalize($asset->fresh(), $library);
     }
 
+
+    public function resolveUsageAlt(string $tenantId, int $assetId, string $contentType, string $contentId, string $usageKey, ?string $pageH1): string
+    {
+        $asset = SiteMediaAsset::query()->forTenant($tenantId)->find($assetId);
+        if ($asset === null) throw new NotFoundHttpException('Site media asset not found.');
+        $usage = DB::table('site_media_usages')->where('tenant_id', $tenantId)->where('asset_id', $assetId)
+            ->where('content_type', $contentType)->where('content_id', $contentId)->where('usage_key', $usageKey)->first();
+        $override = $usage !== null && (bool) $usage->alt_override_set ? (string) $usage->alt_override : null;
+        return app(MediaAltTextResolver::class)->resolve($override, $pageH1, (string) $asset->original_name);
+    }
+
     public function saveAltUsage(string $tenantId, int $actorId, int $assetId, string $contentType, string $contentId, string $usageKey, ?string $alt): array
     {
         abort_unless(SiteMediaAsset::query()->forTenant($tenantId)->whereKey($assetId)->exists(), 404, 'Site media asset not found.');
