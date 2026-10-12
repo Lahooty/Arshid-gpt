@@ -7,6 +7,8 @@ namespace App\Http\Controllers\Asset;
 use App\Http\Controllers\Controller;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use App\Http\Resources\Asset\MediaAssetResource;
+use App\Http\Resources\Asset\MediaFolderResource;
 use Modules\Asset\Application\Media\MediaLibraryService;
 use Modules\Asset\Domain\Media\LibraryType;
 use Modules\Identity\Application\Account\CurrentAccount;
@@ -29,7 +31,9 @@ abstract class AbstractMediaController extends Controller
         ]);
         $filters['trash'] = filter_var($filters['trash'] ?? false, FILTER_VALIDATE_BOOLEAN);
 
-        $result = $media->list($tenantId, $this->libraryType(), $ownerId, $filters);\n        $result['data'] = array_map(static fn (array $asset): array => (new MediaAssetResource($asset))->resolve($request), $result['data']);\n        return response()->json(['library' => $this->libraryType()->value, ...$result]);
+        $result = $media->list($tenantId, $this->libraryType(), $ownerId, $filters);
+        $result['data'] = array_map(static fn (array $asset): array => (new MediaAssetResource($asset))->resolve($request), $result['data']);
+        return response()->json(['library' => $this->libraryType()->value, ...$result]);
     }
 
     public function upload(Request $request, CurrentAccount $accounts, MediaLibraryService $media): JsonResponse
@@ -56,7 +60,8 @@ abstract class AbstractMediaController extends Controller
     public function folders(Request $request, CurrentAccount $accounts, MediaLibraryService $media): JsonResponse
     {
         [$tenantId, $ownerId] = $this->context($request, $accounts);
-        $folders = $media->folders($tenantId, $this->libraryType(), $ownerId);\n        return response()->json(['folders' => array_map(static fn (array $folder): array => (new MediaFolderResource($folder))->resolve($request), $folders)]);
+        $folders = $media->folders($tenantId, $this->libraryType(), $ownerId);
+        return response()->json(['folders' => array_map(static fn (array $folder): array => (new MediaFolderResource($folder))->resolve($request), $folders)]);
     }
 
     public function createFolder(Request $request, CurrentAccount $accounts, MediaLibraryService $media): JsonResponse
@@ -66,7 +71,8 @@ abstract class AbstractMediaController extends Controller
             'name' => ['required', 'string', 'min:1', 'max:160'],
             'parent_id' => ['nullable', 'integer', 'min:1'],
         ]);
-        $folder = $media->createFolder($tenantId, (int) $request->user()->getAuthIdentifier(), $this->libraryType(), $ownerId, $validated['name'], isset($validated['parent_id']) ? (int) $validated['parent_id'] : null);\n        return response()->json(['folder' => (new MediaFolderResource($folder))->resolve($request)], 201);
+        $folder = $media->createFolder($tenantId, (int) $request->user()->getAuthIdentifier(), $this->libraryType(), $ownerId, $validated['name'], isset($validated['parent_id']) ? (int) $validated['parent_id'] : null);
+        return response()->json(['folder' => (new MediaFolderResource($folder))->resolve($request)], 201);
     }
 
     public function moveFolder(Request $request, int $folderId, CurrentAccount $accounts, MediaLibraryService $media): JsonResponse
