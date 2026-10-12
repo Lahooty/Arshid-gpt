@@ -1,0 +1,109 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Http\Controllers\Asset;
+
+use App\Http\Controllers\Controller;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+use Modules\Asset\Application\Media\MediaLibraryService;
+use Modules\Asset\Domain\Media\LibraryType;
+use Modules\Identity\Application\Account\CurrentAccount;
+use Symfony\Component\HttpFoundation\Response;
+
+abstract class AbstractMediaController extends Controller
+{
+    abstract protected function libraryType(): LibraryType;
+
+    public function index(Request $request, CurrentAccount $accounts, MediaLibraryService $media): JsonResponse
+    {
+        [$tenantId, $ownerId] = $this->context($request, $accounts);
+        $filters = $request->validate([
+            'folder_id' => ['sometimes', 'integer', 'min:1'],
+            'mime_type' => ['sometimes', 'string', 'max:100'],
+            'search' => ['sometimes', 'string', 'max:180'],
+            'after' => ['sometimes', 'integer', 'min:1'],
+            'per_page' => ['sometimes', 'integer', 'min:1', 'max:100'],
+            'trash' => ['sometimes', 'boolean'],
+        ]);
+        $filters['trash'] = filter_var($filters['trash'] ?? false, FILTER_VALIDATE_BOOLEAN);
+
+        return response()->json(['library' => $this->libraryType()->value, ...$media->list($tenantId, $this->libraryType(), $ownerId, $filters)]);
+    }
+
+    public function upload(Request $request, CurrentAccount $accounts, MediaLibraryService $media): JsonResponse
+    {
+        [$tenantId, $ownerId] = $this->context($request, $accounts);
+        $validated = $request->validate([
+            'file' => ['required', 'file', 'max:'.config('media.limits.max_file_size_kb', 51200), 'mimetypes:'.implode(',', config('media.limits.allowed_mimes', []))],
+            'folder_id' => ['nullable', 'integer', 'min:1'],
+        ]);
+        $asset = $media->upload($tenantId, (int) $request->user()->getAuthIdentifier(), $this->libraryType(), $ownerId, $validated['file'], isset($validated['folder_id']) ? (int) $validated['folder_id'] : null);
+
+        return response()->json(['asset' => $asset], 201);
+    }
+
+    public function folders(Request $request, CurrentAccount $accounts, MediaLibraryService $media): JsonResponse
+    {
+        [$tenantId, $ownerId] = $this->context($request, $accounts);
+        return response()->json(['folders' => $media->folders($tenantId, $this->libraryType(), $ownerId)]);
+    }
+
+    public function createFolder(Request $request, CurrentAccount $accounts, MediaLibraryService $media): JsonResponse
+    {
+        [$tenantId, $ownerId] = $this->context($request, $accounts);
+        $validated = $request->validate([
+            'name' => ['required', 'string', 'min:1', 'max:160'],
+            'parent_id' => ['nullable', 'integer', 'min:1'],
+        ]);
+        return response()->json(['folder' => $media->createFolder($tenantId, (int) $request->user()->getAuthIdentifier(), $this->libraryType(), $ownerId, $validated['name'], isset($validated['parent_id']) ? (int) $validated['parent_id'] : null)], 201);
+    }
+
+    public function destroy(Request $request, int $assetId, CurrentAccount $accounts, MediaLibraryService $media): JsonResponse
+    {
+        [$tenantId, $ownerId] = $this->context($request, $accounts);
+        $media->trash($tenantId, (int) $request->user()->getAuthIdentifier(), $this->libraryType(), $ownerId, $assetId);
+        return response()->json(['deleted' => true]);
+    }
+
+    public function restore(Request $request, int $assetId, CurrentAccount $accounts, MediaLibraryService $media): JsonResponse
+    {
+        [$tenantId, $ownerId] = $this->context($request, $accounts);
+        $media->restore($tenantId, (int) $request->user()->getAuthIdentifier(), $this->libraryType(), $ownerId, $assetId);
+        return response()->json(['restored' => true]);
+    }
+
+    public function bulk(Request $request, CurrentAccount $accounts, MediaLibraryService $media): JsonResponse
+    {
+        [$tenantId, $ownerId] = $this->context($request, $accounts);
+        $validated = $request->validate([
+            'action' => ['required', 'in:trash'],
+            'asset_ids' => ['required', 'array', 'min:1', 'max:100'],
+            'asset_ids.*' => ['required', 'integer', 'min:1', 'distinct'],
+        ]);
+        $count = $media->bulkTrash($tenantId, (int) $request->user()->getAuthIdentifier(), $this->libraryType(), $ownerId, $validated['asset_ids']);
+        return response()->json(['affected' => $count]);
+    }
+
+    public function preview(Request $request, int $assetId, CurrentAccount $accounts, MediaLibraryService $media): Response
+    {
+        [$tenantId, $ownerId] = $this->context($request, $accounts);
+        $preview = $media->preview($tenantId, $this->libraryType(), $ownerId, $assetId);
+        return response($preview['bytes'], 200, [
+            'Content-Type' => $preview['mime_type'],
+            'Cache-Control' => 'private, max-age=60',
+            'X-Content-Type-Options' => 'nosniff',
+        ]);
+    }
+
+    /** @return array{string, int|null} */
+    protected function context(Request $request, CurrentAccount $accounts): array
+    {
+        $account = $accounts->forUser((int) $request->user()->getAuthIdentifier());
+        abort_if($account === null, 403, 'Account access denied.');
+        $userId = (int) $request->user()->getAuthIdentifier();
+
+        return [(string) $account->tenant_id, $this->libraryType() === LibraryType::USER ? $userId : null];
+    }
+}
