@@ -101,7 +101,10 @@ Route::prefix('v1')->middleware('web')->group(function (): void {
             ->whereNumber('userId')->name('identity.permissions.owner-only.update');
 
         Route::get('/media/libraries/{library}/assets', [MediaLibraryController::class, 'index'])->whereIn('library', ['site', 'user'])->middleware('permission:asset.library.view')->name('media.assets.index');
+        Route::post('/media/libraries/{library}/assets/bulk', [MediaLibraryController::class, 'bulk'])->whereIn('library', ['site', 'user'])->middleware('permission:asset.library.delete')->name('media.assets.bulk');
         Route::post('/media/libraries/{library}/assets', [MediaLibraryController::class, 'upload'])->whereIn('library', ['site', 'user'])->middleware('permission:asset.library.upload')->name('media.assets.store');
+        Route::patch('/media/libraries/{library}/assets/{assetId}/alt', [MediaLibraryController::class, 'updateAlt'])->whereIn('library', ['site', 'user'])->whereNumber('assetId')->middleware('permission:asset.library.update')->name('media.assets.alt.update');
+        Route::post('/media/libraries/{library}/assets/{assetId}/versions', [MediaLibraryController::class, 'newVersion'])->whereIn('library', ['site', 'user'])->whereNumber('assetId')->middleware('permission:asset.library.update')->name('media.assets.versions.store');
         Route::delete('/media/libraries/{library}/assets/{assetId}', [MediaLibraryController::class, 'destroy'])->whereIn('library', ['site', 'user'])->whereNumber('assetId')->middleware('permission:asset.library.delete')->name('media.assets.destroy');
         Route::post('/media/libraries/{library}/assets/{assetId}/restore', [MediaLibraryController::class, 'restore'])->whereIn('library', ['site', 'user'])->whereNumber('assetId')->middleware('permission:asset.library.restore')->name('media.assets.restore');
         Route::get('/media/libraries/{library}/folders', [MediaLibraryController::class, 'folders'])->whereIn('library', ['site', 'user'])->middleware('permission:asset.library.view')->name('media.folders.index');
