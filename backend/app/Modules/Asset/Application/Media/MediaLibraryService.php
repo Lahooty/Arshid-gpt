@@ -1,0 +1,253 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Modules\Asset\Application\Media;
+
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
+use Modules\Asset\Domain\Media\LibraryType;
+use Modules\Asset\Infrastructure\Persistence\Models\SiteMediaAsset;
+use Modules\Asset\Infrastructure\Persistence\Models\SiteMediaFolder;
+use Modules\Asset\Infrastructure\Persistence\Models\UserMediaAsset;
+use Modules\Asset\Infrastructure\Persistence\Models\UserMediaFolder;
+use Modules\Asset\Infrastructure\Queue\ProcessMediaAssetJob;
+use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
+
+final class MediaLibraryService
+{
+    /** @return array<string, mixed> */
+    public function upload(string $tenantId, int $actorId, LibraryType $library, ?int $ownerId, UploadedFile $file, ?int $folderId): array
+    {
+        $disk = $library->disk();
+        if ($library === LibraryType::SITE) {
+            if ($folderId !== null && ! SiteMediaFolder::query()->forTenant($tenantId)->whereKey($folderId)->exists()) {
+                throw new NotFoundHttpException('Folder not found in site media library.');
+            }
+        } elseif ($ownerId !== $actorId || ($folderId !== null && ! UserMediaFolder::query()->forOwner($tenantId, (int) $ownerId)->whereKey($folderId)->exists())) {
+            throw new NotFoundHttpException('Folder not found in your media library.');
+        }
+
+        $prefix = $library === LibraryType::SITE
+            ? 'site-media/'.$tenantId
+            : 'user-media/'.$tenantId.'/'.$ownerId;
+        $extension = $file->guessExtension() ?: 'bin';
+        $path = $prefix.'/'.now()->format('Y/m').'/'.Str::uuid().'.'.$extension;
+        $stored = Storage::disk($disk)->putFileAs(dirname($path), $file, basename($path), ['visibility' => 'private']);
+        if ($stored === false) {
+            throw new \RuntimeException('Unable to store uploaded media.');
+        }
+        $realPath = $file->getRealPath();
+        $checksum = is_string($realPath) ? hash_file('sha256', $realPath) : false;
+        if (! is_string($checksum)) {
+            Storage::disk($disk)->delete($stored);
+            throw new \RuntimeException('Unable to calculate media checksum.');
+        }
+
+        try {
+            $asset = DB::transaction(function () use ($tenantId, $actorId, $library, $ownerId, $file, $folderId, $disk, $stored, $checksum): SiteMediaAsset|UserMediaAsset {
+                $attributes = [
+                    'tenant_id' => $tenantId,
+                    'folder_id' => $folderId,
+                    'original_name' => mb_substr($file->getClientOriginalName(), 0, 255),
+                    'mime_type' => (string) $file->getMimeType(),
+                    'extension' => $file->guessExtension(),
+                    'byte_size' => (int) $file->getSize(),
+                    'checksum_sha256' => $checksum,
+                    'storage_disk' => $disk,
+                    'original_path' => $stored,
+                    'processing_status' => 'pending',
+                    'metadata' => ['original_mime_type' => $file->getClientMimeType()],
+                ];
+
+                if ($library === LibraryType::SITE) {
+                    $asset = SiteMediaAsset::query()->create([...$attributes, 'uploaded_by_user_id' => $actorId]);
+                    DB::table('site_media_asset_versions')->insert([
+                        'tenant_id' => $tenantId, 'asset_id' => $asset->id, 'version_number' => 1,
+                        'storage_disk' => $disk, 'original_path' => $stored, 'checksum_sha256' => $checksum,
+                        'byte_size' => $file->getSize(), 'created_by_user_id' => $actorId, 'created_at' => now(),
+                    ]);
+                } else {
+                    $asset = UserMediaAsset::query()->create([...$attributes, 'owner_user_id' => $ownerId]);
+                    DB::table('user_media_asset_versions')->insert([
+                        'tenant_id' => $tenantId, 'owner_user_id' => $ownerId, 'asset_id' => $asset->id,
+                        'version_number' => 1, 'storage_disk' => $disk, 'original_path' => $stored,
+                        'checksum_sha256' => $checksum, 'byte_size' => $file->getSize(), 'created_at' => now(),
+                    ]);
+                }
+
+                return $asset;
+            });
+        } catch (\Throwable $exception) {
+            Storage::disk($disk)->delete($stored);
+            throw $exception;
+        }
+
+        $this->audit($tenantId, $actorId, $library, (int) $asset->id, $folderId, 'asset.uploaded', ['mime_type' => $asset->mime_type, 'byte_size' => $asset->byte_size]);
+        ProcessMediaAssetJob::dispatch((int) $asset->id, $tenantId, $library->value, $ownerId);
+
+        return $this->normalize($asset, $library);
+    }
+
+    /** @param array<string, mixed> $filters
+     *  @return array{data: list<array<string, mixed>>, next_cursor: string|null}
+     */
+    public function list(string $tenantId, LibraryType $library, ?int $ownerId, array $filters): array
+    {
+        $query = $library === LibraryType::SITE
+            ? SiteMediaAsset::query()->forTenant($tenantId)
+            : UserMediaAsset::query()->forOwner($tenantId, (int) $ownerId);
+        if (($filters['trash'] ?? false) === true) {
+            $query->onlyTrashed();
+        }
+        $query->when(isset($filters['folder_id']), fn ($q) => $q->where('folder_id', $filters['folder_id']))
+            ->when(isset($filters['mime_type']), fn ($q) => $q->where('mime_type', 'like', $filters['mime_type'].'%'))
+            ->when(isset($filters['search']), fn ($q) => $q->whereRaw('LOWER(original_name) LIKE LOWER(?)', ['%'.str_replace(['%', '_'], ['\\%', '\\_'], (string) $filters['search']).'%']))
+            ->when(isset($filters['after']), fn ($q) => $q->where('id', '<', $filters['after']))
+            ->orderByDesc('id');
+        $limit = min(max((int) ($filters['per_page'] ?? 30), 1), 100);
+        $items = $query->limit($limit)->get();
+        $data = $items->map(fn ($asset): array => $this->normalize($asset, $library))->all();
+
+        return ['data' => $data, 'next_cursor' => count($data) === $limit ? (string) $items->last()->id : null];
+    }
+
+    /** @return list<array<string, mixed>> */
+    public function folders(string $tenantId, LibraryType $library, ?int $ownerId): array
+    {
+        $query = $library === LibraryType::SITE
+            ? SiteMediaFolder::query()->forTenant($tenantId)
+            : UserMediaFolder::query()->forOwner($tenantId, (int) $ownerId);
+        return $query->orderBy('parent_id')->orderBy('sort_order')->orderBy('name')->get()->map(static fn ($folder): array => $folder->toArray())->all();
+    }
+
+    /** @return array<string, mixed> */
+    public function createFolder(string $tenantId, int $actorId, LibraryType $library, ?int $ownerId, string $name, ?int $parentId): array
+    {
+        $slug = Str::slug($name) ?: Str::lower(Str::random(10));
+        if ($library === LibraryType::SITE) {
+            if ($parentId !== null && ! SiteMediaFolder::query()->forTenant($tenantId)->whereKey($parentId)->exists()) {
+                throw new NotFoundHttpException('Parent folder not found.');
+            }
+            $folder = SiteMediaFolder::query()->create(['tenant_id' => $tenantId, 'parent_id' => $parentId, 'name' => trim($name), 'slug' => $slug]);
+        } else {
+            if ($parentId !== null && ! UserMediaFolder::query()->forOwner($tenantId, (int) $ownerId)->whereKey($parentId)->exists()) {
+                throw new NotFoundHttpException('Parent folder not found.');
+            }
+            $folder = UserMediaFolder::query()->create(['tenant_id' => $tenantId, 'owner_user_id' => $ownerId, 'parent_id' => $parentId, 'name' => trim($name), 'slug' => $slug]);
+        }
+        $this->audit($tenantId, $actorId, $library, null, (int) $folder->id, 'folder.created');
+
+        return $folder->toArray();
+    }
+
+    public function trash(string $tenantId, int $actorId, LibraryType $library, ?int $ownerId, int $assetId): void
+    {
+        $asset = $this->find($tenantId, $library, $ownerId, $assetId);
+        if ($asset === null) {
+            throw new NotFoundHttpException('Media asset not found in this library.');
+        }
+        $asset->delete();
+        $this->audit($tenantId, $actorId, $library, $assetId, $asset->folder_id, 'asset.trashed');
+    }
+
+    /** @param list<int> $assetIds */
+    public function bulkTrash(string $tenantId, int $actorId, LibraryType $library, ?int $ownerId, array $assetIds): int
+    {
+        $ids = array_values(array_unique($assetIds));
+        $count = 0;
+        foreach ($ids as $id) {
+            $this->trash($tenantId, $actorId, $library, $ownerId, $id);
+            $count++;
+        }
+        return $count;
+    }
+
+    public function restore(string $tenantId, int $actorId, LibraryType $library, ?int $ownerId, int $assetId): void
+    {
+        $query = $library === LibraryType::SITE
+            ? SiteMediaAsset::onlyTrashed()->forTenant($tenantId)
+            : UserMediaAsset::onlyTrashed()->forOwner($tenantId, (int) $ownerId);
+        $asset = $query->find($assetId);
+        if ($asset === null) {
+            throw new NotFoundHttpException('Trashed media asset not found in this library.');
+        }
+        $asset->restore();
+        $this->audit($tenantId, $actorId, $library, $assetId, $asset->folder_id, 'asset.restored');
+    }
+
+    /** @return array{bytes: string, mime_type: string} */
+    public function preview(string $tenantId, LibraryType $library, ?int $ownerId, int $assetId): array
+    {
+        $asset = $this->find($tenantId, $library, $ownerId, $assetId);
+        if ($asset === null) {
+            throw new NotFoundHttpException('Media asset not found in this library.');
+        }
+        abort_unless(str_starts_with((string) $asset->mime_type, 'image/'), 415, 'Only image previews are supported.');
+        $table = $library === LibraryType::SITE ? 'site_media_derivatives' : 'user_media_derivatives';
+        $query = DB::table($table)->where('tenant_id', $tenantId)->where('asset_id', $assetId)->where('variant', 'thumbnail')->where('status', 'ready')->orderByDesc('created_at');
+        if ($library === LibraryType::USER) {
+            $query->where('owner_user_id', $ownerId);
+        }
+        $derivative = $query->first();
+        if ($derivative !== null) {
+            return ['bytes' => Storage::disk($derivative->storage_disk)->get($derivative->storage_path), 'mime_type' => (string) $derivative->mime_type];
+        }
+        return ['bytes' => Storage::disk($asset->storage_disk)->get($asset->original_path), 'mime_type' => (string) $asset->mime_type];
+    }
+
+    public function saveAltUsage(string $tenantId, int $actorId, int $assetId, string $contentType, string $contentId, string $usageKey, ?string $alt): array
+    {
+        abort_unless(SiteMediaAsset::query()->forTenant($tenantId)->whereKey($assetId)->exists(), 404, 'Site media asset not found.');
+        $record = DB::table('site_media_usages')->updateOrInsert(
+            ['tenant_id' => $tenantId, 'asset_id' => $assetId, 'content_type' => $contentType, 'content_id' => $contentId, 'usage_key' => $usageKey],
+            ['alt_override' => $alt === null || trim($alt) === '' ? null : trim($alt), 'alt_override_set' => $alt !== null && trim($alt) !== '', 'updated_at' => now(), 'created_at' => now()],
+        );
+        $this->audit($tenantId, $actorId, LibraryType::SITE, $assetId, null, 'asset.alt_usage_updated', ['content_type' => $contentType, 'content_id' => $contentId, 'usage_key' => $usageKey]);
+        return ['saved' => (bool) $record];
+    }
+
+    private function find(string $tenantId, LibraryType $library, ?int $ownerId, int $assetId): SiteMediaAsset|UserMediaAsset|null
+    {
+        return $library === LibraryType::SITE
+            ? SiteMediaAsset::query()->forTenant($tenantId)->find($assetId)
+            : UserMediaAsset::query()->forOwner($tenantId, (int) $ownerId)->find($assetId);
+    }
+
+    /** @return array<string, mixed> */
+    private function normalize(SiteMediaAsset|UserMediaAsset $asset, LibraryType $library): array
+    {
+        return [
+            'id' => (int) $asset->id,
+            'library_type' => $library->value,
+            'original_filename' => (string) $asset->original_name,
+            'mime_type' => (string) $asset->mime_type,
+            'file_size' => (int) $asset->byte_size,
+            'width' => $asset->width,
+            'height' => $asset->height,
+            'folder_id' => $asset->folder_id,
+            'processing_status' => $asset->processing_status,
+            'created_at' => $asset->created_at?->toISOString(),
+            'alt_override' => null,
+        ];
+    }
+
+    /** @param array<string, mixed> $metadata */
+    private function audit(string $tenantId, int $actorId, LibraryType $library, ?int $assetId, ?int $folderId, string $action, array $metadata = []): void
+    {
+        $table = $library === LibraryType::SITE ? 'site_media_audit_events' : 'user_media_audit_events';
+        DB::table($table)->insert([
+            'tenant_id' => $tenantId,
+            'actor_user_id' => $actorId,
+            'asset_id' => $assetId,
+            'folder_id' => $library === LibraryType::SITE ? $folderId : null,
+            'request_id' => request()->attributes->get('request_id'),
+            'action' => $action,
+            'metadata' => json_encode($metadata, JSON_THROW_ON_ERROR),
+            'created_at' => now(),
+            ...($library === LibraryType::USER ? ['owner_user_id' => $library === LibraryType::USER ? (int) request()->user()->getAuthIdentifier() : null] : []),
+        ]);
+    }
+}
