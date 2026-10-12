@@ -44,6 +44,7 @@ Route::prefix('v1')->middleware('web')->group(function (): void {
             Route::patch('/folders/{folderId}/move', [SiteMediaController::class, 'moveFolder'])->whereNumber('folderId')->middleware('permission:site_media.folders.manage')->name('site-media.folders.move');
             Route::patch('/usages/alt', [SiteMediaController::class, 'updateUsageAlt'])->middleware('permission:site_media.assets.update')->name('site-media.usages.alt.update');
             Route::get('/watermarks', [SiteWatermarkController::class, 'index'])->middleware('permission:site_media.watermarks.view')->name('site-media.watermarks.index');
+            Route::post('/watermarks/preview', [SiteWatermarkController::class, 'preview'])->middleware('permission:site_media.watermarks.manage')->name('site-media.watermarks.preview');
             Route::post('/watermarks', [SiteWatermarkController::class, 'store'])->middleware('permission:site_media.watermarks.manage')->name('site-media.watermarks.store');
             Route::patch('/watermarks/{presetId}', [SiteWatermarkController::class, 'update'])->whereNumber('presetId')->middleware('permission:site_media.watermarks.manage')->name('site-media.watermarks.update');
             Route::delete('/watermarks/{presetId}', [SiteWatermarkController::class, 'destroy'])->whereNumber('presetId')->middleware('permission:site_media.watermarks.manage')->name('site-media.watermarks.destroy');
@@ -61,6 +62,7 @@ Route::prefix('v1')->middleware('web')->group(function (): void {
             Route::post('/folders', [UserMediaController::class, 'createFolder'])->middleware('permission:user_media.folders.manage')->name('user-media.folders.store');
             Route::patch('/folders/{folderId}/move', [UserMediaController::class, 'moveFolder'])->whereNumber('folderId')->middleware('permission:user_media.folders.manage')->name('user-media.folders.move');
             Route::get('/watermarks', [UserWatermarkController::class, 'index'])->middleware('permission:user_media.watermarks.view')->name('user-media.watermarks.index');
+            Route::post('/watermarks/preview', [UserWatermarkController::class, 'preview'])->middleware('permission:user_media.watermarks.manage')->name('user-media.watermarks.preview');
             Route::post('/watermarks', [UserWatermarkController::class, 'store'])->middleware('permission:user_media.watermarks.manage')->name('user-media.watermarks.store');
             Route::patch('/watermarks/{presetId}', [UserWatermarkController::class, 'update'])->whereNumber('presetId')->middleware('permission:user_media.watermarks.manage')->name('user-media.watermarks.update');
             Route::delete('/watermarks/{presetId}', [UserWatermarkController::class, 'destroy'])->whereNumber('presetId')->middleware('permission:user_media.watermarks.manage')->name('user-media.watermarks.destroy');
