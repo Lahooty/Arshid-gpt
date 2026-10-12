@@ -100,6 +100,8 @@ Route::prefix('v1')->middleware('web')->group(function (): void {
         Route::put('/identity/permissions/owner-only/{userId}', [OwnerPermissionController::class, 'update'])
             ->whereNumber('userId')->name('identity.permissions.owner-only.update');
 
+        Route::get('/user/media-profile', [MediaLibraryController::class, 'profileMedia'])->name('user.media-profile.index');
+        Route::put('/user/media-profile/{kind}', [MediaLibraryController::class, 'bindProfileMedia'])->whereIn('kind', ['avatar', 'cover'])->name('user.media-profile.bind');
         Route::get('/media/libraries/{library}/assets', [MediaLibraryController::class, 'index'])->whereIn('library', ['site', 'user'])->middleware('permission:asset.library.view')->name('media.assets.index');
         Route::post('/media/libraries/{library}/assets/bulk', [MediaLibraryController::class, 'bulk'])->whereIn('library', ['site', 'user'])->middleware('permission:asset.library.delete')->name('media.assets.bulk');
         Route::post('/media/libraries/{library}/assets', [MediaLibraryController::class, 'upload'])->whereIn('library', ['site', 'user'])->middleware('permission:asset.library.upload')->name('media.assets.store');
