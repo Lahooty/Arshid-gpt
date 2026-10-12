@@ -297,7 +297,7 @@ final class MediaLibraryService
                     'storage_disk' => $disk, 'original_path' => $stored, 'processing_status' => 'pending',
                 ])->save();
             });
-        } catch (\\Throwable $exception) {
+        } catch (\Throwable $exception) {
             Storage::disk($disk)->delete($stored);
             throw $exception;
         }
