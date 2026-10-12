@@ -48,6 +48,34 @@ abstract class AbstractWatermarkController extends Controller
         return response()->json(['profile' => $presets->update($tenantId, (int) $request->user()->getAuthIdentifier(), $this->libraryType(), $ownerId, $presetId, $input)]);
     }
 
+
+    public function preview(Request $request, CurrentAccount $accounts, WatermarkPresetService $presets): Response
+    {
+        [$tenantId, $ownerId] = $this->context($request, $accounts);
+        $input = $request->validate([
+            'sample_asset_id' => ['required', 'integer', 'min:1'],
+            'kind' => ['required', 'in:text,image'],
+            'level' => ['required', 'in:random,hard,light,super_light'],
+            'text' => ['nullable', 'string', 'max:1000'],
+            'logo_asset_id' => ['nullable', 'integer', 'min:1'],
+            'opacity' => ['sometimes', 'numeric', 'min:1', 'max:100'],
+            'size_percent' => ['sometimes', 'integer', 'min:1', 'max:100'],
+            'margin_px' => ['sometimes', 'integer', 'min:0', 'max:1000'],
+            'rotation' => ['sometimes', 'integer', 'min:-180', 'max:180'],
+            'position_strategy' => ['sometimes', 'in:random,tiled,bottom-right,bottom-left,top-right,top-left,center'],
+            'variants' => ['sometimes', 'array', 'min:1'],
+            'variants.*' => ['string', 'in:thumbnail,medium,large,original'],
+        ]);
+        $config = [];
+        if (isset($input['opacity'])) $config['opacity'] = (float) $input['opacity'] / 100;
+        foreach (['size_percent', 'margin_px', 'rotation', 'position_strategy', 'variants'] as $key) {
+            if (array_key_exists($key, $input)) $config[$key] = $input[$key];
+        }
+        $input['config'] = $config;
+        $bytes = $presets->preview($tenantId, (int) $request->user()->getAuthIdentifier(), $this->libraryType(), $ownerId, $input);
+        return response($bytes, 200, ['Content-Type' => 'image/webp', 'Cache-Control' => 'no-store', 'X-Content-Type-Options' => 'nosniff']);
+    }
+
     public function destroy(Request $request, int $presetId, CurrentAccount $accounts, WatermarkPresetService $presets): JsonResponse
     {
         [$tenantId, $ownerId] = $this->context($request, $accounts);
