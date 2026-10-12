@@ -30,7 +30,6 @@ final class UserDirectoryApiTest extends TestCase
             'email' => 'directory-member@example.test',
             'username' => 'directory-member',
             'group_code' => '1300',
-            'sid' => '1300-20261009-ABCD',
         ]);
         DB::table('identity_memberships')->insert([
             'tenant_id' => $tenantId,
@@ -56,11 +55,11 @@ final class UserDirectoryApiTest extends TestCase
             'email' => 'directory-member@example.test',
             'username' => 'directory-member',
             'group_code' => '1300',
-            'sid' => '1300-20261009-ABCD',
             'membership_status' => 'inactive',
         ]);
         $response->assertJsonMissing(['email' => 'directory-other-owner@example.test']);
         $response->assertJsonMissingPath('data.0.password');
+        self::assertStringNotContainsString('"sid"', $response->getContent());
     }
 
     public function test_member_without_member_view_permission_cannot_list_users(): void
