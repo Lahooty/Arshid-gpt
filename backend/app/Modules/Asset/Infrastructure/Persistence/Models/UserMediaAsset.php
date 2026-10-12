@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace Modules\Asset\Infrastructure\Persistence\Models;
 
+use Database\Factories\UserMediaAssetFactory;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -12,9 +14,15 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 
 final class UserMediaAsset extends Model
 {
+    use HasFactory;
     use SoftDeletes;
 
     protected $table = 'user_media_assets';
+
+    protected static function newFactory(): UserMediaAssetFactory
+    {
+        return UserMediaAssetFactory::new();
+    }
 
     protected $fillable = [
         'tenant_id', 'owner_user_id', 'folder_id', 'original_name',
