@@ -604,10 +604,11 @@ final class MediaLibraryController extends Controller
                 $derivativeQuery->where('owner_user_id', $userId);
             }
             $derivative = $derivativeQuery->first();
-            $legacyWebpIsAvailable = $derivative === null
-                && $asset->mime_type === 'image/webp'
-                && Storage::disk('media_private')->exists($asset->original_path);
-            if (! $legacyWebpIsAvailable && ($derivative === null || ! Storage::disk('media_private')->exists((string) $derivative->storage_path))) {
+            if ($derivative === null) {
+                if ($asset->mime_type !== 'image/webp' || ! Storage::disk('media_private')->exists($asset->original_path)) {
+                    return $this->failure('ASSET_DERIVATIVE_MISSING', 'نسخه WebP تصویر در دسترس نیست و بازیابی انجام نشد.', 409);
+                }
+            } elseif (! Storage::disk('media_private')->exists((string) $derivative->storage_path)) {
                 return $this->failure('ASSET_DERIVATIVE_MISSING', 'نسخه WebP تصویر در دسترس نیست و بازیابی انجام نشد.', 409);
             }
         }
