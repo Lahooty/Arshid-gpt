@@ -4,9 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Unit\Identity;
 
-use DateTimeImmutable;
 use InvalidArgumentException;
-
 use Modules\Identity\Domain\Person\PersonIdentityKey;
 use Modules\Identity\Domain\Person\PersonIdentityType;
 use PHPUnit\Framework\TestCase;
