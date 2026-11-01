@@ -20,7 +20,7 @@ final class UserMediaAssetVersion extends Model
         return ['owner_user_id' => 'integer', 'version_number' => 'integer', 'byte_size' => 'integer', 'created_at' => 'immutable_datetime'];
     }
 
-    /** @return BelongsTo<UserMediaAsset, UserMediaAssetVersion> */
+    /** @return BelongsTo<UserMediaAsset, $this> */
     public function asset(): BelongsTo
     {
         return $this->belongsTo(UserMediaAsset::class, 'asset_id');

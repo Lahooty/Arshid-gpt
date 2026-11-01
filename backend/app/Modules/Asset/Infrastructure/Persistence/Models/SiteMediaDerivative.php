@@ -20,13 +20,13 @@ final class SiteMediaDerivative extends Model
         return ['width' => 'integer', 'height' => 'integer', 'created_at' => 'immutable_datetime'];
     }
 
-    /** @return BelongsTo<SiteMediaAsset, SiteMediaDerivative> */
+    /** @return BelongsTo<SiteMediaAsset, $this> */
     public function asset(): BelongsTo
     {
         return $this->belongsTo(SiteMediaAsset::class, 'asset_id');
     }
 
-    /** @return BelongsTo<SiteMediaAssetVersion, SiteMediaDerivative> */
+    /** @return BelongsTo<SiteMediaAssetVersion, $this> */
     public function version(): BelongsTo
     {
         return $this->belongsTo(SiteMediaAssetVersion::class, 'version_id');

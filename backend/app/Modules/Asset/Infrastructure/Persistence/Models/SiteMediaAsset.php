@@ -42,25 +42,25 @@ final class SiteMediaAsset extends Model
         return $query->where('tenant_id', $tenantId);
     }
 
-    /** @return BelongsTo<SiteMediaFolder, SiteMediaAsset> */
+    /** @return BelongsTo<SiteMediaFolder, $this> */
     public function folder(): BelongsTo
     {
         return $this->belongsTo(SiteMediaFolder::class, 'folder_id');
     }
 
-    /** @return HasMany<SiteMediaAssetVersion, SiteMediaAsset> */
+    /** @return HasMany<SiteMediaAssetVersion, $this> */
     public function versions(): HasMany
     {
         return $this->hasMany(SiteMediaAssetVersion::class, 'asset_id');
     }
 
-    /** @return HasMany<SiteMediaDerivative, SiteMediaAsset> */
+    /** @return HasMany<SiteMediaDerivative, $this> */
     public function derivatives(): HasMany
     {
         return $this->hasMany(SiteMediaDerivative::class, 'asset_id');
     }
 
-    /** @return HasMany<SiteMediaUsage, SiteMediaAsset> */
+    /** @return HasMany<SiteMediaUsage, $this> */
     public function usages(): HasMany
     {
         return $this->hasMany(SiteMediaUsage::class, 'asset_id');

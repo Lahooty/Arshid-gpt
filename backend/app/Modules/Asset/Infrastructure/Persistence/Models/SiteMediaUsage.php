@@ -18,7 +18,7 @@ final class SiteMediaUsage extends Model
         return ['alt_override_set' => 'boolean'];
     }
 
-    /** @return BelongsTo<SiteMediaAsset, SiteMediaUsage> */
+    /** @return BelongsTo<SiteMediaAsset, $this> */
     public function asset(): BelongsTo
     {
         return $this->belongsTo(SiteMediaAsset::class, 'asset_id');

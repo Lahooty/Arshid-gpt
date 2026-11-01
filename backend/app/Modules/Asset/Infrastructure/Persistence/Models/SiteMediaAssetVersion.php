@@ -20,7 +20,7 @@ final class SiteMediaAssetVersion extends Model
         return ['version_number' => 'integer', 'byte_size' => 'integer', 'created_at' => 'immutable_datetime'];
     }
 
-    /** @return BelongsTo<SiteMediaAsset, SiteMediaAssetVersion> */
+    /** @return BelongsTo<SiteMediaAsset, $this> */
     public function asset(): BelongsTo
     {
         return $this->belongsTo(SiteMediaAsset::class, 'asset_id');

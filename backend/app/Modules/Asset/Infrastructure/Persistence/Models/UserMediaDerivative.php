@@ -20,13 +20,13 @@ final class UserMediaDerivative extends Model
         return ['owner_user_id' => 'integer', 'width' => 'integer', 'height' => 'integer', 'created_at' => 'immutable_datetime'];
     }
 
-    /** @return BelongsTo<UserMediaAsset, UserMediaDerivative> */
+    /** @return BelongsTo<UserMediaAsset, $this> */
     public function asset(): BelongsTo
     {
         return $this->belongsTo(UserMediaAsset::class, 'asset_id');
     }
 
-    /** @return BelongsTo<UserMediaAssetVersion, UserMediaDerivative> */
+    /** @return BelongsTo<UserMediaAssetVersion, $this> */
     public function version(): BelongsTo
     {
         return $this->belongsTo(UserMediaAssetVersion::class, 'version_id');

@@ -40,19 +40,19 @@ final class UserMediaAsset extends Model
         return $query->where('tenant_id', $tenantId)->where('owner_user_id', $ownerUserId);
     }
 
-    /** @return BelongsTo<UserMediaFolder, UserMediaAsset> */
+    /** @return BelongsTo<UserMediaFolder, $this> */
     public function folder(): BelongsTo
     {
         return $this->belongsTo(UserMediaFolder::class, 'folder_id');
     }
 
-    /** @return HasMany<UserMediaAssetVersion, UserMediaAsset> */
+    /** @return HasMany<UserMediaAssetVersion, $this> */
     public function versions(): HasMany
     {
         return $this->hasMany(UserMediaAssetVersion::class, 'asset_id');
     }
 
-    /** @return HasMany<UserMediaDerivative, UserMediaAsset> */
+    /** @return HasMany<UserMediaDerivative, $this> */
     public function derivatives(): HasMany
     {
         return $this->hasMany(UserMediaDerivative::class, 'asset_id');

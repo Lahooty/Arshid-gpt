@@ -31,19 +31,19 @@ final class UserMediaFolder extends Model
         return $query->where('tenant_id', $tenantId)->where('owner_user_id', $ownerUserId);
     }
 
-    /** @return BelongsTo<UserMediaFolder, UserMediaFolder> */
+    /** @return BelongsTo<UserMediaFolder, $this> */
     public function parent(): BelongsTo
     {
         return $this->belongsTo(self::class, 'parent_id');
     }
 
-    /** @return HasMany<UserMediaFolder, UserMediaFolder> */
+    /** @return HasMany<UserMediaFolder, $this> */
     public function children(): HasMany
     {
         return $this->hasMany(self::class, 'parent_id');
     }
 
-    /** @return HasMany<UserMediaAsset, UserMediaFolder> */
+    /** @return HasMany<UserMediaAsset, $this> */
     public function assets(): HasMany
     {
         return $this->hasMany(UserMediaAsset::class, 'folder_id');
