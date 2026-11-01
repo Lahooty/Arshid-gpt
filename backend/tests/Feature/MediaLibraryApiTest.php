@@ -143,5 +143,4 @@ final class MediaLibraryApiTest extends TestCase
         ])->assertForbidden();
         $this->patchJson('/api/v1/media/site/settings', ['max_file_bytes' => 2048])->assertForbidden();
     }
-
 }
