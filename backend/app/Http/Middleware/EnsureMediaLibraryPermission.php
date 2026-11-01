@@ -50,10 +50,16 @@ final class EnsureMediaLibraryPermission
 
         $permission = $library.'_media.'.$action;
 
-        if (! $this->authorization->allows(
+        $context = $request->attributes->get('authorization_context', []);
+        if (! is_array($context)) {
+            $context = [];
+        }
+
+        if (! $this->authorization->allowsForContext(
             (string) $account->tenant_id,
             (int) $user->getAuthIdentifier(),
             $permission,
+            $context,
         )) {
             abort(403, 'Permission denied.');
         }

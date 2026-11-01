@@ -527,7 +527,7 @@ final class MediaLibraryController extends Controller
 
     public function updateSettings(Request $request, CurrentAccount $accounts): JsonResponse
     {
-        [$tenantId] = $this->identity($request, $accounts);
+        [$tenantId, $userId] = $this->identity($request, $accounts);
         $validated = $request->validate([
             'max_file_bytes' => ['sometimes', 'integer', 'min:1024', 'max:104857600'],
             'max_avatar_bytes' => ['sometimes', 'integer', 'min:1024', 'max:10485760'],
@@ -540,7 +540,7 @@ final class MediaLibraryController extends Controller
             ['tenant_id' => $tenantId],
             [...$validated, 'updated_at' => now(), 'created_at' => now()],
         );
-        $this->recordAudit($this->library($request), $tenantId, (int) $request->user()->getAuthIdentifier(), null, null, 'media.settings.updated', $request, [
+        $this->recordAudit($this->library($request), $tenantId, $userId, null, null, 'media.settings.updated', $request, [
             'changed_fields' => array_keys($validated),
         ]);
 
