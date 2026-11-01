@@ -253,4 +253,5 @@ final class MediaLibraryApiTest extends TestCase
 
         self::assertSame(0, DB::table('site_media_usages')->where('tenant_id', $firstTenant)->where('asset_id', $assetId)->count());
     }
+
 }
