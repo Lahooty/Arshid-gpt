@@ -320,8 +320,9 @@ final class MediaLibraryController extends Controller
         ], 201);
     }
 
-    public function download(Request $request, int $assetId, CurrentAccount $accounts): StreamedResponse|JsonResponse
+    public function download(Request $request, int|string $assetId, CurrentAccount $accounts): StreamedResponse|JsonResponse
     {
+        $assetId = (int) $assetId;
         [$tenantId, $userId] = $this->identity($request, $accounts);
         $library = $this->library($request);
         $asset = $this->assets($library, $tenantId, $userId)->find($assetId);
@@ -346,8 +347,9 @@ final class MediaLibraryController extends Controller
         );
     }
 
-    public function update(Request $request, int $assetId, CurrentAccount $accounts): JsonResponse
+    public function update(Request $request, int|string $assetId, CurrentAccount $accounts): JsonResponse
     {
+        $assetId = (int) $assetId;
         [$tenantId, $userId] = $this->identity($request, $accounts);
         $library = $this->library($request);
         $validated = $request->validate([
@@ -380,8 +382,9 @@ final class MediaLibraryController extends Controller
         return response()->json(['message' => 'تغییرات فایل با موفقیت ذخیره شد.', 'asset' => $this->assetPayload($asset, $library)]);
     }
 
-    public function destroy(Request $request, int $assetId, CurrentAccount $accounts): JsonResponse
+    public function destroy(Request $request, int|string $assetId, CurrentAccount $accounts): JsonResponse
     {
+        $assetId = (int) $assetId;
         [$tenantId, $userId] = $this->identity($request, $accounts);
         $library = $this->library($request);
         $asset = $this->assets($library, $tenantId, $userId)->find($assetId);
@@ -408,8 +411,9 @@ final class MediaLibraryController extends Controller
         return response()->json(['message' => 'فایل با موفقیت حذف شد.']);
     }
 
-    public function restore(Request $request, int $assetId, CurrentAccount $accounts): JsonResponse
+    public function restore(Request $request, int|string $assetId, CurrentAccount $accounts): JsonResponse
     {
+        $assetId = (int) $assetId;
         [$tenantId, $userId] = $this->identity($request, $accounts);
         $library = $this->library($request);
         $asset = $this->assets($library, $tenantId, $userId)->withTrashed()->find($assetId);
@@ -469,8 +473,9 @@ final class MediaLibraryController extends Controller
         return response()->json(['message' => 'پوشه با موفقیت ایجاد شد.', 'folder' => $folder], 201);
     }
 
-    public function deleteFolder(Request $request, int $folderId, CurrentAccount $accounts): JsonResponse
+    public function deleteFolder(Request $request, int|string $folderId, CurrentAccount $accounts): JsonResponse
     {
+        $folderId = (int) $folderId;
         [$tenantId, $userId] = $this->identity($request, $accounts);
         $library = $this->library($request);
         $folder = $this->folder($library, $tenantId, $userId, $folderId);

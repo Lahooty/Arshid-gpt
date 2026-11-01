@@ -59,7 +59,7 @@ final class MediaLibraryApiTest extends TestCase
         [$first] = $this->owner('media-first@example.com');
         [$second] = $this->owner('media-second@example.com');
         $this->actingAs($first)->postJson('/api/v1/media/user/assets', [
-            'file' => UploadedFile::fake()->create('notes.pdf', 20, 'application/pdf'),
+            'file' => UploadedFile::fake()->createWithContent('notes.pdf', "%PDF-1.4\n1 0 obj\n<<>>\nendobj\n%%EOF"),
         ])->assertCreated();
 
         $id = (int) $this->getJson('/api/v1/media/user/assets')->json('assets.data.0.id');
@@ -72,7 +72,7 @@ final class MediaLibraryApiTest extends TestCase
         [$owner] = $this->owner('media-validation@example.com');
         $this->actingAs($owner)->postJson('/api/v1/media/site/assets', [
             'file' => UploadedFile::fake()->createWithContent('vector.svg', '<svg xmlns="http://www.w3.org/2000/svg"></svg>'),
-        ])->assertStatus(415)->assertJsonPath('error.code', 'FILE_TYPE_NOT_ALLOWED');
+        ])->assertStatus(415)->assertJsonPath('error.code', 'FILE_REJECTED_SECURITY');
 
         $this->postJson('/api/v1/media/site/assets', [
             'file' => UploadedFile::fake()->create('large.pdf', 12000, 'application/pdf'),
@@ -82,7 +82,7 @@ final class MediaLibraryApiTest extends TestCase
     public function test_upload_idempotency_key_does_not_create_duplicate_assets(): void
     {
         [$owner] = $this->owner('media-idempotent@example.com');
-        $payload = ['file' => UploadedFile::fake()->create('report.pdf', 10, 'application/pdf')];
+        $payload = ['file' => UploadedFile::fake()->createWithContent('report.pdf', "%PDF-1.4\n1 0 obj\n<<>>\nendobj\n%%EOF")];
         $this->actingAs($owner)->withHeader('Idempotency-Key', 'request-key-0001')->postJson('/api/v1/media/site/assets', $payload)->assertCreated();
         $this->withHeader('Idempotency-Key', 'request-key-0001')->postJson('/api/v1/media/site/assets', $payload)->assertOk();
         $this->getJson('/api/v1/media/site/assets')->assertJsonCount(1, 'assets.data');
@@ -98,7 +98,7 @@ final class MediaLibraryApiTest extends TestCase
         ])->assertCreated();
         $folderId = (int) $folder->json('folder.id');
         $this->postJson('/api/v1/media/user/assets', [
-            'file' => UploadedFile::fake()->create('notes.txt', 2, 'text/plain'),
+            'file' => UploadedFile::fake()->createWithContent('notes.txt', 'valid plain text content'),
             'folder_id' => $folderId,
         ])->assertCreated();
         $this->deleteJson('/api/v1/media/user/folders/'.$folderId)->assertStatus(409)->assertJsonPath('error.code', 'FOLDER_NOT_EMPTY');

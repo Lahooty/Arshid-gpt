@@ -125,6 +125,8 @@ Route::prefix('v1')->middleware('web')->group(function (): void {
         Route::patch('/settings/site/domain', [SiteDomainController::class, 'update'])
             ->middleware('permission:settings.site.update')->name('settings.site.domain.update');
         Route::get('/settings/site/seo', [SiteSeoController::class, 'show'])
+            ->middleware('permission:settings.site.view')->name('settings.site.seo.show');
+        Route::patch('/settings/site/seo', [SiteSeoController::class, 'update'])
             ->middleware('permission:settings.site.update')->name('settings.site.seo.update');
         Route::get('/settings/site/sitemap', [SiteSitemapController::class, 'show'])
             ->middleware('permission:settings.site.view')->name('settings.site.sitemap.show');
