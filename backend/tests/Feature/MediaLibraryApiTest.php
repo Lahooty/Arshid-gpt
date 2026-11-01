@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Feature;
 
+use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
@@ -22,7 +23,7 @@ final class MediaLibraryApiTest extends TestCase
         Storage::fake('media_private');
     }
 
-    /** @return array{0: \App\Models\User, 1: string} */
+    /** @return array{0: User, 1: string} */
     private function owner(string $email): array
     {
         $owner = app(BootstrapOwner::class)->execute('Media Owner', $email, 'password', SiteCountryCode::AZ);
