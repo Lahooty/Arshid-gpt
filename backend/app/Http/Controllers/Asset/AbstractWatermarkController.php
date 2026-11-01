@@ -28,9 +28,13 @@ abstract class AbstractWatermarkController extends Controller
         [$tenantId, $ownerId] = $this->context($request, $accounts);
         $input = $this->validated($request);
         $config = $input['config'] ?? [];
-        if (isset($input['opacity'])) $config['opacity'] = (float) $input['opacity'] / 100;
+        if (isset($input['opacity'])) {
+            $config['opacity'] = (float) $input['opacity'] / 100;
+        }
         foreach (['size_percent', 'margin_px', 'position_strategy', 'rotation', 'variants'] as $key) {
-            if (array_key_exists($key, $input)) $config[$key] = $input[$key];
+            if (array_key_exists($key, $input)) {
+                $config[$key] = $input[$key];
+            }
         }
         $input['config'] = $config;
         $profile = $presets->store($tenantId, (int) $request->user()->getAuthIdentifier(), $this->libraryType(), $ownerId, $input);
@@ -43,11 +47,17 @@ abstract class AbstractWatermarkController extends Controller
         [$tenantId, $ownerId] = $this->context($request, $accounts);
         $input = $this->validated($request, false);
         $config = $input['config'] ?? [];
-        if (isset($input['opacity'])) $config['opacity'] = (float) $input['opacity'] / 100;
-        foreach (['size_percent', 'margin_px', 'position_strategy', 'rotation', 'variants'] as $key) {
-            if (array_key_exists($key, $input)) $config[$key] = $input[$key];
+        if (isset($input['opacity'])) {
+            $config['opacity'] = (float) $input['opacity'] / 100;
         }
-        if ($config !== []) $input['config'] = $config;
+        foreach (['size_percent', 'margin_px', 'position_strategy', 'rotation', 'variants'] as $key) {
+            if (array_key_exists($key, $input)) {
+                $config[$key] = $input[$key];
+            }
+        }
+        if ($config !== []) {
+            $input['config'] = $config;
+        }
         $profile = $presets->update($tenantId, (int) $request->user()->getAuthIdentifier(), $this->libraryType(), $ownerId, $presetId, $input);
 
         return response()->json(['profile' => (new WatermarkPresetResource($profile))->resolve($request)]);
