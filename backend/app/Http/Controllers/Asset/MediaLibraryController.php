@@ -320,11 +320,11 @@ final class MediaLibraryController extends Controller
         ], 201);
     }
 
-    public function download(Request $request, int|string $assetId, CurrentAccount $accounts): StreamedResponse|JsonResponse
+    public function download(Request $request, string $library, int|string $assetId, CurrentAccount $accounts): StreamedResponse|JsonResponse
     {
         $assetId = (int) $assetId;
         [$tenantId, $userId] = $this->identity($request, $accounts);
-        $library = $this->library($request);
+        $library = $this->library($library);
         $asset = $this->assets($library, $tenantId, $userId)->find($assetId);
         if ($asset === null || $asset->processing_status !== 'ready') {
             return $this->failure('ASSET_NOT_FOUND', 'فایل موردنظر پیدا نشد یا در دسترس نیست.', 404);
@@ -347,11 +347,11 @@ final class MediaLibraryController extends Controller
         );
     }
 
-    public function update(Request $request, int|string $assetId, CurrentAccount $accounts): JsonResponse
+    public function update(Request $request, string $library, int|string $assetId, CurrentAccount $accounts): JsonResponse
     {
         $assetId = (int) $assetId;
         [$tenantId, $userId] = $this->identity($request, $accounts);
-        $library = $this->library($request);
+        $library = $this->library($library);
         $validated = $request->validate([
             'alt' => ['sometimes', 'nullable', 'string', 'max:1000'],
             'folder_id' => ['sometimes', 'nullable', 'integer', 'min:1'],
@@ -382,11 +382,11 @@ final class MediaLibraryController extends Controller
         return response()->json(['message' => 'تغییرات فایل با موفقیت ذخیره شد.', 'asset' => $this->assetPayload($asset, $library)]);
     }
 
-    public function destroy(Request $request, int|string $assetId, CurrentAccount $accounts): JsonResponse
+    public function destroy(Request $request, string $library, int|string $assetId, CurrentAccount $accounts): JsonResponse
     {
         $assetId = (int) $assetId;
         [$tenantId, $userId] = $this->identity($request, $accounts);
-        $library = $this->library($request);
+        $library = $this->library($library);
         $asset = $this->assets($library, $tenantId, $userId)->find($assetId);
         if ($asset === null) {
             return $this->failure('ASSET_NOT_FOUND', 'فایل موردنظر پیدا نشد یا قبلاً حذف شده است.', 404);
@@ -411,11 +411,11 @@ final class MediaLibraryController extends Controller
         return response()->json(['message' => 'فایل با موفقیت حذف شد.']);
     }
 
-    public function restore(Request $request, int|string $assetId, CurrentAccount $accounts): JsonResponse
+    public function restore(Request $request, string $library, int|string $assetId, CurrentAccount $accounts): JsonResponse
     {
         $assetId = (int) $assetId;
         [$tenantId, $userId] = $this->identity($request, $accounts);
-        $library = $this->library($request);
+        $library = $this->library($library);
         $asset = $this->assets($library, $tenantId, $userId)->withTrashed()->find($assetId);
         if ($asset === null || ! $asset->trashed()) {
             return $this->failure('ASSET_NOT_FOUND', 'فایل حذف‌شده پیدا نشد.', 404);
@@ -473,11 +473,11 @@ final class MediaLibraryController extends Controller
         return response()->json(['message' => 'پوشه با موفقیت ایجاد شد.', 'folder' => $folder], 201);
     }
 
-    public function deleteFolder(Request $request, int|string $folderId, CurrentAccount $accounts): JsonResponse
+    public function deleteFolder(Request $request, string $library, int|string $folderId, CurrentAccount $accounts): JsonResponse
     {
         $folderId = (int) $folderId;
         [$tenantId, $userId] = $this->identity($request, $accounts);
-        $library = $this->library($request);
+        $library = $this->library($library);
         $folder = $this->folder($library, $tenantId, $userId, $folderId);
         if ($folder === null) {
             return $this->failure('FOLDER_NOT_FOUND', 'پوشه موردنظر پیدا نشد.', 404);
@@ -542,9 +542,11 @@ final class MediaLibraryController extends Controller
         return [(string) $account->tenant_id, (int) $user->getAuthIdentifier()];
     }
 
-    private function library(Request $request): string
+    private function library(Request|string $request): string
     {
-        $library = (string) $request->route('library', 'site');
+        $library = $request instanceof Request
+            ? (string) $request->route('library', 'site')
+            : $request;
         abort_unless(in_array($library, ['site', 'user'], true), 404);
 
         return $library;
