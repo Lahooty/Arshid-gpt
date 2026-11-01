@@ -52,6 +52,20 @@ All account-owned rows are tenant scoped. Foreign keys remain inside their ownin
 - A manually entered empty string is distinguishable from “no override” if accessibility requires intentional decorative-image semantics; use a separate override flag or a tri-state value.
 - Never use filename alone as the required fallback, and never copy one page's H1 to all usages of the same image.
 
+## WebP conversion and duplicate handling
+
+- Supported raster uploads (JPEG, PNG, BMP, WebP, and static GIF) are decoded and converted to WebP before delivery. Animated GIF is rejected rather than silently flattened; SVG and active content remain rejected.
+- The uploaded source is retained unchanged in private storage. A clean WebP derivative is stored separately and is the image delivered by the download endpoint. Watermarking or later derivative regeneration must never mutate the source.
+- Duplicate detection uses SHA-256 of the source bytes and, for compatibility with earlier uploads, the generated WebP bytes. Matching is scoped to the same library and tenant; User Media Library matching is additionally scoped to the owner. A duplicate upload reuses the existing asset and does not create another asset or storage copy.
+- The settings row is locked while the duplicate check and asset creation run, preventing concurrent uploads in the same account from racing into duplicate records. Repeated request idempotency keys remain supported separately.
+
+## Placement-specific Alt workflow
+
+- Alt is stored on `site_media_usages` for each content placement, keyed by tenant, asset, content type, content ID, and usage key. Reusing one image on another page does not overwrite the first page's Alt.
+- `GET /api/v1/media/site/assets/{assetId}/usages` returns previous placements and reusable Alt values.
+- `POST /api/v1/media/site/assets/{assetId}/usages/alt` accepts `alt_mode` = `previous`, `h1`, or `manual`. Previous mode reuses a selected prior usage Alt; H1 mode resolves the page title through the Content application contract; manual mode requires non-empty text.
+- Every save is tenant-scoped, independently permission-checked, uniquely constrained per placement, and recorded in the Site Media audit trail. The legacy asset-level Alt field remains for compatibility; page rendering must use the placement-level usage Alt.
+
 ## Watermark model
 
 Preset config is validated and versioned. Fields include opacity (0–1), scale or width/height, rotation, anchor/placement, edge padding, tile spacing, level, text/font/color or logo asset ID, enabled variants, and random seed/generation policy.
