@@ -23,21 +23,27 @@ final class UserMediaFolder extends Model
         return ['owner_user_id' => 'integer', 'sort_order' => 'integer'];
     }
 
+    /** @param Builder<UserMediaFolder> $query
+     * @return Builder<UserMediaFolder>
+     */
     public function scopeForOwner(Builder $query, string $tenantId, int $ownerUserId): Builder
     {
         return $query->where('tenant_id', $tenantId)->where('owner_user_id', $ownerUserId);
     }
 
+    /** @return BelongsTo<UserMediaFolder, UserMediaFolder> */
     public function parent(): BelongsTo
     {
         return $this->belongsTo(self::class, 'parent_id');
     }
 
+    /** @return HasMany<UserMediaFolder, UserMediaFolder> */
     public function children(): HasMany
     {
         return $this->hasMany(self::class, 'parent_id');
     }
 
+    /** @return HasMany<UserMediaAsset, UserMediaFolder> */
     public function assets(): HasMany
     {
         return $this->hasMany(UserMediaAsset::class, 'folder_id');
