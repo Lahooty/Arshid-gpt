@@ -18,7 +18,9 @@ abstract class AbstractWatermarkController extends Controller
     public function index(Request $request, CurrentAccount $accounts, WatermarkPresetService $presets): JsonResponse
     {
         [$tenantId, $ownerId] = $this->context($request, $accounts);
-        $profiles = $presets->list($tenantId, $this->libraryType(), $ownerId);\n        return response()->json(['profiles' => array_map(static fn (array $profile): array => (new WatermarkPresetResource($profile))->resolve($request), $profiles)]);
+        $profiles = $presets->list($tenantId, $this->libraryType(), $ownerId);
+
+        return response()->json(['profiles' => array_map(static fn (array $profile): array => (new WatermarkPresetResource($profile))->resolve($request), $profiles)]);
     }
 
     public function store(Request $request, CurrentAccount $accounts, WatermarkPresetService $presets): JsonResponse
@@ -31,7 +33,9 @@ abstract class AbstractWatermarkController extends Controller
             if (array_key_exists($key, $input)) $config[$key] = $input[$key];
         }
         $input['config'] = $config;
-        $profile = $presets->store($tenantId, (int) $request->user()->getAuthIdentifier(), $this->libraryType(), $ownerId, $input);\n        return response()->json(['profile' => (new WatermarkPresetResource($profile))->resolve($request)], 201);
+        $profile = $presets->store($tenantId, (int) $request->user()->getAuthIdentifier(), $this->libraryType(), $ownerId, $input);
+
+        return response()->json(['profile' => (new WatermarkPresetResource($profile))->resolve($request)], 201);
     }
 
     public function update(Request $request, int $presetId, CurrentAccount $accounts, WatermarkPresetService $presets): JsonResponse
@@ -44,13 +48,16 @@ abstract class AbstractWatermarkController extends Controller
             if (array_key_exists($key, $input)) $config[$key] = $input[$key];
         }
         if ($config !== []) $input['config'] = $config;
-        $profile = $presets->update($tenantId, (int) $request->user()->getAuthIdentifier(), $this->libraryType(), $ownerId, $presetId, $input);\n        return response()->json(['profile' => (new WatermarkPresetResource($profile))->resolve($request)]);
+        $profile = $presets->update($tenantId, (int) $request->user()->getAuthIdentifier(), $this->libraryType(), $ownerId, $presetId, $input);
+
+        return response()->json(['profile' => (new WatermarkPresetResource($profile))->resolve($request)]);
     }
 
     public function destroy(Request $request, int $presetId, CurrentAccount $accounts, WatermarkPresetService $presets): JsonResponse
     {
         [$tenantId, $ownerId] = $this->context($request, $accounts);
         $presets->delete($tenantId, (int) $request->user()->getAuthIdentifier(), $this->libraryType(), $ownerId, $presetId);
+
         return response()->json(['deleted' => true]);
     }
 
@@ -81,6 +88,7 @@ abstract class AbstractWatermarkController extends Controller
     {
         $account = $accounts->forUser((int) $request->user()->getAuthIdentifier());
         abort_if($account === null, 403, 'Account access denied.');
+
         return [(string) $account->tenant_id, $this->libraryType() === LibraryType::USER ? (int) $request->user()->getAuthIdentifier() : null];
     }
 }
