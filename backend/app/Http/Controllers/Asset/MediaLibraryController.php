@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace App\Http\Controllers\Asset;
 
 use App\Http\Controllers\Controller;
-use Illuminate\Database\Query\Builder;
+use Illuminate\Database\Eloquent\Builder as EloquentBuilder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -21,6 +21,7 @@ use Modules\Asset\Infrastructure\Persistence\Models\UserMediaAsset;
 use Modules\Asset\Infrastructure\Persistence\Models\UserMediaFolder;
 use Modules\Identity\Application\Account\CurrentAccount;
 use Symfony\Component\HttpFoundation\StreamedResponse;
+use stdClass;
 use Throwable;
 
 final class MediaLibraryController extends Controller
@@ -100,13 +101,13 @@ final class MediaLibraryController extends Controller
                 default => [],
             };
             if ($filters['type'] === 'other') {
-                $query->whereNot(function (Builder $builder): void {
+                $query->whereNot(function (EloquentBuilder $builder): void {
                     foreach (['image/%', 'video/%', 'audio/%', 'font/%'] as $pattern) {
                         $builder->orWhere('mime_type', 'like', $pattern);
                     }
                 });
             } else {
-                $query->where(function (Builder $builder) use ($mimes): void {
+                $query->where(function (EloquentBuilder $builder) use ($mimes): void {
                     foreach ($mimes as $mime) {
                         str_contains($mime, '%')
                             ? $builder->orWhere('mime_type', 'like', $mime)
@@ -158,7 +159,7 @@ final class MediaLibraryController extends Controller
             return response()->json(['message' => 'فایل با موفقیت بارگذاری شد.', 'asset' => $this->assetPayload($existing, $library)], 200);
         }
 
-        $settings = $this->settings($tenantId);
+        $settings = $this->getOrCreateSettings($tenantId);
         $isAvatar = ($validated['avatar'] ?? false) === true;
         $maxBytes = $isAvatar ? (int) $settings->max_avatar_bytes : (int) $settings->max_file_bytes;
         if ($file->getSize() > $maxBytes) {
@@ -181,8 +182,7 @@ final class MediaLibraryController extends Controller
             return $this->failure('FILE_TYPE_NOT_ALLOWED', 'فرمت این فایل پشتیبانی نمی‌شود.', 415);
         }
 
-        // SVG and executable/script-like content are deliberately rejected until a hardened
-        // sanitizer/scanner is installed. Renaming an unsafe file never makes it safe.
+        // Reject SVG until a trusted sanitizer is available.
         if ($mime === 'image/svg+xml' || str_contains($mime, 'javascript') || str_contains($mime, 'x-php')) {
             return $this->failure('FILE_REJECTED_SECURITY', 'این فایل به دلایل امنیتی پذیرفته نشد.', 415);
         }
@@ -200,7 +200,7 @@ final class MediaLibraryController extends Controller
         try {
             if ($isImage) {
                 $dimensions = @getimagesize($sourcePath);
-                if (! is_array($dimensions) || ! isset($dimensions[0], $dimensions[1])) {
+                if ($dimensions === false) {
                     return $this->failure('FILE_CORRUPTED', 'فایل قابل پردازش نیست.', 422);
                 }
                 $width = (int) $dimensions[0];
@@ -526,6 +526,7 @@ final class MediaLibraryController extends Controller
         return response()->json(['message' => 'تنظیمات گالری با موفقیت ذخیره شد.', 'settings' => $this->settings($tenantId)]);
     }
 
+    /** @return array{string, int} */
     private function identity(Request $request, CurrentAccount $accounts): array
     {
         $user = $request->user();
@@ -544,7 +545,8 @@ final class MediaLibraryController extends Controller
         return $library;
     }
 
-    private function assets(string $library, string $tenantId, int $userId): \Illuminate\Database\Eloquent\Builder
+    /** @return EloquentBuilder<SiteMediaAsset>|EloquentBuilder<UserMediaAsset> */
+    private function assets(string $library, string $tenantId, int $userId): EloquentBuilder
     {
         return $library === 'site'
             ? SiteMediaAsset::query()->where('tenant_id', $tenantId)
@@ -558,7 +560,7 @@ final class MediaLibraryController extends Controller
             : UserMediaFolder::query()->where('tenant_id', $tenantId)->where('owner_user_id', $userId)->find($folderId);
     }
 
-    private function settings(string $tenantId): object
+    private function getOrCreateSettings(string $tenantId): stdClass
     {
         $settings = DB::table('media_library_settings')->where('tenant_id', $tenantId)->first();
         if ($settings !== null) {
@@ -571,9 +573,11 @@ final class MediaLibraryController extends Controller
             'updated_at' => now(),
         ]);
 
-        return DB::table('media_library_settings')->where('tenant_id', $tenantId)->first();
+        return DB::table('media_library_settings')->where('tenant_id', $tenantId)->first()
+            ?? throw new \RuntimeException('Media library settings could not be initialized.');
     }
 
+    /** @return array<string, mixed> */
     private function assetPayload(SiteMediaAsset|UserMediaAsset $asset, string $library): array
     {
         return [

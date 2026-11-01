@@ -22,6 +22,7 @@ final class MediaLibraryApiTest extends TestCase
         Storage::fake('media_private');
     }
 
+    /** @return array{0: \App\Models\User, 1: string} */
     private function owner(string $email): array
     {
         $owner = app(BootstrapOwner::class)->execute('Media Owner', $email, 'password', SiteCountryCode::AZ);

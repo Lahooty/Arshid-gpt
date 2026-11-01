@@ -10,6 +10,21 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
 
+/**
+ * @property int $id
+ * @property string $tenant_id
+ * @property int $owner_user_id
+ * @property int|null $folder_id
+ * @property string $original_name
+ * @property string $mime_type
+ * @property string|null $extension
+ * @property int $byte_size
+ * @property int|null $width
+ * @property int|null $height
+ * @property string $original_path
+ * @property string $processing_status
+ * @property array<string, mixed>|null $metadata
+ */
 final class UserMediaAsset extends Model
 {
     use SoftDeletes;
