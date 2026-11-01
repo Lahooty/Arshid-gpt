@@ -105,6 +105,7 @@ final class MediaLibraryApiTest extends TestCase
         ])->assertCreated();
         $this->deleteJson('/api/v1/media/user/folders/'.$folderId)->assertStatus(409)->assertJsonPath('error.code', 'FOLDER_NOT_EMPTY');
     }
+
     public function test_media_routes_enforce_library_specific_permissions_and_separate_read_from_write(): void
     {
         [, $tenantId] = $this->owner('media-permissions@example.com');

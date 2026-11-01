@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 use App\Http\Middleware\AssignRequestId;
 use App\Http\Middleware\BlockSiteDuringTypeMigration;
-use App\Http\Middleware\EnsurePermission;
 use App\Http\Middleware\EnsureMediaLibraryPermission;
+use App\Http\Middleware\EnsurePermission;
 use App\Support\Exceptions\ConflictException;
 use App\Support\Exceptions\ResourceNotFoundException;
 use App\Support\Http\ErrorCode;
