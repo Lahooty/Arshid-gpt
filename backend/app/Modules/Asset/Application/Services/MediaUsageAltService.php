@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace Modules\Asset\Application\Services;
 
 use Illuminate\Support\Facades\DB;
-use Modules\Asset\Application\Page\ContentPageRepository;
+use Modules\Content\Application\Page\ContentPageRepository;
 use Modules\Asset\Infrastructure\Persistence\Models\SiteMediaAsset;
 use Modules\Asset\Infrastructure\Persistence\Models\SiteMediaUsage;
 
