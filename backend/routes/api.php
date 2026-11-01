@@ -142,6 +142,10 @@ Route::prefix('v1')->middleware('web')->group(function (): void {
                 ->middleware('media_permission:assets.view')->name('media.assets.index');
             Route::post('/assets', [MediaLibraryController::class, 'upload'])
                 ->middleware(['media_permission:assets.create', 'throttle:30,1'])->name('media.assets.store');
+            Route::get('/assets/{assetId}/usages', [MediaLibraryController::class, 'usageHistory'])
+                ->whereNumber('assetId')->middleware('media_permission:assets.view')->name('media.assets.usages.index');
+            Route::post('/assets/{assetId}/usages/alt', [MediaLibraryController::class, 'saveUsageAlt'])
+                ->whereNumber('assetId')->middleware('media_permission:assets.update')->name('media.assets.usages.alt');
             Route::get('/assets/{assetId}/download', [MediaLibraryController::class, 'download'])
                 ->whereNumber('assetId')->middleware('media_permission:assets.view')->name('media.assets.download');
             Route::patch('/assets/{assetId}', [MediaLibraryController::class, 'update'])
