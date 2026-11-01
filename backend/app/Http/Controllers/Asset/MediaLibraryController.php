@@ -247,6 +247,10 @@ final class MediaLibraryController extends Controller
         }
 
         $checksum = hash('sha256', $sourceContents);
+        $duplicateChecksums = [$checksum];
+        if ($webpContents !== null) {
+            $duplicateChecksums[] = hash('sha256', $webpContents);
+        }
         $basePath = $isAvatar
             ? "user-media/{$tenantId}/{$userId}/avatars"
             : ($library === 'site' ? "site-media/{$tenantId}" : "user-media/{$tenantId}/{$userId}");
@@ -277,12 +281,13 @@ final class MediaLibraryController extends Controller
                 $isAvatar,
                 $settings,
                 $request,
+                $duplicateChecksums,
                 &$storedPaths,
             ): array {
                 DB::table('media_library_settings')->where('tenant_id', $tenantId)->lockForUpdate()->first();
 
                 $duplicate = $this->assets($library, $tenantId, $userId)
-                    ->where('checksum_sha256', $checksum)
+                    ->whereIn('checksum_sha256', $duplicateChecksums)
                     ->where('processing_status', 'ready')
                     ->first();
 
@@ -422,11 +427,16 @@ final class MediaLibraryController extends Controller
             }
             $derivative = $derivativeQuery->orderByDesc('created_at')->first();
             if ($derivative === null) {
-                return $this->failure('ASSET_DERIVATIVE_MISSING', 'نسخه WebP تصویر در دسترس نیست.', 409);
+                if ($asset->mime_type !== 'image/webp' || ! Storage::disk('media_private')->exists($asset->original_path)) {
+                    return $this->failure('ASSET_DERIVATIVE_MISSING', 'نسخه WebP تصویر در دسترس نیست.', 409);
+                }
+                $downloadMime = 'image/webp';
+                $downloadName = pathinfo((string) $asset->original_name, PATHINFO_FILENAME).'.webp';
+            } else {
+                $downloadPath = (string) $derivative->storage_path;
+                $downloadMime = 'image/webp';
+                $downloadName = pathinfo((string) $asset->original_name, PATHINFO_FILENAME).'.webp';
             }
-            $downloadPath = (string) $derivative->storage_path;
-            $downloadMime = 'image/webp';
-            $downloadName = pathinfo((string) $asset->original_name, PATHINFO_FILENAME).'.webp';
         }
 
         $disk = Storage::disk('media_private');
@@ -589,7 +599,10 @@ final class MediaLibraryController extends Controller
                 $derivativeQuery->where('owner_user_id', $userId);
             }
             $derivative = $derivativeQuery->first();
-            if ($derivative === null || ! Storage::disk('media_private')->exists((string) $derivative->storage_path)) {
+            $legacyWebpIsAvailable = $derivative === null
+                && $asset->mime_type === 'image/webp'
+                && Storage::disk('media_private')->exists($asset->original_path);
+            if (! $legacyWebpIsAvailable && ($derivative === null || ! Storage::disk('media_private')->exists((string) $derivative->storage_path))) {
                 return $this->failure('ASSET_DERIVATIVE_MISSING', 'نسخه WebP تصویر در دسترس نیست و بازیابی انجام نشد.', 409);
             }
         }
