@@ -11,15 +11,12 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v5
-
       - uses: shivammathur/setup-php@v2
         with:
           php-version: '8.4'
           coverage: none
-
       - name: Bootstrap preflight (same entrypoint as local setup)
         run: bash scripts/bootstrap.sh --check
-
       - name: Bootstrap tooling tests
         run: bash tests/bootstrap/test_bootstrap.sh
 
@@ -43,23 +40,19 @@ jobs:
           - 6379:6379
     steps:
       - uses: actions/checkout@v5
-
       - uses: shivammathur/setup-php@v2
         with:
           php-version: '8.4'
-          extensions: pdo_pgsql, pgsql, redis
+          extensions: pdo_pgsql, pgsql, redis, gd, fileinfo, exif
           coverage: none
-
       - name: Install dependencies
         working-directory: backend
         run: composer install --prefer-dist --no-progress
-
       - name: Prepare environment
         working-directory: backend
         run: |
           cp .env.example .env
           php artisan key:generate
-
       - name: Run migrations
         working-directory: backend
         env:
@@ -71,15 +64,12 @@ jobs:
           DB_PASSWORD: secret
           REDIS_HOST: 127.0.0.1
         run: php artisan migrate --force
-
       - name: Pint (lint)
         working-directory: backend
         run: vendor/bin/pint --test
-
       - name: PHPStan (static analysis)
         working-directory: backend
         run: vendor/bin/phpstan analyse --no-progress
-
       - name: Unit & feature tests
         working-directory: backend
         env:
@@ -91,7 +81,6 @@ jobs:
           DB_PASSWORD: secret
           REDIS_HOST: 127.0.0.1
         run: vendor/bin/phpunit
-
       - name: Architecture boundary tests
         working-directory: backend
         run: vendor/bin/phpunit -c ../tests/phpunit.xml

@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Http\Controllers\Asset\MediaLibraryController;
 use App\Http\Controllers\Business\BusinessProfileController;
 use App\Http\Controllers\Content\ContentPageController;
 use App\Http\Controllers\Identity\AccountController;
@@ -124,8 +125,6 @@ Route::prefix('v1')->middleware('web')->group(function (): void {
         Route::patch('/settings/site/domain', [SiteDomainController::class, 'update'])
             ->middleware('permission:settings.site.update')->name('settings.site.domain.update');
         Route::get('/settings/site/seo', [SiteSeoController::class, 'show'])
-            ->middleware('permission:settings.site.view')->name('settings.site.seo.show');
-        Route::patch('/settings/site/seo', [SiteSeoController::class, 'update'])
             ->middleware('permission:settings.site.update')->name('settings.site.seo.update');
         Route::get('/settings/site/sitemap', [SiteSitemapController::class, 'show'])
             ->middleware('permission:settings.site.view')->name('settings.site.sitemap.show');
@@ -135,6 +134,20 @@ Route::prefix('v1')->middleware('web')->group(function (): void {
             ->middleware('permission:settings.site.view')->name('settings.site.urls.show');
         Route::patch('/settings/site/urls', [SiteUrlSettingsController::class, 'update'])
             ->middleware('permission:settings.site.update')->name('settings.site.urls.update');
+
+        Route::prefix('media/{library}')->where(['library' => 'site|user'])->group(function (): void {
+            Route::get('/assets', [MediaLibraryController::class, 'index'])->name('media.assets.index');
+            Route::post('/assets', [MediaLibraryController::class, 'upload'])->middleware('throttle:30,1')->name('media.assets.store');
+            Route::get('/assets/{assetId}/download', [MediaLibraryController::class, 'download'])->whereNumber('assetId')->name('media.assets.download');
+            Route::patch('/assets/{assetId}', [MediaLibraryController::class, 'update'])->whereNumber('assetId')->name('media.assets.update');
+            Route::delete('/assets/{assetId}', [MediaLibraryController::class, 'destroy'])->whereNumber('assetId')->name('media.assets.destroy');
+            Route::post('/assets/{assetId}/restore', [MediaLibraryController::class, 'restore'])->whereNumber('assetId')->name('media.assets.restore');
+            Route::get('/folders', [MediaLibraryController::class, 'folders'])->name('media.folders.index');
+            Route::post('/folders', [MediaLibraryController::class, 'createFolder'])->name('media.folders.store');
+            Route::delete('/folders/{folderId}', [MediaLibraryController::class, 'deleteFolder'])->whereNumber('folderId')->name('media.folders.destroy');
+            Route::get('/settings', [MediaLibraryController::class, 'settings'])->name('media.settings.show');
+            Route::patch('/settings', [MediaLibraryController::class, 'updateSettings'])->name('media.settings.update');
+        });
     });
 
     Route::get('/regions', [SiteRegionController::class, 'index'])->name('settings.regions.index');
