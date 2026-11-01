@@ -495,7 +495,7 @@ final class MediaLibraryController extends Controller
     public function settings(Request $request, CurrentAccount $accounts): JsonResponse
     {
         [$tenantId] = $this->identity($request, $accounts);
-        $settings = $this->settings($tenantId);
+        $settings = $this->getOrCreateSettings($tenantId);
 
         return response()->json(['settings' => [
             'max_file_bytes' => (int) $settings->max_file_bytes,
@@ -523,7 +523,7 @@ final class MediaLibraryController extends Controller
             [...$validated, 'updated_at' => now(), 'created_at' => now()],
         );
 
-        return response()->json(['message' => 'تنظیمات گالری با موفقیت ذخیره شد.', 'settings' => $this->settings($tenantId)]);
+        return response()->json(['message' => 'تنظیمات گالری با موفقیت ذخیره شد.', 'settings' => $this->getOrCreateSettings($tenantId)]);
     }
 
     /** @return array{string, int} */
