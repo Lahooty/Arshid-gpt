@@ -27,13 +27,14 @@ use Throwable;
 
 final class MediaLibraryController extends Controller
 {
-    private const IMAGE_MIMES = ['image/jpeg', 'image/png', 'image/webp', 'image/bmp'];
+    private const IMAGE_MIMES = ['image/jpeg', 'image/png', 'image/webp', 'image/bmp', 'image/gif'];
 
     private const MIME_EXTENSIONS = [
         'image/jpeg' => 'webp',
         'image/png' => 'webp',
         'image/webp' => 'webp',
         'image/bmp' => 'webp',
+        'image/gif' => 'webp',
         'application/pdf' => 'pdf',
         'text/plain' => 'txt',
         'text/csv' => 'csv',
@@ -206,6 +207,9 @@ final class MediaLibraryController extends Controller
         $width = null;
         $height = null;
         $webpContents = null;
+        if ($sourceMime === 'image/gif' && substr_count($sourceContents, "\x21\xF9\x04") > 1) {
+            return $this->failure('ANIMATED_IMAGE_UNSUPPORTED', 'تصاویر GIF متحرک فعلاً قابل تبدیل نیستند؛ نسخه ثابت تصویر را بارگذاری کنید.', 415);
+        }
         $outputMime = $sourceMime;
         $outputExtension = $mappedExtension;
 
@@ -763,12 +767,7 @@ final class MediaLibraryController extends Controller
 
     private function getOrCreateSettings(string $tenantId): stdClass
     {
-        $settings = DB::table('media_library_settings')->where('tenant_id', $tenantId)->first();
-        if ($settings !== null) {
-            return $settings;
-        }
-
-        DB::table('media_library_settings')->insert([
+        DB::table('media_library_settings')->insertOrIgnore([
             'tenant_id' => $tenantId,
             'created_at' => now(),
             'updated_at' => now(),
