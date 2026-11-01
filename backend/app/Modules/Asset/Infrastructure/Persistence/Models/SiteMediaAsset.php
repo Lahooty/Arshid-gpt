@@ -34,26 +34,33 @@ final class SiteMediaAsset extends Model
         ];
     }
 
+    /** @param Builder<SiteMediaAsset> $query
+     * @return Builder<SiteMediaAsset>
+     */
     public function scopeForTenant(Builder $query, string $tenantId): Builder
     {
         return $query->where('tenant_id', $tenantId);
     }
 
+    /** @return BelongsTo<SiteMediaFolder, SiteMediaAsset> */
     public function folder(): BelongsTo
     {
         return $this->belongsTo(SiteMediaFolder::class, 'folder_id');
     }
 
+    /** @return HasMany<SiteMediaAssetVersion, SiteMediaAsset> */
     public function versions(): HasMany
     {
         return $this->hasMany(SiteMediaAssetVersion::class, 'asset_id');
     }
 
+    /** @return HasMany<SiteMediaDerivative, SiteMediaAsset> */
     public function derivatives(): HasMany
     {
         return $this->hasMany(SiteMediaDerivative::class, 'asset_id');
     }
 
+    /** @return HasMany<SiteMediaUsage, SiteMediaAsset> */
     public function usages(): HasMany
     {
         return $this->hasMany(SiteMediaUsage::class, 'asset_id');
