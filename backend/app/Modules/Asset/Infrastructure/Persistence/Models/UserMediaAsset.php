@@ -19,7 +19,8 @@ final class UserMediaAsset extends Model
     protected $fillable = [
         'tenant_id', 'owner_user_id', 'folder_id', 'original_name',
         'mime_type', 'extension', 'byte_size', 'checksum_sha256', 'width',
-        'height', 'storage_disk', 'original_path', 'processing_status', 'metadata',
+        'height', 'storage_disk', 'original_path', 'processing_status',
+        'upload_key', 'metadata',
     ];
 
     protected function casts(): array

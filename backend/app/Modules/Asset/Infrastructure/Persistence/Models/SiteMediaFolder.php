@@ -16,11 +16,14 @@ final class SiteMediaFolder extends Model
 
     protected $table = 'site_media_folders';
 
-    protected $fillable = ['tenant_id', 'parent_id', 'name', 'slug', 'sort_order'];
+    protected $fillable = [
+        'tenant_id', 'parent_id', 'name', 'slug', 'sort_order',
+        'context_type', 'context_id', 'is_system',
+    ];
 
     protected function casts(): array
     {
-        return ['sort_order' => 'integer'];
+        return ['sort_order' => 'integer', 'is_system' => 'boolean'];
     }
 
     /** @param Builder<SiteMediaFolder> $query

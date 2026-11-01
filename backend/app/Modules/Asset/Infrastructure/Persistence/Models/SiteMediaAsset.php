@@ -20,7 +20,7 @@ final class SiteMediaAsset extends Model
         'tenant_id', 'folder_id', 'uploaded_by_user_id', 'original_name',
         'mime_type', 'extension', 'byte_size', 'checksum_sha256', 'width',
         'height', 'duration_ms', 'storage_disk', 'original_path',
-        'processing_status', 'metadata',
+        'processing_status', 'upload_key', 'metadata',
     ];
 
     protected function casts(): array

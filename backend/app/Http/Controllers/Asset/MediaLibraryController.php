@@ -143,7 +143,7 @@ final class MediaLibraryController extends Controller
         ]);
 
         $file = $request->file('file');
-        if ($file === null || ! $file->isValid()) {
+        if ($file === null || !$file->isValid()) {
             return $this->failure('UPLOAD_INVALID', 'فایل بارگذاری‌شده معتبر نیست.', 422);
         }
 
@@ -166,18 +166,18 @@ final class MediaLibraryController extends Controller
         }
 
         $folderId = $validated['folder_id'] ?? null;
-        if ($folderId !== null && ! $this->folder($library, $tenantId, $userId, (int) $folderId)) {
+        if ($folderId !== null && !$this->folder($library, $tenantId, $userId, (int) $folderId)) {
             return $this->failure('FOLDER_NOT_FOUND', 'پوشه موردنظر پیدا نشد.', 404);
         }
 
         $sourcePath = $file->getRealPath();
-        if (! is_string($sourcePath) || ! is_file($sourcePath)) {
+        if (!is_string($sourcePath) || !is_file($sourcePath)) {
             return $this->failure('UPLOAD_INVALID', 'فایل بارگذاری‌شده معتبر نیست.', 422);
         }
 
         $finfo = new \finfo(FILEINFO_MIME_TYPE);
         $mime = $finfo->file($sourcePath);
-        if (! is_string($mime) || $mime === '' || $mime === 'application/octet-stream') {
+        if (!is_string($mime) || $mime === '' || $mime === 'application/octet-stream') {
             return $this->failure('FILE_TYPE_NOT_ALLOWED', 'فرمت این فایل پشتیبانی نمی‌شود.', 415);
         }
 
@@ -199,7 +199,7 @@ final class MediaLibraryController extends Controller
         try {
             if ($isImage) {
                 $dimensions = @getimagesize($sourcePath);
-                if (! is_array($dimensions) || ! isset($dimensions[0], $dimensions[1])) {
+                if (!is_array($dimensions) || !isset($dimensions[0], $dimensions[1])) {
                     return $this->failure('FILE_CORRUPTED', 'فایل قابل پردازش نیست.', 422);
                 }
                 $width = (int) $dimensions[0];
@@ -217,14 +217,14 @@ final class MediaLibraryController extends Controller
                 $height = $image->height();
                 $contents = $image->toWebp((int) $settings->webp_quality)->toString();
                 $outputMime = (new \finfo(FILEINFO_MIME_TYPE))->buffer($contents);
-                if ($outputMime !== 'image/webp' || ! str_starts_with($contents, 'RIFF')) {
+                if ($outputMime !== 'image/webp' || !str_starts_with($contents, 'RIFF')) {
                     return $this->failure('IMAGE_PROCESSING_FAILED', 'پردازش تصویر انجام نشد؛ لطفاً دوباره تلاش کنید.', 422);
                 }
                 $mime = 'image/webp';
                 $extension = 'webp';
             } else {
                 $contents = file_get_contents($sourcePath);
-                if (! is_string($contents)) {
+                if (!is_string($contents)) {
                     return $this->failure('FILE_PROCESSING_FAILED', 'پردازش فایل انجام نشد؛ لطفاً دوباره تلاش کنید.', 422);
                 }
             }
@@ -246,7 +246,7 @@ final class MediaLibraryController extends Controller
 
         try {
             Storage::disk('media_private')->put($storagePath, $contents);
-            if (! Storage::disk('media_private')->exists($storagePath)) {
+            if (!Storage::disk('media_private')->exists($storagePath)) {
                 throw new \RuntimeException('Stored media file could not be verified.');
             }
 
@@ -327,7 +327,7 @@ final class MediaLibraryController extends Controller
             return $this->failure('ASSET_NOT_FOUND', 'فایل موردنظر پیدا نشد یا در دسترس نیست.', 404);
         }
         $disk = Storage::disk('media_private');
-        if (! $disk->exists($asset->original_path)) {
+        if (!$disk->exists($asset->original_path)) {
             return $this->failure('ASSET_NOT_FOUND', 'فایل موردنظر پیدا نشد یا در دسترس نیست.', 404);
         }
 
@@ -358,7 +358,7 @@ final class MediaLibraryController extends Controller
             return $this->failure('ASSET_NOT_FOUND', 'فایل موردنظر پیدا نشد یا قبلاً حذف شده است.', 404);
         }
         if (array_key_exists('folder_id', $validated) && $validated['folder_id'] !== null
-            && ! $this->folder($library, $tenantId, $userId, (int) $validated['folder_id'])) {
+            && !$this->folder($library, $tenantId, $userId, (int) $validated['folder_id'])) {
             return $this->failure('FOLDER_NOT_FOUND', 'پوشه موردنظر پیدا نشد.', 404);
         }
 
@@ -410,10 +410,10 @@ final class MediaLibraryController extends Controller
         [$tenantId, $userId] = $this->identity($request, $accounts);
         $library = $this->library($request);
         $asset = $this->assets($library, $tenantId, $userId)->withTrashed()->find($assetId);
-        if ($asset === null || ! $asset->trashed()) {
+        if ($asset === null || !$asset->trashed()) {
             return $this->failure('ASSET_NOT_FOUND', 'فایل حذف‌شده پیدا نشد.', 404);
         }
-        if (! Storage::disk('media_private')->exists($asset->original_path)) {
+        if (!Storage::disk('media_private')->exists($asset->original_path)) {
             return $this->failure('ASSET_FILE_MISSING', 'فایل ذخیره‌شده در دسترس نیست و بازیابی انجام نشد.', 409);
         }
         $asset->restore();
@@ -443,7 +443,7 @@ final class MediaLibraryController extends Controller
             'context_id' => ['sometimes', 'nullable', 'string', 'max:100'],
         ]);
         $parentId = $validated['parent_id'] ?? null;
-        if ($parentId !== null && ! $this->folder($library, $tenantId, $userId, (int) $parentId)) {
+        if ($parentId !== null && !$this->folder($library, $tenantId, $userId, (int) $parentId)) {
             return $this->failure('FOLDER_NOT_FOUND', 'پوشه والد پیدا نشد.', 404);
         }
         $name = trim($validated['name']);
@@ -585,7 +585,7 @@ final class MediaLibraryController extends Controller
             'alt' => $asset->metadata['alt'] ?? '',
             'status' => $asset->processing_status,
             'created_at' => $asset->created_at,
-            'download_path' => route('media.'.$library.'.assets.download', ['assetId' => $asset->id]),
+            'download_path' => route('media.assets.download', ['library' => $library, 'assetId' => $asset->id]),
             'deleted_at' => $asset->deleted_at,
         ];
     }

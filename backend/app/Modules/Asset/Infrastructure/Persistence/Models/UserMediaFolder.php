@@ -16,11 +16,14 @@ final class UserMediaFolder extends Model
 
     protected $table = 'user_media_folders';
 
-    protected $fillable = ['tenant_id', 'owner_user_id', 'parent_id', 'name', 'slug', 'sort_order'];
+    protected $fillable = [
+        'tenant_id', 'owner_user_id', 'parent_id', 'name', 'slug', 'sort_order',
+        'context_type', 'context_id', 'is_system',
+    ];
 
     protected function casts(): array
     {
-        return ['owner_user_id' => 'integer', 'sort_order' => 'integer'];
+        return ['owner_user_id' => 'integer', 'sort_order' => 'integer', 'is_system' => 'boolean'];
     }
 
     /** @param Builder<UserMediaFolder> $query
