@@ -296,8 +296,9 @@ final class MediaLibraryController extends Controller
                     ->first();
 
                 if ($duplicate !== null) {
-                    $this->recordAudit($library, $tenantId, $userId, (int) $duplicate->id, $folderId, 'asset.duplicate_reused', $request, [
+                    $this->recordAudit($library, $tenantId, $userId, (int) $duplicate->id, $duplicate->folder_id, 'asset.duplicate_reused', $request, [
                         'checksum_sha256' => $checksum,
+                        'requested_folder_id' => $folderId,
                     ]);
 
                     return ['asset' => $duplicate, 'duplicate' => true];
@@ -321,7 +322,7 @@ final class MediaLibraryController extends Controller
                     'height' => $height,
                     'storage_disk' => 'media_private',
                     'original_path' => $storagePath,
-                    'processing_status' => $isAvatar || $webpContents !== null ? 'pending' : 'ready',
+                    'processing_status' => 'ready',
                     'upload_key' => $requestKey !== '' ? $requestKey : null,
                     'metadata' => [
                         'alt' => trim((string) ($validated['alt'] ?? '')),
