@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace Modules\Asset\Application\Services;
 
 use Illuminate\Support\Facades\DB;
-use Modules\Asset\Application\Services\EffectiveAltTextResolver;
 use Modules\Asset\Application\Page\ContentPageRepository;
 use Modules\Asset\Infrastructure\Persistence\Models\SiteMediaAsset;
 use Modules\Asset\Infrastructure\Persistence\Models\SiteMediaUsage;
@@ -14,7 +13,6 @@ final class MediaUsageAltService
 {
     public function __construct(
         private readonly ContentPageRepository $pages,
-        private readonly EffectiveAltTextResolver $resolver,
     ) {}
 
     /** @return array{asset_id: int, reused: bool, usages: list<array<string, mixed>>, previous_alt: string|null} */
@@ -85,6 +83,8 @@ final class MediaUsageAltService
         abort_if($alt === '', 422, 'Alt text is required.');
         abort_if(mb_strlen($alt) > 2000, 422, 'Alt text exceeds the maximum length.');
 
+        $pageTitle = $page->title;
+
         return DB::transaction(function () use (
             $tenantId,
             $actorId,
@@ -131,7 +131,7 @@ final class MediaUsageAltService
                 'content_type' => $contentType,
                 'content_id' => (string) $contentId,
                 'usage_key' => $usageKey,
-                'alt' => $this->resolver->resolve($usage->alt_override, (bool) $usage->alt_override_set, $pageTitle = null),
+                'alt' => trim((string) $usage->alt_override),
                 'alt_mode' => $altMode,
                 'updated_at' => $usage->updated_at?->toISOString(),
             ];
