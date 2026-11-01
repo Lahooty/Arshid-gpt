@@ -23,21 +23,27 @@ final class SiteMediaFolder extends Model
         return ['sort_order' => 'integer'];
     }
 
+    /** @param Builder<SiteMediaFolder> $query
+     * @return Builder<SiteMediaFolder>
+     */
     public function scopeForTenant(Builder $query, string $tenantId): Builder
     {
         return $query->where('tenant_id', $tenantId);
     }
 
+    /** @return BelongsTo<SiteMediaFolder, SiteMediaFolder> */
     public function parent(): BelongsTo
     {
         return $this->belongsTo(self::class, 'parent_id');
     }
 
+    /** @return HasMany<SiteMediaFolder, SiteMediaFolder> */
     public function children(): HasMany
     {
         return $this->hasMany(self::class, 'parent_id');
     }
 
+    /** @return HasMany<SiteMediaAsset, SiteMediaFolder> */
     public function assets(): HasMany
     {
         return $this->hasMany(SiteMediaAsset::class, 'folder_id');
