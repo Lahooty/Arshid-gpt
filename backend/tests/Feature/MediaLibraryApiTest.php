@@ -36,7 +36,7 @@ final class MediaLibraryApiTest extends TestCase
 
     public function test_owner_can_upload_list_download_update_and_soft_delete_a_private_image(): void
     {
-        [$owner] = $this->owner('media-owner@example.com');
+        [$owner, $tenantId] = $this->owner('media-owner@example.com');
         $image = UploadedFile::fake()->image('profile.jpg', 64, 48)->mimeType('image/jpeg');
 
         $upload = $this->actingAs($owner)->postJson('/api/v1/media/site/assets', [
@@ -54,6 +54,10 @@ final class MediaLibraryApiTest extends TestCase
         $this->deleteJson('/api/v1/media/site/assets/'.$id)->assertOk();
         $this->getJson('/api/v1/media/site/assets')->assertOk()->assertJsonCount(0, 'assets.data');
         $this->postJson('/api/v1/media/site/assets/'.$id.'/restore')->assertOk();
+        self::assertEqualsCanonicalizing(
+            ['asset.uploaded', 'asset.downloaded', 'asset.updated', 'asset.deleted', 'asset.restored'],
+            DB::table('site_media_audit_events')->where('tenant_id', $tenantId)->pluck('action')->all(),
+        );
     }
 
     public function test_user_media_is_private_to_the_owner(): void

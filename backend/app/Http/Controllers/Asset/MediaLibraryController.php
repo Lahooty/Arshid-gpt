@@ -334,6 +334,8 @@ final class MediaLibraryController extends Controller
             return $this->failure('ASSET_NOT_FOUND', 'فایل موردنظر پیدا نشد یا در دسترس نیست.', 404);
         }
 
+        $this->recordAudit($library, $tenantId, $userId, $assetId, null, 'asset.downloaded', $request);
+
         return response()->streamDownload(
             static function () use ($disk, $asset): void {
                 $stream = $disk->readStream($asset->original_path);
@@ -378,6 +380,9 @@ final class MediaLibraryController extends Controller
             $asset->original_name = basename($validated['original_name']);
         }
         $asset->save();
+        $this->recordAudit($library, $tenantId, $userId, $assetId, null, 'asset.updated', $request, [
+            'changed_fields' => array_keys($validated),
+        ]);
 
         return response()->json(['message' => 'تغییرات فایل با موفقیت ذخیره شد.', 'asset' => $this->assetPayload($asset, $library)]);
     }
@@ -407,6 +412,7 @@ final class MediaLibraryController extends Controller
             ], 409);
         }
         $asset->delete();
+        $this->recordAudit($library, $tenantId, $userId, $assetId, null, 'asset.deleted', $request);
 
         return response()->json(['message' => 'فایل با موفقیت حذف شد.']);
     }
@@ -424,6 +430,7 @@ final class MediaLibraryController extends Controller
             return $this->failure('ASSET_FILE_MISSING', 'فایل ذخیره‌شده در دسترس نیست و بازیابی انجام نشد.', 409);
         }
         $asset->restore();
+        $this->recordAudit($library, $tenantId, $userId, $assetId, null, 'asset.restored', $request);
 
         return response()->json(['message' => 'فایل با موفقیت بازیابی شد.', 'asset' => $this->assetPayload($asset, $library)]);
     }
@@ -469,6 +476,9 @@ final class MediaLibraryController extends Controller
             $attributes['owner_user_id'] = $userId;
             $folder = UserMediaFolder::query()->create($attributes);
         }
+        $this->recordAudit($library, $tenantId, $userId, null, (int) $folder->id, 'folder.created', $request, [
+            'name' => $name,
+        ]);
 
         return response()->json(['message' => 'پوشه با موفقیت ایجاد شد.', 'folder' => $folder], 201);
     }
@@ -493,6 +503,9 @@ final class MediaLibraryController extends Controller
             return $this->failure('FOLDER_NOT_EMPTY', 'ابتدا فایل‌ها و زیرپوشه‌های این پوشه را تعیین تکلیف کنید.', 409);
         }
         $folder->delete();
+        $this->recordAudit($library, $tenantId, $userId, null, $folderId, 'folder.deleted', $request, [
+            'name' => $folder->name,
+        ]);
 
         return response()->json(['message' => 'پوشه با موفقیت حذف شد.']);
     }
@@ -527,6 +540,9 @@ final class MediaLibraryController extends Controller
             ['tenant_id' => $tenantId],
             [...$validated, 'updated_at' => now(), 'created_at' => now()],
         );
+        $this->recordAudit($this->library($request), $tenantId, (int) $request->user()->getAuthIdentifier(), null, null, 'media.settings.updated', $request, [
+            'changed_fields' => array_keys($validated),
+        ]);
 
         return response()->json(['message' => 'تنظیمات گالری با موفقیت ذخیره شد.', 'settings' => $this->getOrCreateSettings($tenantId)]);
     }
@@ -602,6 +618,38 @@ final class MediaLibraryController extends Controller
             'download_path' => route('media.assets.download', ['library' => $library, 'assetId' => $asset->id]),
             'deleted_at' => $asset->deleted_at,
         ];
+    }
+
+    /** @param array<string, mixed> $metadata */
+    private function recordAudit(
+        string $library,
+        string $tenantId,
+        int $userId,
+        ?int $assetId,
+        ?int $folderId,
+        string $action,
+        Request $request,
+        array $metadata = [],
+    ): void {
+        $event = [
+            'tenant_id' => $tenantId,
+            'actor_user_id' => $userId,
+            'asset_id' => $assetId,
+            'action' => $action,
+            'request_id' => $request->attributes->get('request_id'),
+            'metadata' => json_encode((object) $metadata, JSON_THROW_ON_ERROR),
+            'created_at' => now(),
+        ];
+
+        if ($library === 'site') {
+            $event['folder_id'] = $folderId;
+            DB::table('site_media_audit_events')->insert($event);
+
+            return;
+        }
+
+        $event['owner_user_id'] = $userId;
+        DB::table('user_media_audit_events')->insert($event);
     }
 
     private function failure(string $code, string $message, int $status): JsonResponse
