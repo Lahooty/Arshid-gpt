@@ -432,7 +432,7 @@ final class MediaLibraryController extends Controller
             }
             $derivative = $derivativeQuery->orderByDesc('created_at')->first();
             if ($derivative === null) {
-                if ($asset->mime_type !== 'image/webp' || ! Storage::disk('media_private')->exists($asset->original_path)) {
+                if ($asset->mime_type !== 'image/webp') {
                     return $this->failure('ASSET_DERIVATIVE_MISSING', 'نسخه WebP تصویر در دسترس نیست.', 409);
                 }
                 $downloadMime = 'image/webp';
