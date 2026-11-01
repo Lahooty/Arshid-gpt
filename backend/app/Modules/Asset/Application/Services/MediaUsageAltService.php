@@ -11,11 +11,7 @@ use Modules\Content\Application\Page\ContentPageRepository;
 
 final class MediaUsageAltService
 {
-    public function __construct(
-        private readonly ContentPageRepository $pages,
-    )
-    {
-    }
+    public function __construct(private readonly ContentPageRepository $pages) {}
 
     /** @return array{asset_id: int, reused: bool, usages: list<array<string, mixed>>, previous_alt: string|null} */
     public function history(string $tenantId, int $assetId): array
