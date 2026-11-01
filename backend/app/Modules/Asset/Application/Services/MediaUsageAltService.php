@@ -83,8 +83,6 @@ final class MediaUsageAltService
         abort_if($alt === '', 422, 'Alt text is required.');
         abort_if(mb_strlen($alt) > 2000, 422, 'Alt text exceeds the maximum length.');
 
-        $pageTitle = $page->title;
-
         return DB::transaction(function () use (
             $tenantId,
             $actorId,
