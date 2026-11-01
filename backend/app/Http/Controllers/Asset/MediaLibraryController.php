@@ -196,6 +196,7 @@ final class MediaLibraryController extends Controller
         $width = null;
         $height = null;
         $contents = null;
+
         try {
             if ($isImage) {
                 $dimensions = @getimagesize($sourcePath);
