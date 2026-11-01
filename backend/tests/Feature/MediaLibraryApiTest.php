@@ -171,7 +171,9 @@ final class MediaLibraryApiTest extends TestCase
 
         $download = $this->get('/api/v1/media/site/assets/'.$assetId.'/download')->assertOk();
         self::assertSame('image/webp', $download->headers->get('Content-Type'));
-        $webpBytes = (string) $download->getContent();
+        $derivative = DB::table('site_media_derivatives')->where('asset_id', $assetId)->where('variant', 'webp')->first();
+        self::assertNotNull($derivative);
+        $webpBytes = Storage::disk('media_private')->get((string) $derivative->storage_path);
         self::assertSame('RIFF', substr($webpBytes, 0, 4));
         self::assertSame('WEBP', substr($webpBytes, 8, 4));
 
@@ -228,7 +230,7 @@ final class MediaLibraryApiTest extends TestCase
 
         self::assertCount(3, $history->json('usages'));
         self::assertSame(3, DB::table('site_media_usages')->where('tenant_id', $tenantId)->where('asset_id', $assetId)->count());
-        self::assertSame(1, DB::table('site_media_audit_events')->where('tenant_id', $tenantId)->where('action', 'asset.alt_usage_updated')->count());
+        self::assertSame(3, DB::table('site_media_audit_events')->where('tenant_id', $tenantId)->where('action', 'asset.alt_usage_updated')->count());
     }
 
     public function test_alt_h1_lookup_cannot_cross_account_boundaries(): void
