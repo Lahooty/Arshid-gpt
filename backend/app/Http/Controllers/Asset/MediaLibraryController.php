@@ -248,6 +248,7 @@ final class MediaLibraryController extends Controller
         try {
             Storage::disk('media_private')->put($storagePath, $contents);
             if (! Storage::disk('media_private')->exists($storagePath)) {
+
                 throw new \RuntimeException('Stored media file could not be verified.');
             }
 
