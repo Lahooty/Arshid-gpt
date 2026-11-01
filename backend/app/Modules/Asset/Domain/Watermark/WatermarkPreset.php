@@ -9,6 +9,7 @@ use InvalidArgumentException;
 final readonly class WatermarkPreset
 {
     private const LEVELS = ['random', 'hard', 'light', 'super_light'];
+
     private const KINDS = ['text', 'image'];
 
     /**
