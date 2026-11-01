@@ -47,7 +47,8 @@ final class MediaLibraryApiTest extends TestCase
 
         $id = (int) $upload->json('asset.id');
         $this->getJson('/api/v1/media/site/assets')->assertOk()->assertJsonPath('assets.data.0.id', $id);
-        $this->get('/api/v1/media/site/assets/'.$id.'/download')->assertOk()->assertHeader('X-Content-Type-Options', 'nosniff');
+        $download = $this->get('/api/v1/media/site/assets/'.$id.'/download')->assertOk();
+        self::assertSame('nosniff', $download->headers->get('X-Content-Type-Options'));
         $this->patchJson('/api/v1/media/site/assets/'.$id, ['alt' => 'متن جایگزین جدید'])->assertOk()->assertJsonPath('asset.alt', 'متن جایگزین جدید');
         $this->deleteJson('/api/v1/media/site/assets/'.$id)->assertOk();
         $this->getJson('/api/v1/media/site/assets')->assertOk()->assertJsonCount(0, 'assets.data');
