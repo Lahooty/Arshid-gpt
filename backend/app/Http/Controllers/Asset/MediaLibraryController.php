@@ -78,7 +78,7 @@ final class MediaLibraryController extends Controller
         if (($filters['with_deleted'] ?? false) === true) {
             $query->withTrashed();
         }
-        if (isset($filters['q']) && trim($filters['q']) !== '') {
+        if (isset($filters['q']) && trim($filters['q']) ! == '') {
             $query->where('original_name', 'like', '%'.addcslashes(trim($filters['q']), '%_\\').'%');
         }
         if (isset($filters['folder_id'])) {
@@ -143,18 +143,18 @@ final class MediaLibraryController extends Controller
         ]);
 
         $file = $request->file('file');
-        if ($file === null || !$file->isValid()) {
+        if ($file === null || ! $file->isValid()) {
             return $this->failure('UPLOAD_INVALID', 'فایل بارگذاری‌شده معتبر نیست.', 422);
         }
 
         $requestKey = trim((string) $request->header('Idempotency-Key'));
-        if ($requestKey !== '' && ! preg_match('/^[A-Za-z0-9._:-]{8,80}$/', $requestKey)) {
+        if ($requestKey ! == '' && ! preg_match('/^[A-Za-z0-9._:-]{8,80}$/', $requestKey)) {
             return $this->failure('IDEMPOTENCY_KEY_INVALID', 'درخواست بارگذاری معتبر نیست.', 422);
         }
 
         $existing = $requestKey === '' ? null : $this->assets($library, $tenantId, $userId)
             ->where('upload_key', $requestKey)->first();
-        if ($existing !== null) {
+        if ($existing ! == null) {
             return response()->json(['message' => 'فایل با موفقیت بارگذاری شد.', 'asset' => $this->assetPayload($existing, $library)], 200);
         }
 
@@ -166,18 +166,18 @@ final class MediaLibraryController extends Controller
         }
 
         $folderId = $validated['folder_id'] ?? null;
-        if ($folderId !== null && !$this->folder($library, $tenantId, $userId, (int) $folderId)) {
+        if ($folderId ! == null && ! $this->folder($library, $tenantId, $userId, (int) $folderId)) {
             return $this->failure('FOLDER_NOT_FOUND', 'پوشه موردنظر پیدا نشد.', 404);
         }
 
         $sourcePath = $file->getRealPath();
-        if (!is_string($sourcePath) || !is_file($sourcePath)) {
+        if (! is_string($sourcePath) || ! is_file($sourcePath)) {
             return $this->failure('UPLOAD_INVALID', 'فایل بارگذاری‌شده معتبر نیست.', 422);
         }
 
         $finfo = new \finfo(FILEINFO_MIME_TYPE);
         $mime = $finfo->file($sourcePath);
-        if (!is_string($mime) || $mime === '' || $mime === 'application/octet-stream') {
+        if (! is_string($mime) || $mime === '' || $mime === 'application/octet-stream') {
             return $this->failure('FILE_TYPE_NOT_ALLOWED', 'فرمت این فایل پشتیبانی نمی‌شود.', 415);
         }
 
@@ -199,7 +199,7 @@ final class MediaLibraryController extends Controller
         try {
             if ($isImage) {
                 $dimensions = @getimagesize($sourcePath);
-                if (!is_array($dimensions) || !isset($dimensions[0], $dimensions[1])) {
+                if (! is_array($dimensions) || ! isset($dimensions[0], $dimensions[1])) {
                     return $this->failure('FILE_CORRUPTED', 'فایل قابل پردازش نیست.', 422);
                 }
                 $width = (int) $dimensions[0];
@@ -217,14 +217,14 @@ final class MediaLibraryController extends Controller
                 $height = $image->height();
                 $contents = $image->toWebp((int) $settings->webp_quality)->toString();
                 $outputMime = (new \finfo(FILEINFO_MIME_TYPE))->buffer($contents);
-                if ($outputMime !== 'image/webp' || !str_starts_with($contents, 'RIFF')) {
+                if ($outputMime ! == 'image/webp' || ! str_starts_with($contents, 'RIFF')) {
                     return $this->failure('IMAGE_PROCESSING_FAILED', 'پردازش تصویر انجام نشد؛ لطفاً دوباره تلاش کنید.', 422);
                 }
                 $mime = 'image/webp';
                 $extension = 'webp';
             } else {
                 $contents = file_get_contents($sourcePath);
-                if (!is_string($contents)) {
+                if (! is_string($contents)) {
                     return $this->failure('FILE_PROCESSING_FAILED', 'پردازش فایل انجام نشد؛ لطفاً دوباره تلاش کنید.', 422);
                 }
             }
@@ -246,7 +246,7 @@ final class MediaLibraryController extends Controller
 
         try {
             Storage::disk('media_private')->put($storagePath, $contents);
-            if (!Storage::disk('media_private')->exists($storagePath)) {
+            if (! Storage::disk('media_private')->exists($storagePath)) {
                 throw new \RuntimeException('Stored media file could not be verified.');
             }
 
@@ -264,7 +264,7 @@ final class MediaLibraryController extends Controller
                     'storage_disk' => 'media_private',
                     'original_path' => $storagePath,
                     'processing_status' => 'ready',
-                    'upload_key' => $requestKey !== '' ? $requestKey : null,
+                    'upload_key' => $requestKey ! == '' ? $requestKey : null,
                     'metadata' => [
                         'alt' => trim((string) ($validated['alt'] ?? '')),
                         'is_avatar' => $isAvatar,
@@ -323,11 +323,11 @@ final class MediaLibraryController extends Controller
         [$tenantId, $userId] = $this->identity($request, $accounts);
         $library = $this->library($request);
         $asset = $this->assets($library, $tenantId, $userId)->find($assetId);
-        if ($asset === null || $asset->processing_status !== 'ready') {
+        if ($asset === null || $asset->processing_status ! == 'ready') {
             return $this->failure('ASSET_NOT_FOUND', 'فایل موردنظر پیدا نشد یا در دسترس نیست.', 404);
         }
         $disk = Storage::disk('media_private');
-        if (!$disk->exists($asset->original_path)) {
+        if (! $disk->exists($asset->original_path)) {
             return $this->failure('ASSET_NOT_FOUND', 'فایل موردنظر پیدا نشد یا در دسترس نیست.', 404);
         }
 
@@ -357,8 +357,8 @@ final class MediaLibraryController extends Controller
         if ($asset === null) {
             return $this->failure('ASSET_NOT_FOUND', 'فایل موردنظر پیدا نشد یا قبلاً حذف شده است.', 404);
         }
-        if (array_key_exists('folder_id', $validated) && $validated['folder_id'] !== null
-            && !$this->folder($library, $tenantId, $userId, (int) $validated['folder_id'])) {
+        if (array_key_exists('folder_id', $validated) && $validated['folder_id'] ! == null
+            && ! $this->folder($library, $tenantId, $userId, (int) $validated['folder_id'])) {
             return $this->failure('FOLDER_NOT_FOUND', 'پوشه موردنظر پیدا نشد.', 404);
         }
 
@@ -410,10 +410,10 @@ final class MediaLibraryController extends Controller
         [$tenantId, $userId] = $this->identity($request, $accounts);
         $library = $this->library($request);
         $asset = $this->assets($library, $tenantId, $userId)->withTrashed()->find($assetId);
-        if ($asset === null || !$asset->trashed()) {
+        if ($asset === null || ! $asset->trashed()) {
             return $this->failure('ASSET_NOT_FOUND', 'فایل حذف‌شده پیدا نشد.', 404);
         }
-        if (!Storage::disk('media_private')->exists($asset->original_path)) {
+        if (! Storage::disk('media_private')->exists($asset->original_path)) {
             return $this->failure('ASSET_FILE_MISSING', 'فایل ذخیره‌شده در دسترس نیست و بازیابی انجام نشد.', 409);
         }
         $asset->restore();
@@ -443,7 +443,7 @@ final class MediaLibraryController extends Controller
             'context_id' => ['sometimes', 'nullable', 'string', 'max:100'],
         ]);
         $parentId = $validated['parent_id'] ?? null;
-        if ($parentId !== null && !$this->folder($library, $tenantId, $userId, (int) $parentId)) {
+        if ($parentId ! == null && ! $this->folder($library, $tenantId, $userId, (int) $parentId)) {
             return $this->failure('FOLDER_NOT_FOUND', 'پوشه والد پیدا نشد.', 404);
         }
         $name = trim($validated['name']);
@@ -558,7 +558,7 @@ final class MediaLibraryController extends Controller
     private function settings(string $tenantId): object
     {
         $settings = DB::table('media_library_settings')->where('tenant_id', $tenantId)->first();
-        if ($settings !== null) {
+        if ($settings ! == null) {
             return $settings;
         }
 
