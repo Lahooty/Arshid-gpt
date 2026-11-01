@@ -16,6 +16,7 @@ use Intervention\Image\Drivers\Gd\Driver;
 use Intervention\Image\ImageManager;
 use Modules\Asset\Infrastructure\Persistence\Models\SiteMediaAsset;
 use Modules\Asset\Infrastructure\Persistence\Models\SiteMediaFolder;
+use Modules\Asset\Application\Services\MediaUsageAltService;
 use Modules\Asset\Infrastructure\Persistence\Models\SiteMediaUsage;
 use Modules\Asset\Infrastructure\Persistence\Models\UserMediaAsset;
 use Modules\Asset\Infrastructure\Persistence\Models\UserMediaFolder;
@@ -153,10 +154,14 @@ final class MediaLibraryController extends Controller
             return $this->failure('IDEMPOTENCY_KEY_INVALID', 'درخواست بارگذاری معتبر نیست.', 422);
         }
 
-        $existing = $requestKey === '' ? null : $this->assets($library, $tenantId, $userId)
+        $existingByKey = $requestKey === '' ? null : $this->assets($library, $tenantId, $userId)
             ->where('upload_key', $requestKey)->first();
-        if ($existing !== null) {
-            return response()->json(['message' => 'فایل با موفقیت بارگذاری شد.', 'asset' => $this->assetPayload($existing, $library)], 200);
+        if ($existingByKey !== null) {
+            return response()->json([
+                'message' => 'فایل با موفقیت بارگذاری شد.',
+                'duplicate' => true,
+                'asset' => $this->assetPayload($existingByKey, $library),
+            ], 200);
         }
 
         $settings = $this->getOrCreateSettings($tenantId);
@@ -177,25 +182,32 @@ final class MediaLibraryController extends Controller
         }
 
         $finfo = new \finfo(FILEINFO_MIME_TYPE);
-        $mime = $finfo->file($sourcePath);
-        if (! is_string($mime) || $mime === '' || $mime === 'application/octet-stream') {
+        $sourceMime = $finfo->file($sourcePath);
+        if (! is_string($sourceMime) || $sourceMime === '' || $sourceMime === 'application/octet-stream') {
             return $this->failure('FILE_TYPE_NOT_ALLOWED', 'فرمت این فایل پشتیبانی نمی‌شود.', 415);
         }
 
-        // Reject SVG until a trusted sanitizer is available.
-        if ($mime === 'image/svg+xml' || str_contains($mime, 'javascript') || str_contains($mime, 'x-php')) {
+        if ($sourceMime === 'image/svg+xml' || str_contains($sourceMime, 'javascript') || str_contains($sourceMime, 'x-php')) {
             return $this->failure('FILE_REJECTED_SECURITY', 'این فایل به دلایل امنیتی پذیرفته نشد.', 415);
         }
 
-        $extension = self::MIME_EXTENSIONS[$mime] ?? null;
-        if ($extension === null) {
+        $mappedExtension = self::MIME_EXTENSIONS[$sourceMime] ?? null;
+        if ($mappedExtension === null) {
             return $this->failure('FILE_TYPE_NOT_ALLOWED', 'فرمت این فایل پشتیبانی نمی‌شود.', 415);
         }
 
-        $isImage = in_array($mime, self::IMAGE_MIMES, true);
+        $isImage = in_array($sourceMime, self::IMAGE_MIMES, true);
+        $sourceExtension = strtolower($file->guessExtension() ?: $mappedExtension);
+        $sourceContents = file_get_contents($sourcePath);
+        if (! is_string($sourceContents)) {
+            return $this->failure('FILE_PROCESSING_FAILED', 'خواندن فایل انجام نشد؛ لطفاً دوباره تلاش کنید.', 422);
+        }
+
         $width = null;
         $height = null;
-        $contents = null;
+        $webpContents = null;
+        $outputMime = $sourceMime;
+        $outputExtension = $mappedExtension;
 
         try {
             if ($isImage) {
@@ -203,6 +215,7 @@ final class MediaLibraryController extends Controller
                 if ($dimensions === false) {
                     return $this->failure('FILE_CORRUPTED', 'فایل قابل پردازش نیست.', 422);
                 }
+
                 $width = (int) $dimensions[0];
                 $height = (int) $dimensions[1];
                 if ($width < 1 || $height < 1 || $width > (int) $settings->max_image_width || $height > (int) $settings->max_image_height) {
@@ -214,20 +227,15 @@ final class MediaLibraryController extends Controller
                     width: (int) $settings->max_image_width,
                     height: (int) $settings->max_image_height,
                 );
+                $webpContents = $image->toWebp((int) $settings->webp_quality)->toString();
+                $outputMime = (new \finfo(FILEINFO_MIME_TYPE))->buffer($webpContents);
+                if ($outputMime !== 'image/webp' || substr($webpContents, 0, 4) !== 'RIFF' || substr($webpContents, 8, 4) !== 'WEBP') {
+                    return $this->failure('IMAGE_PROCESSING_FAILED', 'تبدیل تصویر به WebP کامل نشد؛ لطفاً دوباره تلاش کنید.', 422);
+                }
+
                 $width = $image->width();
                 $height = $image->height();
-                $contents = $image->toWebp((int) $settings->webp_quality)->toString();
-                $outputMime = (new \finfo(FILEINFO_MIME_TYPE))->buffer($contents);
-                if ($outputMime !== 'image/webp' || ! str_starts_with($contents, 'RIFF')) {
-                    return $this->failure('IMAGE_PROCESSING_FAILED', 'پردازش تصویر انجام نشد؛ لطفاً دوباره تلاش کنید.', 422);
-                }
-                $mime = 'image/webp';
-                $extension = 'webp';
-            } else {
-                $contents = file_get_contents($sourcePath);
-                if (! is_string($contents)) {
-                    return $this->failure('FILE_PROCESSING_FAILED', 'پردازش فایل انجام نشد؛ لطفاً دوباره تلاش کنید.', 422);
-                }
+                $outputExtension = 'webp';
             }
         } catch (Throwable $exception) {
             Log::warning('Media upload processing failed.', [
@@ -238,74 +246,140 @@ final class MediaLibraryController extends Controller
             return $this->failure('FILE_PROCESSING_FAILED', 'پردازش فایل انجام نشد؛ لطفاً دوباره تلاش کنید.', 422);
         }
 
-        $randomName = Str::random(40).'.'.$extension;
+        $checksum = hash('sha256', $sourceContents);
         $basePath = $isAvatar
             ? "user-media/{$tenantId}/{$userId}/avatars"
             : ($library === 'site' ? "site-media/{$tenantId}" : "user-media/{$tenantId}/{$userId}");
-        $storagePath = $basePath.'/'.now()->format('Y/m').'/'.$randomName;
-        $checksum = hash('sha256', $contents);
+        $storagePath = $basePath.'/'.now()->format('Y/m').'/originals/'.Str::random(40).'.'.$sourceExtension;
+        $storedPaths = [];
 
         try {
-            Storage::disk('media_private')->put($storagePath, $contents);
-            if (! Storage::disk('media_private')->exists($storagePath)) {
+            /** @var array{asset: SiteMediaAsset|UserMediaAsset, duplicate: bool} $result */
+            $result = DB::transaction(function () use (
+                $library,
+                $tenantId,
+                $userId,
+                $folderId,
+                $file,
+                $sourceMime,
+                $sourceExtension,
+                $sourceContents,
+                $checksum,
+                $width,
+                $height,
+                $webpContents,
+                $outputMime,
+                $outputExtension,
+                $storagePath,
+                $basePath,
+                $requestKey,
+                $validated,
+                $isAvatar,
+                $settings,
+                $request,
+                &$storedPaths,
+            ): array {
+                DB::table('media_library_settings')->where('tenant_id', $tenantId)->lockForUpdate()->first();
 
-                throw new \RuntimeException('Stored media file could not be verified.');
-            }
+                $duplicate = $this->assets($library, $tenantId, $userId)
+                    ->where('checksum_sha256', $checksum)
+                    ->where('processing_status', 'ready')
+                    ->first();
 
-            $asset = DB::transaction(function () use ($library, $tenantId, $userId, $folderId, $file, $mime, $extension, $contents, $checksum, $width, $height, $storagePath, $requestKey, $validated, $isAvatar): SiteMediaAsset|UserMediaAsset {
+                if ($duplicate !== null) {
+                    $this->recordAudit($library, $tenantId, $userId, (int) $duplicate->id, $folderId, 'asset.duplicate_reused', $request, [
+                        'checksum_sha256' => $checksum,
+                    ]);
+
+                    return ['asset' => $duplicate, 'duplicate' => true];
+                }
+
+                if (! Storage::disk('media_private')->put($storagePath, $sourceContents)
+                    || ! Storage::disk('media_private')->exists($storagePath)) {
+                    throw new \RuntimeException('Original media could not be stored and verified.');
+                }
+                $storedPaths[] = $storagePath;
+
                 $attributes = [
                     'tenant_id' => $tenantId,
                     'folder_id' => $folderId,
                     'original_name' => mb_substr(basename((string) $file->getClientOriginalName()), 0, 255),
-                    'mime_type' => $mime,
-                    'extension' => $extension,
-                    'byte_size' => strlen($contents),
+                    'mime_type' => $outputMime,
+                    'extension' => $outputExtension,
+                    'byte_size' => strlen($sourceContents),
                     'checksum_sha256' => $checksum,
                     'width' => $width,
                     'height' => $height,
                     'storage_disk' => 'media_private',
                     'original_path' => $storagePath,
-                    'processing_status' => 'ready',
+                    'processing_status' => $isAvatar || $webpContents !== null ? 'pending' : 'ready',
                     'upload_key' => $requestKey !== '' ? $requestKey : null,
                     'metadata' => [
                         'alt' => trim((string) ($validated['alt'] ?? '')),
                         'is_avatar' => $isAvatar,
                         'context_type' => $validated['context_type'] ?? null,
                         'context_id' => $validated['context_id'] ?? null,
+                        'source_mime_type' => $sourceMime,
+                        'source_extension' => $sourceExtension,
+                        'webp_quality' => $webpContents !== null ? (int) $settings->webp_quality : null,
                     ],
                 ];
 
                 if ($library === 'site') {
                     $attributes['uploaded_by_user_id'] = $userId;
                     $asset = SiteMediaAsset::query()->create($attributes);
-                    DB::table('site_media_audit_events')->insert([
-                        'tenant_id' => $tenantId,
-                        'actor_user_id' => $userId,
-                        'asset_id' => $asset->id,
-                        'action' => 'asset.uploaded',
-                        'request_id' => request()->attributes->get('request_id'),
-                        'metadata' => json_encode(['mime_type' => $mime, 'byte_size' => strlen($contents)], JSON_THROW_ON_ERROR),
-                        'created_at' => now(),
-                    ]);
                 } else {
                     $attributes['owner_user_id'] = $userId;
                     $asset = UserMediaAsset::query()->create($attributes);
-                    DB::table('user_media_audit_events')->insert([
-                        'tenant_id' => $tenantId,
-                        'actor_user_id' => $userId,
-                        'owner_user_id' => $userId,
-                        'asset_id' => $asset->id,
-                        'action' => 'asset.uploaded',
-                        'request_id' => request()->attributes->get('request_id'),
-                        'metadata' => json_encode(['mime_type' => $mime, 'byte_size' => strlen($contents)], JSON_THROW_ON_ERROR),
-                        'created_at' => now(),
-                    ]);
                 }
 
-                return $asset;
+                if ($webpContents !== null) {
+                    $derivativePath = $basePath.'/derivatives/'.$asset->id.'/original.webp';
+                    if (! Storage::disk('media_private')->put($derivativePath, $webpContents)
+                        || ! Storage::disk('media_private')->exists($derivativePath)) {
+                        throw new \RuntimeException('WebP derivative could not be stored and verified.');
+                    }
+                    $storedPaths[] = $derivativePath;
+
+                    $derivative = [
+                        'tenant_id' => $tenantId,
+                        'asset_id' => $asset->id,
+                        'version_id' => null,
+                        'variant' => 'webp',
+                        'mime_type' => 'image/webp',
+                        'width' => $width,
+                        'height' => $height,
+                        'storage_disk' => 'media_private',
+                        'storage_path' => $derivativePath,
+                        'checksum_sha256' => hash('sha256', $webpContents),
+                        'watermark_preset_key' => null,
+                        'status' => 'ready',
+                        'created_at' => now(),
+                    ];
+                    if ($library === 'user') {
+                        $derivative['owner_user_id'] = $userId;
+                        DB::table('user_media_derivatives')->insert($derivative);
+                    } else {
+                        DB::table('site_media_derivatives')->insert($derivative);
+                    }
+
+                    $asset->forceFill(['processing_status' => 'ready'])->save();
+                }
+
+                $audit = [
+                    'source_mime_type' => $sourceMime,
+                    'mime_type' => $outputMime,
+                    'source_byte_size' => strlen($sourceContents),
+                    'webp_byte_size' => $webpContents === null ? null : strlen($webpContents),
+                ];
+                $this->recordAudit($library, $tenantId, $userId, (int) $asset->id, $folderId, 'asset.uploaded', $request, $audit);
+
+                return ['asset' => $asset->fresh() ?? $asset, 'duplicate' => false];
             });
         } catch (Throwable $exception) {
-            Storage::disk('media_private')->delete($storagePath);
+            foreach (array_unique($storedPaths) as $storedPath) {
+                Storage::disk('media_private')->delete($storedPath);
+            }
             Log::error('Media upload persistence failed.', [
                 'request_id' => $request->attributes->get('request_id'),
                 'exception' => $exception::class,
@@ -316,8 +390,9 @@ final class MediaLibraryController extends Controller
 
         return response()->json([
             'message' => 'فایل با موفقیت بارگذاری شد.',
-            'asset' => $this->assetPayload($asset, $library),
-        ], 201);
+            'duplicate' => $result['duplicate'],
+            'asset' => $this->assetPayload($result['asset'], $library),
+        ], $result['duplicate'] ? 200 : 201);
     }
 
     public function download(Request $request, string $library, int|string $assetId, CurrentAccount $accounts): StreamedResponse|JsonResponse
@@ -329,24 +404,96 @@ final class MediaLibraryController extends Controller
         if ($asset === null || $asset->processing_status !== 'ready') {
             return $this->failure('ASSET_NOT_FOUND', 'فایل موردنظر پیدا نشد یا در دسترس نیست.', 404);
         }
-        $disk = Storage::disk('media_private');
-        if (! $disk->exists($asset->original_path)) {
-            return $this->failure('ASSET_NOT_FOUND', 'فایل موردنظر پیدا نشد یا در دسترس نیست.', 404);
+
+        $downloadPath = (string) $asset->original_path;
+        $downloadMime = (string) $asset->mime_type;
+        $downloadName = basename($downloadPath);
+        $sourceMime = (string) ($asset->metadata['source_mime_type'] ?? $asset->mime_type);
+
+        if (str_starts_with($sourceMime, 'image/')) {
+            $derivativeTable = $library === 'site' ? 'site_media_derivatives' : 'user_media_derivatives';
+            $derivativeQuery = DB::table($derivativeTable)
+                ->where('tenant_id', $tenantId)
+                ->where('asset_id', $assetId)
+                ->where('variant', 'webp')
+                ->where('status', 'ready');
+            if ($library === 'user') {
+                $derivativeQuery->where('owner_user_id', $userId);
+            }
+            $derivative = $derivativeQuery->orderByDesc('created_at')->first();
+            if ($derivative === null) {
+                return $this->failure('ASSET_DERIVATIVE_MISSING', 'نسخه WebP تصویر در دسترس نیست.', 409);
+            }
+            $downloadPath = (string) $derivative->storage_path;
+            $downloadMime = 'image/webp';
+            $downloadName = pathinfo((string) $asset->original_name, PATHINFO_FILENAME).'.webp';
         }
 
-        $this->recordAudit($library, $tenantId, $userId, $assetId, null, 'asset.downloaded', $request);
+        $disk = Storage::disk('media_private');
+        if (! $disk->exists($downloadPath)) {
+            return $this->failure('ASSET_FILE_MISSING', 'فایل ذخیره‌شده در دسترس نیست.', 404);
+        }
+
+        $this->recordAudit($library, $tenantId, $userId, $assetId, null, 'asset.downloaded', $request, [
+            'delivery_mime_type' => $downloadMime,
+        ]);
 
         return response()->streamDownload(
-            static function () use ($disk, $asset): void {
-                $stream = $disk->readStream($asset->original_path);
+            static function () use ($disk, $downloadPath): void {
+                $stream = $disk->readStream($downloadPath);
                 if (is_resource($stream)) {
                     fpassthru($stream);
                     fclose($stream);
                 }
             },
-            basename($asset->original_path),
-            ['Content-Type' => $asset->mime_type, 'X-Content-Type-Options' => 'nosniff'],
+            $downloadName,
+            ['Content-Type' => $downloadMime, 'X-Content-Type-Options' => 'nosniff'],
         );
+    }
+
+    public function usageHistory(
+        Request $request,
+        string $library,
+        int|string $assetId,
+        CurrentAccount $accounts,
+        MediaUsageAltService $altText,
+    ): JsonResponse {
+        [$tenantId] = $this->identity($request, $accounts);
+        abort_unless($this->library($library) === 'site', 404);
+
+        return response()->json($altText->history($tenantId, (int) $assetId));
+    }
+
+    public function saveUsageAlt(
+        Request $request,
+        string $library,
+        int|string $assetId,
+        CurrentAccount $accounts,
+        MediaUsageAltService $altText,
+    ): JsonResponse {
+        [$tenantId, $userId] = $this->identity($request, $accounts);
+        abort_unless($this->library($library) === 'site', 404);
+        $validated = $request->validate([
+            'content_type' => ['required', 'string', 'in:content_page'],
+            'content_id' => ['required', 'integer', 'min:1'],
+            'usage_key' => ['sometimes', 'string', 'max:100'],
+            'alt_mode' => ['required', 'string', 'in:previous,h1,manual'],
+            'previous_usage_id' => ['sometimes', 'nullable', 'integer', 'min:1'],
+            'alt' => ['required_if:alt_mode,manual', 'nullable', 'string', 'max:2000'],
+        ]);
+
+        return response()->json(['usage' => $altText->save(
+            $tenantId,
+            $userId,
+            (int) $assetId,
+            $validated['content_type'],
+            (int) $validated['content_id'],
+            (string) ($validated['usage_key'] ?? 'body'),
+            $validated['alt_mode'],
+            isset($validated['previous_usage_id']) ? (int) $validated['previous_usage_id'] : null,
+            isset($validated['alt']) ? (string) $validated['alt'] : null,
+            $request->attributes->get('request_id'),
+        )]);
     }
 
     public function update(Request $request, string $library, int|string $assetId, CurrentAccount $accounts): JsonResponse
@@ -429,6 +576,24 @@ final class MediaLibraryController extends Controller
         if (! Storage::disk('media_private')->exists($asset->original_path)) {
             return $this->failure('ASSET_FILE_MISSING', 'فایل ذخیره‌شده در دسترس نیست و بازیابی انجام نشد.', 409);
         }
+
+        $sourceMime = (string) ($asset->metadata['source_mime_type'] ?? $asset->mime_type);
+        if (str_starts_with($sourceMime, 'image/')) {
+            $derivativeTable = $library === 'site' ? 'site_media_derivatives' : 'user_media_derivatives';
+            $derivativeQuery = DB::table($derivativeTable)
+                ->where('tenant_id', $tenantId)
+                ->where('asset_id', $assetId)
+                ->where('variant', 'webp')
+                ->where('status', 'ready');
+            if ($library === 'user') {
+                $derivativeQuery->where('owner_user_id', $userId);
+            }
+            $derivative = $derivativeQuery->first();
+            if ($derivative === null || ! Storage::disk('media_private')->exists((string) $derivative->storage_path)) {
+                return $this->failure('ASSET_DERIVATIVE_MISSING', 'نسخه WebP تصویر در دسترس نیست و بازیابی انجام نشد.', 409);
+            }
+        }
+
         $asset->restore();
         $this->recordAudit($library, $tenantId, $userId, $assetId, null, 'asset.restored', $request);
 
