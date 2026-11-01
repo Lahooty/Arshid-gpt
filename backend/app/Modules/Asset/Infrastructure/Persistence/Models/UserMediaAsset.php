@@ -32,21 +32,27 @@ final class UserMediaAsset extends Model
         ];
     }
 
+    /** @param Builder<UserMediaAsset> $query
+     * @return Builder<UserMediaAsset>
+     */
     public function scopeForOwner(Builder $query, string $tenantId, int $ownerUserId): Builder
     {
         return $query->where('tenant_id', $tenantId)->where('owner_user_id', $ownerUserId);
     }
 
+    /** @return BelongsTo<UserMediaFolder, UserMediaAsset> */
     public function folder(): BelongsTo
     {
         return $this->belongsTo(UserMediaFolder::class, 'folder_id');
     }
 
+    /** @return HasMany<UserMediaAssetVersion, UserMediaAsset> */
     public function versions(): HasMany
     {
         return $this->hasMany(UserMediaAssetVersion::class, 'asset_id');
     }
 
+    /** @return HasMany<UserMediaDerivative, UserMediaAsset> */
     public function derivatives(): HasMany
     {
         return $this->hasMany(UserMediaDerivative::class, 'asset_id');
