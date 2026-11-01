@@ -138,17 +138,28 @@ Route::prefix('v1')->middleware('web')->group(function (): void {
             ->middleware('permission:settings.site.update')->name('settings.site.urls.update');
 
         Route::prefix('media/{library}')->where(['library' => 'site|user'])->group(function (): void {
-            Route::get('/assets', [MediaLibraryController::class, 'index'])->name('media.assets.index');
-            Route::post('/assets', [MediaLibraryController::class, 'upload'])->middleware('throttle:30,1')->name('media.assets.store');
-            Route::get('/assets/{assetId}/download', [MediaLibraryController::class, 'download'])->whereNumber('assetId')->name('media.assets.download');
-            Route::patch('/assets/{assetId}', [MediaLibraryController::class, 'update'])->whereNumber('assetId')->name('media.assets.update');
-            Route::delete('/assets/{assetId}', [MediaLibraryController::class, 'destroy'])->whereNumber('assetId')->name('media.assets.destroy');
-            Route::post('/assets/{assetId}/restore', [MediaLibraryController::class, 'restore'])->whereNumber('assetId')->name('media.assets.restore');
-            Route::get('/folders', [MediaLibraryController::class, 'folders'])->name('media.folders.index');
-            Route::post('/folders', [MediaLibraryController::class, 'createFolder'])->name('media.folders.store');
-            Route::delete('/folders/{folderId}', [MediaLibraryController::class, 'deleteFolder'])->whereNumber('folderId')->name('media.folders.destroy');
-            Route::get('/settings', [MediaLibraryController::class, 'settings'])->name('media.settings.show');
-            Route::patch('/settings', [MediaLibraryController::class, 'updateSettings'])->name('media.settings.update');
+            Route::get('/assets', [MediaLibraryController::class, 'index'])
+                ->middleware('media_permission:assets.view')->name('media.assets.index');
+            Route::post('/assets', [MediaLibraryController::class, 'upload'])
+                ->middleware(['media_permission:assets.create', 'throttle:30,1'])->name('media.assets.store');
+            Route::get('/assets/{assetId}/download', [MediaLibraryController::class, 'download'])
+                ->whereNumber('assetId')->middleware('media_permission:assets.view')->name('media.assets.download');
+            Route::patch('/assets/{assetId}', [MediaLibraryController::class, 'update'])
+                ->whereNumber('assetId')->middleware('media_permission:assets.update')->name('media.assets.update');
+            Route::delete('/assets/{assetId}', [MediaLibraryController::class, 'destroy'])
+                ->whereNumber('assetId')->middleware('media_permission:assets.delete')->name('media.assets.destroy');
+            Route::post('/assets/{assetId}/restore', [MediaLibraryController::class, 'restore'])
+                ->whereNumber('assetId')->middleware('media_permission:assets.restore')->name('media.assets.restore');
+            Route::get('/folders', [MediaLibraryController::class, 'folders'])
+                ->middleware('media_permission:folders.view')->name('media.folders.index');
+            Route::post('/folders', [MediaLibraryController::class, 'createFolder'])
+                ->middleware('media_permission:folders.manage')->name('media.folders.store');
+            Route::delete('/folders/{folderId}', [MediaLibraryController::class, 'deleteFolder'])
+                ->whereNumber('folderId')->middleware('media_permission:folders.manage')->name('media.folders.destroy');
+            Route::get('/settings', [MediaLibraryController::class, 'settings'])
+                ->middleware('media_permission:assets.view')->name('media.settings.show');
+            Route::patch('/settings', [MediaLibraryController::class, 'updateSettings'])
+                ->middleware('media_permission:assets.manage')->name('media.settings.update');
         });
     });
 

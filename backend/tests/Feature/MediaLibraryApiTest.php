@@ -7,6 +7,7 @@ namespace Tests\Feature;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Modules\Identity\Application\Account\CurrentAccount;
 use Modules\Identity\Application\User\BootstrapOwner;
@@ -104,4 +105,42 @@ final class MediaLibraryApiTest extends TestCase
         ])->assertCreated();
         $this->deleteJson('/api/v1/media/user/folders/'.$folderId)->assertStatus(409)->assertJsonPath('error.code', 'FOLDER_NOT_EMPTY');
     }
+    public function test_media_routes_enforce_library_specific_permissions_and_separate_read_from_write(): void
+    {
+        [, $tenantId] = $this->owner('media-permissions@example.com');
+        $member = User::factory()->create(['name' => 'Media Member']);
+        DB::table('identity_memberships')->insert([
+            'tenant_id' => $tenantId,
+            'user_id' => $member->id,
+            'status' => 'active',
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        $this->actingAs($member)->getJson('/api/v1/media/site/assets')->assertForbidden();
+        $this->getJson('/api/v1/media/user/assets')->assertForbidden();
+        $this->postJson('/api/v1/media/site/assets', [
+            'file' => UploadedFile::fake()->createWithContent('report.txt', 'media content'),
+        ])->assertForbidden();
+        $this->patchJson('/api/v1/media/site/settings', ['max_file_bytes' => 2048])->assertForbidden();
+
+        $viewPermissionId = DB::table('identity_permissions')->where('key', 'site_media.assets.view')->value('id');
+        self::assertNotNull($viewPermissionId);
+
+        DB::table('identity_user_permission_overrides')->insert([
+            'tenant_id' => $tenantId,
+            'user_id' => $member->id,
+            'permission_id' => $viewPermissionId,
+            'effect' => 'allow',
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        $this->getJson('/api/v1/media/site/assets')->assertOk();
+        $this->postJson('/api/v1/media/site/assets', [
+            'file' => UploadedFile::fake()->createWithContent('report.txt', 'media content'),
+        ])->assertForbidden();
+        $this->patchJson('/api/v1/media/site/settings', ['max_file_bytes' => 2048])->assertForbidden();
+    }
+
 }

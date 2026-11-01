@@ -1,0 +1,63 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Http\Middleware;
+
+use Closure;
+use Illuminate\Http\Request;
+use Modules\Identity\Application\Account\CurrentAccount;
+use Modules\Identity\Application\Authorization\AuthorizationService;
+use Symfony\Component\HttpFoundation\Response;
+
+final class EnsureMediaLibraryPermission
+{
+    private const ACTIONS = [
+        'assets.view',
+        'assets.create',
+        'assets.update',
+        'assets.delete',
+        'assets.restore',
+        'assets.manage',
+        'folders.view',
+        'folders.manage',
+    ];
+
+    public function __construct(
+        private AuthorizationService $authorization,
+        private CurrentAccount $accounts,
+    ) {}
+
+    public function handle(Request $request, Closure $next, string $action): Response
+    {
+        $library = (string) $request->route('library', '');
+
+        if (! in_array($library, ['site', 'user'], true) || ! in_array($action, self::ACTIONS, true)) {
+            abort(404);
+        }
+
+        $user = $request->user();
+
+        if ($user === null) {
+            abort(401);
+        }
+
+        $account = $this->accounts->forUser((int) $user->getAuthIdentifier());
+
+        if ($account === null) {
+            abort(403, 'Account access denied.');
+        }
+
+        $permission = $library.'_media.'.$action;
+
+        if (! $this->authorization->allows(
+            (string) $account->tenant_id,
+            (int) $user->getAuthIdentifier(),
+            $permission,
+        )) {
+            abort(403, 'Permission denied.');
+        }
+
+        return $next($request);
+    }
+}

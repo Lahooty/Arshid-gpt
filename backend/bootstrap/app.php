@@ -5,6 +5,7 @@ declare(strict_types=1);
 use App\Http\Middleware\AssignRequestId;
 use App\Http\Middleware\BlockSiteDuringTypeMigration;
 use App\Http\Middleware\EnsurePermission;
+use App\Http\Middleware\EnsureMediaLibraryPermission;
 use App\Support\Exceptions\ConflictException;
 use App\Support\Exceptions\ResourceNotFoundException;
 use App\Support\Http\ErrorCode;
@@ -31,7 +32,10 @@ return Application::configure(basePath: dirname(__DIR__))
     ->withMiddleware(function (Middleware $middleware): void {
         $middleware->append(AssignRequestId::class);
         $middleware->append(BlockSiteDuringTypeMigration::class);
-        $middleware->alias(['permission' => EnsurePermission::class]);
+        $middleware->alias([
+            'permission' => EnsurePermission::class,
+            'media_permission' => EnsureMediaLibraryPermission::class,
+        ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         $exceptions->shouldRenderJsonWhen(
