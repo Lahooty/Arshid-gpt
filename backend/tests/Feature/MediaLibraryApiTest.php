@@ -9,6 +9,8 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
+use Modules\Content\Application\Page\ContentPageRepository;
+use Modules\Content\Domain\Page\ContentPage;
 use Modules\Identity\Application\Account\CurrentAccount;
 use Modules\Identity\Application\User\BootstrapOwner;
 use Modules\Settings\Domain\Site\SiteCountryCode;
@@ -147,4 +149,107 @@ final class MediaLibraryApiTest extends TestCase
         ])->assertForbidden();
         $this->patchJson('/api/v1/media/site/settings', ['max_file_bytes' => 2048])->assertForbidden();
     }
+
+    public function test_image_upload_preserves_source_converts_to_webp_and_reuses_exact_duplicates(): void
+    {
+        [$owner] = $this->owner('media-webp-dedup@example.com');
+        $image = UploadedFile::fake()->image('duplicate.jpg', 64, 48)->mimeType('image/jpeg');
+
+        $first = $this->actingAs($owner)->postJson('/api/v1/media/site/assets', [
+            'file' => $image,
+        ])->assertCreated()
+            ->assertJsonPath('asset.mime_type', 'image/webp')
+            ->assertJsonPath('asset.extension', 'webp');
+
+        $assetId = (int) $first->json('asset.id');
+        $asset = DB::table('site_media_assets')->where('id', $assetId)->first();
+        self::assertNotNull($asset);
+        self::assertStringContainsString('/originals/', (string) $asset->original_path);
+
+        $sourceBytes = Storage::disk('media_private')->get((string) $asset->original_path);
+        self::assertSame('image/jpeg', (new \finfo(FILEINFO_MIME_TYPE))->buffer($sourceBytes));
+
+        $download = $this->get('/api/v1/media/site/assets/'.$assetId.'/download')->assertOk();
+        self::assertSame('image/webp', $download->headers->get('Content-Type'));
+        $webpBytes = (string) $download->getContent();
+        self::assertSame('RIFF', substr($webpBytes, 0, 4));
+        self::assertSame('WEBP', substr($webpBytes, 8, 4));
+
+        $this->postJson('/api/v1/media/site/assets', [
+            'file' => $image,
+        ])->assertOk()
+            ->assertJsonPath('duplicate', true)
+            ->assertJsonPath('asset.id', $assetId);
+
+        self::assertSame(1, DB::table('site_media_assets')->where('tenant_id', $asset->tenant_id)->count());
+        self::assertSame(1, DB::table('site_media_derivatives')->where('asset_id', $assetId)->where('variant', 'webp')->count());
+        self::assertSame(2, count(Storage::disk('media_private')->allFiles()));
+    }
+
+    public function test_alt_text_is_saved_per_usage_with_previous_h1_and_manual_modes(): void
+    {
+        [$owner, $tenantId] = $this->owner('media-alt-modes@example.com');
+        $upload = $this->actingAs($owner)->postJson('/api/v1/media/site/assets', [
+            'file' => UploadedFile::fake()->image('alt-image.jpg', 64, 48)->mimeType('image/jpeg'),
+        ])->assertCreated();
+        $assetId = (int) $upload->json('asset.id');
+
+        $pages = app(ContentPageRepository::class);
+        $firstPage = $pages->save(new ContentPage(null, $tenantId, 'عنوان صفحه اول', 'alt-page-one', [['type' => 'text', 'data' => []]], 'draft'));
+        $secondPage = $pages->save(new ContentPage(null, $tenantId, 'عنوان صفحه دوم', 'alt-page-two', [['type' => 'text', 'data' => []]], 'draft'));
+        $thirdPage = $pages->save(new ContentPage(null, $tenantId, 'عنوان صفحه سوم', 'alt-page-three', [['type' => 'text', 'data' => []]], 'draft'));
+
+        $first = $this->postJson('/api/v1/media/site/assets/'.$assetId.'/usages/alt', [
+            'content_type' => 'content_page',
+            'content_id' => $firstPage->id,
+            'alt_mode' => 'h1',
+        ])->assertOk()->assertJsonPath('usage.alt', 'عنوان صفحه اول');
+        $firstUsageId = (int) $first->json('usage.id');
+
+        $this->postJson('/api/v1/media/site/assets/'.$assetId.'/usages/alt', [
+            'content_type' => 'content_page',
+            'content_id' => $secondPage->id,
+            'alt_mode' => 'previous',
+            'previous_usage_id' => $firstUsageId,
+        ])->assertOk()->assertJsonPath('usage.alt', 'عنوان صفحه اول');
+
+        $this->postJson('/api/v1/media/site/assets/'.$assetId.'/usages/alt', [
+            'content_type' => 'content_page',
+            'content_id' => $thirdPage->id,
+            'alt_mode' => 'manual',
+            'alt' => 'توضیح دستی مستقل برای این محل استفاده',
+        ])->assertOk()->assertJsonPath('usage.alt', 'توضیح دستی مستقل برای این محل استفاده');
+
+        $history = $this->getJson('/api/v1/media/site/assets/'.$assetId.'/usages')
+            ->assertOk()
+            ->assertJsonPath('asset_id', $assetId)
+            ->assertJsonPath('reused', true)
+            ->assertJsonPath('previous_alt', 'توضیح دستی مستقل برای این محل استفاده');
+
+        self::assertCount(3, $history->json('usages'));
+        self::assertSame(3, DB::table('site_media_usages')->where('tenant_id', $tenantId)->where('asset_id', $assetId)->count());
+        self::assertSame(1, DB::table('site_media_audit_events')->where('tenant_id', $tenantId)->where('action', 'asset.alt_usage_updated')->count());
+    }
+
+    public function test_alt_h1_lookup_cannot_cross_account_boundaries(): void
+    {
+        [$firstOwner, $firstTenant] = $this->owner('media-alt-tenant-one@example.com');
+        [$secondOwner, $secondTenant] = $this->owner('media-alt-tenant-two@example.com');
+        $page = app(ContentPageRepository::class)->save(
+            new ContentPage(null, $secondTenant, 'عنوان متعلق به حساب دیگر', 'other-tenant-alt-page', [['type' => 'text', 'data' => []]], 'draft'),
+        );
+        $upload = $this->actingAs($firstOwner)->postJson('/api/v1/media/site/assets', [
+            'file' => UploadedFile::fake()->image('tenant-alt.jpg', 64, 48)->mimeType('image/jpeg'),
+        ])->assertCreated();
+        $assetId = (int) $upload->json('asset.id');
+
+        $this->postJson('/api/v1/media/site/assets/'.$assetId.'/usages/alt', [
+            'content_type' => 'content_page',
+            'content_id' => $page->id,
+            'alt_mode' => 'h1',
+        ])->assertNotFound();
+
+        self::assertSame(0, DB::table('site_media_usages')->where('tenant_id', $firstTenant)->where('asset_id', $assetId)->count());
+    }
+
 }
