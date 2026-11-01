@@ -393,6 +393,7 @@ final class MediaLibraryController extends Controller
         }
         if ($library === 'site' && SiteMediaUsage::query()->where('tenant_id', $tenantId)->where('asset_id', $assetId)->exists()) {
             $usages = SiteMediaUsage::query()->where('tenant_id', $tenantId)->where('asset_id', $assetId)->count();
+
             return response()->json([
                 'error' => [
                     'code' => 'ASSET_IN_USE',
