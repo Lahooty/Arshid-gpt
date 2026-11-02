@@ -33,7 +33,7 @@ final class UserMediaAsset extends Model
 
     protected $fillable = [
         'tenant_id', 'owner_user_id', 'folder_id', 'original_name',
-        'mime_type', 'extension', 'byte_size', 'checksum_sha256', 'width',
+        'mime_type', 'extension', 'byte_size', 'source_byte_size', 'checksum_sha256', 'source_checksum_sha256', 'width',
         'height', 'storage_disk', 'original_path', 'processing_status',
         'upload_key', 'metadata',
     ];
@@ -42,6 +42,7 @@ final class UserMediaAsset extends Model
     {
         return [
             'byte_size' => 'integer',
+            'source_byte_size' => 'integer',
             'width' => 'integer',
             'height' => 'integer',
             'metadata' => 'array',
