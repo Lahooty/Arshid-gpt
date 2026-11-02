@@ -134,18 +134,6 @@ final class MediaLibraryApiTest extends TestCase
         ])->assertOk();
         $siteVersionId = (int) $this->getJson('/api/v1/media/site/assets/'.$siteAssetId.'/versions')->json('versions.0.id');
 
-        $userUpload = $this->postJson('/api/v1/media/user/assets', [
-            'file' => UploadedFile::fake()->image('user.png', 64, 64)->mimeType('image/png'),
-        ])->assertCreated();
-        $userAssetId = (int) $userUpload->json('asset.id');
-        $this->postJson('/api/v1/media/user/assets/'.$userAssetId.'/versions', [
-            'file' => UploadedFile::fake()->image('user-two.png', 65, 64)->mimeType('image/png'),
-        ])->assertOk();
-        $this->postJson('/api/v1/media/user/assets/'.$userAssetId.'/versions', [
-            'file' => UploadedFile::fake()->image('user-three.png', 66, 64)->mimeType('image/png'),
-        ])->assertOk();
-        $userVersionId = (int) $this->getJson('/api/v1/media/user/assets/'.$userAssetId.'/versions')->json('versions.0.id');
-
         $member = User::factory()->create(['name' => 'Version Permission Member']);
         DB::table('identity_memberships')->insert([
             'tenant_id' => $tenantId,
@@ -154,18 +142,53 @@ final class MediaLibraryApiTest extends TestCase
             'created_at' => now(),
             'updated_at' => now(),
         ]);
+
         $sitePermissionId = DB::table('identity_permissions')->where('key', 'site_media.assets.versions.delete')->value('id');
+        $userCreatePermissionId = DB::table('identity_permissions')->where('key', 'user_media.assets.create')->value('id');
         $userPermissionId = DB::table('identity_permissions')->where('key', 'user_media.assets.versions.delete')->value('id');
         self::assertNotNull($sitePermissionId);
+        self::assertNotNull($userCreatePermissionId);
         self::assertNotNull($userPermissionId);
+
         DB::table('identity_user_permission_overrides')->insert([
-            'tenant_id' => $tenantId,
-            'user_id' => $member->id,
-            'permission_id' => $sitePermissionId,
-            'effect' => 'allow',
-            'created_at' => now(),
-            'updated_at' => now(),
+            [
+                'tenant_id' => $tenantId,
+                'user_id' => $member->id,
+                'permission_id' => $sitePermissionId,
+                'effect' => 'allow',
+                'created_at' => now(),
+                'updated_at' => now(),
+            ],
+            [
+                'tenant_id' => $tenantId,
+                'user_id' => $member->id,
+                'permission_id' => $userCreatePermissionId,
+                'effect' => 'allow',
+                'created_at' => now(),
+                'updated_at' => now(),
+            ],
         ]);
+
+        $userUpload = $this->actingAs($member)->postJson('/api/v1/media/user/assets', [
+            'file' => UploadedFile::fake()->image('member-user.png', 64, 64)->mimeType('image/png'),
+        ])->assertCreated()->assertJsonPath('asset.mime_type', 'image/webp');
+        $userAssetId = (int) $userUpload->json('asset.id');
+
+        $this->postJson('/api/v1/media/user/assets/'.$userAssetId.'/versions', [
+            'file' => UploadedFile::fake()->image('member-user-two.png', 65, 64)->mimeType('image/png'),
+        ])->assertOk()->assertJsonPath('asset.mime_type', 'image/webp');
+        $this->postJson('/api/v1/media/user/assets/'.$userAssetId.'/versions', [
+            'file' => UploadedFile::fake()->image('member-user-three.png', 66, 64)->mimeType('image/png'),
+        ])->assertOk()->assertJsonPath('asset.mime_type', 'image/webp');
+        $userVersionId = (int) $this->getJson('/api/v1/media/user/assets/'.$userAssetId.'/versions')->json('versions.0.id');
+
+        $asset = DB::table('user_media_assets')->where('id', $userAssetId)->first();
+        self::assertNotNull($asset);
+        self::assertSame('image/webp', $asset->mime_type);
+        self::assertSame('image/png', json_decode((string) $asset->metadata, true)['source_mime_type']);
+        $storedContents = Storage::disk('media_private')->get((string) $asset->original_path);
+        self::assertSame('image/webp', (new \finfo(FILEINFO_MIME_TYPE))->buffer($storedContents));
+        self::assertSame(hash('sha256', $storedContents), $asset->checksum_sha256);
 
         Queue::fake();
         $this->actingAs($member)
