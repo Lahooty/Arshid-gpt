@@ -33,6 +33,29 @@ return new class extends Migration
             'source_byte_size' => DB::raw('byte_size'),
         ]);
 
+        DB::table('site_media_assets')
+            ->whereExists(static fn ($query) => $query->selectRaw('1')
+                ->from('site_media_derivatives')
+                ->whereColumn('site_media_derivatives.asset_id', 'site_media_assets.id')
+                ->where('variant', 'webp')
+                ->where('status', 'ready')
+                ->whereNotNull('checksum_sha256'))
+            ->update([
+                'checksum_sha256' => DB::raw("(SELECT checksum_sha256 FROM site_media_derivatives WHERE site_media_derivatives.asset_id = site_media_assets.id AND variant = 'webp' AND status = 'ready' AND checksum_sha256 IS NOT NULL ORDER BY created_at DESC LIMIT 1)"),
+            ]);
+
+        DB::table('user_media_assets')
+            ->whereExists(static fn ($query) => $query->selectRaw('1')
+                ->from('user_media_derivatives')
+                ->whereColumn('user_media_derivatives.asset_id', 'user_media_assets.id')
+                ->whereColumn('user_media_derivatives.owner_user_id', 'user_media_assets.owner_user_id')
+                ->where('variant', 'webp')
+                ->where('status', 'ready')
+                ->whereNotNull('checksum_sha256'))
+            ->update([
+                'checksum_sha256' => DB::raw("(SELECT checksum_sha256 FROM user_media_derivatives WHERE user_media_derivatives.asset_id = user_media_assets.id AND user_media_derivatives.owner_user_id = user_media_assets.owner_user_id AND variant = 'webp' AND status = 'ready' AND checksum_sha256 IS NOT NULL ORDER BY created_at DESC LIMIT 1)"),
+            ]);
+
         Schema::table('media_library_settings', function (Blueprint $table): void {
             $table->unsignedBigInteger('max_image_bytes')->default(10485760);
             $table->unsignedBigInteger('max_video_bytes')->default(52428800);
