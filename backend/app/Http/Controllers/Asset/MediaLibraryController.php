@@ -667,7 +667,13 @@ final class MediaLibraryController extends Controller
         return response()->json(['message' => 'تغییرات فایل با موفقیت ذخیره شد.', 'asset' => $this->assetPayload($asset, $library)]);
     }
 
-    public function destroy(Request $request, string $library, int|string $assetId, CurrentAccount $accounts): JsonResponse
+    public function destroy(
+        Request $request,
+        string $library,
+        int|string $assetId,
+        CurrentAccount $accounts,
+        MediaUsageAltService $altText,
+    ): JsonResponse
     {
         $assetId = (int) $assetId;
         [$tenantId, $userId] = $this->identity($request, $accounts);
@@ -680,26 +686,15 @@ final class MediaLibraryController extends Controller
             return $this->failure('ASSET_SYSTEM_PROTECTED', 'امکان حذف این فایل وجود ندارد؛ فایل موردنیاز سیستم است.', 409);
         }
         if ($library === 'site' && SiteMediaUsage::query()->where('tenant_id', $tenantId)->where('asset_id', $assetId)->exists()) {
-            $usageRows = SiteMediaUsage::query()
-                ->where('tenant_id', $tenantId)
-                ->where('asset_id', $assetId)
-                ->orderBy('content_type')
-                ->orderBy('content_id')
-                ->orderBy('usage_key')
-                ->get(['id', 'content_type', 'content_id', 'usage_key']);
+            $history = $altText->history($tenantId, $assetId);
 
             return $this->failure(
                 'ASSET_IN_USE',
                 'امکان حذف وجود ندارد؛ این فایل در محتوای دیگری استفاده شده است.',
                 409,
                 [
-                    'usage_count' => $usageRows->count(),
-                    'usages' => $usageRows->map(static fn (SiteMediaUsage $usage): array => [
-                        'usage_id' => (int) $usage->id,
-                        'content_type' => $usage->content_type,
-                        'content_id' => $usage->content_id,
-                        'usage_key' => $usage->usage_key,
-                    ])->all(),
+                    'usage_count' => count($history['usages']),
+                    'usages' => $history['usages'],
                 ],
             );
         }
