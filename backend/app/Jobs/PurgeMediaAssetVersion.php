@@ -55,6 +55,7 @@ final class PurgeMediaAssetVersion implements ShouldQueue
     public function handle(): void
     {
         if (! in_array($this->library, ['site', 'user'], true)) {
+
             return;
         }
 
@@ -72,6 +73,7 @@ final class PurgeMediaAssetVersion implements ShouldQueue
             }
             $asset = $assetQuery->lockForUpdate()->first();
             if ($asset === null || $asset->deleted_at !== null) {
+
                 return;
             }
 
@@ -87,6 +89,7 @@ final class PurgeMediaAssetVersion implements ShouldQueue
             }
             $version = $versionQuery->lockForUpdate()->first();
             if ($version === null) {
+
                 return;
             }
 
@@ -100,6 +103,7 @@ final class PurgeMediaAssetVersion implements ShouldQueue
                     $this->versionId,
                     $this->requestId,
                 )->delay($purgeAfter);
+
                 return;
             }
 
@@ -159,6 +163,7 @@ final class PurgeMediaAssetVersion implements ShouldQueue
                     'version_id' => $this->versionId,
                     'reason' => $reason,
                 ]);
+
                 return;
             }
 
