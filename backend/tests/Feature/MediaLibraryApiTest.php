@@ -109,6 +109,7 @@ final class MediaLibraryApiTest extends TestCase
         $versionId = (int) $history->json('versions.0.id');
 
         $this->actingAs($other)->deleteJson('/api/v1/media/user/assets/'.$assetId.'/versions/'.$versionId)->assertNotFound();
+        Queue::fake();
         $this->actingAs($owner)->deleteJson('/api/v1/media/user/assets/'.$assetId.'/versions/'.$versionId)
             ->assertAccepted();
         self::assertDatabaseHas('user_media_audit_events', [
