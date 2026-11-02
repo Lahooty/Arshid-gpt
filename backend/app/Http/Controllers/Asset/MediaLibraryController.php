@@ -234,7 +234,7 @@ final class MediaLibraryController extends Controller
                         (int) $settings->webp_quality,
                     );
                 } else {
-                    $manager = new ImageManager(new Driver());
+                    $manager = new ImageManager(new Driver);
                     $image = $manager->read($sourcePath)->scaleDown(
                         width: (int) $settings->max_image_width,
                         height: (int) $settings->max_image_height,
