@@ -667,7 +667,7 @@ final class MediaLibraryController extends Controller
         return response()->json(['message' => 'تغییرات فایل با موفقیت ذخیره شد.', 'asset' => $this->assetPayload($asset, $library)]);
     }
 
-    public function destroy(Request $request, string $library, int|string $assetId, CurrentAccount $accounts, MediaUsageAltService $altText): JsonResponse
+    public function destroy(Request $request, string $library, int|string $assetId, CurrentAccount $accounts): JsonResponse
     {
         $assetId = (int) $assetId;
         [$tenantId, $userId] = $this->identity($request, $accounts);
@@ -680,7 +680,7 @@ final class MediaLibraryController extends Controller
             return $this->failure('ASSET_SYSTEM_PROTECTED', 'امکان حذف این فایل وجود ندارد؛ فایل موردنیاز سیستم است.', 409);
         }
         if ($library === 'site' && SiteMediaUsage::query()->where('tenant_id', $tenantId)->where('asset_id', $assetId)->exists()) {
-            $history = $altText->history($tenantId, $assetId);
+            $history = app(MediaUsageAltService::class)->history($tenantId, $assetId);
 
             return $this->failure(
                 'ASSET_IN_USE',
