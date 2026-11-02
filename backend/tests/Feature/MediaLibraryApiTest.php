@@ -134,42 +134,7 @@ final class MediaLibraryApiTest extends TestCase
         ])->assertOk();
         $siteVersionId = (int) $this->getJson('/api/v1/media/site/assets/'.$siteAssetId.'/versions')->json('versions.0.id');
 
-        $member = User::factory()->create(['name' => 'Version Permission Member']);
-        DB::table('identity_memberships')->insert([
-            'tenant_id' => $tenantId,
-            'user_id' => $member->id,
-            'status' => 'active',
-            'created_at' => now(),
-            'updated_at' => now(),
-        ]);
-
-        $sitePermissionId = DB::table('identity_permissions')->where('key', 'site_media.assets.versions.delete')->value('id');
-        $userCreatePermissionId = DB::table('identity_permissions')->where('key', 'user_media.assets.create')->value('id');
-        $userPermissionId = DB::table('identity_permissions')->where('key', 'user_media.assets.versions.delete')->value('id');
-        self::assertNotNull($sitePermissionId);
-        self::assertNotNull($userCreatePermissionId);
-        self::assertNotNull($userPermissionId);
-
-        DB::table('identity_user_permission_overrides')->insert([
-            [
-                'tenant_id' => $tenantId,
-                'user_id' => $member->id,
-                'permission_id' => $sitePermissionId,
-                'effect' => 'allow',
-                'created_at' => now(),
-                'updated_at' => now(),
-            ],
-            [
-                'tenant_id' => $tenantId,
-                'user_id' => $member->id,
-                'permission_id' => $userCreatePermissionId,
-                'effect' => 'allow',
-                'created_at' => now(),
-                'updated_at' => now(),
-            ],
-        ]);
-
-        $userUpload = $this->actingAs($member)->postJson('/api/v1/media/user/assets', [
+        $userUpload = $this->postJson('/api/v1/media/user/assets', [
             'file' => UploadedFile::fake()->image('member-user.png', 64, 64)->mimeType('image/png'),
         ])->assertCreated()->assertJsonPath('asset.mime_type', 'image/webp');
         $userAssetId = (int) $userUpload->json('asset.id');
@@ -189,6 +154,33 @@ final class MediaLibraryApiTest extends TestCase
         $storedContents = Storage::disk('media_private')->get((string) $asset->original_path);
         self::assertSame('image/webp', (new \finfo(FILEINFO_MIME_TYPE))->buffer($storedContents));
         self::assertSame(hash('sha256', $storedContents), $asset->checksum_sha256);
+
+        $member = User::factory()->create(['name' => 'Version Permission Member']);
+        DB::table('identity_memberships')->insert([
+            'tenant_id' => $tenantId,
+            'user_id' => $member->id,
+            'status' => 'active',
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        // Give this fixture to the member so the test exercises permission separation
+        // without bypassing the User Media owner scope in the application.
+        DB::table('user_media_assets')->where('id', $userAssetId)->update(['owner_user_id' => $member->id]);
+        DB::table('user_media_asset_versions')->where('asset_id', $userAssetId)->update(['owner_user_id' => $member->id]);
+
+        $sitePermissionId = DB::table('identity_permissions')->where('key', 'site_media.assets.versions.delete')->value('id');
+        $userPermissionId = DB::table('identity_permissions')->where('key', 'user_media.assets.versions.delete')->value('id');
+        self::assertNotNull($sitePermissionId);
+        self::assertNotNull($userPermissionId);
+        DB::table('identity_user_permission_overrides')->insert([
+            'tenant_id' => $tenantId,
+            'user_id' => $member->id,
+            'permission_id' => $sitePermissionId,
+            'effect' => 'allow',
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
 
         Queue::fake();
         $this->actingAs($member)
