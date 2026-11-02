@@ -1162,8 +1162,8 @@ final class MediaLibraryController extends Controller
             }
             $iterations = $source->getImageIterations();
             $firstPage = $source->getImagePage();
-            $canvasWidth = (int) ($firstPage['width'] ?? $source->getImageWidth());
-            $canvasHeight = (int) ($firstPage['height'] ?? $source->getImageHeight());
+            $canvasWidth = (int) $firstPage['width';
+            $canvasHeight = (int) $firstPage['height';
             $fullCanvasFrames = true;
 
             foreach ($source as $frame) {
@@ -1171,8 +1171,8 @@ final class MediaLibraryController extends Controller
                 if (
                     $frame->getImageWidth() !== $canvasWidth
                     || $frame->getImageHeight() !== $canvasHeight
-                    || (int) ($page['x'] ?? 0) !== 0
-                    || (int) ($page['y'] ?? 0) !== 0
+                    || (int) $page['x' !== 0
+                    || (int) $page['y' !== 0
                 ) {
                     $fullCanvasFrames = false;
                     break;
