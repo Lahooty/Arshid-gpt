@@ -420,8 +420,8 @@ final class MediaLibraryController extends Controller
                 }
 
                 if (! Storage::disk('media_private')->put($storagePath, $finalContents)
-                    || ! Storage::disk('media_private')->exists($storagePath)) {
-                    throw new \RuntimeException('Original media could not be stored and verified.');
+                    || ! $this->verifyStoredFile($storagePath, $finalChecksum, strlen($finalContents))) {
+                    throw new \RuntimeException('Canonical media output could not be stored and verified.');
                 }
                 $storedPaths[] = $storagePath;
 
@@ -895,6 +895,37 @@ final class MediaLibraryController extends Controller
             'use_date_path' => (bool) $settings->use_date_path,
             'allowed_mimes' => is_array($allowedMimes) ? $allowedMimes : [],
         ];
+    }
+
+    private function verifyStoredFile(string $path, string $expectedChecksum, int $expectedBytes): bool
+    {
+        $disk = Storage::disk('media_private');
+        if (! $disk->exists($path) || $disk->size($path) !== $expectedBytes) {
+            return false;
+        }
+
+        $stream = $disk->readStream($path);
+        if (! is_resource($stream)) {
+            return false;
+        }
+
+        $hash = hash_init('sha256');
+        try {
+            while (! feof($stream)) {
+                $chunk = fread($stream, 1048576);
+                if (! is_string($chunk)) {
+                    return false;
+                }
+                if ($chunk === '') {
+                    break;
+                }
+                hash_update($hash, $chunk);
+            }
+        } finally {
+            fclose($stream);
+        }
+
+        return hash_equals($expectedChecksum, hash_final($hash));
     }
 
     private function mediaCategory(string $mime): string
