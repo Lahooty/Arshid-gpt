@@ -924,6 +924,10 @@ final class MediaLibraryController extends Controller
             }
         }
 
+        if ($mime === 'image/jpeg') {
+            return $this->jpegPpi($path);
+        }
+
         if ($mime === 'image/png') {
             $stream = @fopen($path, 'rb');
             if (is_resource($stream)) {
@@ -960,6 +964,79 @@ final class MediaLibraryController extends Controller
                     fclose($stream);
                 }
             }
+        }
+
+        return [72.0, 72.0];
+    }
+
+    /** @return array{0: float, 1: float} */
+    private function jpegPpi(string $path): array
+    {
+        $stream = @fopen($path, 'rb');
+        if (! is_resource($stream)) {
+            return [72.0, 72.0];
+        }
+
+        try {
+            if (fread($stream, 2) !== "\xFF\xD8") {
+                return [72.0, 72.0];
+            }
+
+            while (! feof($stream)) {
+                $prefix = fread($stream, 1);
+                if ($prefix !== "\xFF") {
+                    break;
+                }
+
+                $markerByte = fread($stream, 1);
+                while ($markerByte === "\xFF") {
+                    $markerByte = fread($stream, 1);
+                }
+                if (! is_string($markerByte) || $markerByte === '' || $markerByte === "\x00") {
+                    break;
+                }
+
+                $marker = ord($markerByte);
+                if (in_array($marker, [0xD9, 0xDA], true)) {
+                    break;
+                }
+                if ($marker === 0x01 || ($marker >= 0xD0 && $marker <= 0xD7)) {
+                    continue;
+                }
+
+                $lengthBytes = fread($stream, 2);
+                if (! is_string($lengthBytes) || strlen($lengthBytes) !== 2) {
+                    break;
+                }
+                $lengthData = unpack('nlength', $lengthBytes);
+                $segmentLength = is_array($lengthData) ? (int) ($lengthData['length'] ?? 0) : 0;
+                if ($segmentLength < 2) {
+                    break;
+                }
+
+                if ($marker === 0xE0 && $segmentLength >= 16) {
+                    $data = fread($stream, $segmentLength - 2);
+                    if (is_string($data) && substr($data, 0, 5) === "JFIF\0") {
+                        $unit = ord($data[7] ?? "\x00");
+                        $xData = unpack('nvalue', substr($data, 8, 2));
+                        $yData = unpack('nvalue', substr($data, 10, 2));
+                        $x = is_array($xData) ? (float) ($xData['value'] ?? 0) : 0.0;
+                        $y = is_array($yData) ? (float) ($yData['value'] ?? 0) : 0.0;
+                        if ($x > 0 && $y > 0 && $unit === 1) {
+                            return [$x, $y];
+                        }
+                        if ($x > 0 && $y > 0 && $unit === 2) {
+                            return [$x * 2.54, $y * 2.54];
+                        }
+
+                        return [72.0, 72.0];
+                    }
+                } elseif (fseek($stream, $segmentLength - 2, SEEK_CUR) !== 0) {
+                    break;
+                }
+            }
+        } finally {
+            fclose($stream);
         }
 
         return [72.0, 72.0];
