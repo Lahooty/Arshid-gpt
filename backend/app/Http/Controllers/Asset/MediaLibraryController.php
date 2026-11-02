@@ -207,7 +207,7 @@ final class MediaLibraryController extends Controller
         $width = null;
         $height = null;
         $webpContents = null;
-        $isAnimatedGif = $isAnimatedGif;
+        $isAnimatedGif = $sourceMime === 'image/gif' && $this->isAnimatedGif($sourcePath);
         $outputMime = $sourceMime;
         $outputExtension = $mappedExtension;
 
@@ -224,7 +224,7 @@ final class MediaLibraryController extends Controller
                     return $this->failure('IMAGE_DIMENSIONS_EXCEEDED', 'ابعاد تصویر از حداکثر مجاز بیشتر است.', 422);
                 }
 
-                if ($sourceMime === 'image/gif' && $this->isAnimatedGif($sourcePath)) {
+                if ($isAnimatedGif) {
                     [$webpContents, $width, $height] = $this->convertAnimatedGifToWebp(
                         $sourcePath,
                         (int) $settings->max_image_width,
