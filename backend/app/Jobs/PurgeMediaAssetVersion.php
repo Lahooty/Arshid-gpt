@@ -9,6 +9,7 @@ use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;
 use Illuminate\Queue\InteractsWithQueue;
 use Illuminate\Queue\SerializesModels;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
@@ -68,7 +69,8 @@ final class PurgeMediaAssetVersion implements ShouldQueue
                 return;
             }
 
-            if (now()->lt($version->purge_after)) {
+            $purgeAfter = Carbon::parse((string) $version->purge_after);
+            if (now()->lt($purgeAfter)) {
                 self::dispatch(
                     $this->library,
                     $this->tenantId,
@@ -76,7 +78,7 @@ final class PurgeMediaAssetVersion implements ShouldQueue
                     $this->assetId,
                     $this->versionId,
                     $this->requestId,
-                )->delay($version->purge_after);
+                )->delay($purgeAfter);
                 return;
             }
 
