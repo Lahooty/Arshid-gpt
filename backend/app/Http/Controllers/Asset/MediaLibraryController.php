@@ -847,11 +847,11 @@ final class MediaLibraryController extends Controller
 
             return [$webp, $width, $height];
         } finally {
-            if ($frames instanceof \\Imagick) {
+            if ($frames instanceof \Imagick) {
                 $frames->clear();
                 $frames->destroy();
             }
-            if ($coalesced instanceof \\Imagick) {
+            if ($coalesced instanceof \Imagick) {
                 $coalesced->clear();
                 $coalesced->destroy();
             }
