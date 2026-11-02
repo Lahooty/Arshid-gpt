@@ -207,11 +207,13 @@ final class MediaLibraryController extends Controller
         $width = null;
         $height = null;
         $webpContents = null;
-        $isAnimatedGif = $sourceMime === 'image/gif' && $this->isAnimatedGif($sourcePath);
+        $isAnimatedGif = false;
         $outputMime = $sourceMime;
         $outputExtension = $mappedExtension;
 
         try {
+            $isAnimatedGif = $sourceMime === 'image/gif' && $this->isAnimatedGif($sourcePath);
+
             if ($isImage) {
                 $dimensions = @getimagesize($sourcePath);
                 if ($dimensions === false) {
@@ -846,6 +848,8 @@ final class MediaLibraryController extends Controller
         } finally {
             $frames?->clear();
             $frames?->destroy();
+            $coalesced?->clear();
+            $coalesced?->destroy();
             $source->clear();
             $source->destroy();
         }
