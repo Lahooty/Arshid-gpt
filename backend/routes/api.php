@@ -137,7 +137,10 @@ Route::prefix('v1')->middleware('web')->group(function (): void {
         Route::patch('/settings/site/urls', [SiteUrlSettingsController::class, 'update'])
             ->middleware('permission:settings.site.update')->name('settings.site.urls.update');
 
-        Route::prefix('media/{library}')->where(['library' => 'site|user'])->group(function (): void {
+        Route::prefix('media/{library}')
+            ->where(['library' => 'site|user'])
+            ->middleware(\App\Http\Middleware\MediaErrorEnvelope::class)
+            ->group(function (): void {
             Route::get('/assets', [MediaLibraryController::class, 'index'])
                 ->middleware('media_permission:assets.view')->name('media.assets.index');
             Route::post('/assets', [MediaLibraryController::class, 'upload'])
