@@ -1233,7 +1233,7 @@ final class MediaLibraryController extends Controller
                     try {
                         $frame->readImage($path.'['.$frameIndex.']');
                         $stage = 'thumbnail_frame_'.($frameIndex + 1);
-                        $frame->thumbnailImage($maxWidth, $maxHeight, true, true);
+                        $frame->thumbnailImage($maxWidth, $maxHeight, true, false);
                         $stage = 'format_frame_'.($frameIndex + 1);
                         $frame->setImageFormat('webp');
                         $stage = 'configure_frame_'.($frameIndex + 1);
@@ -1268,7 +1268,7 @@ final class MediaLibraryController extends Controller
                     }
 
                     $stage = 'thumbnail_frame_'.($frameIndex + 1);
-                    $frames->thumbnailImage($maxWidth, $maxHeight, true, true);
+                    $frames->thumbnailImage($maxWidth, $maxHeight, true, false);
                     $stage = 'format_frame_'.($frameIndex + 1);
                     $frames->setImageFormat('webp');
                     $stage = 'configure_frame_'.($frameIndex + 1);
