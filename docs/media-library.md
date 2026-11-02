@@ -168,7 +168,15 @@ Version history and restore:
 - Replacement and restore invalidate stale derivative records and remove their physical files after the database transaction. Both operations write dedicated audit events and use the existing update permission.
 - If storage or database work fails, newly written files are cleaned up and the active asset record is not changed. A version file that is missing or fails checksum verification cannot be restored.
 
-Rename, copy, and version deletion remain future work. The dedicated bulk routes use the existing delete, restore, and update permissions respectively. Validation and unexpected errors continue through the shared media error envelope.
+Version deletion:
+- `DELETE /api/v1/media/{library}/assets/{assetId}/versions/{versionId}` soft-deletes one historical revision; current asset bytes are never targeted.
+- The caller needs the independent `site_media.assets.versions.delete` or `user_media.assets.versions.delete` permission. Site and User library ownership scopes are enforced separately.
+- The original version file must exist and match its SHA-256 checksum before scheduling deletion. At least one other valid historical version must remain.
+- A deleted version row and its file are retained for exactly 30 days. A delayed job rechecks tenant/owner scope, the retention deadline, remaining valid history, file existence, and checksum before physically deleting the file and row.
+- Audit events record `asset.version_delete_scheduled`, `asset.version_deleted`, and blocked purge outcomes. A failed checksum or storage operation never silently removes the database record.
+- Deleted versions are hidden from history and cannot be restored while in the retention state. The current revision is not affected.
+
+Rename and copy remain future work. The dedicated bulk routes use the existing delete, restore, and update permissions respectively. Validation and unexpected errors continue through the shared media error envelope.
 
 ## Permanent purge
 
