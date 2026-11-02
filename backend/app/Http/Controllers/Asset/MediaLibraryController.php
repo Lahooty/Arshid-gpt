@@ -242,7 +242,7 @@ final class MediaLibraryController extends Controller
                     $height = $image->height();
                 }
 
-                $outputMime = (new \\finfo(FILEINFO_MIME_TYPE))->buffer($webpContents);
+                $outputMime = (new \finfo(FILEINFO_MIME_TYPE))->buffer($webpContents);
                 if ($outputMime !== 'image/webp' || substr($webpContents, 0, 4) !== 'RIFF' || substr($webpContents, 8, 4) !== 'WEBP') {
                     return $this->failure('IMAGE_PROCESSING_FAILED', 'تبدیل تصویر به WebP کامل نشد؛ لطفاً دوباره تلاش کنید.', 422);
                 }
@@ -781,11 +781,11 @@ final class MediaLibraryController extends Controller
 
     private function isAnimatedGif(string $path): bool
     {
-        if (! class_exists(\\Imagick::class)) {
-            throw new \\RuntimeException('Imagick with animated WebP support is required for animated GIF conversion.');
+        if (! class_exists(\Imagick::class)) {
+            throw new \RuntimeException('Imagick with animated WebP support is required for animated GIF conversion.');
         }
 
-        $image = new \\Imagick($path);
+        $image = new \Imagick($path);
 
         try {
             return $image->getNumberImages() > 1;
@@ -800,17 +800,17 @@ final class MediaLibraryController extends Controller
      */
     private function convertAnimatedGifToWebp(string $path, int $maxWidth, int $maxHeight, int $quality): array
     {
-        if (! class_exists(\\Imagick::class)) {
-            throw new \\RuntimeException('Imagick with animated WebP support is required for animated GIF conversion.');
+        if (! class_exists(\Imagick::class)) {
+            throw new \RuntimeException('Imagick with animated WebP support is required for animated GIF conversion.');
         }
 
-        $source = new \\Imagick($path);
+        $source = new \Imagick($path);
         $frames = null;
 
         try {
             $iterations = $source->getImageIterations();
             $coalesced = $source->coalesceImages();
-            $frames = new \\Imagick();
+            $frames = new \Imagick();
             $width = 0;
             $height = 0;
 
@@ -820,7 +820,7 @@ final class MediaLibraryController extends Controller
                 $frame->setImageFormat('webp');
                 $frame->setImageCompressionQuality($quality);
                 $frame->setImageDelay($frame->getImageDelay());
-                $frame->setImageDispose(\\Imagick::DISPOSE_NONE);
+                $frame->setImageDispose(\Imagick::DISPOSE_NONE);
                 $frame->setImagePage(0, 0, 0, 0);
                 $frames->addImage($frame);
                 $width = max($width, $frame->getImageWidth());
@@ -830,7 +830,7 @@ final class MediaLibraryController extends Controller
             }
 
             if ($frames->getNumberImages() !== $source->getNumberImages()) {
-                throw new \\RuntimeException('Animated GIF frame count changed during conversion.');
+                throw new \RuntimeException('Animated GIF frame count changed during conversion.');
             }
 
             $frames->setImageFormat('webp');
@@ -839,7 +839,7 @@ final class MediaLibraryController extends Controller
             $webp = $frames->getImagesBlob();
 
             if (! $this->isAnimatedWebp($webp) || substr_count($webp, 'ANMF') !== $source->getNumberImages()) {
-                throw new \\RuntimeException('ImageMagick did not preserve every animated GIF frame in WebP.');
+                throw new \RuntimeException('ImageMagick did not preserve every animated GIF frame in WebP.');
             }
 
             return [$webp, $width, $height];
