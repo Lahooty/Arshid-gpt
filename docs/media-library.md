@@ -98,3 +98,60 @@ The requested target is React 19.3+ with TypeScript, Tailwind CSS and shadcn/ui,
 ## Future AI phase
 
 AI image generation is explicitly out of the current scope. The Asset contract should allow a future source/provenance field and AI-generated assets, but do not add AI generation endpoints, model providers, prompt storage, or billing logic in this slice.
+
+## Media error and operation coverage audit
+
+All media-specific failures should use one response envelope with a stable machine code, Persian user message, and request ID. Structured details may be added for cases such as in-use assets, but must not replace the common envelope.
+
+### Error cases that must remain supported
+
+| Code / case | Persian message |
+|---|---|
+| UPLOAD_INVALID | فایل بارگذاری‌شده معتبر نیست. |
+| FILE_TOO_LARGE / USER_MEDIA_SIZE_EXCEEDED | حجم فایل از حداکثر مجاز بیشتر است. |
+| FILE_TYPE_NOT_ALLOWED / USER_MEDIA_FORMAT_NOT_ALLOWED | فرمت این فایل پشتیبانی نمی‌شود. |
+| FILE_REJECTED_SECURITY | این فایل به دلایل امنیتی پذیرفته نشد. |
+| FILE_CORRUPTED | فایل قابل شناسایی یا پردازش نیست. |
+| FILE_PROCESSING_FAILED | پردازش فایل انجام نشد؛ لطفاً دوباره تلاش کنید. |
+| IMAGE_DIMENSIONS_EXCEEDED | ابعاد تصویر از حداکثر مجاز بیشتر است. |
+| IMAGE_PPI_INVALID | وضوح چاپ تصویر باید در محدوده مجاز تنظیمات باشد. |
+| IMAGE_PROCESSING_FAILED | تبدیل تصویر به WebP کامل نشد؛ لطفاً دوباره تلاش کنید. |
+| IMAGE_ANIMATION_LOST | حفظ فریم‌های تصویر متحرک انجام نشد. |
+| FILE_SAVE_FAILED | ذخیره فایل با مشکل مواجه شد؛ دوباره تلاش کنید. |
+| STORAGE_QUOTA_EXCEEDED | سهمیه فضای ذخیره‌سازی حساب کافی نیست. |
+| IDEMPOTENCY_KEY_INVALID | درخواست بارگذاری معتبر نیست. |
+| IDEMPOTENCY_KEY_REUSED | این کلید قبلاً برای محتوای فایل دیگری استفاده شده است. |
+| IDEMPOTENCY_ASSET_UNAVAILABLE | فایل مرتبط با درخواست قبلی دیگر در دسترس نیست. |
+| FOLDER_NOT_FOUND | پوشه موردنظر پیدا نشد. |
+| FOLDER_SYSTEM_PROTECTED | امکان حذف پوشه سیستمی وجود ندارد. |
+| FOLDER_NOT_EMPTY | ابتدا فایل‌ها و زیرپوشه‌های این پوشه را تعیین تکلیف کنید. |
+| ASSET_NOT_FOUND | فایل موردنظر پیدا نشد یا در دسترس نیست. |
+| ASSET_FILE_MISSING | فایل ذخیره‌شده در دسترس نیست. |
+| ASSET_DERIVATIVE_MISSING | نسخه WebP تصویر در دسترس نیست. |
+| ASSET_SYSTEM_PROTECTED | امکان حذف فایل سیستمی وجود ندارد. |
+| ASSET_IN_USE | امکان حذف وجود ندارد؛ این فایل در محتوای دیگری استفاده شده است. |
+| SETTING_MIME_NOT_ALLOWED | یکی از فرمت‌های انتخاب‌شده قابل پشتیبانی نیست. |
+| IMAGE_PPI_POLICY_INVALID | حداقل PPI نمی‌تواند از حداکثر PPI بیشتر باشد. |
+
+### Additional required cases not yet backed by complete endpoints
+
+The following cases remain part of the product error contract and must not be silently dropped when the related operations are implemented:
+
+- ASSET_LOCKED: امکان انتقال یا تغییر فایل در وضعیت فعلی وجود ندارد.
+- ASSET_PURGE_BLOCKED: حذف دائمی فایل تا تعیین تکلیف وابستگی‌ها و پایان دوره نگهداری مجاز نیست.
+- ASSET_USAGE_LOOKUP_FAILED: بررسی محل‌های استفاده از فایل انجام نشد؛ حذف متوقف شد.
+- PROFILE_NAME_MISSING: نام و نام خانوادگی معتبر برای ساخت متن جایگزین پروفایل ثبت نشده است.
+- VERSION_NOT_FOUND: نسخه موردنظر پیدا نشد.
+- VERSION_RESTORE_FAILED: بازیابی نسخه فایل انجام نشد.
+- VERSION_DELETE_LAST_VALID: امکان حذف آخرین نسخه معتبر فایل وجود ندارد.
+- BULK_OPERATION_PARTIAL: برخی فایل‌ها پردازش نشدند؛ نتیجه هر فایل جداگانه مشخص است.
+- RETRY_NOT_ALLOWED: تکرار این عملیات در وضعیت فعلی مجاز نیست.
+- STORAGE_PHYSICAL_DELETE_FAILED: حذف فیزیکی فایل کامل نشد و وضعیت آن نیازمند بررسی است.
+- CONNECTION_LOST: ارتباط با سرور قطع شد.
+- SERVER_ERROR: عملیات انجام نشد؛ شناسه پیگیری را بررسی کنید.
+
+### Operation coverage
+
+The current controller exposes listing, upload, download, usage history, per-usage Alt editing, metadata update, soft delete, restore, folder creation/deletion, and settings. Separate rename, copy, bulk operations, version creation/deletion/restore, and retention-based physical purge endpoints are not yet implemented. Updating folder_id through metadata update is not a substitute for a fully audited move operation.
+
+Validation exceptions from Laravel and failures raised outside the controller's explicit failure helper still need normalization into the same media error envelope. Do not treat the catalog above as evidence that every listed case already has an executable endpoint.
