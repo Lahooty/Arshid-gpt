@@ -259,6 +259,7 @@ final class MediaLibraryController extends Controller
             Log::warning('Media upload processing failed.', [
                 'request_id' => $request->attributes->get('request_id'),
                 'exception' => $exception::class,
+                'message' => $exception->getMessage(),
             ]);
 
             return $this->failure('FILE_PROCESSING_FAILED', 'پردازش فایل انجام نشد؛ لطفاً دوباره تلاش کنید.', 422);
@@ -844,7 +845,7 @@ final class MediaLibraryController extends Controller
             if (! is_string($webpPath)) {
                 throw new \RuntimeException('A temporary WebP output file could not be created.');
             }
-            $frames->writeImages($webpPath, true);
+            $frames->writeImages('webp:'.$webpPath, true);
             $webp = file_get_contents($webpPath);
             unlink($webpPath);
             $webpPath = null;
