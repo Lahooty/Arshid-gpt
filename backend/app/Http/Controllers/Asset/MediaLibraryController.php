@@ -1170,11 +1170,14 @@ final class MediaLibraryController extends Controller
             \Imagick::setResourceLimit($resource, max($resourceLimits[$resource], $limit));
         }
 
-        $source = new \Imagick($path);
+        $source = null;
         $coalesced = null;
         $webpPath = null;
+        $stage = 'open_source';
 
         try {
+            $source = new \Imagick($path);
+            $stage = 'inspect_frames';
             $source->setFirstIterator();
             $frameCount = $source->getNumberImages();
             if ($frameCount > $maxFrames) {
@@ -1212,6 +1215,7 @@ final class MediaLibraryController extends Controller
                 throw new \RuntimeException('Animated GIF exceeds the configured total decoded-pixel limit.');
             }
 
+            $stage = 'prepare_frames';
             $source->setFirstIterator();
             if ($fullCanvasFrames) {
                 // Full-canvas frames do not need a second coalesced copy in memory.
@@ -1227,7 +1231,9 @@ final class MediaLibraryController extends Controller
 
             $width = 0;
             $height = 0;
+            $frameIndex = 0;
             foreach ($frames as $frame) {
+                $stage = 'process_frame_'.($frameIndex + 1);
                 $frame->thumbnailImage($maxWidth, $maxHeight, true, true);
                 $frame->setImageFormat('webp');
                 $frame->setImageCompressionQuality($quality);
@@ -1237,8 +1243,10 @@ final class MediaLibraryController extends Controller
 
                 $width = max($width, $frame->getImageWidth());
                 $height = max($height, $frame->getImageHeight());
+                $frameIndex++;
             }
 
+            $stage = 'write_webp';
             $frames->setFirstIterator();
             $frames->setImageIterations($iterations);
 
@@ -1258,6 +1266,12 @@ final class MediaLibraryController extends Controller
             }
 
             return [$webp, $width, $height];
+        } catch (Throwable $exception) {
+            throw new \RuntimeException(
+                'Animated GIF '.$stage.' failed: '.$exception->getMessage(),
+                0,
+                $exception,
+            );
         } finally {
             if (is_string($webpPath) && is_file($webpPath)) {
                 unlink($webpPath);
@@ -1266,8 +1280,10 @@ final class MediaLibraryController extends Controller
                 $coalesced->clear();
                 $coalesced->destroy();
             }
-            $source->clear();
-            $source->destroy();
+            if ($source instanceof \Imagick) {
+                $source->clear();
+                $source->destroy();
+            }
 
             foreach ($resourceLimits as $resource => $limit) {
                 \Imagick::setResourceLimit($resource, $limit);
