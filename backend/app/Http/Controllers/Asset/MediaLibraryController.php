@@ -299,6 +299,9 @@ final class MediaLibraryController extends Controller
 
         $sourceChecksum = hash('sha256', $sourceContents);
         $finalContents = $webpContents ?? $sourceContents;
+        if ($library === 'user' && strlen($finalContents) > 204800) {
+            return $this->failure('USER_MEDIA_SIZE_EXCEEDED', 'حجم فایل نهایی از حداکثر ۲۰۰ کیلوبایت بیشتر است.', 413);
+        }
         $finalChecksum = hash('sha256', $finalContents);
         $basePath = $isAvatar
             ? "user-media/{$tenantId}/{$userId}/avatars"
@@ -323,6 +326,7 @@ final class MediaLibraryController extends Controller
                 $sourceContents,
                 $sourceChecksum,
                 $finalContents,
+                $webpContents,
                 $finalChecksum,
                 $width,
                 $height,
@@ -500,11 +504,11 @@ final class MediaLibraryController extends Controller
         if ($result['idempotency_conflict']) {
             return $this->failure('IDEMPOTENCY_KEY_REUSED', 'این کلید قبلاً برای محتوای فایل دیگری استفاده شده است.', 409);
         }
-        if ($result['asset_missing'] || $result['asset'] === null) {
-            return $this->failure('IDEMPOTENCY_ASSET_UNAVAILABLE', 'فایل مرتبط با درخواست قبلی دیگر در دسترس نیست.', 409);
-        }
         if ($result['quota_exceeded']) {
             return $this->failure('STORAGE_QUOTA_EXCEEDED', 'سهمیه فضای ذخیره‌سازی حساب کافی نیست.', 413);
+        }
+        if ($result['asset_missing'] || $result['asset'] === null) {
+            return $this->failure('IDEMPOTENCY_ASSET_UNAVAILABLE', 'فایل مرتبط با درخواست قبلی دیگر در دسترس نیست.', 409);
         }
 
         return response()->json([
