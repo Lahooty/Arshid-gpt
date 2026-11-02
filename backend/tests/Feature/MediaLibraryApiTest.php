@@ -283,8 +283,9 @@ final class MediaLibraryApiTest extends TestCase
 
         $upload = $this->actingAs($owner)->postJson('/api/v1/media/site/assets', [
             'file' => UploadedFile::fake()->createWithContent('animated.gif', $gifBytes),
-        ])->assertCreated()
-            ->assertJsonPath('asset.mime_type', 'image/webp')
+        ]);
+        self::assertSame(201, $upload->status(), $upload->getContent());
+        $upload->assertJsonPath('asset.mime_type', 'image/webp')
             ->assertJsonPath('asset.extension', 'webp');
 
         $assetId = (int) $upload->json('asset.id');
