@@ -667,13 +667,7 @@ final class MediaLibraryController extends Controller
         return response()->json(['message' => 'تغییرات فایل با موفقیت ذخیره شد.', 'asset' => $this->assetPayload($asset, $library)]);
     }
 
-    public function destroy(
-        Request $request,
-        string $library,
-        int|string $assetId,
-        CurrentAccount $accounts,
-        MediaUsageAltService $altText,
-    ): JsonResponse
+    public function destroy(Request $request, string $library, int|string $assetId, CurrentAccount $accounts, MediaUsageAltService $altText): JsonResponse
     {
         $assetId = (int) $assetId;
         [$tenantId, $userId] = $this->identity($request, $accounts);
