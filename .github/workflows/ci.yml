@@ -43,7 +43,7 @@ jobs:
       - uses: shivammathur/setup-php@v2
         with:
           php-version: '8.4'
-          extensions: pdo_pgsql, pgsql, redis, gd, fileinfo, exif
+          extensions: pdo_pgsql, pgsql, redis, gd, fileinfo, exif, imagick
           coverage: none
       - name: Install dependencies
         working-directory: backend
