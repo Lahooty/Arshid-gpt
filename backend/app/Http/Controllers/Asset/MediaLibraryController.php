@@ -262,11 +262,7 @@ final class MediaLibraryController extends Controller
                 'message' => $exception->getMessage(),
             ]);
 
-            return $this->failure(
-                'FILE_PROCESSING_FAILED',
-                app()->environment('testing') ? $exception::class.': '.$exception->getMessage() : 'پردازش فایل انجام نشد؛ لطفاً دوباره تلاش کنید.',
-                422,
-            );
+            return $this->failure('FILE_PROCESSING_FAILED', 'پردازش فایل انجام نشد؛ لطفاً دوباره تلاش کنید.', 422);
         }
 
         $checksum = hash('sha256', $sourceContents);
@@ -834,8 +830,6 @@ final class MediaLibraryController extends Controller
                 $frames->addImage($frame);
                 $width = max($width, $frame->getImageWidth());
                 $height = max($height, $frame->getImageHeight());
-                $frame->clear();
-                $frame->destroy();
             }
 
             if ($frames->getNumberImages() !== $source->getNumberImages()) {
