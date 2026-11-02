@@ -924,7 +924,7 @@ final class MediaLibraryController extends Controller
         return response()->json([
             'message' => 'نسخه برای حذف زمان‌بندی شد و تا ۳۰ روز در مخزن باقی می‌ماند.',
             'version_id' => (int) $versionId,
-            'purge_after' => $result['purge_after'],
+            'purge_after' => $result['purge_after'] ?? null,
             'retention_days' => 30,
         ], 202);
     }
