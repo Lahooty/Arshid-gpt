@@ -1276,7 +1276,7 @@ final class MediaLibraryController extends Controller
                 }
             }
 
-            if (! $frames instanceof \Imagick || $frames->getNumberImages() !== $frameCount) {
+            if ($frames->getNumberImages() !== $frameCount) {
                 throw new \RuntimeException('Animated GIF frame count changed while preparing WebP output.');
             }
 
