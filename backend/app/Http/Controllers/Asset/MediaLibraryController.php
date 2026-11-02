@@ -809,6 +809,7 @@ final class MediaLibraryController extends Controller
         $source = new \Imagick($path);
         $frames = null;
         $coalesced = null;
+        $webpPath = null;
 
         try {
             $iterations = $source->getImageIterations();
@@ -839,7 +840,17 @@ final class MediaLibraryController extends Controller
             $frames->setImageFormat('webp');
             $frames->setImageIterations($iterations);
             $frames->setOption('webp:method', '6');
-            $webp = $frames->getImagesBlob();
+            $webpPath = tempnam(sys_get_temp_dir(), 'arshida-webp-');
+            if (! is_string($webpPath)) {
+                throw new \\RuntimeException('A temporary WebP output file could not be created.');
+            }
+            $frames->writeImages($webpPath, true);
+            $webp = file_get_contents($webpPath);
+            unlink($webpPath);
+            $webpPath = null;
+            if (! is_string($webp)) {
+                throw new \\RuntimeException('The animated WebP output could not be read.');
+            }
 
             if (! $this->isAnimatedWebp($webp) || substr_count($webp, 'ANMF') !== $source->getNumberImages()) {
                 throw new \RuntimeException('ImageMagick did not preserve every animated GIF frame in WebP.');
