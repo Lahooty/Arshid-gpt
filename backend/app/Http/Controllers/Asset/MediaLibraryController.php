@@ -16,6 +16,7 @@ use Illuminate\Support\Str;
 use Intervention\Image\Drivers\Gd\Driver;
 use Intervention\Image\ImageManager;
 use Modules\Asset\Application\Services\MediaUsageAltService;
+use Modules\Asset\Application\Services\DeleteMediaAssetVersion;
 use Modules\Asset\Infrastructure\Persistence\Models\SiteMediaAsset;
 use Modules\Asset\Infrastructure\Persistence\Models\SiteMediaFolder;
 use Modules\Asset\Infrastructure\Persistence\Models\SiteMediaUsage;
@@ -531,11 +532,12 @@ final class MediaLibraryController extends Controller
 
         $table = $library === 'site' ? 'site_media_asset_versions' : 'user_media_asset_versions';
         $query = DB::table($table)->where('tenant_id', $tenantId)->where('asset_id', $assetId);
+        $currentVersion = ((int) ((clone $query)->max('version_number') ?? 0)) + 1;
+        $query->whereNull('deleted_at');
         if ($library === 'user') {
             $query->where('owner_user_id', $userId);
         }
         $versions = $query->orderByDesc('version_number')->get();
-        $currentVersion = ((int) ($versions->max('version_number') ?? 0)) + 1;
 
         return response()->json([
             'asset_id' => $assetId,
@@ -743,6 +745,7 @@ final class MediaLibraryController extends Controller
 
         $table = $library === 'site' ? 'site_media_asset_versions' : 'user_media_asset_versions';
         $versionQuery = DB::table($table)->where('tenant_id', $tenantId)->where('asset_id', $assetId)->where('id', $versionId);
+        $versionQuery->whereNull('deleted_at');
         if ($library === 'user') {
             $versionQuery->where('owner_user_id', $userId);
         }
@@ -780,6 +783,7 @@ final class MediaLibraryController extends Controller
                 $currentContents = $disk->get($currentPath);
                 $currentChecksum = hash('sha256', $currentContents);
                 $versionQuery = DB::table($table)->where('tenant_id', $tenantId)->where('asset_id', $assetId)->where('id', $version->id);
+                $versionQuery->whereNull('deleted_at');
                 if ($library === 'user') {
                     $versionQuery->where('owner_user_id', $userId);
                 }
@@ -880,6 +884,49 @@ final class MediaLibraryController extends Controller
             'current_version' => $result['current_version'],
             'asset' => $this->assetPayload($result['asset'], $library),
         ]);
+    }
+
+    public function deleteVersion(
+        Request $request,
+        string $library,
+        int|string $assetId,
+        int|string $versionId,
+        CurrentAccount $accounts,
+        DeleteMediaAssetVersion $deleteVersion,
+    ): JsonResponse {
+        [$tenantId, $userId] = $this->identity($request, $accounts);
+        $library = $this->library($library);
+        $result = $deleteVersion->execute(
+            $library,
+            $tenantId,
+            $userId,
+            (int) $assetId,
+            (int) $versionId,
+            (string) $request->attributes->get('request_id', ''),
+        );
+
+        if ($result['status'] === 'asset_missing') {
+            return $this->failure('ASSET_NOT_FOUND', 'فایل موردنظر پیدا نشد یا در دسترس نیست.', 404);
+        }
+        if ($result['status'] === 'version_missing') {
+            return $this->failure('VERSION_NOT_FOUND', 'نسخه موردنظر پیدا نشد.', 404);
+        }
+        if ($result['status'] === 'file_missing') {
+            return $this->failure('ASSET_FILE_MISSING', 'فایل نسخه در دسترس نیست؛ حذف انجام نشد.', 409);
+        }
+        if ($result['status'] === 'checksum_mismatch') {
+            return $this->failure('VERSION_CHECKSUM_MISMATCH', 'سلامت فایل نسخه تأیید نشد؛ حذف انجام نشد.', 409);
+        }
+        if ($result['status'] === 'last_valid') {
+            return $this->failure('VERSION_DELETE_LAST_VALID', 'حداقل یک نسخه تاریخی معتبر باید باقی بماند.', 409);
+        }
+
+        return response()->json([
+            'message' => 'نسخه برای حذف زمان‌بندی شد و تا ۳۰ روز در مخزن باقی می‌ماند.',
+            'version_id' => (int) $versionId,
+            'purge_after' => $result['purge_after'],
+            'retention_days' => 30,
+        ], 202);
     }
 
     public function download(Request $request, string $library, int|string $assetId, CurrentAccount $accounts): StreamedResponse|JsonResponse
