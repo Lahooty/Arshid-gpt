@@ -175,7 +175,7 @@ final class MediaLibraryApiTest extends TestCase
         self::assertStringNotContainsString('/originals/', (string) $asset->original_path);
 
         $storedBytes = Storage::disk('media_private')->get((string) $asset->original_path);
-        self::assertSame('image/webp', (new \\finfo(FILEINFO_MIME_TYPE))->buffer($storedBytes));
+        self::assertSame('image/webp', (new \finfo(FILEINFO_MIME_TYPE))->buffer($storedBytes));
         self::assertSame(hash('sha256', $sourceBytes), $asset->source_checksum_sha256);
         self::assertSame(hash('sha256', $storedBytes), $asset->checksum_sha256);
         self::assertSame(strlen($storedBytes), (int) $asset->byte_size);
