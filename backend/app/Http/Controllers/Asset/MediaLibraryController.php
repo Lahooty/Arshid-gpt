@@ -1232,9 +1232,11 @@ final class MediaLibraryController extends Controller
 
                     try {
                         $frame->readImage($path.'['.$frameIndex.']');
-                        $stage = 'process_frame_'.($frameIndex + 1);
+                        $stage = 'thumbnail_frame_'.($frameIndex + 1);
                         $frame->thumbnailImage($maxWidth, $maxHeight, true, true);
+                        $stage = 'format_frame_'.($frameIndex + 1);
                         $frame->setImageFormat('webp');
+                        $stage = 'configure_frame_'.($frameIndex + 1);
                         $frame->setImageCompressionQuality($quality);
                         $frame->setImageDispose(\Imagick::DISPOSE_NONE);
                         $frame->setImagePage($frame->getImageWidth(), $frame->getImageHeight(), 0, 0);
@@ -1242,6 +1244,7 @@ final class MediaLibraryController extends Controller
 
                         $width = max($width, $frame->getImageWidth());
                         $height = max($height, $frame->getImageHeight());
+                        $stage = 'append_frame_'.($frameIndex + 1);
                         $frames->addImage($frame);
                     } finally {
                         $frame->clear();
@@ -1259,13 +1262,16 @@ final class MediaLibraryController extends Controller
                 }
 
                 for ($frameIndex = 0; $frameIndex < $frameCount; $frameIndex++) {
-                    $stage = 'process_frame_'.($frameIndex + 1);
+                    $stage = 'select_frame_'.($frameIndex + 1);
                     if (! $frames->setIteratorIndex($frameIndex)) {
                         throw new \RuntimeException('An animated GIF frame could not be selected.');
                     }
 
+                    $stage = 'thumbnail_frame_'.($frameIndex + 1);
                     $frames->thumbnailImage($maxWidth, $maxHeight, true, true);
+                    $stage = 'format_frame_'.($frameIndex + 1);
                     $frames->setImageFormat('webp');
+                    $stage = 'configure_frame_'.($frameIndex + 1);
                     $frames->setImageCompressionQuality($quality);
                     $frames->setImageDispose(\Imagick::DISPOSE_NONE);
                     $frames->setImagePage($frames->getImageWidth(), $frames->getImageHeight(), 0, 0);
