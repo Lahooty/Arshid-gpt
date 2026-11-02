@@ -1133,9 +1133,11 @@ final class MediaLibraryController extends Controller
             throw new \RuntimeException('Imagick with animated WebP support is required for animated GIF conversion.');
         }
 
-        $image = new \Imagick($path);
+        $image = new \Imagick;
 
         try {
+            $image->pingImage($path);
+
             return $image->getNumberImages() > 1;
         } finally {
             $image->clear();
