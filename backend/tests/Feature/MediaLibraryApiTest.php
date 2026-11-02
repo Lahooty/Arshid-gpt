@@ -60,6 +60,57 @@ final class MediaLibraryApiTest extends TestCase
         ])->assertOk()->assertJsonPath('summary.succeeded', 1);
     }
 
+    public function test_bulk_delete_reports_partial_failure_and_move_records_audit(): void
+    {
+        [$owner, $tenantId] = $this->owner('media-bulk-partial@example.com');
+        $first = $this->actingAs($owner)->postJson('/api/v1/media/site/assets', [
+            'file' => UploadedFile::fake()->image('bulk-free.jpg', 64, 48)->mimeType('image/jpeg'),
+        ])->assertCreated();
+        $second = $this->postJson('/api/v1/media/site/assets', [
+            'file' => UploadedFile::fake()->image('bulk-used.jpg', 64, 48)->mimeType('image/jpeg'),
+        ])->assertCreated();
+        $firstId = (int) $first->json('asset.id');
+        $secondId = (int) $second->json('asset.id');
+
+        DB::table('site_media_usages')->insert([
+            'tenant_id' => $tenantId,
+            'asset_id' => $secondId,
+            'content_type' => 'content_page',
+            'content_id' => '9003',
+            'usage_key' => 'body',
+            'alt_override' => null,
+            'alt_override_set' => false,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        $this->postJson('/api/v1/media/site/assets/bulk-delete', [
+            'asset_ids' => [$firstId, $secondId],
+        ])->assertStatus(207)
+            ->assertJsonPath('summary.succeeded', 1)
+            ->assertJsonPath('summary.failed', 1)
+            ->assertJsonPath('results.1.code', 'ASSET_IN_USE');
+        self::assertSoftDeleted('site_media_assets', ['id' => $firstId]);
+        self::assertDatabaseHas('site_media_assets', ['id' => $secondId, 'deleted_at' => null]);
+
+        $this->postJson('/api/v1/media/site/assets/bulk-restore', [
+            'asset_ids' => [$firstId],
+        ])->assertOk()->assertJsonPath('summary.succeeded', 1);
+
+        $folder = $this->postJson('/api/v1/media/site/folders', ['name' => 'Bulk folder'])->assertCreated();
+        $folderId = (int) $folder->json('folder.id');
+        $this->postJson('/api/v1/media/site/assets/bulk-move', [
+            'asset_ids' => [$firstId],
+            'folder_id' => $folderId,
+        ])->assertOk()->assertJsonPath('summary.succeeded', 1);
+        self::assertDatabaseHas('site_media_assets', ['id' => $firstId, 'folder_id' => $folderId]);
+        self::assertDatabaseHas('site_media_audit_events', [
+            'tenant_id' => $tenantId,
+            'asset_id' => $firstId,
+            'action' => 'asset.moved',
+        ]);
+    }
+
     public function test_owner_can_upload_list_download_update_and_soft_delete_a_private_image(): void
     {
         [$owner, $tenantId] = $this->owner('media-owner@example.com');
