@@ -118,7 +118,7 @@ final class DeleteMediaAssetVersion
             return ['status' => 'scheduled', 'purge_after' => $purgeAfter];
         });
 
-        if ($result['status'] === 'scheduled') {
+        if ($result['status'] === 'scheduled' && isset($result['purge_after'])) {
             PurgeMediaAssetVersion::dispatch(
                 $library,
                 $tenantId,
