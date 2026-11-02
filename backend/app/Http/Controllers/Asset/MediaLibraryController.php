@@ -755,6 +755,7 @@ final class MediaLibraryController extends Controller
                         $asset->save();
                         $this->recordAudit($library, $tenantId, $userId, $assetId, $folderId === null ? null : (int) $folderId, 'asset.moved', $request, ['source' => 'bulk', 'folder_id' => $folderId]);
                     }
+
                     return ['asset_id' => $assetId, 'status' => 'success', 'code' => null];
                 });
             } catch (Throwable $exception) {
@@ -765,6 +766,7 @@ final class MediaLibraryController extends Controller
         }
         $succeeded = count(array_filter($results, static fn (array $item): bool => $item['status'] === 'success'));
         $failed = count(array_filter($results, static fn (array $item): bool => $item['status'] === 'failed'));
+
         return response()->json([
             'operation' => $operation,
             'summary' => ['requested' => count($results), 'succeeded' => $succeeded, 'failed' => $failed, 'skipped' => count($results) - $succeeded - $failed],
