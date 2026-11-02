@@ -161,7 +161,14 @@ Bulk operations:
 - Each asset is processed in its own transaction and receives an individual result. HTTP 207 indicates one or more item failures; the response summary separates succeeded, failed, and skipped items.
 - All operations use tenant-scoped asset queries; User Media additionally scopes to the owner. System assets are protected. Site assets with usage references cannot be bulk-deleted. Restore verifies the original and required WebP derivative files. Move validates the destination folder and writes an `asset.moved` audit event.
 
-Rename, copy, and version creation/deletion/restore remain future work. The dedicated bulk routes use the existing delete, restore, and update permissions respectively. Validation and unexpected errors continue through the shared media error envelope.
+Version history and restore:
+- `GET /api/v1/media/{library}/assets/{assetId}/versions` returns the current revision plus historical revisions; history is tenant scoped and User Media is additionally owner scoped.
+- `POST /api/v1/media/{library}/assets/{assetId}/versions` replaces an asset with a validated file of the same detected MIME type. The previous canonical file is copied and checksum-verified before the asset pointer changes. User Media replacement remains capped at 200 KB.
+- `POST /api/v1/media/{library}/assets/{assetId}/versions/{versionId}/restore` verifies the stored version checksum, snapshots the current file, then restores into a new current storage path. Restoring never deletes the selected historical version.
+- Replacement and restore invalidate stale derivative records and remove their physical files after the database transaction. Both operations write dedicated audit events and use the existing update permission.
+- If storage or database work fails, newly written files are cleaned up and the active asset record is not changed. A version file that is missing or fails checksum verification cannot be restored.
+
+Rename, copy, and version deletion remain future work. The dedicated bulk routes use the existing delete, restore, and update permissions respectively. Validation and unexpected errors continue through the shared media error envelope.
 
 ## Permanent purge
 

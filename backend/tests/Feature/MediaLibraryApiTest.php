@@ -38,6 +38,62 @@ final class MediaLibraryApiTest extends TestCase
         return [$owner, (string) $account->tenant_id];
     }
 
+    public function test_site_asset_version_history_replace_and_restore_preserve_every_revision(): void
+    {
+        [$owner, $tenantId] = $this->owner('media-version-history@example.com');
+        $upload = $this->actingAs($owner)->postJson('/api/v1/media/site/assets', [
+            'file' => UploadedFile::fake()->createWithContent('notes.txt', 'original revision'),
+        ])->assertCreated();
+        $assetId = (int) $upload->json('asset.id');
+
+        $this->postJson('/api/v1/media/site/assets/'.$assetId.'/versions', [
+            'file' => UploadedFile::fake()->createWithContent('notes.txt', 'second revision'),
+        ])->assertOk()->assertJsonPath('current_version', 2);
+
+        $history = $this->getJson('/api/v1/media/site/assets/'.$assetId.'/versions')->assertOk();
+        $history->assertJsonPath('current_version.version_number', 2)
+            ->assertJsonPath('versions.0.version_number', 1);
+        $versionId = (int) $history->json('versions.0.id');
+
+        $this->postJson('/api/v1/media/site/assets/'.$assetId.'/versions/'.$versionId.'/restore')
+            ->assertOk()->assertJsonPath('current_version', 3);
+
+        $asset = DB::table('site_media_assets')->where('id', $assetId)->first();
+        self::assertNotNull($asset);
+        self::assertSame(hash('sha256', 'original revision'), $asset->checksum_sha256);
+        self::assertSame('original revision', Storage::disk('media_private')->get((string) $asset->original_path));
+        self::assertDatabaseHas('site_media_asset_versions', [
+            'tenant_id' => $tenantId,
+            'asset_id' => $assetId,
+            'version_number' => 2,
+            'checksum_sha256' => hash('sha256', 'second revision'),
+        ]);
+        self::assertDatabaseHas('site_media_audit_events', [
+            'tenant_id' => $tenantId,
+            'asset_id' => $assetId,
+            'action' => 'asset.version_created',
+        ]);
+        self::assertDatabaseHas('site_media_audit_events', [
+            'tenant_id' => $tenantId,
+            'asset_id' => $assetId,
+            'action' => 'asset.version_restored',
+        ]);
+    }
+
+    public function test_user_asset_version_history_is_owner_scoped_and_missing_version_cannot_be_restored(): void
+    {
+        [$owner] = $this->owner('media-version-owner@example.com');
+        [$other] = $this->owner('media-version-other@example.com');
+        $upload = $this->actingAs($owner)->postJson('/api/v1/media/user/assets', [
+            'file' => UploadedFile::fake()->image('profile.png', 64, 64)->mimeType('image/png'),
+        ])->assertCreated();
+        $assetId = (int) $upload->json('asset.id');
+
+        $this->actingAs($other)->getJson('/api/v1/media/user/assets/'.$assetId.'/versions')->assertNotFound();
+        $this->actingAs($owner)->postJson('/api/v1/media/user/assets/'.$assetId.'/versions/999999/restore')
+            ->assertNotFound()->assertJsonPath('error.code', 'VERSION_NOT_FOUND');
+    }
+
     public function test_bulk_media_routes_accept_distinct_ids_and_return_per_asset_results(): void
     {
         [$owner] = $this->owner('media-bulk-routes@example.com');

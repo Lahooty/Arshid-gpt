@@ -519,6 +519,369 @@ final class MediaLibraryController extends Controller
         ], $result['duplicate'] ? 200 : 201);
     }
 
+    public function versionHistory(Request $request, string $library, int|string $assetId, CurrentAccount $accounts): JsonResponse
+    {
+        $assetId = (int) $assetId;
+        [$tenantId, $userId] = $this->identity($request, $accounts);
+        $library = $this->library($library);
+        $asset = $this->assets($library, $tenantId, $userId)->find($assetId);
+        if ($asset === null) {
+            return $this->failure('ASSET_NOT_FOUND', 'فایل موردنظر پیدا نشد یا در دسترس نیست.', 404);
+        }
+
+        $table = $library === 'site' ? 'site_media_asset_versions' : 'user_media_asset_versions';
+        $query = DB::table($table)->where('tenant_id', $tenantId)->where('asset_id', $assetId);
+        if ($library === 'user') {
+            $query->where('owner_user_id', $userId);
+        }
+        $versions = $query->orderByDesc('version_number')->get();
+        $currentVersion = ((int) ($versions->max('version_number') ?? 0)) + 1;
+
+        return response()->json([
+            'asset_id' => $assetId,
+            'current_version' => [
+                'version_number' => $currentVersion,
+                'checksum_sha256' => $asset->checksum_sha256,
+                'byte_size' => $asset->byte_size,
+                'created_at' => $asset->updated_at,
+                'is_current' => true,
+            ],
+            'versions' => $versions->map(static fn (object $version): array => [
+                'id' => (int) $version->id,
+                'version_number' => (int) $version->version_number,
+                'checksum_sha256' => (string) $version->checksum_sha256,
+                'byte_size' => (int) $version->byte_size,
+                'created_at' => $version->created_at,
+                'created_by_user_id' => $version->created_by_user_id ?? null,
+                'is_current' => false,
+            ])->values(),
+        ]);
+    }
+
+    public function replaceVersion(Request $request, string $library, int|string $assetId, CurrentAccount $accounts): JsonResponse
+    {
+        $assetId = (int) $assetId;
+        [$tenantId, $userId] = $this->identity($request, $accounts);
+        $library = $this->library($library);
+        $validated = $request->validate(['file' => ['required', 'file']]);
+        $file = $request->file('file');
+        if ($file === null || ! $file->isValid()) {
+            return $this->failure('UPLOAD_INVALID', 'فایل بارگذاری‌شده معتبر نیست.', 422);
+        }
+
+        $asset = $this->assets($library, $tenantId, $userId)->lockForUpdate()->find($assetId);
+        if ($asset === null || $asset->processing_status !== 'ready') {
+            return $this->failure('ASSET_NOT_FOUND', 'فایل موردنظر پیدا نشد یا در دسترس نیست.', 404);
+        }
+
+        $sourcePath = $file->getRealPath();
+        if (! is_string($sourcePath) || ! is_file($sourcePath)) {
+            return $this->failure('UPLOAD_INVALID', 'فایل بارگذاری‌شده معتبر نیست.', 422);
+        }
+        $finfo = new \finfo(FILEINFO_MIME_TYPE);
+        $mime = $finfo->file($sourcePath);
+        if (! is_string($mime) || $mime === '' || $mime !== (string) $asset->mime_type) {
+            return $this->failure('FILE_TYPE_NOT_ALLOWED', 'فرمت فایل جایگزین باید با فرمت فایل فعلی یکسان باشد.', 415);
+        }
+
+        $settings = $this->getOrCreateSettings($tenantId);
+        $maxBytes = $library === 'user' ? 204800 : (int) $settings->max_file_bytes;
+        if ($file->getSize() > $maxBytes) {
+            return $this->failure($library === 'user' ? 'USER_MEDIA_SIZE_EXCEEDED' : 'FILE_TOO_LARGE', 'حجم فایل از حداکثر مجاز بیشتر است.', 413);
+        }
+
+        $contents = file_get_contents($sourcePath);
+        if (! is_string($contents) || $contents === '') {
+            return $this->failure('FILE_PROCESSING_FAILED', 'خواندن فایل جایگزین انجام نشد.', 422);
+        }
+        $checksum = hash('sha256', $contents);
+        if (hash_equals((string) $asset->checksum_sha256, $checksum)) {
+            return response()->json(['message' => 'محتوای فایل تغییری نکرده است.', 'duplicate' => true, 'asset' => $this->assetPayload($asset, $library)]);
+        }
+
+        $width = null;
+        $height = null;
+        if (str_starts_with($mime, 'image/')) {
+            $dimensions = @getimagesize($sourcePath);
+            if ($dimensions === false || (int) $dimensions[0] < 1 || (int) $dimensions[1] < 1) {
+                return $this->failure('FILE_CORRUPTED', 'فایل تصویر قابل پردازش نیست.', 422);
+            }
+            $width = (int) $dimensions[0];
+            $height = (int) $dimensions[1];
+        }
+
+        $diskName = (string) $asset->storage_disk;
+        $disk = Storage::disk($diskName);
+        $createdPaths = [];
+        $removedDerivatives = [];
+        try {
+            $result = DB::transaction(function () use (
+                $library, $tenantId, $userId, $assetId, $asset, $disk, $diskName, $contents, $checksum,
+                $mime, $width, $height, &$createdPaths, &$removedDerivatives, $request,
+            ): array {
+                $locked = $this->assets($library, $tenantId, $userId)->lockForUpdate()->find($assetId);
+                if ($locked === null || $locked->original_path !== $asset->original_path) {
+                    throw new \RuntimeException('Asset changed during replacement.');
+                }
+                $currentPath = (string) $locked->original_path;
+                if (! $disk->exists($currentPath)) {
+                    throw new \RuntimeException('Current asset file is missing.');
+                }
+                $currentContents = $disk->get($currentPath);
+                $currentChecksum = hash('sha256', $currentContents);
+                $table = $library === 'site' ? 'site_media_asset_versions' : 'user_media_asset_versions';
+                $versionQuery = DB::table($table)->where('tenant_id', $tenantId)->where('asset_id', $assetId);
+                if ($library === 'user') {
+                    $versionQuery->where('owner_user_id', $userId);
+                }
+                $versionNumber = ((int) ($versionQuery->max('version_number') ?? 0)) + 1;
+                $base = dirname($currentPath).'/versions/'.$assetId;
+                $versionPath = $base.'/v'.$versionNumber.'-'.Str::random(20).'.'.(string) $locked->extension;
+                $newPath = dirname($currentPath).'/current/'.Str::random(40).'.'.(string) $locked->extension;
+
+                if (! $disk->copy($currentPath, $versionPath)) {
+                    throw new \RuntimeException('Current asset snapshot could not be stored.');
+                }
+                $createdPaths[] = $versionPath;
+                if (! hash_equals($currentChecksum, hash('sha256', $disk->get($versionPath)))) {
+                    throw new \RuntimeException('Current asset snapshot verification failed.');
+                }
+                if (! $disk->put($newPath, $contents)) {
+                    throw new \RuntimeException('Replacement file could not be stored.');
+                }
+                $createdPaths[] = $newPath;
+                if (! hash_equals($checksum, hash('sha256', $disk->get($newPath)))) {
+                    throw new \RuntimeException('Replacement file verification failed.');
+                }
+
+                $versionAttributes = [
+                    'tenant_id' => $tenantId,
+                    'asset_id' => $assetId,
+                    'version_number' => $versionNumber,
+                    'storage_disk' => $diskName,
+                    'original_path' => $versionPath,
+                    'checksum_sha256' => $currentChecksum,
+                    'byte_size' => strlen($currentContents),
+                    'created_at' => now(),
+                ];
+                if ($library === 'site') {
+                    $versionAttributes['created_by_user_id'] = $userId;
+                } else {
+                    $versionAttributes['owner_user_id'] = $userId;
+                }
+                DB::table($table)->insert($versionAttributes);
+
+                $derivativeTable = $library === 'site' ? 'site_media_derivatives' : 'user_media_derivatives';
+                $derivativeQuery = DB::table($derivativeTable)->where('tenant_id', $tenantId)->where('asset_id', $assetId);
+                if ($library === 'user') {
+                    $derivativeQuery->where('owner_user_id', $userId);
+                }
+                $removedDerivatives = $derivativeQuery->get(['storage_disk', 'storage_path'])->all();
+                $derivativeQuery->delete();
+
+                $metadata = $locked->metadata ?? [];
+                $metadata['source_mime_type'] = $mime;
+                $metadata['source_checksum_sha256'] = $checksum;
+                $metadata['source_byte_size'] = strlen($contents);
+                $metadata['storage_strategy'] = 'canonical_output';
+                $locked->original_path = $newPath;
+                $locked->storage_disk = $diskName;
+                $locked->mime_type = $mime;
+                $locked->byte_size = strlen($contents);
+                $locked->checksum_sha256 = $checksum;
+                $locked->source_checksum_sha256 = $checksum;
+                $locked->source_byte_size = strlen($contents);
+                $locked->width = $width;
+                $locked->height = $height;
+                $locked->metadata = $metadata;
+                $locked->save();
+
+                $this->recordAudit($library, $tenantId, $userId, $assetId, $locked->folder_id, 'asset.version_created', $request, [
+                    'version_number' => $versionNumber,
+                    'checksum_sha256' => $checksum,
+                ]);
+
+                return ['asset' => $locked->fresh() ?? $locked, 'version_number' => $versionNumber + 1];
+            });
+        } catch (Throwable $exception) {
+            foreach (array_unique($createdPaths) as $path) {
+                $disk->delete($path);
+            }
+            Log::warning('Media asset replacement failed.', [
+                'request_id' => $request->attributes->get('request_id'),
+                'exception' => $exception::class,
+            ]);
+
+            return $this->failure('VERSION_REPLACE_FAILED', 'جایگزینی فایل انجام نشد و نسخه قبلی حفظ شد.', 409);
+        }
+
+        foreach ($removedDerivatives as $derivative) {
+            try {
+                Storage::disk((string) $derivative->storage_disk)->delete((string) $derivative->storage_path);
+            } catch (Throwable $exception) {
+                Log::warning('Stale media derivative cleanup failed.', ['asset_id' => $assetId, 'exception' => $exception::class]);
+            }
+        }
+
+        return response()->json([
+            'message' => 'فایل جایگزین شد و نسخه قبلی در تاریخچه نگهداری شد.',
+            'current_version' => $result['version_number'],
+            'asset' => $this->assetPayload($result['asset'], $library),
+        ]);
+    }
+
+    public function restoreVersion(Request $request, string $library, int|string $assetId, int|string $versionId, CurrentAccount $accounts): JsonResponse
+    {
+        $assetId = (int) $assetId;
+        $versionId = (int) $versionId;
+        [$tenantId, $userId] = $this->identity($request, $accounts);
+        $library = $this->library($library);
+        $asset = $this->assets($library, $tenantId, $userId)->lockForUpdate()->find($assetId);
+        if ($asset === null || $asset->processing_status !== 'ready') {
+            return $this->failure('ASSET_NOT_FOUND', 'فایل موردنظر پیدا نشد یا در دسترس نیست.', 404);
+        }
+
+        $table = $library === 'site' ? 'site_media_asset_versions' : 'user_media_asset_versions';
+        $versionQuery = DB::table($table)->where('tenant_id', $tenantId)->where('asset_id', $assetId)->where('id', $versionId);
+        if ($library === 'user') {
+            $versionQuery->where('owner_user_id', $userId);
+        }
+        $version = $versionQuery->first();
+        if ($version === null) {
+            return $this->failure('VERSION_NOT_FOUND', 'نسخه موردنظر پیدا نشد.', 404);
+        }
+
+        $sourceDisk = Storage::disk((string) $version->storage_disk);
+        if (! $sourceDisk->exists((string) $version->original_path)) {
+            return $this->failure('VERSION_RESTORE_FAILED', 'فایل این نسخه در دسترس نیست؛ نسخه فعلی تغییری نکرد.', 409);
+        }
+        $versionContents = $sourceDisk->get((string) $version->original_path);
+        if (! hash_equals((string) $version->checksum_sha256, hash('sha256', $versionContents))) {
+            return $this->failure('VERSION_RESTORE_FAILED', 'سلامت فایل نسخه تأیید نشد؛ نسخه فعلی تغییری نکرد.', 409);
+        }
+
+        $diskName = (string) $asset->storage_disk;
+        $disk = Storage::disk($diskName);
+        $createdPaths = [];
+        $removedDerivatives = [];
+        try {
+            $result = DB::transaction(function () use (
+                $library, $tenantId, $userId, $assetId, $asset, $version, $versionContents, $disk, $diskName,
+                $table, &$createdPaths, &$removedDerivatives, $request,
+            ): array {
+                $locked = $this->assets($library, $tenantId, $userId)->lockForUpdate()->find($assetId);
+                if ($locked === null || $locked->original_path !== $asset->original_path) {
+                    throw new \RuntimeException('Asset changed during version restore.');
+                }
+                $currentPath = (string) $locked->original_path;
+                if (! $disk->exists($currentPath)) {
+                    throw new \RuntimeException('Current asset file is missing.');
+                }
+                $currentContents = $disk->get($currentPath);
+                $currentChecksum = hash('sha256', $currentContents);
+                $versionQuery = DB::table($table)->where('tenant_id', $tenantId)->where('asset_id', $assetId)->where('id', $version->id);
+                if ($library === 'user') {
+                    $versionQuery->where('owner_user_id', $userId);
+                }
+                if (! $versionQuery->exists()) {
+                    throw new \RuntimeException('Selected version is no longer available.');
+                }
+                $maxQuery = DB::table($table)->where('tenant_id', $tenantId)->where('asset_id', $assetId);
+                if ($library === 'user') {
+                    $maxQuery->where('owner_user_id', $userId);
+                }
+                $versionNumber = ((int) ($maxQuery->max('version_number') ?? 0)) + 1;
+                $snapshotPath = dirname($currentPath).'/versions/'.$assetId.'/v'.$versionNumber.'-'.Str::random(20).'.'.(string) $locked->extension;
+                $newPath = dirname($currentPath).'/current/'.Str::random(40).'.'.(string) $locked->extension;
+                if (! $disk->copy($currentPath, $snapshotPath)) {
+                    throw new \RuntimeException('Current asset snapshot could not be stored.');
+                }
+                $createdPaths[] = $snapshotPath;
+                if (! hash_equals($currentChecksum, hash('sha256', $disk->get($snapshotPath)))) {
+                    throw new \RuntimeException('Current asset snapshot verification failed.');
+                }
+                if (! $disk->put($newPath, $versionContents)) {
+                    throw new \RuntimeException('Selected version could not be restored.');
+                }
+                $createdPaths[] = $newPath;
+                if (! hash_equals((string) $version->checksum_sha256, hash('sha256', $disk->get($newPath)))) {
+                    throw new \RuntimeException('Restored file verification failed.');
+                }
+
+                $versionAttributes = [
+                    'tenant_id' => $tenantId,
+                    'asset_id' => $assetId,
+                    'version_number' => $versionNumber,
+                    'storage_disk' => $diskName,
+                    'original_path' => $snapshotPath,
+                    'checksum_sha256' => $currentChecksum,
+                    'byte_size' => strlen($currentContents),
+                    'created_at' => now(),
+                ];
+                if ($library === 'site') {
+                    $versionAttributes['created_by_user_id'] = $userId;
+                } else {
+                    $versionAttributes['owner_user_id'] = $userId;
+                }
+                DB::table($table)->insert($versionAttributes);
+
+                $derivativeTable = $library === 'site' ? 'site_media_derivatives' : 'user_media_derivatives';
+                $derivativeQuery = DB::table($derivativeTable)->where('tenant_id', $tenantId)->where('asset_id', $assetId);
+                if ($library === 'user') {
+                    $derivativeQuery->where('owner_user_id', $userId);
+                }
+                $removedDerivatives = $derivativeQuery->get(['storage_disk', 'storage_path'])->all();
+                $derivativeQuery->delete();
+
+                $metadata = $locked->metadata ?? [];
+                $metadata['source_mime_type'] = (string) $locked->mime_type;
+                $metadata['source_checksum_sha256'] = (string) $version->checksum_sha256;
+                $metadata['source_byte_size'] = (int) $version->byte_size;
+                $metadata['storage_strategy'] = 'canonical_output';
+                $locked->original_path = $newPath;
+                $locked->storage_disk = $diskName;
+                $locked->byte_size = (int) $version->byte_size;
+                $locked->checksum_sha256 = (string) $version->checksum_sha256;
+                $locked->source_checksum_sha256 = (string) $version->checksum_sha256;
+                $locked->source_byte_size = (int) $version->byte_size;
+                $locked->metadata = $metadata;
+                $locked->save();
+
+                $this->recordAudit($library, $tenantId, $userId, $assetId, $locked->folder_id, 'asset.version_restored', $request, [
+                    'restored_version_id' => $versionId,
+                    'restored_version_number' => (int) $version->version_number,
+                    'new_current_version' => $versionNumber + 1,
+                ]);
+
+                return ['asset' => $locked->fresh() ?? $locked, 'current_version' => $versionNumber + 1];
+            });
+        } catch (Throwable $exception) {
+            foreach (array_unique($createdPaths) as $path) {
+                $disk->delete($path);
+            }
+            Log::warning('Media asset version restore failed.', [
+                'request_id' => $request->attributes->get('request_id'),
+                'exception' => $exception::class,
+            ]);
+
+            return $this->failure('VERSION_RESTORE_FAILED', 'بازیابی نسخه انجام نشد و نسخه فعلی حفظ شد.', 409);
+        }
+
+        foreach ($removedDerivatives as $derivative) {
+            try {
+                Storage::disk((string) $derivative->storage_disk)->delete((string) $derivative->storage_path);
+            } catch (Throwable $exception) {
+                Log::warning('Stale media derivative cleanup failed.', ['asset_id' => $assetId, 'exception' => $exception::class]);
+            }
+        }
+
+        return response()->json([
+            'message' => 'نسخه انتخاب‌شده بازیابی شد؛ نسخه قبلی فعلی نیز در تاریخچه حفظ شد.',
+            'current_version' => $result['current_version'],
+            'asset' => $this->assetPayload($result['asset'], $library),
+        ]);
+    }
+
     public function download(Request $request, string $library, int|string $assetId, CurrentAccount $accounts): StreamedResponse|JsonResponse
     {
         $assetId = (int) $assetId;

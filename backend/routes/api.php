@@ -149,6 +149,12 @@ Route::prefix('v1')->middleware('web')->group(function (): void {
                 Route::post('/assets/bulk-delete', [MediaLibraryController::class, 'bulkDelete'])->middleware('media_permission:assets.delete')->name('media.assets.bulk-delete');
                 Route::post('/assets/bulk-restore', [MediaLibraryController::class, 'bulkRestore'])->middleware('media_permission:assets.restore')->name('media.assets.bulk-restore');
                 Route::post('/assets/bulk-move', [MediaLibraryController::class, 'bulkMove'])->middleware('media_permission:assets.update')->name('media.assets.bulk-move');
+                Route::get('/assets/{assetId}/versions', [MediaLibraryController::class, 'versionHistory'])
+                    ->whereNumber('assetId')->middleware('media_permission:assets.view')->name('media.assets.versions.index');
+                Route::post('/assets/{assetId}/versions', [MediaLibraryController::class, 'replaceVersion'])
+                    ->whereNumber('assetId')->middleware('media_permission:assets.update')->name('media.assets.versions.store');
+                Route::post('/assets/{assetId}/versions/{versionId}/restore', [MediaLibraryController::class, 'restoreVersion'])
+                    ->whereNumber('assetId')->whereNumber('versionId')->middleware('media_permission:assets.update')->name('media.assets.versions.restore');
                 Route::get('/assets/{assetId}/usages', [MediaLibraryController::class, 'usageHistory'])
                     ->whereNumber('assetId')->middleware('media_permission:assets.view')->name('media.assets.usages.index');
                 Route::post('/assets/{assetId}/usages/alt', [MediaLibraryController::class, 'saveUsageAlt'])
