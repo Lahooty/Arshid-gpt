@@ -158,6 +158,8 @@ Route::prefix('v1')->middleware('web')->group(function (): void {
                     ->whereNumber('assetId')->middleware('media_permission:assets.delete')->name('media.assets.destroy');
                 Route::post('/assets/{assetId}/restore', [MediaLibraryController::class, 'restore'])
                     ->whereNumber('assetId')->middleware('media_permission:assets.restore')->name('media.assets.restore');
+                Route::delete('/assets/{assetId}/purge', [MediaLibraryController::class, 'purge'])
+                    ->whereNumber('assetId')->middleware('media_permission:assets.purge')->name('media.assets.purge');
                 Route::get('/folders', [MediaLibraryController::class, 'folders'])
                     ->middleware('media_permission:folders.view')->name('media.folders.index');
                 Route::post('/folders', [MediaLibraryController::class, 'createFolder'])

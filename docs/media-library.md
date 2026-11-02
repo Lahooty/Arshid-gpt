@@ -155,3 +155,13 @@ The following cases remain part of the product error contract and must not be si
 The current controller exposes listing, upload, download, usage history, per-usage Alt editing, metadata update, soft delete, restore, folder creation/deletion, and settings. Separate rename, copy, bulk operations, version creation/deletion/restore, and retention-based physical purge endpoints are not yet implemented. Updating folder_id through metadata update is not a substitute for a fully audited move operation.
 
 Validation exceptions from Laravel and failures raised outside the controller's explicit failure helper still need normalization into the same media error envelope. Do not treat the catalog above as evidence that every listed case already has an executable endpoint.
+
+## Permanent purge
+
+- A trashed asset can request permanent purge through `DELETE /api/v1/media/{library}/assets/{assetId}/purge`.
+- The operation requires the dedicated `site_media.assets.purge` or `user_media.assets.purge` permission.
+- The default retention period is 30 days and can be configured per account from media settings with `trash_retention_days` (1–365 days).
+- The request queues a purge job for the end of the retention period. The job rechecks tenant/owner scope, soft-delete state, system protection, Site Media usage references, and watermark-logo references before deleting any bytes.
+- The job removes the asset original, all version originals, and every derivative from their recorded storage disks. If any physical delete fails, database rows remain so the operation can be retried; already-missing files are treated as successfully removed.
+- The audit trail records `asset.purge_scheduled` and `asset.purged`. Idempotency records remain as tombstones so a previously used request key cannot silently create a different asset.
+

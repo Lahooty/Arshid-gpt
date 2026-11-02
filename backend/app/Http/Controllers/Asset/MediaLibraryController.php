@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Http\Controllers\Asset;
 
 use App\Http\Controllers\Controller;
+use App\Jobs\PurgeMediaAsset;
 use Illuminate\Database\Eloquent\Builder as EloquentBuilder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -698,6 +699,65 @@ final class MediaLibraryController extends Controller
         return response()->json(['message' => 'فایل با موفقیت حذف شد.']);
     }
 
+    public function purge(Request $request, string $library, int|string $assetId, CurrentAccount $accounts): JsonResponse
+    {
+        $assetId = (int) $assetId;
+        [$tenantId, $userId] = $this->identity($request, $accounts);
+        $library = $this->library($library);
+        $asset = $this->assets($library, $tenantId, $userId)->withTrashed()->find($assetId);
+
+        if ($asset === null || ! $asset->trashed()) {
+            return $this->failure('ASSET_NOT_FOUND', 'فایل حذف‌شده پیدا نشد.', 404);
+        }
+        if (($asset->metadata['is_system'] ?? false) === true) {
+            return $this->failure('ASSET_SYSTEM_PROTECTED', 'امکان حذف دائمی فایل سیستمی وجود ندارد.', 409);
+        }
+
+        try {
+            $hasReferences = $library === 'site'
+                ? SiteMediaUsage::query()->where('tenant_id', $tenantId)->where('asset_id', $assetId)->exists()
+                    || DB::table('site_media_watermark_presets')->where('tenant_id', $tenantId)->where('logo_asset_id', $assetId)->exists()
+                : DB::table('user_media_watermark_presets')->where('tenant_id', $tenantId)
+                    ->where('owner_user_id', $userId)->where('logo_asset_id', $assetId)->exists();
+        } catch (Throwable $exception) {
+            Log::warning('Media purge reference lookup failed.', [
+                'request_id' => $request->attributes->get('request_id'),
+                'library' => $library,
+                'asset_id' => $assetId,
+                'exception' => $exception::class,
+            ]);
+
+            return $this->failure('ASSET_USAGE_LOOKUP_FAILED', 'بررسی وابستگی‌های فایل انجام نشد؛ حذف دائمی متوقف شد.', 503);
+        }
+
+        if ($hasReferences) {
+            return $this->failure('ASSET_PURGE_BLOCKED', 'تا زمان تعیین تکلیف محل‌های استفاده و وابستگی‌های فایل، حذف دائمی مجاز نیست.', 409);
+        }
+
+        $settings = $this->getOrCreateSettings($tenantId);
+        $retentionDays = max(1, (int) ($settings->trash_retention_days ?? 30));
+        $eligibleAt = $asset->deleted_at?->copy()->addDays($retentionDays) ?? now();
+        $scheduledAt = $eligibleAt->isFuture() ? $eligibleAt : now();
+
+        PurgeMediaAsset::dispatch(
+            $library,
+            $tenantId,
+            $userId,
+            $assetId,
+            $request->attributes->get('request_id'),
+        )->delay($scheduledAt);
+
+        $this->recordAudit($library, $tenantId, $userId, $assetId, null, 'asset.purge_scheduled', $request, [
+            'retention_days' => $retentionDays,
+            'scheduled_at' => $scheduledAt->toISOString(),
+        ]);
+
+        return response()->json([
+            'message' => 'درخواست حذف دائمی ثبت شد و پس از پایان دوره نگهداری اجرا می‌شود.',
+            'purge_scheduled_at' => $scheduledAt->toISOString(),
+        ], 202);
+    }
+
     public function restore(Request $request, string $library, int|string $assetId, CurrentAccount $accounts): JsonResponse
     {
         $assetId = (int) $assetId;
@@ -840,6 +900,7 @@ final class MediaLibraryController extends Controller
             'min_image_ppi' => ['sometimes', 'integer', 'min:1', 'max:600'],
             'max_image_ppi' => ['sometimes', 'integer', 'min:1', 'max:600'],
             'max_gif_frames' => ['sometimes', 'integer', 'min:2', 'max:500'],
+            'trash_retention_days' => ['sometimes', 'integer', 'min:1', 'max:365'],
             'use_date_path' => ['sometimes', 'boolean'],
             'allowed_mimes' => ['sometimes', 'array', 'max:40'],
             'allowed_mimes.*' => ['string', 'max:127', 'distinct'],
@@ -888,6 +949,7 @@ final class MediaLibraryController extends Controller
             'min_image_ppi' => (int) $settings->min_image_ppi,
             'max_image_ppi' => (int) $settings->max_image_ppi,
             'max_gif_frames' => (int) $settings->max_gif_frames,
+            'trash_retention_days' => (int) ($settings->trash_retention_days ?? 30),
             'use_date_path' => (bool) $settings->use_date_path,
             'allowed_mimes' => is_array($allowedMimes) ? $allowedMimes : [],
         ];

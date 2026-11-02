@@ -4,10 +4,12 @@ declare(strict_types=1);
 
 namespace Tests\Feature;
 
+use App\Jobs\PurgeMediaAsset;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Storage;
 use Modules\Content\Application\Page\ContentPageRepository;
 use Modules\Content\Domain\Page\ContentPage;
@@ -369,5 +371,150 @@ final class MediaLibraryApiTest extends TestCase
 
         $webp->clear();
         $webp->destroy();
+    }
+
+    public function test_permanent_purge_is_queued_after_the_configured_retention_period(): void
+    {
+        [$owner, $tenantId] = $this->owner('media-purge-scheduled@example.com');
+        $upload = $this->actingAs($owner)->postJson('/api/v1/media/site/assets', [
+            'file' => UploadedFile::fake()->image('purge-me.jpg', 64, 48)->mimeType('image/jpeg'),
+        ])->assertCreated();
+        $assetId = (int) $upload->json('asset.id');
+
+        Queue::fake();
+        $this->deleteJson('/api/v1/media/site/assets/'.$assetId.'/purge')->assertNotFound();
+        $this->deleteJson('/api/v1/media/site/assets/'.$assetId)->assertOk();
+
+        $response = $this->deleteJson('/api/v1/media/site/assets/'.$assetId.'/purge')
+            ->assertAccepted()
+            ->assertJsonPath('message', 'درخواست حذف دائمی ثبت شد و پس از پایان دوره نگهداری اجرا می‌شود.');
+
+        $scheduledAt = strtotime((string) $response->json('purge_scheduled_at'));
+        self::assertNotFalse($scheduledAt);
+        self::assertGreaterThan(now()->timestamp, $scheduledAt);
+        Queue::assertPushed(PurgeMediaAsset::class, static fn (PurgeMediaAsset $job): bool => (
+            $job->library === 'site'
+            && $job->tenantId === $tenantId
+            && $job->ownerUserId === (int) $owner->id
+            && $job->assetId === $assetId
+        ));
+        self::assertDatabaseHas('site_media_audit_events', [
+            'tenant_id' => $tenantId,
+            'asset_id' => $assetId,
+            'action' => 'asset.purge_scheduled',
+        ]);
+    }
+
+    public function test_purge_job_removes_original_version_and_derivative_files_after_retention(): void
+    {
+        [$owner, $tenantId] = $this->owner('media-purge-files@example.com');
+        $upload = $this->actingAs($owner)->postJson('/api/v1/media/site/assets', [
+            'file' => UploadedFile::fake()->image('purge-files.jpg', 64, 48)->mimeType('image/jpeg'),
+        ])->assertCreated();
+        $assetId = (int) $upload->json('asset.id');
+        $asset = DB::table('site_media_assets')->where('id', $assetId)->first();
+        self::assertNotNull($asset);
+
+        $versionPath = 'site-media/'.$tenantId.'/versions/purge-version.webp';
+        $derivativePath = 'site-media/'.$tenantId.'/derivatives/purge-thumbnail.webp';
+        Storage::disk('media_private')->put($versionPath, 'version-bytes');
+        Storage::disk('media_private')->put($derivativePath, 'derivative-bytes');
+        $versionId = DB::table('site_media_asset_versions')->insertGetId([
+            'tenant_id' => $tenantId,
+            'asset_id' => $assetId,
+            'version_number' => 2,
+            'storage_disk' => 'media_private',
+            'original_path' => $versionPath,
+            'checksum_sha256' => hash('sha256', 'version-bytes'),
+            'byte_size' => strlen('version-bytes'),
+            'created_by_user_id' => $owner->id,
+            'created_at' => now(),
+        ]);
+        DB::table('site_media_derivatives')->insert([
+            'tenant_id' => $tenantId,
+            'asset_id' => $assetId,
+            'version_id' => $versionId,
+            'variant' => 'thumbnail',
+            'mime_type' => 'image/webp',
+            'width' => 32,
+            'height' => 24,
+            'storage_disk' => 'media_private',
+            'storage_path' => $derivativePath,
+            'checksum_sha256' => hash('sha256', 'derivative-bytes'),
+            'status' => 'ready',
+            'created_at' => now(),
+        ]);
+
+        DB::table('site_media_assets')->where('id', $assetId)->update([
+            'deleted_at' => now()->subDays(31),
+        ]);
+
+        (new PurgeMediaAsset('site', $tenantId, (int) $owner->id, $assetId, 'purge-test-request'))->handle();
+
+        self::assertDatabaseMissing('site_media_assets', ['id' => $assetId]);
+        Storage::disk('media_private')->assertMissing((string) $asset->original_path);
+        Storage::disk('media_private')->assertMissing($versionPath);
+        Storage::disk('media_private')->assertMissing($derivativePath);
+        self::assertDatabaseHas('site_media_audit_events', [
+            'tenant_id' => $tenantId,
+            'action' => 'asset.purged',
+        ]);
+        $audit = DB::table('site_media_audit_events')->where('tenant_id', $tenantId)->where('action', 'asset.purged')->first();
+        self::assertNotNull($audit);
+        self::assertStringContainsString((string) $assetId, (string) $audit->metadata);
+    }
+
+    public function test_purge_job_keeps_a_site_asset_when_usage_references_exist(): void
+    {
+        [$owner, $tenantId] = $this->owner('media-purge-blocked@example.com');
+        $upload = $this->actingAs($owner)->postJson('/api/v1/media/site/assets', [
+            'file' => UploadedFile::fake()->image('still-used.jpg', 64, 48)->mimeType('image/jpeg'),
+        ])->assertCreated();
+        $assetId = (int) $upload->json('asset.id');
+        $asset = DB::table('site_media_assets')->where('id', $assetId)->first();
+        self::assertNotNull($asset);
+
+        DB::table('site_media_usages')->insert([
+            'tenant_id' => $tenantId,
+            'asset_id' => $assetId,
+            'content_type' => 'content_page',
+            'content_id' => '9001',
+            'usage_key' => 'body',
+            'alt_override' => 'تصویر در حال استفاده',
+            'alt_override_set' => true,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+        DB::table('site_media_assets')->where('id', $assetId)->update([
+            'deleted_at' => now()->subDays(31),
+        ]);
+
+        (new PurgeMediaAsset('site', $tenantId, (int) $owner->id, $assetId))->handle();
+
+        self::assertDatabaseHas('site_media_assets', ['id' => $assetId]);
+        self::assertTrue(Storage::disk('media_private')->exists((string) $asset->original_path));
+    }
+
+    public function test_purge_requires_the_dedicated_permission_for_members(): void
+    {
+        [$owner, $tenantId] = $this->owner('media-purge-permission@example.com');
+        $upload = $this->actingAs($owner)->postJson('/api/v1/media/site/assets', [
+            'file' => UploadedFile::fake()->image('permission-purge.jpg', 64, 48)->mimeType('image/jpeg'),
+        ])->assertCreated();
+        $assetId = (int) $upload->json('asset.id');
+        $this->deleteJson('/api/v1/media/site/assets/'.$assetId)->assertOk();
+
+        $member = User::factory()->create(['name' => 'Purge Member']);
+        DB::table('identity_memberships')->insert([
+            'tenant_id' => $tenantId,
+            'user_id' => $member->id,
+            'status' => 'active',
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        $this->actingAs($member)
+            ->deleteJson('/api/v1/media/site/assets/'.$assetId.'/purge')
+            ->assertForbidden();
     }
 }

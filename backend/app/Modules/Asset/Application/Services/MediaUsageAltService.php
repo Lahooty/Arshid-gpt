@@ -108,6 +108,9 @@ final class MediaUsageAltService
             $alt,
             $requestId,
         ): array {
+            $asset = SiteMediaAsset::query()->forTenant($tenantId)->lockForUpdate()->find($assetId);
+            abort_unless($asset !== null, 404, 'Site media asset not found.');
+
             $usage = SiteMediaUsage::query()->updateOrCreate(
                 [
                     'tenant_id' => $tenantId,
