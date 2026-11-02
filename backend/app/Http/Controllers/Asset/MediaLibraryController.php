@@ -1301,8 +1301,13 @@ final class MediaLibraryController extends Controller
 
             return [$webp, $width, $height];
         } catch (Throwable $exception) {
+            $activeResourceLimits = [];
+            foreach (array_keys($resourceLimits) as $resource) {
+                $activeResourceLimits[(string) $resource] = \Imagick::getResourceLimit($resource);
+            }
+
             throw new \RuntimeException(
-                'Animated GIF '.$stage.' failed: '.$exception->getMessage(),
+                'Animated GIF '.$stage.' failed: '.$exception->getMessage().' Resource limits: '.json_encode($activeResourceLimits),
                 0,
                 $exception,
             );
