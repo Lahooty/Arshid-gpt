@@ -262,9 +262,9 @@ final class MediaLibraryApiTest extends TestCase
         $gifPath = tempnam(sys_get_temp_dir(), 'arshida-gif-');
         self::assertNotFalse($gifPath);
 
-        $gif = new \Imagick();
+        $gif = new \Imagick;
         foreach ([['red', 7], ['green', 13], ['blue', 21]] as [$color, $delay]) {
-            $frame = new \Imagick();
+            $frame = new \Imagick;
             $frame->newImage(32, 24, new \ImagickPixel($color));
             $frame->setImageFormat('gif');
             $frame->setImageDelay($delay);
@@ -298,7 +298,7 @@ final class MediaLibraryApiTest extends TestCase
         self::assertSame(3, substr_count($webpBytes, 'ANMF'));
         self::assertStringContainsString('ANIM', $webpBytes);
 
-        $webp = new \Imagick();
+        $webp = new \Imagick;
         $webp->readImageBlob($webpBytes);
         self::assertSame(3, $webp->getNumberImages());
         self::assertSame(0, $webp->getImageIterations());
