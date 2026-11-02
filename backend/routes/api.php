@@ -168,7 +168,7 @@ Route::prefix('v1')->middleware('web')->group(function (): void {
                     ->middleware('media_permission:assets.view')->name('media.settings.show');
                 Route::patch('/settings', [MediaLibraryController::class, 'updateSettings'])
                     ->middleware('media_permission:assets.manage')->name('media.settings.update');
-        });
+            });
     });
 
     Route::get('/regions', [SiteRegionController::class, 'index'])->name('settings.regions.index');
