@@ -818,6 +818,7 @@ final class MediaLibraryController extends Controller
                 $frame->thumbnailImage($maxWidth, $maxHeight, true, true);
                 $frame->setImageFormat('webp');
                 $frame->setImageCompressionQuality($quality);
+                $frame->setImageDelay($frame->getImageDelay());
                 $frame->setImageDispose(\\Imagick::DISPOSE_NONE);
                 $frame->setImagePage(0, 0, 0, 0);
                 $frames->addImage($frame);
@@ -836,8 +837,8 @@ final class MediaLibraryController extends Controller
             $frames->setOption('webp:method', '6');
             $webp = $frames->getImagesBlob();
 
-            if (! $this->isAnimatedWebp($webp)) {
-                throw new \\RuntimeException('ImageMagick did not encode an animated WebP image.');
+            if (! $this->isAnimatedWebp($webp) || substr_count($webp, 'ANMF') !== $source->getNumberImages()) {
+                throw new \\RuntimeException('ImageMagick did not preserve every animated GIF frame in WebP.');
             }
 
             return [$webp, $width, $height];
