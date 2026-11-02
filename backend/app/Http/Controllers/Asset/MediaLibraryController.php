@@ -1152,6 +1152,20 @@ final class MediaLibraryController extends Controller
             throw new \RuntimeException('Imagick with animated WebP support is required for animated GIF conversion.');
         }
 
+        $resourceLimits = [
+            \Imagick::RESOURCETYPE_MEMORY => \Imagick::getResourceLimit(\Imagick::RESOURCETYPE_MEMORY),
+            \Imagick::RESOURCETYPE_MAP => \Imagick::getResourceLimit(\Imagick::RESOURCETYPE_MAP),
+            \Imagick::RESOURCETYPE_DISK => \Imagick::getResourceLimit(\Imagick::RESOURCETYPE_DISK),
+        ];
+
+        foreach ([
+            \Imagick::RESOURCETYPE_MEMORY => 256 * 1024 * 1024,
+            \Imagick::RESOURCETYPE_MAP => 512 * 1024 * 1024,
+            \Imagick::RESOURCETYPE_DISK => 1024 * 1024 * 1024,
+        ] as $resource => $limit) {
+            \Imagick::setResourceLimit($resource, max($resourceLimits[$resource], $limit));
+        }
+
         $source = new \Imagick($path);
         $coalesced = null;
         $webpPath = null;
@@ -1167,18 +1181,31 @@ final class MediaLibraryController extends Controller
             $canvasWidth = (int) $firstPage['width'];
             $canvasHeight = (int) $firstPage['height'];
             $fullCanvasFrames = true;
+            $decodedPixels = 0;
+            $maxDecodedPixels = max(1, $maxWidth * $maxHeight);
 
             foreach ($source as $frame) {
+                $frameWidth = $frame->getImageWidth();
+                $frameHeight = $frame->getImageHeight();
+                $decodedPixels += $frameWidth * $frameHeight;
                 $page = $frame->getImagePage();
+
                 if (
-                    $frame->getImageWidth() !== $canvasWidth
-                    || $frame->getImageHeight() !== $canvasHeight
+                    $frameWidth !== $canvasWidth
+                    || $frameHeight !== $canvasHeight
                     || (int) $page['x'] !== 0
                     || (int) $page['y'] !== 0
                 ) {
                     $fullCanvasFrames = false;
-                    break;
                 }
+            }
+
+            if (! $fullCanvasFrames) {
+                $decodedPixels = $canvasWidth * $canvasHeight * $frameCount;
+            }
+
+            if ($decodedPixels > $maxDecodedPixels) {
+                throw new \RuntimeException('Animated GIF exceeds the configured total decoded-pixel limit.');
             }
 
             $source->setFirstIterator();
@@ -1237,6 +1264,10 @@ final class MediaLibraryController extends Controller
             }
             $source->clear();
             $source->destroy();
+
+            foreach ($resourceLimits as $resource => $limit) {
+                \Imagick::setResourceLimit($resource, $limit);
+            }
         }
     }
 
