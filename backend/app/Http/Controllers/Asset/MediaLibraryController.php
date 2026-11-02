@@ -155,21 +155,20 @@ final class MediaLibraryController extends Controller
             return $this->failure('IDEMPOTENCY_KEY_INVALID', 'درخواست بارگذاری معتبر نیست.', 422);
         }
 
-        $existingByKey = $requestKey === '' ? null : $this->assets($library, $tenantId, $userId)
-            ->where('upload_key', $requestKey)->first();
-        if ($existingByKey !== null) {
-            return response()->json([
-                'message' => 'فایل با موفقیت بارگذاری شد.',
-                'duplicate' => true,
-                'asset' => $this->assetPayload($existingByKey, $library),
-            ], 200);
-        }
-
         $settings = $this->getOrCreateSettings($tenantId);
         $isAvatar = ($validated['avatar'] ?? false) === true;
-        $maxBytes = $isAvatar ? (int) $settings->max_avatar_bytes : (int) $settings->max_file_bytes;
+        if ($isAvatar && $library !== 'user') {
+            return $this->failure('AVATAR_LIBRARY_INVALID', 'تصویر پروفایل باید در کتابخانه رسانه کاربر بارگذاری شود.', 422);
+        }
+        $maxBytes = $library === 'user'
+            ? min(204800, $isAvatar ? (int) $settings->max_avatar_bytes : 204800)
+            : ($isAvatar ? (int) $settings->max_avatar_bytes : (int) $settings->max_file_bytes);
         if ($file->getSize() > $maxBytes) {
-            return $this->failure('FILE_TOO_LARGE', 'حجم فایل از حداکثر مجاز بیشتر است.', 413);
+            return $this->failure(
+                $library === 'user' ? 'USER_MEDIA_SIZE_EXCEEDED' : 'FILE_TOO_LARGE',
+                'حجم فایل از حداکثر مجاز بیشتر است.',
+                413,
+            );
         }
 
         $folderId = $validated['folder_id'] ?? null;
@@ -197,6 +196,29 @@ final class MediaLibraryController extends Controller
             return $this->failure('FILE_TYPE_NOT_ALLOWED', 'فرمت این فایل پشتیبانی نمی‌شود.', 415);
         }
 
+        if ($library === 'user' && ! in_array($sourceMime, ['image/jpeg', 'image/png'], true)) {
+            return $this->failure('USER_MEDIA_FORMAT_NOT_ALLOWED', 'کتابخانه رسانه کاربر فقط فرمت JPG و PNG را می‌پذیرد.', 415);
+        }
+
+        if ($library === 'site') {
+            $allowedMimes = json_decode((string) $settings->allowed_mimes, true);
+            if (is_array($allowedMimes) && $allowedMimes !== [] && ! in_array($sourceMime, $allowedMimes, true)) {
+                return $this->failure('FILE_TYPE_NOT_ALLOWED', 'فرمت این فایل در تنظیمات کتابخانه مجاز نیست.', 415);
+            }
+
+            $categoryLimit = match ($this->mediaCategory($sourceMime)) {
+                'images' => (int) $settings->max_image_bytes,
+                'videos' => (int) $settings->max_video_bytes,
+                'audios' => (int) $settings->max_audio_bytes,
+                'documents' => (int) $settings->max_document_bytes,
+                'fonts' => (int) $settings->max_font_bytes,
+                default => (int) $settings->max_file_bytes,
+            };
+            if ($file->getSize() > $categoryLimit) {
+                return $this->failure('FILE_TOO_LARGE', 'حجم فایل از حداکثر مجاز برای این دسته بیشتر است.', 413);
+            }
+        }
+
         $isImage = in_array($sourceMime, self::IMAGE_MIMES, true);
         $sourceExtension = strtolower($file->guessExtension() ?: $mappedExtension);
         $sourceContents = file_get_contents($sourcePath);
@@ -207,6 +229,7 @@ final class MediaLibraryController extends Controller
         $width = null;
         $height = null;
         $webpContents = null;
+        $imagePpi = null;
         $isAnimatedGif = false;
         $outputMime = $sourceMime;
         $outputExtension = $mappedExtension;
@@ -226,12 +249,26 @@ final class MediaLibraryController extends Controller
                     return $this->failure('IMAGE_DIMENSIONS_EXCEEDED', 'ابعاد تصویر از حداکثر مجاز بیشتر است.', 422);
                 }
 
+                if ($library === 'user') {
+                    [$ppiX, $ppiY] = $this->imagePpi($sourcePath, $sourceMime);
+                    $imagePpi = ['x' => $ppiX, 'y' => $ppiY];
+                    if (
+                        $ppiX < (int) $settings->min_image_ppi
+                        || $ppiY < (int) $settings->min_image_ppi
+                        || $ppiX > (int) $settings->max_image_ppi
+                        || $ppiY > (int) $settings->max_image_ppi
+                    ) {
+                        return $this->failure('IMAGE_PPI_INVALID', 'وضوح چاپ تصویر باید در محدوده مجاز تنظیمات باشد.', 422);
+                    }
+                }
+
                 if ($isAnimatedGif) {
                     [$webpContents, $width, $height] = $this->convertAnimatedGifToWebp(
                         $sourcePath,
                         (int) $settings->max_image_width,
                         (int) $settings->max_image_height,
                         (int) $settings->webp_quality,
+                        (int) $settings->max_gif_frames,
                     );
                 } else {
                     $manager = new ImageManager(new Driver);
@@ -265,19 +302,21 @@ final class MediaLibraryController extends Controller
             return $this->failure('FILE_PROCESSING_FAILED', 'پردازش فایل انجام نشد؛ لطفاً دوباره تلاش کنید.', 422);
         }
 
-        $checksum = hash('sha256', $sourceContents);
-        $duplicateChecksums = [$checksum];
-        if ($webpContents !== null) {
-            $duplicateChecksums[] = hash('sha256', $webpContents);
-        }
+        $sourceChecksum = hash('sha256', $sourceContents);
+        $finalContents = $webpContents ?? $sourceContents;
+        $finalChecksum = hash('sha256', $finalContents);
         $basePath = $isAvatar
             ? "user-media/{$tenantId}/{$userId}/avatars"
             : ($library === 'site' ? "site-media/{$tenantId}" : "user-media/{$tenantId}/{$userId}");
-        $storagePath = $basePath.'/'.now()->format('Y/m').'/originals/'.Str::random(40).'.'.$sourceExtension;
+        $pathPrefix = $isAvatar ? $basePath : $basePath.'/'.$this->mediaCategory($sourceMime);
+        if ((bool) $settings->use_date_path) {
+            $pathPrefix .= '/'.now()->format('Y/m');
+        }
+        $storagePath = $pathPrefix.'/'.Str::random(40).'.'.$outputExtension;
         $storedPaths = [];
 
         try {
-            /** @var array{asset: SiteMediaAsset|UserMediaAsset, duplicate: bool} $result */
+            /** @var array{asset: SiteMediaAsset|UserMediaAsset|null, duplicate: bool, idempotency_conflict: bool, asset_missing: bool} $result */
             $result = DB::transaction(function () use (
                 $library,
                 $tenantId,
@@ -287,26 +326,52 @@ final class MediaLibraryController extends Controller
                 $sourceMime,
                 $sourceExtension,
                 $sourceContents,
-                $checksum,
+                $sourceChecksum,
+                $finalContents,
+                $finalChecksum,
                 $width,
                 $height,
-                $webpContents,
+                $imagePpi,
                 $outputMime,
                 $outputExtension,
                 $storagePath,
-                $basePath,
                 $requestKey,
                 $validated,
                 $isAvatar,
                 $settings,
                 $request,
-                $duplicateChecksums,
                 &$storedPaths,
             ): array {
                 DB::table('media_library_settings')->where('tenant_id', $tenantId)->lockForUpdate()->first();
 
+                $ownerScope = $library === 'user' ? $userId : 0;
+                if ($requestKey !== '') {
+                    $idempotency = DB::table('media_upload_idempotencies')
+                        ->where('tenant_id', $tenantId)
+                        ->where('library', $library)
+                        ->where('owner_scope', $ownerScope)
+                        ->where('idempotency_key', $requestKey)
+                        ->lockForUpdate()
+                        ->first();
+
+                    if ($idempotency !== null) {
+                        if (! hash_equals((string) $idempotency->source_checksum_sha256, $sourceChecksum)) {
+                            return ['asset' => null, 'duplicate' => false, 'idempotency_conflict' => true, 'asset_missing' => false];
+                        }
+
+                        $existing = $this->assets($library, $tenantId, $userId)->find((int) $idempotency->asset_id);
+
+                        return [
+                            'asset' => $existing,
+                            'duplicate' => true,
+                            'idempotency_conflict' => false,
+                            'asset_missing' => $existing === null,
+                        ];
+                    }
+                }
+
                 $duplicate = $this->assets($library, $tenantId, $userId)
-                    ->whereIn('checksum_sha256', $duplicateChecksums)
+                    ->where('source_checksum_sha256', $sourceChecksum)
                     ->where('processing_status', 'ready')
                     ->first();
 
@@ -316,10 +381,28 @@ final class MediaLibraryController extends Controller
                         'requested_folder_id' => $folderId,
                     ]);
 
-                    return ['asset' => $duplicate, 'duplicate' => true];
+                    if ($requestKey !== '') {
+                        DB::table('media_upload_idempotencies')->insert([
+                            'tenant_id' => $tenantId,
+                            'library' => $library,
+                            'owner_scope' => $ownerScope,
+                            'idempotency_key' => $requestKey,
+                            'source_checksum_sha256' => $sourceChecksum,
+                            'asset_id' => $duplicate->id,
+                            'created_at' => now(),
+                            'updated_at' => now(),
+                        ]);
+                    }
+
+                    return [
+                        'asset' => $duplicate,
+                        'duplicate' => true,
+                        'idempotency_conflict' => false,
+                        'asset_missing' => false,
+                    ];
                 }
 
-                if (! Storage::disk('media_private')->put($storagePath, $sourceContents)
+                if (! Storage::disk('media_private')->put($storagePath, $finalContents)
                     || ! Storage::disk('media_private')->exists($storagePath)) {
                     throw new \RuntimeException('Original media could not be stored and verified.');
                 }
@@ -331,14 +414,16 @@ final class MediaLibraryController extends Controller
                     'original_name' => mb_substr(basename((string) $file->getClientOriginalName()), 0, 255),
                     'mime_type' => $outputMime,
                     'extension' => $outputExtension,
-                    'byte_size' => strlen($sourceContents),
-                    'checksum_sha256' => $checksum,
+                    'byte_size' => strlen($finalContents),
+                    'source_byte_size' => strlen($sourceContents),
+                    'checksum_sha256' => $finalChecksum,
+                    'source_checksum_sha256' => $sourceChecksum,
                     'width' => $width,
                     'height' => $height,
                     'storage_disk' => 'media_private',
                     'original_path' => $storagePath,
                     'processing_status' => 'ready',
-                    'upload_key' => $requestKey !== '' ? $requestKey : null,
+                    'upload_key' => null,
                     'metadata' => [
                         'alt' => trim((string) ($validated['alt'] ?? '')),
                         'is_avatar' => $isAvatar,
@@ -346,6 +431,10 @@ final class MediaLibraryController extends Controller
                         'context_id' => $validated['context_id'] ?? null,
                         'source_mime_type' => $sourceMime,
                         'source_extension' => $sourceExtension,
+                        'source_checksum_sha256' => $sourceChecksum,
+                        'source_byte_size' => strlen($sourceContents),
+                        'storage_strategy' => 'canonical_output',
+                        'image_ppi' => $imagePpi,
                         'webp_quality' => $webpContents !== null ? (int) $settings->webp_quality : null,
                     ],
                 ];
@@ -358,48 +447,33 @@ final class MediaLibraryController extends Controller
                     $asset = UserMediaAsset::query()->create($attributes);
                 }
 
-                if ($webpContents !== null) {
-                    $derivativePath = $basePath.'/derivatives/'.$asset->id.'/original.webp';
-                    if (! Storage::disk('media_private')->put($derivativePath, $webpContents)
-                        || ! Storage::disk('media_private')->exists($derivativePath)) {
-                        throw new \RuntimeException('WebP derivative could not be stored and verified.');
-                    }
-                    $storedPaths[] = $derivativePath;
-
-                    $derivative = [
+                if ($requestKey !== '') {
+                    DB::table('media_upload_idempotencies')->insert([
                         'tenant_id' => $tenantId,
+                        'library' => $library,
+                        'owner_scope' => $ownerScope,
+                        'idempotency_key' => $requestKey,
+                        'source_checksum_sha256' => $sourceChecksum,
                         'asset_id' => $asset->id,
-                        'version_id' => null,
-                        'variant' => 'webp',
-                        'mime_type' => 'image/webp',
-                        'width' => $width,
-                        'height' => $height,
-                        'storage_disk' => 'media_private',
-                        'storage_path' => $derivativePath,
-                        'checksum_sha256' => hash('sha256', $webpContents),
-                        'watermark_preset_key' => null,
-                        'status' => 'ready',
                         'created_at' => now(),
-                    ];
-                    if ($library === 'user') {
-                        $derivative['owner_user_id'] = $userId;
-                        DB::table('user_media_derivatives')->insert($derivative);
-                    } else {
-                        DB::table('site_media_derivatives')->insert($derivative);
-                    }
-
-                    $asset->forceFill(['processing_status' => 'ready'])->save();
+                        'updated_at' => now(),
+                    ]);
                 }
 
                 $audit = [
                     'source_mime_type' => $sourceMime,
                     'mime_type' => $outputMime,
                     'source_byte_size' => strlen($sourceContents),
-                    'webp_byte_size' => $webpContents === null ? null : strlen($webpContents),
+                    'stored_byte_size' => strlen($finalContents),
                 ];
                 $this->recordAudit($library, $tenantId, $userId, (int) $asset->id, $folderId, 'asset.uploaded', $request, $audit);
 
-                return ['asset' => $asset->fresh() ?? $asset, 'duplicate' => false];
+                return [
+                    'asset' => $asset->fresh() ?? $asset,
+                    'duplicate' => false,
+                    'idempotency_conflict' => false,
+                    'asset_missing' => false,
+                ];
             });
         } catch (Throwable $exception) {
             foreach (array_unique($storedPaths) as $storedPath) {
@@ -411,6 +485,13 @@ final class MediaLibraryController extends Controller
             ]);
 
             return $this->failure('FILE_SAVE_FAILED', 'ذخیره فایل با مشکل مواجه شد؛ دوباره تلاش کنید.', 500);
+        }
+
+        if ($result['idempotency_conflict']) {
+            return $this->failure('IDEMPOTENCY_KEY_REUSED', 'این کلید قبلاً برای محتوای فایل دیگری استفاده شده است.', 409);
+        }
+        if ($result['asset_missing'] || $result['asset'] === null) {
+            return $this->failure('IDEMPOTENCY_ASSET_UNAVAILABLE', 'فایل مرتبط با درخواست قبلی دیگر در دسترس نیست.', 409);
         }
 
         return response()->json([
@@ -447,11 +528,12 @@ final class MediaLibraryController extends Controller
             }
             $derivative = $derivativeQuery->orderByDesc('created_at')->first();
             if ($derivative === null) {
-                if ($asset->mime_type !== 'image/webp') {
+                $isCanonicalOutput = ($asset->metadata['storage_strategy'] ?? null) === 'canonical_output';
+                if (! $isCanonicalOutput && $sourceMime !== 'image/webp') {
                     return $this->failure('ASSET_DERIVATIVE_MISSING', 'نسخه WebP تصویر در دسترس نیست.', 409);
                 }
-                $downloadMime = 'image/webp';
-                $downloadName = pathinfo((string) $asset->original_name, PATHINFO_FILENAME).'.webp';
+                $downloadMime = (string) $asset->mime_type;
+                $downloadName = pathinfo((string) $asset->original_name, PATHINFO_FILENAME).'.'.(string) $asset->extension;
             } else {
                 $downloadPath = (string) $derivative->storage_path;
                 $downloadMime = 'image/webp';
@@ -477,7 +559,11 @@ final class MediaLibraryController extends Controller
                 }
             },
             $downloadName,
-            ['Content-Type' => $downloadMime, 'X-Content-Type-Options' => 'nosniff'],
+            [
+                'Content-Type' => $downloadMime,
+                'X-Content-Type-Options' => 'nosniff',
+                'X-Robots-Tag' => 'noindex, nofollow, noarchive',
+            ],
         );
     }
 
@@ -577,16 +663,28 @@ final class MediaLibraryController extends Controller
             return $this->failure('ASSET_SYSTEM_PROTECTED', 'امکان حذف این فایل وجود ندارد؛ فایل موردنیاز سیستم است.', 409);
         }
         if ($library === 'site' && SiteMediaUsage::query()->where('tenant_id', $tenantId)->where('asset_id', $assetId)->exists()) {
-            $usages = SiteMediaUsage::query()->where('tenant_id', $tenantId)->where('asset_id', $assetId)->count();
+            $usageRows = SiteMediaUsage::query()
+                ->where('tenant_id', $tenantId)
+                ->where('asset_id', $assetId)
+                ->orderBy('content_type')
+                ->orderBy('content_id')
+                ->orderBy('usage_key')
+                ->get(['id', 'content_type', 'content_id', 'usage_key']);
 
-            return response()->json([
-                'error' => [
-                    'code' => 'ASSET_IN_USE',
-                    'message' => 'امکان حذف وجود ندارد؛ این فایل در محتوای دیگری استفاده شده است.',
-                    'usage_count' => $usages,
-                    'request_id' => $request->attributes->get('request_id'),
+            return $this->failure(
+                'ASSET_IN_USE',
+                'امکان حذف وجود ندارد؛ این فایل در محتوای دیگری استفاده شده است.',
+                409,
+                [
+                    'usage_count' => $usageRows->count(),
+                    'usages' => $usageRows->map(static fn (SiteMediaUsage $usage): array => [
+                        'usage_id' => (int) $usage->id,
+                        'content_type' => $usage->content_type,
+                        'content_id' => $usage->content_id,
+                        'usage_key' => $usage->usage_key,
+                    ])->all(),
                 ],
-            ], 409);
+            );
         }
         $asset->delete();
         $this->recordAudit($library, $tenantId, $userId, $assetId, null, 'asset.deleted', $request);
@@ -620,7 +718,8 @@ final class MediaLibraryController extends Controller
             }
             $derivative = $derivativeQuery->first();
             if ($derivative === null) {
-                if ($asset->mime_type !== 'image/webp') {
+                $isCanonicalOutput = ($asset->metadata['storage_strategy'] ?? null) === 'canonical_output';
+                if (! $isCanonicalOutput && $sourceMime !== 'image/webp') {
                     return $this->failure('ASSET_DERIVATIVE_MISSING', 'نسخه WebP تصویر در دسترس نیست و بازیابی انجام نشد.', 409);
                 }
             } elseif (! Storage::disk('media_private')->exists((string) $derivative->storage_path)) {
@@ -714,14 +813,7 @@ final class MediaLibraryController extends Controller
         [$tenantId] = $this->identity($request, $accounts);
         $settings = $this->getOrCreateSettings($tenantId);
 
-        return response()->json(['settings' => [
-            'max_file_bytes' => (int) $settings->max_file_bytes,
-            'max_avatar_bytes' => (int) $settings->max_avatar_bytes,
-            'max_image_width' => (int) $settings->max_image_width,
-            'max_image_height' => (int) $settings->max_image_height,
-            'webp_quality' => (int) $settings->webp_quality,
-            'storage_quota_bytes' => (int) $settings->storage_quota_bytes,
-        ]]);
+        return response()->json(['settings' => $this->settingsPayload($settings)]);
     }
 
     public function updateSettings(Request $request, CurrentAccount $accounts): JsonResponse
@@ -734,7 +826,31 @@ final class MediaLibraryController extends Controller
             'max_image_height' => ['sometimes', 'integer', 'min:64', 'max:12000'],
             'webp_quality' => ['sometimes', 'integer', 'min:50', 'max:95'],
             'storage_quota_bytes' => ['sometimes', 'integer', 'min:1048576', 'max:1099511627776'],
+            'max_image_bytes' => ['sometimes', 'integer', 'min:1024', 'max:104857600'],
+            'max_video_bytes' => ['sometimes', 'integer', 'min:1024', 'max:104857600'],
+            'max_audio_bytes' => ['sometimes', 'integer', 'min:1024', 'max:104857600'],
+            'max_document_bytes' => ['sometimes', 'integer', 'min:1024', 'max:104857600'],
+            'max_font_bytes' => ['sometimes', 'integer', 'min:1024', 'max:104857600'],
+            'min_image_ppi' => ['sometimes', 'integer', 'min:1', 'max:600'],
+            'max_image_ppi' => ['sometimes', 'integer', 'min:1', 'max:600'],
+            'max_gif_frames' => ['sometimes', 'integer', 'min:2', 'max:500'],
+            'use_date_path' => ['sometimes', 'boolean'],
+            'allowed_mimes' => ['sometimes', 'array', 'max:40'],
+            'allowed_mimes.*' => ['string', 'max:127', 'distinct'],
         ]);
+        if (isset($validated['allowed_mimes'])) {
+            $invalidMimes = array_diff($validated['allowed_mimes'], array_keys(self::MIME_EXTENSIONS));
+            if ($invalidMimes !== []) {
+                return $this->failure('SETTING_MIME_NOT_ALLOWED', 'یکی از فرمت‌های انتخاب‌شده قابل پشتیبانی نیست.', 422);
+            }
+            $validated['allowed_mimes'] = json_encode(array_values(array_unique($validated['allowed_mimes'])), JSON_THROW_ON_ERROR);
+        }
+        $currentSettings = $this->getOrCreateSettings($tenantId);
+        $minPpi = (int) ($validated['min_image_ppi'] ?? $currentSettings->min_image_ppi);
+        $maxPpi = (int) ($validated['max_image_ppi'] ?? $currentSettings->max_image_ppi);
+        if ($minPpi > $maxPpi) {
+            return $this->failure('IMAGE_PPI_POLICY_INVALID', 'حداقل PPI نمی‌تواند از حداکثر PPI بیشتر باشد.', 422);
+        }
         DB::table('media_library_settings')->updateOrInsert(
             ['tenant_id' => $tenantId],
             [...$validated, 'updated_at' => now(), 'created_at' => now()],
@@ -743,7 +859,120 @@ final class MediaLibraryController extends Controller
             'changed_fields' => array_keys($validated),
         ]);
 
-        return response()->json(['message' => 'تنظیمات گالری با موفقیت ذخیره شد.', 'settings' => $this->getOrCreateSettings($tenantId)]);
+        return response()->json(['message' => 'تنظیمات گالری با موفقیت ذخیره شد.', 'settings' => $this->settingsPayload($this->getOrCreateSettings($tenantId))]);
+    }
+
+    /** @return array<string, mixed> */
+    private function settingsPayload(stdClass $settings): array
+    {
+        $allowedMimes = json_decode((string) $settings->allowed_mimes, true);
+
+        return [
+            'max_file_bytes' => (int) $settings->max_file_bytes,
+            'max_avatar_bytes' => (int) $settings->max_avatar_bytes,
+            'max_image_width' => (int) $settings->max_image_width,
+            'max_image_height' => (int) $settings->max_image_height,
+            'webp_quality' => (int) $settings->webp_quality,
+            'storage_quota_bytes' => (int) $settings->storage_quota_bytes,
+            'max_image_bytes' => (int) $settings->max_image_bytes,
+            'max_video_bytes' => (int) $settings->max_video_bytes,
+            'max_audio_bytes' => (int) $settings->max_audio_bytes,
+            'max_document_bytes' => (int) $settings->max_document_bytes,
+            'max_font_bytes' => (int) $settings->max_font_bytes,
+            'min_image_ppi' => (int) $settings->min_image_ppi,
+            'max_image_ppi' => (int) $settings->max_image_ppi,
+            'max_gif_frames' => (int) $settings->max_gif_frames,
+            'use_date_path' => (bool) $settings->use_date_path,
+            'allowed_mimes' => is_array($allowedMimes) ? $allowedMimes : [],
+        ];
+    }
+
+    private function mediaCategory(string $mime): string
+    {
+        return match (true) {
+            str_starts_with($mime, 'image/') => 'images',
+            str_starts_with($mime, 'video/') => 'videos',
+            str_starts_with($mime, 'audio/') => 'audios',
+            str_starts_with($mime, 'font/') || str_starts_with($mime, 'application/x-font-') => 'fonts',
+            in_array($mime, ['application/pdf', 'text/plain', 'text/csv', 'application/msword'], true)
+                || str_starts_with($mime, 'application/vnd.') => 'documents',
+            default => 'other',
+        };
+    }
+
+    /** @return array{0: float, 1: float} */
+    private function imagePpi(string $path, string $mime): array
+    {
+        if ($mime === 'image/jpeg' && function_exists('exif_read_data')) {
+            $exif = @exif_read_data($path, 'IFD0', true, false);
+            $ifd = is_array($exif) && is_array($exif['IFD0'] ?? null) ? $exif['IFD0'] : $exif;
+            if (is_array($ifd)) {
+                $unit = (int) ($ifd['ResolutionUnit'] ?? 0);
+                $x = $this->parseRational($ifd['XResolution'] ?? null);
+                $y = $this->parseRational($ifd['YResolution'] ?? null);
+                if ($x !== null && $y !== null && in_array($unit, [2, 3], true)) {
+                    $factor = $unit === 3 ? 2.54 : 1.0;
+
+                    return [$x * $factor, $y * $factor];
+                }
+            }
+        }
+
+        if ($mime === 'image/png') {
+            $stream = @fopen($path, 'rb');
+            if (is_resource($stream)) {
+                try {
+                    fread($stream, 8);
+                    while (! feof($stream)) {
+                        $lengthBytes = fread($stream, 4);
+                        if (! is_string($lengthBytes) || strlen($lengthBytes) !== 4) {
+                            break;
+                        }
+                        $lengthData = unpack('Nlength', $lengthBytes);
+                        $length = is_array($lengthData) ? (int) ($lengthData['length'] ?? 0) : 0;
+                        $type = fread($stream, 4);
+                        if (! is_string($type) || $length < 0) {
+                            break;
+                        }
+                        if ($type === 'pHYs' && $length === 9) {
+                            $physicalData = fread($stream, 9);
+                            $physical = is_string($physicalData) ? unpack('Nx/Ny/Cunit', $physicalData) : false;
+                            if (is_array($physical) && (int) ($physical['unit'] ?? 0) === 1) {
+                                return [
+                                    (float) ($physical['x'] ?? 0) * 0.0254,
+                                    (float) ($physical['y'] ?? 0) * 0.0254,
+                                ];
+                            }
+
+                            break;
+                        }
+                        if (fseek($stream, $length + 4, SEEK_CUR) !== 0) {
+                            break;
+                        }
+                    }
+                } finally {
+                    fclose($stream);
+                }
+            }
+        }
+
+        return [72.0, 72.0];
+    }
+
+    private function parseRational(mixed $value): ?float
+    {
+        if (is_int($value) || is_float($value)) {
+            return $value > 0 ? (float) $value : null;
+        }
+        if (! is_string($value) || ! is_numeric(str_replace('/', '', $value))) {
+            return null;
+        }
+
+        $parts = explode('/', $value, 2);
+        $numerator = (float) $parts[0];
+        $denominator = isset($parts[1]) ? (float) $parts[1] : 1.0;
+
+        return $denominator > 0 && $numerator > 0 ? $numerator / $denominator : null;
     }
 
     /** @return array{string, int} */
@@ -801,7 +1030,7 @@ final class MediaLibraryController extends Controller
     /**
      * @return array{0: string, 1: int, 2: int}
      */
-    private function convertAnimatedGifToWebp(string $path, int $maxWidth, int $maxHeight, int $quality): array
+    private function convertAnimatedGifToWebp(string $path, int $maxWidth, int $maxHeight, int $quality, int $maxFrames): array
     {
         if (! class_exists(\Imagick::class)) {
             throw new \RuntimeException('Imagick with animated WebP support is required for animated GIF conversion.');
@@ -813,6 +1042,9 @@ final class MediaLibraryController extends Controller
 
         try {
             $source->setFirstIterator();
+            if ($source->getNumberImages() > $maxFrames) {
+                throw new \RuntimeException('Animated GIF exceeds the configured frame limit.');
+            }
             $iterations = $source->getImageIterations();
             $coalesced = $source->coalesceImages();
             $width = 0;
@@ -935,13 +1167,15 @@ final class MediaLibraryController extends Controller
         DB::table('user_media_audit_events')->insert($event);
     }
 
-    private function failure(string $code, string $message, int $status): JsonResponse
+    /** @param array<string, mixed> $details */
+    private function failure(string $code, string $message, int $status, array $details = []): JsonResponse
     {
         return response()->json([
             'error' => [
                 'code' => $code,
                 'message' => $message,
                 'request_id' => request()->attributes->get('request_id'),
+                ...$details,
             ],
         ], $status);
     }
