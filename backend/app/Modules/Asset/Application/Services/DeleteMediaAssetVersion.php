@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Modules\Asset\Application\Services;
 
+use App\Jobs\PurgeMediaAssetVersion;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
@@ -119,7 +120,7 @@ final class DeleteMediaAssetVersion
         });
 
         if ($result['status'] === 'scheduled' && isset($result['purge_after'])) {
-            App\Jobs\PurgeMediaAssetVersion::dispatch(
+            PurgeMediaAssetVersion::dispatch(
                 $library,
                 $tenantId,
                 $userId,
