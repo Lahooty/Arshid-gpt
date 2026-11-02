@@ -808,6 +808,7 @@ final class MediaLibraryController extends Controller
 
         $source = new \Imagick($path);
         $frames = null;
+        $coalesced = null;
 
         try {
             $iterations = $source->getImageIterations();
@@ -846,10 +847,14 @@ final class MediaLibraryController extends Controller
 
             return [$webp, $width, $height];
         } finally {
-            $frames?->clear();
-            $frames?->destroy();
-            $coalesced?->clear();
-            $coalesced?->destroy();
+            if ($frames instanceof \\Imagick) {
+                $frames->clear();
+                $frames->destroy();
+            }
+            if ($coalesced instanceof \\Imagick) {
+                $coalesced->clear();
+                $coalesced->destroy();
+            }
             $source->clear();
             $source->destroy();
         }
