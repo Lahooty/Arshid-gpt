@@ -46,11 +46,11 @@ final class PurgeMediaAsset implements ShouldQueue
 
             $asset = $query->withTrashed()->lockForUpdate()->find($this->assetId);
             if ($asset === null || ! $asset->trashed()) {
-                return ['status' => 'missing'];
+                return ['status' => 'missing', 'eligible_at' => null];
             }
 
             if (($asset->metadata['is_system'] ?? false) === true) {
-                return ['status' => 'protected'];
+                return ['status' => 'protected', 'eligible_at' => null];
             }
 
             $settings = DB::table('media_library_settings')->where('tenant_id', $this->tenantId)->first();
@@ -61,7 +61,7 @@ final class PurgeMediaAsset implements ShouldQueue
             }
 
             if ($this->hasReferences()) {
-                return ['status' => 'referenced'];
+                return ['status' => 'referenced', 'eligible_at' => null];
             }
 
             $paths = [];
@@ -122,10 +122,10 @@ final class PurgeMediaAsset implements ShouldQueue
 
             $asset->forceDelete();
 
-            return ['status' => 'purged'];
+            return ['status' => 'purged', 'eligible_at' => null];
         });
 
-        if ($result['status'] === 'retention' && $result['eligible_at'] instanceof \DateTimeInterface) {
+        if ($result['status'] === 'retention' && $result['eligible_at'] !== null) {
             self::dispatch(
                 $this->library,
                 $this->tenantId,
