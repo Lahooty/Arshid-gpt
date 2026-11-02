@@ -294,11 +294,7 @@ final class MediaLibraryController extends Controller
                 'message' => $exception->getMessage(),
             ]);
 
-            $message = app()->environment('testing')
-                ? $exception->getMessage()
-                : 'پردازش فایل انجام نشد؛ لطفاً دوباره تلاش کنید.';
-
-            return $this->failure('FILE_PROCESSING_FAILED', $message, 422);
+            return $this->failure('FILE_PROCESSING_FAILED', 'پردازش فایل انجام نشد؛ لطفاً دوباره تلاش کنید.', 422);
         }
 
         $sourceChecksum = hash('sha256', $sourceContents);
@@ -1160,19 +1156,45 @@ final class MediaLibraryController extends Controller
 
         try {
             $source->setFirstIterator();
-            if ($source->getNumberImages() > $maxFrames) {
+            $frameCount = $source->getNumberImages();
+            if ($frameCount > $maxFrames) {
                 throw new \RuntimeException('Animated GIF exceeds the configured frame limit.');
             }
             $iterations = $source->getImageIterations();
-            $coalesced = $source->coalesceImages();
-            $width = 0;
-            $height = 0;
+            $firstPage = $source->getImagePage();
+            $canvasWidth = (int) ($firstPage['width'] ?? $source->getImageWidth());
+            $canvasHeight = (int) ($firstPage['height'] ?? $source->getImageHeight());
+            $fullCanvasFrames = true;
 
-            if ($coalesced->getNumberImages() !== $source->getNumberImages()) {
-                throw new \RuntimeException('Animated GIF frame count changed while coalescing.');
+            foreach ($source as $frame) {
+                $page = $frame->getImagePage();
+                if (
+                    $frame->getImageWidth() !== $canvasWidth
+                    || $frame->getImageHeight() !== $canvasHeight
+                    || (int) ($page['x'] ?? 0) !== 0
+                    || (int) ($page['y'] ?? 0) !== 0
+                ) {
+                    $fullCanvasFrames = false;
+                    break;
+                }
             }
 
-            foreach ($coalesced as $frame) {
+            $source->setFirstIterator();
+            if ($fullCanvasFrames) {
+                // Full-canvas frames do not need a second coalesced copy in memory.
+                $frames = $source;
+            } else {
+                $coalesced = $source->coalesceImages();
+                $frames = $coalesced;
+            }
+
+            if ($frames->getNumberImages() !== $frameCount) {
+                throw new \RuntimeException('Animated GIF frame count changed while preparing WebP output.');
+            }
+
+            $width = 0;
+            $height = 0;
+            foreach ($frames as $frame) {
                 $frame->thumbnailImage($maxWidth, $maxHeight, true, true);
                 $frame->setImageFormat('webp');
                 $frame->setImageCompressionQuality($quality);
@@ -1184,21 +1206,21 @@ final class MediaLibraryController extends Controller
                 $height = max($height, $frame->getImageHeight());
             }
 
-            $coalesced->setFirstIterator();
-            $coalesced->setImageIterations($iterations);
+            $frames->setFirstIterator();
+            $frames->setImageIterations($iterations);
 
             $webpPath = tempnam(sys_get_temp_dir(), 'arshida-webp-');
             if (! is_string($webpPath)) {
                 throw new \RuntimeException('A temporary WebP output file could not be created.');
             }
 
-            $coalesced->writeImages('webp:'.$webpPath, true);
+            $frames->writeImages('webp:'.$webpPath, true);
             $webp = file_get_contents($webpPath);
             if (! is_string($webp)) {
                 throw new \RuntimeException('The animated WebP output could not be read.');
             }
 
-            if (! $this->isAnimatedWebp($webp) || substr_count($webp, 'ANMF') !== $source->getNumberImages()) {
+            if (! $this->isAnimatedWebp($webp) || substr_count($webp, 'ANMF') !== $frameCount) {
                 throw new \RuntimeException('ImageMagick did not preserve every animated GIF frame in WebP.');
             }
 
