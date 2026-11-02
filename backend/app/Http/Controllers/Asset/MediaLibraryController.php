@@ -207,9 +207,6 @@ final class MediaLibraryController extends Controller
         $width = null;
         $height = null;
         $webpContents = null;
-        if ($sourceMime === 'image/gif' && substr_count($sourceContents, "\x21\xF9\x04") > 1) {
-            return $this->failure('ANIMATED_IMAGE_UNSUPPORTED', 'تصاویر GIF متحرک فعلاً قابل تبدیل نیستند؛ نسخه ثابت تصویر را بارگذاری کنید.', 415);
-        }
         $outputMime = $sourceMime;
         $outputExtension = $mappedExtension;
 
@@ -226,19 +223,33 @@ final class MediaLibraryController extends Controller
                     return $this->failure('IMAGE_DIMENSIONS_EXCEEDED', 'ابعاد تصویر از حداکثر مجاز بیشتر است.', 422);
                 }
 
-                $manager = new ImageManager(new Driver);
-                $image = $manager->read($sourcePath)->scaleDown(
-                    width: (int) $settings->max_image_width,
-                    height: (int) $settings->max_image_height,
-                );
-                $webpContents = $image->toWebp((int) $settings->webp_quality)->toString();
-                $outputMime = (new \finfo(FILEINFO_MIME_TYPE))->buffer($webpContents);
+                if ($sourceMime === 'image/gif' && $this->isAnimatedGif($sourcePath)) {
+                    [$webpContents, $width, $height] = $this->convertAnimatedGifToWebp(
+                        $sourcePath,
+                        (int) $settings->max_image_width,
+                        (int) $settings->max_image_height,
+                        (int) $settings->webp_quality,
+                    );
+                } else {
+                    $manager = new ImageManager(new Driver);
+                    $image = $manager->read($sourcePath)->scaleDown(
+                        width: (int) $settings->max_image_width,
+                        height: (int) $settings->max_image_height,
+                    );
+                    $webpContents = $image->toWebp((int) $settings->webp_quality)->toString();
+                    $width = $image->width();
+                    $height = $image->height();
+                }
+
+                $outputMime = (new \\finfo(FILEINFO_MIME_TYPE))->buffer($webpContents);
                 if ($outputMime !== 'image/webp' || substr($webpContents, 0, 4) !== 'RIFF' || substr($webpContents, 8, 4) !== 'WEBP') {
                     return $this->failure('IMAGE_PROCESSING_FAILED', 'تبدیل تصویر به WebP کامل نشد؛ لطفاً دوباره تلاش کنید.', 422);
                 }
 
-                $width = $image->width();
-                $height = $image->height();
+                if ($sourceMime === 'image/gif' && $this->isAnimatedGif($sourcePath) && ! $this->isAnimatedWebp($webpContents)) {
+                    return $this->failure('IMAGE_ANIMATION_LOST', 'حفظ فریم‌های تصویر متحرک انجام نشد؛ فایل اصلی بدون تغییر باقی ماند.', 422);
+                }
+
                 $outputExtension = 'webp';
             }
         } catch (Throwable $exception) {
@@ -765,6 +776,82 @@ final class MediaLibraryController extends Controller
         return $library === 'site'
             ? SiteMediaFolder::query()->where('tenant_id', $tenantId)->find($folderId)
             : UserMediaFolder::query()->where('tenant_id', $tenantId)->where('owner_user_id', $userId)->find($folderId);
+    }
+
+    private function isAnimatedGif(string $path): bool
+    {
+        if (! class_exists(\\Imagick::class)) {
+            throw new \\RuntimeException('Imagick with animated WebP support is required for animated GIF conversion.');
+        }
+
+        $image = new \\Imagick($path);
+
+        try {
+            return $image->getNumberImages() > 1;
+        } finally {
+            $image->clear();
+            $image->destroy();
+        }
+    }
+
+    /**
+     * @return array{0: string, 1: int, 2: int}
+     */
+    private function convertAnimatedGifToWebp(string $path, int $maxWidth, int $maxHeight, int $quality): array
+    {
+        if (! class_exists(\\Imagick::class)) {
+            throw new \\RuntimeException('Imagick with animated WebP support is required for animated GIF conversion.');
+        }
+
+        $source = new \\Imagick($path);
+        $frames = null;
+
+        try {
+            $iterations = $source->getImageIterations();
+            $coalesced = $source->coalesceImages();
+            $frames = new \\Imagick();
+            $width = 0;
+            $height = 0;
+
+            foreach ($coalesced as $frame) {
+                $frame = clone $frame;
+                $frame->thumbnailImage($maxWidth, $maxHeight, true, true);
+                $frame->setImageFormat('webp');
+                $frame->setImageCompressionQuality($quality);
+                $frame->setImageDispose(\\Imagick::DISPOSE_NONE);
+                $frame->setImagePage(0, 0, 0, 0);
+                $frames->addImage($frame);
+                $width = max($width, $frame->getImageWidth());
+                $height = max($height, $frame->getImageHeight());
+                $frame->clear();
+                $frame->destroy();
+            }
+
+            if ($frames->getNumberImages() !== $source->getNumberImages()) {
+                throw new \\RuntimeException('Animated GIF frame count changed during conversion.');
+            }
+
+            $frames->setImageFormat('webp');
+            $frames->setImageIterations($iterations);
+            $frames->setOption('webp:method', '6');
+            $webp = $frames->getImagesBlob();
+
+            if (! $this->isAnimatedWebp($webp)) {
+                throw new \\RuntimeException('ImageMagick did not encode an animated WebP image.');
+            }
+
+            return [$webp, $width, $height];
+        } finally {
+            $frames?->clear();
+            $frames?->destroy();
+            $source->clear();
+            $source->destroy();
+        }
+    }
+
+    private function isAnimatedWebp(string $contents): bool
+    {
+        return substr_count($contents, 'ANMF') > 1 && str_contains($contents, 'ANIM');
     }
 
     private function getOrCreateSettings(string $tenantId): stdClass
