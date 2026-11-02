@@ -4,13 +4,14 @@ declare(strict_types=1);
 
 namespace Modules\Asset\Application\Services;
 
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 
 final class DeleteMediaAssetVersion
 {
     /**
-     * @return array{status: string, purge_after?: \Illuminate\Support\Carbon}
+     * @return array{status: string, purge_after?: Carbon}
      */
     public function execute(
         string $library,
