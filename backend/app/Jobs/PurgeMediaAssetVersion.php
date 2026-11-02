@@ -43,8 +43,7 @@ final class PurgeMediaAssetVersion implements ShouldQueue
         int $assetId,
         int $versionId,
         ?string $requestId = null,
-    )
-    {
+    ) {
         $this->library = $library;
         $this->tenantId = $tenantId;
         $this->ownerUserId = $ownerUserId;
@@ -67,6 +66,7 @@ final class PurgeMediaAssetVersion implements ShouldQueue
             $assetQuery = DB::table($assetTable)
                 ->where('tenant_id', $this->tenantId)
                 ->where('id', $this->assetId);
+
             if ($this->library === 'user') {
                 $assetQuery->where('owner_user_id', $this->ownerUserId);
             }
@@ -81,6 +81,7 @@ final class PurgeMediaAssetVersion implements ShouldQueue
                 ->where('id', $this->versionId)
                 ->whereNotNull('deleted_at')
                 ->whereNotNull('purge_after');
+
             if ($this->library === 'user') {
                 $versionQuery->where('owner_user_id', $this->ownerUserId);
             }
@@ -106,6 +107,7 @@ final class PurgeMediaAssetVersion implements ShouldQueue
                 ->where('tenant_id', $this->tenantId)
                 ->where('asset_id', $this->assetId)
                 ->whereNull('deleted_at');
+
             if ($this->library === 'user') {
                 $activeQuery->where('owner_user_id', $this->ownerUserId);
             }
