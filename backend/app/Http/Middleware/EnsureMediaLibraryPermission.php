@@ -20,6 +20,7 @@ final class EnsureMediaLibraryPermission
         'assets.restore',
         'assets.manage',
         'assets.purge',
+        'assets.versions.delete',
         'folders.view',
         'folders.manage',
     ];
