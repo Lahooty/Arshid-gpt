@@ -25,16 +25,32 @@ final class MediaUsageAltService
             ->orderByDesc('id')
             ->get();
 
-        $items = $usages->map(static fn (SiteMediaUsage $usage): array => [
-            'id' => (int) $usage->id,
-            'content_type' => (string) $usage->content_type,
-            'content_id' => (string) $usage->content_id,
-            'usage_key' => (string) $usage->usage_key,
-            'alt' => (bool) $usage->alt_override_set && trim((string) $usage->alt_override) !== ''
-                ? trim((string) $usage->alt_override)
-                : null,
-            'updated_at' => $usage->updated_at?->toISOString(),
-        ])->all();
+        $pagesById = [];
+        foreach ($this->pages->listForTenant($tenantId) as $page) {
+            if ($page->id !== null) {
+                $pagesById[(string) $page->id] = $page;
+            }
+        }
+
+        $items = $usages->map(static function (SiteMediaUsage $usage) use ($pagesById): array {
+            $page = $usage->content_type === 'content_page'
+                ? ($pagesById[(string) $usage->content_id] ?? null)
+                : null;
+
+            return [
+                'id' => (int) $usage->id,
+                'content_type' => (string) $usage->content_type,
+                'content_id' => (string) $usage->content_id,
+                'content_title' => $page?->title,
+                'content_slug' => $page?->slug,
+                'content_path' => $page === null ? null : '/'.$page->slug,
+                'usage_key' => (string) $usage->usage_key,
+                'alt' => (bool) $usage->alt_override_set && trim((string) $usage->alt_override) !== ''
+                    ? trim((string) $usage->alt_override)
+                    : null,
+                'updated_at' => $usage->updated_at?->toISOString(),
+            ];
+        })->all();
 
         $previousAlt = null;
         foreach ($items as $item) {
