@@ -1170,28 +1170,31 @@ final class MediaLibraryController extends Controller
             \Imagick::setResourceLimit($resource, max($resourceLimits[$resource], $limit));
         }
 
+        $probe = null;
         $source = null;
         $coalesced = null;
+        $frames = null;
         $webpPath = null;
-        $stage = 'open_source';
+        $stage = 'inspect_source';
 
         try {
-            $source = new \Imagick($path);
-            $stage = 'inspect_frames';
-            $source->setFirstIterator();
-            $frameCount = $source->getNumberImages();
+            $probe = new \Imagick;
+            $probe->pingImage($path);
+            $probe->setFirstIterator();
+            $frameCount = $probe->getNumberImages();
             if ($frameCount > $maxFrames) {
                 throw new \RuntimeException('Animated GIF exceeds the configured frame limit.');
             }
-            $iterations = $source->getImageIterations();
-            $firstPage = $source->getImagePage();
+
+            $iterations = $probe->getImageIterations();
+            $firstPage = $probe->getImagePage();
             $canvasWidth = (int) $firstPage['width'];
             $canvasHeight = (int) $firstPage['height'];
             $fullCanvasFrames = true;
             $decodedPixels = 0;
             $maxDecodedPixels = max(1, $maxWidth * $maxHeight);
 
-            foreach ($source as $frame) {
+            foreach ($probe as $frame) {
                 $frameWidth = $frame->getImageWidth();
                 $frameHeight = $frame->getImageHeight();
                 $decodedPixels += $frameWidth * $frameHeight;
@@ -1215,37 +1218,64 @@ final class MediaLibraryController extends Controller
                 throw new \RuntimeException('Animated GIF exceeds the configured total decoded-pixel limit.');
             }
 
-            $stage = 'prepare_frames';
-            $source->setFirstIterator();
-            if ($fullCanvasFrames) {
-                // Full-canvas frames do not need a second coalesced copy in memory.
-                $frames = $source;
-            } else {
-                $coalesced = $source->coalesceImages();
-                $frames = $coalesced;
-            }
-
-            if ($frames->getNumberImages() !== $frameCount) {
-                throw new \RuntimeException('Animated GIF frame count changed while preparing WebP output.');
-            }
-
             $width = 0;
             $height = 0;
-            for ($frameIndex = 0; $frameIndex < $frameCount; $frameIndex++) {
-                $stage = 'process_frame_'.($frameIndex + 1);
-                if (! $frames->setIteratorIndex($frameIndex)) {
-                    throw new \RuntimeException('An animated GIF frame could not be selected.');
+
+            if ($fullCanvasFrames) {
+                $frames = new \Imagick;
+
+                for ($frameIndex = 0; $frameIndex < $frameCount; $frameIndex++) {
+                    $stage = 'read_frame_'.($frameIndex + 1);
+                    $frame = new \Imagick;
+
+                    try {
+                        $frame->readImage($path.'['.$frameIndex.']');
+                        $stage = 'process_frame_'.($frameIndex + 1);
+                        $frame->thumbnailImage($maxWidth, $maxHeight, true, true);
+                        $frame->setImageFormat('webp');
+                        $frame->setImageCompressionQuality($quality);
+                        $frame->setImageDispose(\Imagick::DISPOSE_NONE);
+                        $frame->setImagePage($frame->getImageWidth(), $frame->getImageHeight(), 0, 0);
+                        $frame->setOption('webp:method', '6');
+
+                        $width = max($width, $frame->getImageWidth());
+                        $height = max($height, $frame->getImageHeight());
+                        $frames->addImage($frame);
+                    } finally {
+                        $frame->clear();
+                        $frame->destroy();
+                    }
+                }
+            } else {
+                $stage = 'coalesce_frames';
+                $source = new \Imagick($path);
+                $coalesced = $source->coalesceImages();
+                $frames = $coalesced;
+
+                if ($frames->getNumberImages() !== $frameCount) {
+                    throw new \RuntimeException('Animated GIF frame count changed while preparing WebP output.');
                 }
 
-                $frames->thumbnailImage($maxWidth, $maxHeight, true, true);
-                $frames->setImageFormat('webp');
-                $frames->setImageCompressionQuality($quality);
-                $frames->setImageDispose(\Imagick::DISPOSE_NONE);
-                $frames->setImagePage($frames->getImageWidth(), $frames->getImageHeight(), 0, 0);
-                $frames->setOption('webp:method', '6');
+                for ($frameIndex = 0; $frameIndex < $frameCount; $frameIndex++) {
+                    $stage = 'process_frame_'.($frameIndex + 1);
+                    if (! $frames->setIteratorIndex($frameIndex)) {
+                        throw new \RuntimeException('An animated GIF frame could not be selected.');
+                    }
 
-                $width = max($width, $frames->getImageWidth());
-                $height = max($height, $frames->getImageHeight());
+                    $frames->thumbnailImage($maxWidth, $maxHeight, true, true);
+                    $frames->setImageFormat('webp');
+                    $frames->setImageCompressionQuality($quality);
+                    $frames->setImageDispose(\Imagick::DISPOSE_NONE);
+                    $frames->setImagePage($frames->getImageWidth(), $frames->getImageHeight(), 0, 0);
+                    $frames->setOption('webp:method', '6');
+
+                    $width = max($width, $frames->getImageWidth());
+                    $height = max($height, $frames->getImageHeight());
+                }
+            }
+
+            if (! $frames instanceof \Imagick || $frames->getNumberImages() !== $frameCount) {
+                throw new \RuntimeException('Animated GIF frame count changed while preparing WebP output.');
             }
 
             $stage = 'write_webp';
@@ -1278,6 +1308,10 @@ final class MediaLibraryController extends Controller
             if (is_string($webpPath) && is_file($webpPath)) {
                 unlink($webpPath);
             }
+            if ($frames instanceof \Imagick && $frames !== $coalesced) {
+                $frames->clear();
+                $frames->destroy();
+            }
             if ($coalesced instanceof \Imagick) {
                 $coalesced->clear();
                 $coalesced->destroy();
@@ -1285,6 +1319,10 @@ final class MediaLibraryController extends Controller
             if ($source instanceof \Imagick) {
                 $source->clear();
                 $source->destroy();
+            }
+            if ($probe instanceof \Imagick) {
+                $probe->clear();
+                $probe->destroy();
             }
 
             foreach ($resourceLimits as $resource => $limit) {
