@@ -766,7 +766,7 @@ final class MediaLibraryController extends Controller
         $removedDerivatives = [];
         try {
             $result = DB::transaction(function () use (
-                $library, $tenantId, $userId, $assetId, $asset, $version, $versionContents, $disk, $diskName,
+                $library, $tenantId, $userId, $assetId, $versionId, $asset, $version, $versionContents, $disk, $diskName,
                 $table, &$createdPaths, &$removedDerivatives, $request,
             ): array {
                 $locked = $this->assets($library, $tenantId, $userId)->lockForUpdate()->find($assetId);
