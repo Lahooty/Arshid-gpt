@@ -249,17 +249,12 @@ final class MediaLibraryController extends Controller
                     return $this->failure('IMAGE_DIMENSIONS_EXCEEDED', 'ابعاد تصویر از حداکثر مجاز بیشتر است.', 422);
                 }
 
-                if ($library === 'user') {
-                    [$ppiX, $ppiY] = $this->imagePpi($sourcePath, $sourceMime);
-                    $imagePpi = ['x' => $ppiX, 'y' => $ppiY];
-                    if (
-                        $ppiX < (int) $settings->min_image_ppi
-                        || $ppiY < (int) $settings->min_image_ppi
-                        || $ppiX > (int) $settings->max_image_ppi
-                        || $ppiY > (int) $settings->max_image_ppi
-                    ) {
-                        return $this->failure('IMAGE_PPI_INVALID', 'وضوح چاپ تصویر باید در محدوده مجاز تنظیمات باشد.', 422);
-                    }
+                [$ppiX, $ppiY] = $this->imagePpi($sourcePath, $sourceMime);
+                $imagePpi = ['x' => $ppiX, 'y' => $ppiY];
+                $minPpi = $library === 'user' ? 72 : (int) $settings->min_image_ppi;
+                $maxPpi = $library === 'user' ? 150 : (int) $settings->max_image_ppi;
+                if ($ppiX < $minPpi || $ppiY < $minPpi || $ppiX > $maxPpi || $ppiY > $maxPpi) {
+                    return $this->failure('IMAGE_PPI_INVALID', 'وضوح چاپ تصویر باید در محدوده مجاز تنظیمات باشد.', 422);
                 }
 
                 if ($isAnimatedGif) {
@@ -316,7 +311,7 @@ final class MediaLibraryController extends Controller
         $storedPaths = [];
 
         try {
-            /** @var array{asset: SiteMediaAsset|UserMediaAsset|null, duplicate: bool, idempotency_conflict: bool, asset_missing: bool} $result */
+            /** @var array{asset: SiteMediaAsset|UserMediaAsset|null, duplicate: bool, idempotency_conflict: bool, asset_missing: bool, quota_exceeded: bool} $result */
             $result = DB::transaction(function () use (
                 $library,
                 $tenantId,
@@ -356,7 +351,7 @@ final class MediaLibraryController extends Controller
 
                     if ($idempotency !== null) {
                         if (! hash_equals((string) $idempotency->source_checksum_sha256, $sourceChecksum)) {
-                            return ['asset' => null, 'duplicate' => false, 'idempotency_conflict' => true, 'asset_missing' => false];
+                            return ['asset' => null, 'duplicate' => false, 'idempotency_conflict' => true, 'asset_missing' => false, 'quota_exceeded' => false];
                         }
 
                         $existing = $this->assets($library, $tenantId, $userId)->find((int) $idempotency->asset_id);
@@ -366,6 +361,7 @@ final class MediaLibraryController extends Controller
                             'duplicate' => true,
                             'idempotency_conflict' => false,
                             'asset_missing' => $existing === null,
+                            'quota_exceeded' => false,
                         ];
                     }
                 }
@@ -377,7 +373,7 @@ final class MediaLibraryController extends Controller
 
                 if ($duplicate !== null) {
                     $this->recordAudit($library, $tenantId, $userId, (int) $duplicate->id, $duplicate->folder_id, 'asset.duplicate_reused', $request, [
-                        'checksum_sha256' => $checksum,
+                        'source_checksum_sha256' => $sourceChecksum,
                         'requested_folder_id' => $folderId,
                     ]);
 
@@ -399,6 +395,19 @@ final class MediaLibraryController extends Controller
                         'duplicate' => true,
                         'idempotency_conflict' => false,
                         'asset_missing' => false,
+                        'quota_exceeded' => false,
+                    ];
+                }
+
+                $usedBytes = (int) DB::table('site_media_assets')->where('tenant_id', $tenantId)->sum('byte_size')
+                    + (int) DB::table('user_media_assets')->where('tenant_id', $tenantId)->sum('byte_size');
+                if ($usedBytes + strlen($finalContents) > (int) $settings->storage_quota_bytes) {
+                    return [
+                        'asset' => null,
+                        'duplicate' => false,
+                        'idempotency_conflict' => false,
+                        'asset_missing' => false,
+                        'quota_exceeded' => true,
                     ];
                 }
 
@@ -473,6 +482,7 @@ final class MediaLibraryController extends Controller
                     'duplicate' => false,
                     'idempotency_conflict' => false,
                     'asset_missing' => false,
+                    'quota_exceeded' => false,
                 ];
             });
         } catch (Throwable $exception) {
@@ -492,6 +502,9 @@ final class MediaLibraryController extends Controller
         }
         if ($result['asset_missing'] || $result['asset'] === null) {
             return $this->failure('IDEMPOTENCY_ASSET_UNAVAILABLE', 'فایل مرتبط با درخواست قبلی دیگر در دسترس نیست.', 409);
+        }
+        if ($result['quota_exceeded']) {
+            return $this->failure('STORAGE_QUOTA_EXCEEDED', 'سهمیه فضای ذخیره‌سازی حساب کافی نیست.', 413);
         }
 
         return response()->json([
