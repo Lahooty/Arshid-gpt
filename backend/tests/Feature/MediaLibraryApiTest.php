@@ -277,14 +277,14 @@ final class MediaLibraryApiTest extends TestCase
             'file' => UploadedFile::fake()->image('oversized.png', 64, 64)->size(201),
         ])->assertStatus(413)->assertJsonPath('error.code', 'USER_MEDIA_SIZE_EXCEEDED');
 
-        self::assertTrue(class_exists(\\Imagick::class), 'Imagick is required for image PPI validation.');
+        self::assertTrue(class_exists(\Imagick::class), 'Imagick is required for image PPI validation.');
         $jpegPath = tempnam(sys_get_temp_dir(), 'arshida-ppi-');
         self::assertNotFalse($jpegPath);
-        $jpeg = new \\Imagick;
-        $jpeg->newImage(16, 16, new \\ImagickPixel('white'));
+        $jpeg = new \Imagick;
+        $jpeg->newImage(16, 16, new \ImagickPixel('white'));
         $jpeg->setImageFormat('jpeg');
         $jpeg->setImageResolution(300, 300);
-        $jpeg->setImageUnits(\\Imagick::RESOLUTION_PIXELSPERINCH);
+        $jpeg->setImageUnits(\Imagick::RESOLUTION_PIXELSPERINCH);
         $jpeg->writeImage($jpegPath);
         $jpeg->clear();
         $jpeg->destroy();
