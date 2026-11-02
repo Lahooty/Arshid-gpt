@@ -54,7 +54,7 @@ All account-owned rows are tenant scoped. Foreign keys remain inside their ownin
 
 ## WebP conversion and duplicate handling
 
-- Supported raster uploads (JPEG, PNG, BMP, WebP, and static GIF) are decoded and converted to WebP before delivery. Animated GIF is rejected rather than silently flattened; SVG and active content remain rejected.
+- Supported raster uploads (JPEG, PNG, BMP, WebP, and GIF) are decoded and converted to WebP before delivery. Animated GIF must become an actual animated WebP sequence, never a flattened still image. The conversion must preserve every frame in its original order, each frame's delay, the loop count (including infinite looping), and transparency; dimensions may be scaled proportionally within configured limits. The pipeline verifies the encoded WebP frame count before accepting it. Imagick with WebP delegate support is a required runtime dependency. SVG and active content remain rejected.
 - The uploaded source is retained unchanged in private storage. A clean WebP derivative is stored separately and is the image delivered by the download endpoint. Watermarking or later derivative regeneration must never mutate the source.
 - Duplicate detection uses SHA-256 of the source bytes and, for compatibility with earlier uploads, the generated WebP bytes. Matching is scoped to the same library and tenant; User Media Library matching is additionally scoped to the owner. A duplicate upload reuses the existing asset and does not create another asset or storage copy.
 - The settings row is locked while the duplicate check and asset creation run, preventing concurrent uploads in the same account from racing into duplicate records. Repeated request idempotency keys remain supported separately.
