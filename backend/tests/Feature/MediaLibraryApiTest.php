@@ -52,6 +52,7 @@ final class MediaLibraryApiTest extends TestCase
         $this->getJson('/api/v1/media/site/assets')->assertOk()->assertJsonPath('assets.data.0.id', $id);
         $download = $this->get('/api/v1/media/site/assets/'.$id.'/download')->assertOk();
         self::assertSame('nosniff', $download->headers->get('X-Content-Type-Options'));
+        self::assertSame('noindex, nofollow, noarchive', $download->headers->get('X-Robots-Tag'));
         $this->patchJson('/api/v1/media/site/assets/'.$id, ['alt' => 'متن جایگزین جدید'])->assertOk()->assertJsonPath('asset.alt', 'متن جایگزین جدید');
         $this->deleteJson('/api/v1/media/site/assets/'.$id)->assertOk();
         $this->getJson('/api/v1/media/site/assets')->assertOk()->assertJsonCount(0, 'assets.data');
@@ -93,6 +94,11 @@ final class MediaLibraryApiTest extends TestCase
         $payload = ['file' => UploadedFile::fake()->createWithContent('report.pdf', "%PDF-1.4\n1 0 obj\n<<>>\nendobj\n%%EOF")];
         $this->actingAs($owner)->withHeader('Idempotency-Key', 'request-key-0001')->postJson('/api/v1/media/site/assets', $payload)->assertCreated();
         $this->withHeader('Idempotency-Key', 'request-key-0001')->postJson('/api/v1/media/site/assets', $payload)->assertOk();
+        $differentPayload = ['file' => UploadedFile::fake()->createWithContent('different.pdf', "%PDF-1.4\\n2 0 obj\\n<<>>\\nendobj\\n%%EOF")];
+        $this->withHeader('Idempotency-Key', 'request-key-0001')
+            ->postJson('/api/v1/media/site/assets', $differentPayload)
+            ->assertStatus(409)
+            ->assertJsonPath('error.code', 'IDEMPOTENCY_KEY_REUSED');
         $this->getJson('/api/v1/media/site/assets')->assertJsonCount(1, 'assets.data');
     }
 
@@ -150,10 +156,12 @@ final class MediaLibraryApiTest extends TestCase
         $this->patchJson('/api/v1/media/site/settings', ['max_file_bytes' => 2048])->assertForbidden();
     }
 
-    public function test_image_upload_preserves_source_converts_to_webp_and_reuses_exact_duplicates(): void
+    public function test_image_upload_stores_only_final_webp_and_reuses_exact_source_duplicates(): void
     {
         [$owner] = $this->owner('media-webp-dedup@example.com');
         $image = UploadedFile::fake()->image('duplicate.jpg', 64, 48)->mimeType('image/jpeg');
+        $sourceBytes = file_get_contents($image->getPathname());
+        self::assertIsString($sourceBytes);
 
         $first = $this->actingAs($owner)->postJson('/api/v1/media/site/assets', [
             'file' => $image,
@@ -164,18 +172,19 @@ final class MediaLibraryApiTest extends TestCase
         $assetId = (int) $first->json('asset.id');
         $asset = DB::table('site_media_assets')->where('id', $assetId)->first();
         self::assertNotNull($asset);
-        self::assertStringContainsString('/originals/', (string) $asset->original_path);
+        self::assertStringNotContainsString('/originals/', (string) $asset->original_path);
 
-        $sourceBytes = Storage::disk('media_private')->get((string) $asset->original_path);
-        self::assertSame('image/jpeg', (new \finfo(FILEINFO_MIME_TYPE))->buffer($sourceBytes));
+        $storedBytes = Storage::disk('media_private')->get((string) $asset->original_path);
+        self::assertSame('image/webp', (new \\finfo(FILEINFO_MIME_TYPE))->buffer($storedBytes));
+        self::assertSame(hash('sha256', $sourceBytes), $asset->source_checksum_sha256);
+        self::assertSame(hash('sha256', $storedBytes), $asset->checksum_sha256);
+        self::assertSame(strlen($storedBytes), (int) $asset->byte_size);
+        self::assertSame(strlen($sourceBytes), (int) $asset->source_byte_size);
 
         $download = $this->get('/api/v1/media/site/assets/'.$assetId.'/download')->assertOk();
         self::assertSame('image/webp', $download->headers->get('Content-Type'));
-        $derivative = DB::table('site_media_derivatives')->where('asset_id', $assetId)->where('variant', 'webp')->first();
-        self::assertNotNull($derivative);
-        $webpBytes = Storage::disk('media_private')->get((string) $derivative->storage_path);
-        self::assertSame('RIFF', substr($webpBytes, 0, 4));
-        self::assertSame('WEBP', substr($webpBytes, 8, 4));
+        self::assertSame('noindex, nofollow, noarchive', $download->headers->get('X-Robots-Tag'));
+        self::assertDatabaseMissing('site_media_derivatives', ['asset_id' => $assetId, 'variant' => 'webp']);
 
         $this->postJson('/api/v1/media/site/assets', [
             'file' => $image,
@@ -184,8 +193,8 @@ final class MediaLibraryApiTest extends TestCase
             ->assertJsonPath('asset.id', $assetId);
 
         self::assertSame(1, DB::table('site_media_assets')->where('tenant_id', $asset->tenant_id)->count());
-        self::assertSame(1, DB::table('site_media_derivatives')->where('asset_id', $assetId)->where('variant', 'webp')->count());
-        self::assertSame(2, count(Storage::disk('media_private')->allFiles()));
+        self::assertSame(0, DB::table('site_media_derivatives')->where('asset_id', $assetId)->where('variant', 'webp')->count());
+        self::assertSame(1, count(Storage::disk('media_private')->allFiles()));
     }
 
     public function test_alt_text_is_saved_per_usage_with_previous_h1_and_manual_modes(): void
@@ -254,6 +263,23 @@ final class MediaLibraryApiTest extends TestCase
         self::assertSame(0, DB::table('site_media_usages')->where('tenant_id', $firstTenant)->where('asset_id', $assetId)->count());
     }
 
+    public function test_user_media_only_accepts_jpeg_png_and_enforces_200_kilobyte_limit(): void
+    {
+        [$owner] = $this->owner('media-user-policy@example.com');
+
+        $this->actingAs($owner)->postJson('/api/v1/media/user/assets', [
+            'file' => UploadedFile::fake()->createWithContent('notes.pdf', "%PDF-1.4\\n1 0 obj\\n<<>>\\nendobj\\n%%EOF"),
+        ])->assertStatus(415)->assertJsonPath('error.code', 'USER_MEDIA_FORMAT_NOT_ALLOWED');
+
+        $this->postJson('/api/v1/media/user/assets', [
+            'file' => UploadedFile::fake()->image('oversized.png', 64, 64)->size(201),
+        ])->assertStatus(413)->assertJsonPath('error.code', 'USER_MEDIA_SIZE_EXCEEDED');
+
+        $this->postJson('/api/v1/media/user/assets', [
+            'file' => UploadedFile::fake()->image('profile.png', 64, 64)->mimeType('image/png'),
+        ])->assertCreated()->assertJsonPath('asset.mime_type', 'image/webp');
+    }
+
     public function test_animated_gif_upload_preserves_all_frames_delays_and_infinite_loop_in_webp(): void
     {
         self::assertTrue(class_exists(\Imagick::class), 'Imagick is required for animated WebP conversion.');
@@ -263,11 +289,12 @@ final class MediaLibraryApiTest extends TestCase
         self::assertNotFalse($gifPath);
 
         $gif = new \Imagick;
-        foreach ([['red', 7], ['green', 13], ['blue', 21]] as [$color, $delay]) {
-            $frame = new \Imagick;
-            $frame->newImage(32, 24, new \ImagickPixel($color));
+        for ($frameIndex = 0; $frameIndex < 150; $frameIndex++) {
+            $color = sprintf('#%02x%02x%02x', $frameIndex, ($frameIndex * 7) % 256, ($frameIndex * 13) % 256);
+            $frame = new \\Imagick;
+            $frame->newImage(2, 2, new \\ImagickPixel($color));
             $frame->setImageFormat('gif');
-            $frame->setImageDelay($delay);
+            $frame->setImageDelay(5);
             $gif->addImage($frame);
             $frame->clear();
             $frame->destroy();
@@ -289,26 +316,24 @@ final class MediaLibraryApiTest extends TestCase
             ->assertJsonPath('asset.extension', 'webp');
 
         $assetId = (int) $upload->json('asset.id');
-        $derivative = DB::table('site_media_derivatives')
-            ->where('asset_id', $assetId)
-            ->where('variant', 'webp')
-            ->first();
-        self::assertNotNull($derivative);
-
-        $webpBytes = Storage::disk('media_private')->get((string) $derivative->storage_path);
-        self::assertSame(3, substr_count($webpBytes, 'ANMF'));
+        $asset = DB::table('site_media_assets')->where('id', $assetId)->first();
+        self::assertNotNull($asset);
+        $webpBytes = Storage::disk('media_private')->get((string) $asset->original_path);
+        self::assertSame(150, substr_count($webpBytes, 'ANMF'));
         self::assertStringContainsString('ANIM', $webpBytes);
 
         $webp = new \Imagick;
         $webp->readImageBlob($webpBytes);
-        self::assertSame(3, $webp->getNumberImages());
+        self::assertSame(150, $webp->getNumberImages());
         self::assertSame(0, $webp->getImageIterations());
 
         $delays = [];
         foreach ($webp as $frame) {
             $delays[] = $frame->getImageDelay();
         }
-        self::assertSame([7, 13, 21], $delays);
+        self::assertCount(150, $delays);
+        self::assertSame(5, $delays[0]);
+        self::assertSame(5, $delays[149]);
 
         $webp->clear();
         $webp->destroy();
