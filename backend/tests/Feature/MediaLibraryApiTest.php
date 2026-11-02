@@ -94,7 +94,7 @@ final class MediaLibraryApiTest extends TestCase
         $payload = ['file' => UploadedFile::fake()->createWithContent('report.pdf', "%PDF-1.4\n1 0 obj\n<<>>\nendobj\n%%EOF")];
         $this->actingAs($owner)->withHeader('Idempotency-Key', 'request-key-0001')->postJson('/api/v1/media/site/assets', $payload)->assertCreated();
         $this->withHeader('Idempotency-Key', 'request-key-0001')->postJson('/api/v1/media/site/assets', $payload)->assertOk();
-        $differentPdf = implode("\n", ['%PDF-1.4', '2 0 obj', '<<>>', 'endobj', '%%EOF']);
+        $differentPdf = implode(PHP_EOL, ['%PDF-1.4', '2 0 obj', '<<>>', 'endobj', '%%EOF']);
         $differentPayload = ['file' => UploadedFile::fake()->createWithContent('different.pdf', $differentPdf)];
         $this->withHeader('Idempotency-Key', 'request-key-0001')
             ->postJson('/api/v1/media/site/assets', $differentPayload)
@@ -268,7 +268,7 @@ final class MediaLibraryApiTest extends TestCase
     {
         [$owner] = $this->owner('media-user-policy@example.com');
 
-        $pdf = implode("\n", ['%PDF-1.4', '1 0 obj', '<<>>', 'endobj', '%%EOF']);
+        $pdf = implode(PHP_EOL, ['%PDF-1.4', '1 0 obj', '<<>>', 'endobj', '%%EOF']);
         $this->actingAs($owner)->postJson('/api/v1/media/user/assets', [
             'file' => UploadedFile::fake()->createWithContent('notes.pdf', $pdf),
         ])->assertStatus(415)->assertJsonPath('error.code', 'USER_MEDIA_FORMAT_NOT_ALLOWED');
