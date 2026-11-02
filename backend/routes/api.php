@@ -146,6 +146,9 @@ Route::prefix('v1')->middleware('web')->group(function (): void {
                     ->middleware('media_permission:assets.view')->name('media.assets.index');
                 Route::post('/assets', [MediaLibraryController::class, 'upload'])
                     ->middleware(['media_permission:assets.create', 'throttle:30,1'])->name('media.assets.store');
+                Route::post('/assets/bulk-delete', [MediaLibraryController::class, 'bulkDelete'])->middleware('media_permission:assets.delete')->name('media.assets.bulk-delete');
+                Route::post('/assets/bulk-restore', [MediaLibraryController::class, 'bulkRestore'])->middleware('media_permission:assets.restore')->name('media.assets.bulk-restore');
+                Route::post('/assets/bulk-move', [MediaLibraryController::class, 'bulkMove'])->middleware('media_permission:assets.update')->name('media.assets.bulk-move');
                 Route::get('/assets/{assetId}/usages', [MediaLibraryController::class, 'usageHistory'])
                     ->whereNumber('assetId')->middleware('media_permission:assets.view')->name('media.assets.usages.index');
                 Route::post('/assets/{assetId}/usages/alt', [MediaLibraryController::class, 'saveUsageAlt'])
