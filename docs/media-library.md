@@ -152,9 +152,16 @@ The following cases remain part of the product error contract and must not be si
 
 ### Operation coverage
 
-The current controller exposes listing, upload, download, usage history, per-usage Alt editing, metadata update, soft delete, restore, folder creation/deletion, and settings. Separate rename, copy, bulk operations, version creation/deletion/restore, and retention-based physical purge endpoints are not yet implemented. Updating folder_id through metadata update is not a substitute for a fully audited move operation.
+The controller exposes listing, upload, download, usage history, per-usage Alt editing, metadata update, soft delete, restore, folders, settings, and retention-based physical purge.
 
-Validation exceptions from Laravel and failures raised outside the controller's explicit failure helper still need normalization into the same media error envelope. Do not treat the catalog above as evidence that every listed case already has an executable endpoint.
+Bulk operations:
+- `POST /api/v1/media/{library}/assets/bulk-delete` accepts 1–100 unique `asset_ids`.
+- `POST /api/v1/media/{library}/assets/bulk-restore` accepts 1–100 unique `asset_ids`.
+- `POST /api/v1/media/{library}/assets/bulk-move` accepts 1–100 unique `asset_ids` and a present nullable `folder_id`; null moves assets to the library root.
+- Each asset is processed in its own transaction and receives an individual result. HTTP 207 indicates one or more item failures; the response summary separates succeeded, failed, and skipped items.
+- All operations use tenant-scoped asset queries; User Media additionally scopes to the owner. System assets are protected. Site assets with usage references cannot be bulk-deleted. Restore verifies the original and required WebP derivative files. Move validates the destination folder and writes an `asset.moved` audit event.
+
+Rename, copy, and version creation/deletion/restore remain future work. The dedicated bulk routes use the existing delete, restore, and update permissions respectively. Validation and unexpected errors continue through the shared media error envelope.
 
 ## Permanent purge
 
