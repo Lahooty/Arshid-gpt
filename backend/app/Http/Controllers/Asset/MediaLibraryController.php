@@ -207,6 +207,7 @@ final class MediaLibraryController extends Controller
         $width = null;
         $height = null;
         $webpContents = null;
+        $isAnimatedGif = $isAnimatedGif;
         $outputMime = $sourceMime;
         $outputExtension = $mappedExtension;
 
@@ -246,7 +247,7 @@ final class MediaLibraryController extends Controller
                     return $this->failure('IMAGE_PROCESSING_FAILED', 'تبدیل تصویر به WebP کامل نشد؛ لطفاً دوباره تلاش کنید.', 422);
                 }
 
-                if ($sourceMime === 'image/gif' && $this->isAnimatedGif($sourcePath) && ! $this->isAnimatedWebp($webpContents)) {
+                if ($isAnimatedGif && ! $this->isAnimatedWebp($webpContents)) {
                     return $this->failure('IMAGE_ANIMATION_LOST', 'حفظ فریم‌های تصویر متحرک انجام نشد؛ فایل اصلی بدون تغییر باقی ماند.', 422);
                 }
 
