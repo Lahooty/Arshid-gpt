@@ -1231,19 +1231,21 @@ final class MediaLibraryController extends Controller
 
             $width = 0;
             $height = 0;
-            $frameIndex = 0;
-            foreach ($frames as $frame) {
+            for ($frameIndex = 0; $frameIndex < $frameCount; $frameIndex++) {
                 $stage = 'process_frame_'.($frameIndex + 1);
-                $frame->thumbnailImage($maxWidth, $maxHeight, true, true);
-                $frame->setImageFormat('webp');
-                $frame->setImageCompressionQuality($quality);
-                $frame->setImageDispose(\Imagick::DISPOSE_NONE);
-                $frame->setImagePage($frame->getImageWidth(), $frame->getImageHeight(), 0, 0);
-                $frame->setOption('webp:method', '6');
+                if (! $frames->setIteratorIndex($frameIndex)) {
+                    throw new \RuntimeException('An animated GIF frame could not be selected.');
+                }
 
-                $width = max($width, $frame->getImageWidth());
-                $height = max($height, $frame->getImageHeight());
-                $frameIndex++;
+                $frames->thumbnailImage($maxWidth, $maxHeight, true, true);
+                $frames->setImageFormat('webp');
+                $frames->setImageCompressionQuality($quality);
+                $frames->setImageDispose(\Imagick::DISPOSE_NONE);
+                $frames->setImagePage($frames->getImageWidth(), $frames->getImageHeight(), 0, 0);
+                $frames->setOption('webp:method', '6');
+
+                $width = max($width, $frames->getImageWidth());
+                $height = max($height, $frames->getImageHeight());
             }
 
             $stage = 'write_webp';
