@@ -812,7 +812,7 @@ final class MediaLibraryController extends Controller
         try {
             $iterations = $source->getImageIterations();
             $coalesced = $source->coalesceImages();
-            $frames = new \Imagick();
+            $frames = new \Imagick;
             $width = 0;
             $height = 0;
 
