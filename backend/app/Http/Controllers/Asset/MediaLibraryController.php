@@ -1156,12 +1156,16 @@ final class MediaLibraryController extends Controller
             \Imagick::RESOURCETYPE_MEMORY => \Imagick::getResourceLimit(\Imagick::RESOURCETYPE_MEMORY),
             \Imagick::RESOURCETYPE_MAP => \Imagick::getResourceLimit(\Imagick::RESOURCETYPE_MAP),
             \Imagick::RESOURCETYPE_DISK => \Imagick::getResourceLimit(\Imagick::RESOURCETYPE_DISK),
+            \Imagick::RESOURCETYPE_FILE => \Imagick::getResourceLimit(\Imagick::RESOURCETYPE_FILE),
+            \Imagick::RESOURCETYPE_LISTLENGTH => \Imagick::getResourceLimit(\Imagick::RESOURCETYPE_LISTLENGTH),
         ];
 
         foreach ([
             \Imagick::RESOURCETYPE_MEMORY => 256 * 1024 * 1024,
             \Imagick::RESOURCETYPE_MAP => 512 * 1024 * 1024,
             \Imagick::RESOURCETYPE_DISK => 1024 * 1024 * 1024,
+            \Imagick::RESOURCETYPE_FILE => 2048,
+            \Imagick::RESOURCETYPE_LISTLENGTH => max(1, $maxFrames + 1),
         ] as $resource => $limit) {
             \Imagick::setResourceLimit($resource, max($resourceLimits[$resource], $limit));
         }
