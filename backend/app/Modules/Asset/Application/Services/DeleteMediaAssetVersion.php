@@ -119,7 +119,7 @@ final class DeleteMediaAssetVersion
         });
 
         if ($result['status'] === 'scheduled' && isset($result['purge_after'])) {
-            \App\Jobs\PurgeMediaAssetVersion::dispatch(
+            App\Jobs\PurgeMediaAssetVersion::dispatch(
                 $library,
                 $tenantId,
                 $userId,
