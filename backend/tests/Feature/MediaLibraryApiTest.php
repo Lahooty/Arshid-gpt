@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Feature;
 
 use App\Jobs\PurgeMediaAsset;
+use App\Jobs\PurgeMediaAssetVersion;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
@@ -36,6 +37,84 @@ final class MediaLibraryApiTest extends TestCase
         self::assertNotNull($account);
 
         return [$owner, (string) $account->tenant_id];
+    }
+
+    public function test_site_version_delete_keeps_last_valid_revision_and_retains_deleted_file_for_30_days(): void
+    {
+        [$owner, $tenantId] = $this->owner('media-version-delete@example.com');
+        $upload = $this->actingAs($owner)->postJson('/api/v1/media/site/assets', [
+            'file' => UploadedFile::fake()->createWithContent('version.txt', 'revision one'),
+        ])->assertCreated();
+        $assetId = (int) $upload->json('asset.id');
+
+        $this->postJson('/api/v1/media/site/assets/'.$assetId.'/versions', [
+            'file' => UploadedFile::fake()->createWithContent('version.txt', 'revision two'),
+        ])->assertOk();
+        $this->postJson('/api/v1/media/site/assets/'.$assetId.'/versions', [
+            'file' => UploadedFile::fake()->createWithContent('version.txt', 'revision three'),
+        ])->assertOk();
+
+        $history = $this->getJson('/api/v1/media/site/assets/'.$assetId.'/versions')->assertOk();
+        $versions = $history->json('versions');
+        self::assertCount(2, $versions);
+        $target = $versions[0];
+        $targetRow = DB::table('site_media_asset_versions')->where('id', $target['id'])->first();
+        self::assertNotNull($targetRow);
+        $disk = Storage::disk((string) $targetRow->storage_disk);
+        $contents = $disk->get((string) $targetRow->original_path);
+        self::assertSame($targetRow->checksum_sha256, hash('sha256', $contents));
+
+        Queue::fake();
+        $this->deleteJson('/api/v1/media/site/assets/'.$assetId.'/versions/'.$target['id'])
+            ->assertAccepted()
+            ->assertJsonPath('retention_days', 30);
+
+        $deleted = DB::table('site_media_asset_versions')->where('id', $target['id'])->first();
+        self::assertNotNull($deleted->deleted_at);
+        self::assertSame(
+            now()->addDays(30)->toDateString(),
+            (new \DateTimeImmutable((string) $deleted->purge_after))->format('Y-m-d'),
+        );
+        self::assertTrue($disk->exists((string) $targetRow->original_path));
+        self::assertDatabaseHas('site_media_audit_events', [
+            'tenant_id' => $tenantId,
+            'asset_id' => $assetId,
+            'action' => 'asset.version_delete_scheduled',
+        ]);
+        Queue::assertPushed(PurgeMediaAssetVersion::class);
+
+        $remaining = $this->getJson('/api/v1/media/site/assets/'.$assetId.'/versions')->assertOk();
+        self::assertCount(1, $remaining->json('versions'));
+        $lastId = (int) $remaining->json('versions.0.id');
+        $this->deleteJson('/api/v1/media/site/assets/'.$assetId.'/versions/'.$lastId)
+            ->assertStatus(409)
+            ->assertJsonPath('error.code', 'VERSION_DELETE_LAST_VALID');
+    }
+
+    public function test_user_version_delete_is_owner_scoped_and_uses_its_own_permission(): void
+    {
+        [$owner] = $this->owner('media-user-version-delete@example.com');
+        [$other] = $this->owner('media-user-version-delete-other@example.com');
+        $upload = $this->actingAs($owner)->postJson('/api/v1/media/user/assets', [
+            'file' => UploadedFile::fake()->image('user-version.png', 64, 64)->mimeType('image/png'),
+        ])->assertCreated();
+        $assetId = (int) $upload->json('asset.id');
+        $this->postJson('/api/v1/media/user/assets/'.$assetId.'/versions', [
+            'file' => UploadedFile::fake()->image('user-version-two.png', 65, 64)->mimeType('image/png'),
+        ])->assertOk();
+        $this->postJson('/api/v1/media/user/assets/'.$assetId.'/versions', [
+            'file' => UploadedFile::fake()->image('user-version-three.png', 66, 64)->mimeType('image/png'),
+        ])->assertOk();
+        $history = $this->getJson('/api/v1/media/user/assets/'.$assetId.'/versions')->assertOk();
+        $versionId = (int) $history->json('versions.0.id');
+
+        $this->actingAs($other)->deleteJson('/api/v1/media/user/assets/'.$assetId.'/versions/'.$versionId)->assertNotFound();
+        $this->actingAs($owner)->deleteJson('/api/v1/media/user/assets/'.$assetId.'/versions/'.$versionId)
+            ->assertAccepted();
+        self::assertDatabaseHas('user_media_audit_events', [
+            'asset_id' => $assetId,
+            'action' => 'asset.version_delete_scheduled',
+        ]);
     }
 
     public function test_site_asset_version_history_replace_and_restore_preserve_every_revision(): void
