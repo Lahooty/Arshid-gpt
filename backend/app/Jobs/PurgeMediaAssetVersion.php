@@ -31,8 +31,7 @@ final class PurgeMediaAssetVersion implements ShouldQueue
         public readonly int $assetId,
         public readonly int $versionId,
         public readonly ?string $requestId = null,
-    )
-    {
+    ) {
     }
 
     public function handle(): void
