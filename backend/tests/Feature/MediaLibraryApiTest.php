@@ -67,7 +67,7 @@ final class MediaLibraryApiTest extends TestCase
             'file' => UploadedFile::fake()->image('bulk-free.jpg', 64, 48)->mimeType('image/jpeg'),
         ])->assertCreated();
         $second = $this->postJson('/api/v1/media/site/assets', [
-            'file' => UploadedFile::fake()->image('bulk-used.jpg', 64, 48)->mimeType('image/jpeg'),
+            'file' => UploadedFile::fake()->image('bulk-used.jpg', 65, 48)->mimeType('image/jpeg'),
         ])->assertCreated();
         $firstId = (int) $first->json('asset.id');
         $secondId = (int) $second->json('asset.id');
