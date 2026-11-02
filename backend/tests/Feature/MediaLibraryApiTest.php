@@ -76,6 +76,17 @@ final class MediaLibraryApiTest extends TestCase
         $this->actingAs($second)->get('/api/v1/media/user/assets/'.$id.'/download')->assertNotFound();
     }
 
+    public function test_media_validation_errors_use_the_shared_error_envelope(): void
+    {
+        [$owner] = $this->owner('media-validation-envelope@example.com');
+
+        $this->actingAs($owner)->postJson('/api/v1/media/site/assets', [])
+            ->assertStatus(422)
+            ->assertJsonPath('error.code', 'MEDIA_VALIDATION_FAILED')
+            ->assertJsonPath('error.message', 'اطلاعات ارسال‌شده معتبر نیست.')
+            ->assertJsonStructure(['error' => ['code', 'message', 'request_id', 'fields']]);
+    }
+
     public function test_upload_rejects_unsupported_svg_and_oversized_files(): void
     {
         [$owner] = $this->owner('media-validation@example.com');
