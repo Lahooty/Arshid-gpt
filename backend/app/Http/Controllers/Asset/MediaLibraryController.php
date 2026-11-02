@@ -808,45 +808,42 @@ final class MediaLibraryController extends Controller
         }
 
         $source = new \Imagick($path);
-        $frames = null;
         $coalesced = null;
         $webpPath = null;
 
         try {
+            $source->setFirstIterator();
             $iterations = $source->getImageIterations();
             $coalesced = $source->coalesceImages();
-            $frames = new \Imagick;
             $width = 0;
             $height = 0;
 
+            if ($coalesced->getNumberImages() !== $source->getNumberImages()) {
+                throw new \RuntimeException('Animated GIF frame count changed while coalescing.');
+            }
+
             foreach ($coalesced as $frame) {
-                $frame = clone $frame;
                 $frame->thumbnailImage($maxWidth, $maxHeight, true, true);
                 $frame->setImageFormat('webp');
                 $frame->setImageCompressionQuality($quality);
-                $frame->setImageDelay($frame->getImageDelay());
                 $frame->setImageDispose(\Imagick::DISPOSE_NONE);
-                $frame->setImagePage(0, 0, 0, 0);
-                $frames->addImage($frame);
+                $frame->setImagePage($frame->getImageWidth(), $frame->getImageHeight(), 0, 0);
+                $frame->setOption('webp:method', '6');
+
                 $width = max($width, $frame->getImageWidth());
                 $height = max($height, $frame->getImageHeight());
             }
 
-            if ($frames->getNumberImages() !== $source->getNumberImages()) {
-                throw new \RuntimeException('Animated GIF frame count changed during conversion.');
-            }
+            $coalesced->setFirstIterator();
+            $coalesced->setImageIterations($iterations);
 
-            $frames->setImageFormat('webp');
-            $frames->setImageIterations($iterations);
-            $frames->setOption('webp:method', '6');
             $webpPath = tempnam(sys_get_temp_dir(), 'arshida-webp-');
             if (! is_string($webpPath)) {
                 throw new \RuntimeException('A temporary WebP output file could not be created.');
             }
-            $frames->writeImages('webp:'.$webpPath, true);
+
+            $coalesced->writeImages('webp:'.$webpPath, true);
             $webp = file_get_contents($webpPath);
-            unlink($webpPath);
-            $webpPath = null;
             if (! is_string($webp)) {
                 throw new \RuntimeException('The animated WebP output could not be read.');
             }
@@ -857,9 +854,8 @@ final class MediaLibraryController extends Controller
 
             return [$webp, $width, $height];
         } finally {
-            if ($frames instanceof \Imagick) {
-                $frames->clear();
-                $frames->destroy();
+            if (is_string($webpPath) && is_file($webpPath)) {
+                unlink($webpPath);
             }
             if ($coalesced instanceof \Imagick) {
                 $coalesced->clear();
