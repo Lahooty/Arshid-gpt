@@ -294,7 +294,9 @@ final class MediaLibraryController extends Controller
                 'message' => $exception->getMessage(),
             ]);
 
-            return $this->failure('FILE_PROCESSING_FAILED', 'پردازش فایل انجام نشد؛ لطفاً دوباره تلاش کنید.', 422);
+            $debugDetails = app()->environment('testing') ? ['debug' => $exception->getMessage()] : [];
+
+            return $this->failure('FILE_PROCESSING_FAILED', 'پردازش فایل انجام نشد؛ لطفاً دوباره تلاش کنید.', 422, $debugDetails);
         }
 
         $sourceChecksum = hash('sha256', $sourceContents);
