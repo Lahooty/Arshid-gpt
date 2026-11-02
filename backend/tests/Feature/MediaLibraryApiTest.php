@@ -253,4 +253,64 @@ final class MediaLibraryApiTest extends TestCase
 
         self::assertSame(0, DB::table('site_media_usages')->where('tenant_id', $firstTenant)->where('asset_id', $assetId)->count());
     }
+
+    public function test_animated_gif_upload_preserves_all_frames_delays_and_infinite_loop_in_webp(): void
+    {
+        self::assertTrue(class_exists(\\Imagick::class), 'Imagick is required for animated WebP conversion.');
+
+        [$owner] = $this->owner('media-animated-gif@example.com');
+        $gifPath = tempnam(sys_get_temp_dir(), 'arshida-gif-');
+        self::assertNotFalse($gifPath);
+
+        $gif = new \\Imagick();
+        foreach ([['red', 7], ['green', 13], ['blue', 21]] as [$color, $delay]) {
+            $frame = new \\Imagick();
+            $frame->newImage(32, 24, new \\ImagickPixel($color));
+            $frame->setImageFormat('gif');
+            $frame->setImageDelay($delay);
+            $gif->addImage($frame);
+            $frame->clear();
+            $frame->destroy();
+        }
+        $gif->setImageIterations(0);
+        $gif->writeImages($gifPath, true);
+        $gif->clear();
+        $gif->destroy();
+
+        $gifBytes = file_get_contents($gifPath);
+        unlink($gifPath);
+        self::assertIsString($gifBytes);
+
+        $upload = $this->actingAs($owner)->postJson('/api/v1/media/site/assets', [
+            'file' => UploadedFile::fake()->createWithContent('animated.gif', $gifBytes),
+        ])->assertCreated()
+            ->assertJsonPath('asset.mime_type', 'image/webp')
+            ->assertJsonPath('asset.extension', 'webp');
+
+        $assetId = (int) $upload->json('asset.id');
+        $derivative = DB::table('site_media_derivatives')
+            ->where('asset_id', $assetId)
+            ->where('variant', 'webp')
+            ->first();
+        self::assertNotNull($derivative);
+
+        $webpBytes = Storage::disk('media_private')->get((string) $derivative->storage_path);
+        self::assertSame(3, substr_count($webpBytes, 'ANMF'));
+        self::assertStringContainsString('ANIM', $webpBytes);
+
+        $webp = new \\Imagick();
+        $webp->readImageBlob($webpBytes);
+        self::assertSame(3, $webp->getNumberImages());
+        self::assertSame(0, $webp->getImageIterations());
+
+        $delays = [];
+        foreach ($webp as $frame) {
+            $delays[] = $frame->getImageDelay();
+        }
+        self::assertSame([7, 13, 21], $delays);
+
+        $webp->clear();
+        $webp->destroy();
+    }
+
 }
