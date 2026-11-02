@@ -198,8 +198,9 @@ final class MediaLibraryApiTest extends TestCase
         self::assertSame('noindex, nofollow, noarchive', $download->headers->get('X-Robots-Tag'));
         self::assertDatabaseMissing('site_media_derivatives', ['asset_id' => $assetId, 'variant' => 'webp']);
 
+        $renamedCopy = UploadedFile::fake()->createWithContent('renamed-copy.jpg', $sourceBytes);
         $this->postJson('/api/v1/media/site/assets', [
-            'file' => $image,
+            'file' => $renamedCopy,
         ])->assertOk()
             ->assertJsonPath('duplicate', true)
             ->assertJsonPath('asset.id', $assetId);
