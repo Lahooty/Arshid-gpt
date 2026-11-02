@@ -668,6 +668,110 @@ final class MediaLibraryController extends Controller
         return response()->json(['message' => 'تغییرات فایل با موفقیت ذخیره شد.', 'asset' => $this->assetPayload($asset, $library)]);
     }
 
+    public function bulkDelete(Request $request, string $library, CurrentAccount $accounts): JsonResponse
+    {
+        return $this->bulkOperation($request, $library, $accounts, 'delete');
+    }
+
+    public function bulkRestore(Request $request, string $library, CurrentAccount $accounts): JsonResponse
+    {
+        return $this->bulkOperation($request, $library, $accounts, 'restore');
+    }
+
+    public function bulkMove(Request $request, string $library, CurrentAccount $accounts): JsonResponse
+    {
+        return $this->bulkOperation($request, $library, $accounts, 'move');
+    }
+
+    private function bulkOperation(Request $request, string $library, CurrentAccount $accounts, string $operation): JsonResponse
+    {
+        [$tenantId, $userId] = $this->identity($request, $accounts);
+        $library = $this->library($library);
+        $rules = ['asset_ids' => ['required', 'array', 'min:1', 'max:100'], 'asset_ids.*' => ['required', 'integer', 'min:1', 'distinct']];
+        if ($operation === 'move') {
+            $rules['folder_id'] = ['present', 'nullable', 'integer', 'min:1'];
+        }
+        $data = $request->validate($rules);
+        $folderId = $data['folder_id'] ?? null;
+        if ($operation === 'move' && $folderId !== null && ! $this->folder($library, $tenantId, $userId, (int) $folderId)) {
+            return $this->failure('FOLDER_NOT_FOUND', 'پوشه مقصد پیدا نشد.', 404);
+        }
+
+        $results = [];
+        foreach ($data['asset_ids'] as $rawId) {
+            $assetId = (int) $rawId;
+            try {
+                $result = DB::transaction(function () use ($library, $tenantId, $userId, $assetId, $operation, $folderId, $request): array {
+                    $query = $this->assets($library, $tenantId, $userId);
+                    if ($operation === 'restore') {
+                        $query->withTrashed();
+                    }
+                    $asset = $query->lockForUpdate()->find($assetId);
+                    if ($asset === null) {
+                        return ['asset_id' => $assetId, 'status' => 'failed', 'code' => 'ASSET_NOT_FOUND'];
+                    }
+                    if (($asset->metadata['is_system'] ?? false) === true) {
+                        return ['asset_id' => $assetId, 'status' => 'failed', 'code' => 'ASSET_SYSTEM_PROTECTED'];
+                    }
+                    if ($operation === 'delete') {
+                        if ($asset->trashed()) {
+                            return ['asset_id' => $assetId, 'status' => 'skipped', 'code' => 'ASSET_ALREADY_DELETED'];
+                        }
+                        if ($library === 'site' && SiteMediaUsage::query()->where('tenant_id', $tenantId)->where('asset_id', $assetId)->exists()) {
+                            return ['asset_id' => $assetId, 'status' => 'failed', 'code' => 'ASSET_IN_USE'];
+                        }
+                        $asset->delete();
+                        $this->recordAudit($library, $tenantId, $userId, $assetId, null, 'asset.deleted', $request, ['source' => 'bulk']);
+                    } elseif ($operation === 'restore') {
+                        if (! $asset->trashed()) {
+                            return ['asset_id' => $assetId, 'status' => 'skipped', 'code' => 'ASSET_NOT_DELETED'];
+                        }
+                        if (! Storage::disk('media_private')->exists($asset->original_path)) {
+                            return ['asset_id' => $assetId, 'status' => 'failed', 'code' => 'ASSET_FILE_MISSING'];
+                        }
+                        $sourceMime = (string) ($asset->metadata['source_mime_type'] ?? $asset->mime_type);
+                        if (str_starts_with($sourceMime, 'image/')) {
+                            $table = $library === 'site' ? 'site_media_derivatives' : 'user_media_derivatives';
+                            $derivativeQuery = DB::table($table)->where('tenant_id', $tenantId)->where('asset_id', $assetId)->where('variant', 'webp')->where('status', 'ready');
+                            if ($library === 'user') {
+                                $derivativeQuery->where('owner_user_id', $userId);
+                            }
+                            $derivative = $derivativeQuery->first();
+                            $canonical = ($asset->metadata['storage_strategy'] ?? null) === 'canonical_output';
+                            if ($derivative === null && ! $canonical && $sourceMime !== 'image/webp') {
+                                return ['asset_id' => $assetId, 'status' => 'failed', 'code' => 'ASSET_DERIVATIVE_MISSING'];
+                            }
+                            if ($derivative !== null && ! Storage::disk('media_private')->exists((string) $derivative->storage_path)) {
+                                return ['asset_id' => $assetId, 'status' => 'failed', 'code' => 'ASSET_DERIVATIVE_MISSING'];
+                            }
+                        }
+                        $asset->restore();
+                        $this->recordAudit($library, $tenantId, $userId, $assetId, null, 'asset.restored', $request, ['source' => 'bulk']);
+                    } else {
+                        if ($asset->trashed()) {
+                            return ['asset_id' => $assetId, 'status' => 'failed', 'code' => 'ASSET_NOT_ACTIVE'];
+                        }
+                        $asset->folder_id = $folderId;
+                        $asset->save();
+                        $this->recordAudit($library, $tenantId, $userId, $assetId, $folderId === null ? null : (int) $folderId, 'asset.moved', $request, ['source' => 'bulk', 'folder_id' => $folderId]);
+                    }
+                    return ['asset_id' => $assetId, 'status' => 'success', 'code' => null];
+                });
+            } catch (Throwable $exception) {
+                Log::warning('Bulk media operation failed.', ['request_id' => $request->attributes->get('request_id'), 'library' => $library, 'operation' => $operation, 'asset_id' => $assetId, 'exception' => $exception::class]);
+                $result = ['asset_id' => $assetId, 'status' => 'failed', 'code' => 'MEDIA_OPERATION_FAILED'];
+            }
+            $results[] = $result;
+        }
+        $succeeded = count(array_filter($results, static fn (array $item): bool => $item['status'] === 'success'));
+        $failed = count(array_filter($results, static fn (array $item): bool => $item['status'] === 'failed'));
+        return response()->json([
+            'operation' => $operation,
+            'summary' => ['requested' => count($results), 'succeeded' => $succeeded, 'failed' => $failed, 'skipped' => count($results) - $succeeded - $failed],
+            'results' => $results,
+        ], $failed > 0 ? 207 : 200);
+    }
+
     public function destroy(Request $request, string $library, int|string $assetId, CurrentAccount $accounts): JsonResponse
     {
         $assetId = (int) $assetId;
