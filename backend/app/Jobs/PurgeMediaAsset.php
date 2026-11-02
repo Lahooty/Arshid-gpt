@@ -56,7 +56,7 @@ final class PurgeMediaAsset implements ShouldQueue
             $settings = DB::table('media_library_settings')->where('tenant_id', $this->tenantId)->first();
             $retentionDays = max(1, (int) ($settings->trash_retention_days ?? 30));
             $eligibleAt = $asset->deleted_at?->copy()->addDays($retentionDays);
-            if ($eligibleAt !== null && $eligibleAt->isFuture()) {
+            if ($eligibleAt->isFuture()) {
                 return ['status' => 'retention', 'eligible_at' => $eligibleAt];
             }
 
