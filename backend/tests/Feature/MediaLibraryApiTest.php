@@ -68,7 +68,7 @@ final class MediaLibraryApiTest extends TestCase
         [$first] = $this->owner('media-first@example.com');
         [$second] = $this->owner('media-second@example.com');
         $this->actingAs($first)->postJson('/api/v1/media/user/assets', [
-            'file' => UploadedFile::fake()->createWithContent('notes.pdf', "%PDF-1.4\n1 0 obj\n<<>>\nendobj\n%%EOF"),
+            'file' => UploadedFile::fake()->image('profile.png', 64, 48)->mimeType('image/png'),
         ])->assertCreated();
 
         $id = (int) $this->getJson('/api/v1/media/user/assets')->json('assets.data.0.id');
@@ -112,7 +112,7 @@ final class MediaLibraryApiTest extends TestCase
         ])->assertCreated();
         $folderId = (int) $folder->json('folder.id');
         $this->postJson('/api/v1/media/user/assets', [
-            'file' => UploadedFile::fake()->createWithContent('notes.txt', 'valid plain text content'),
+            'file' => UploadedFile::fake()->image('class-image.png', 64, 48)->mimeType('image/png'),
             'folder_id' => $folderId,
         ])->assertCreated();
         $this->deleteJson('/api/v1/media/user/folders/'.$folderId)->assertStatus(409)->assertJsonPath('error.code', 'FOLDER_NOT_EMPTY');
@@ -291,8 +291,8 @@ final class MediaLibraryApiTest extends TestCase
         $gif = new \Imagick;
         for ($frameIndex = 0; $frameIndex < 150; $frameIndex++) {
             $color = sprintf('#%02x%02x%02x', $frameIndex, ($frameIndex * 7) % 256, ($frameIndex * 13) % 256);
-            $frame = new \\Imagick;
-            $frame->newImage(2, 2, new \\ImagickPixel($color));
+            $frame = new \Imagick;
+            $frame->newImage(2, 2, new \ImagickPixel($color));
             $frame->setImageFormat('gif');
             $frame->setImageDelay(5);
             $gif->addImage($frame);
