@@ -24,14 +24,34 @@ final class PurgeMediaAssetVersion implements ShouldQueue
     /** @var array<int> */
     public array $backoff = [60, 300, 900];
 
+    public readonly string $library;
+
+    public readonly string $tenantId;
+
+    public readonly int $ownerUserId;
+
+    public readonly int $assetId;
+
+    public readonly int $versionId;
+
+    public readonly ?string $requestId;
+
     public function __construct(
-        public readonly string $library,
-        public readonly string $tenantId,
-        public readonly int $ownerUserId,
-        public readonly int $assetId,
-        public readonly int $versionId,
-        public readonly ?string $requestId = null,
-    ) {}
+        string $library,
+        string $tenantId,
+        int $ownerUserId,
+        int $assetId,
+        int $versionId,
+        ?string $requestId = null,
+    )
+    {
+        $this->library = $library;
+        $this->tenantId = $tenantId;
+        $this->ownerUserId = $ownerUserId;
+        $this->assetId = $assetId;
+        $this->versionId = $versionId;
+        $this->requestId = $requestId;
+    }
 
     public function handle(): void
     {
