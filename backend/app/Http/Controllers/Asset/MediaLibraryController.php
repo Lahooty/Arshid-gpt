@@ -580,14 +580,24 @@ final class MediaLibraryController extends Controller
         if (! is_string($sourcePath) || ! is_file($sourcePath)) {
             return $this->failure('UPLOAD_INVALID', 'فایل بارگذاری‌شده معتبر نیست.', 422);
         }
+
         $finfo = new \finfo(FILEINFO_MIME_TYPE);
-        $mime = $finfo->file($sourcePath);
-        if (! is_string($mime) || $mime === '' || $mime !== (string) $asset->mime_type) {
-            return $this->failure('FILE_TYPE_NOT_ALLOWED', 'فرمت فایل جایگزین باید با فرمت فایل فعلی یکسان باشد.', 415);
+        $sourceMime = $finfo->file($sourcePath);
+        $metadata = is_array($asset->metadata) ? $asset->metadata : [];
+        $expectedSourceMime = (string) ($metadata['source_mime_type'] ?? $asset->mime_type);
+        if (! is_string($sourceMime) || $sourceMime === '' || $sourceMime !== $expectedSourceMime) {
+            return $this->failure('FILE_TYPE_NOT_ALLOWED', 'فرمت فایل جایگزین باید با فرمت منبع فایل فعلی یکسان باشد.', 415);
+        }
+
+        $isImage = in_array($sourceMime, self::IMAGE_MIMES, true);
+        if ($library === 'user' && ! in_array($sourceMime, ['image/jpeg', 'image/png'], true)) {
+            return $this->failure('USER_MEDIA_FORMAT_NOT_ALLOWED', 'کتابخانه رسانه کاربر فقط فرمت JPG و PNG را می‌پذیرد.', 415);
         }
 
         $settings = $this->getOrCreateSettings($tenantId);
-        $maxBytes = $library === 'user' ? 204800 : (int) $settings->max_file_bytes;
+        $maxBytes = $library === 'user'
+            ? 204800
+            : ($isImage ? (int) $settings->max_image_bytes : (int) $settings->max_file_bytes);
         if ($file->getSize() > $maxBytes) {
             return $this->failure($library === 'user' ? 'USER_MEDIA_SIZE_EXCEEDED' : 'FILE_TOO_LARGE', 'حجم فایل از حداکثر مجاز بیشتر است.', 413);
         }
@@ -596,21 +606,92 @@ final class MediaLibraryController extends Controller
         if (! is_string($contents) || $contents === '') {
             return $this->failure('FILE_PROCESSING_FAILED', 'خواندن فایل جایگزین انجام نشد.', 422);
         }
-        $checksum = hash('sha256', $contents);
-        if (hash_equals((string) $asset->checksum_sha256, $checksum)) {
+        $sourceChecksum = hash('sha256', $contents);
+        if (hash_equals((string) ($asset->source_checksum_sha256 ?? ''), $sourceChecksum)) {
             return response()->json(['message' => 'محتوای فایل تغییری نکرده است.', 'duplicate' => true, 'asset' => $this->assetPayload($asset, $library)]);
         }
 
         $width = null;
         $height = null;
-        if (str_starts_with($mime, 'image/')) {
-            $dimensions = @getimagesize($sourcePath);
-            if ($dimensions === false || (int) $dimensions[0] < 1 || (int) $dimensions[1] < 1) {
-                return $this->failure('FILE_CORRUPTED', 'فایل تصویر قابل پردازش نیست.', 422);
+        $imagePpi = null;
+        $webpContents = null;
+        $outputMime = $sourceMime;
+        $outputExtension = (string) $asset->extension;
+
+        try {
+            if ($isImage) {
+                $dimensions = @getimagesize($sourcePath);
+                if ($dimensions === false) {
+                    return $this->failure('FILE_CORRUPTED', 'فایل تصویر قابل پردازش نیست.', 422);
+                }
+
+                $width = (int) $dimensions[0];
+                $height = (int) $dimensions[1];
+                if (
+                    $width < 1
+                    || $height < 1
+                    || $width > (int) $settings->max_image_width
+                    || $height > (int) $settings->max_image_height
+                ) {
+                    return $this->failure('IMAGE_DIMENSIONS_EXCEEDED', 'ابعاد تصویر از حداکثر مجاز بیشتر است.', 422);
+                }
+
+                [$ppiX, $ppiY] = $this->imagePpi($sourcePath, $sourceMime);
+                $imagePpi = ['x' => $ppiX, 'y' => $ppiY];
+                $minPpi = $library === 'user' ? 72 : (int) $settings->min_image_ppi;
+                $maxPpi = $library === 'user' ? 150 : (int) $settings->max_image_ppi;
+                if ($ppiX < $minPpi || $ppiY < $minPpi || $ppiX > $maxPpi || $ppiY > $maxPpi) {
+                    return $this->failure('IMAGE_PPI_INVALID', 'وضوح چاپ تصویر باید در محدوده مجاز تنظیمات باشد.', 422);
+                }
+
+                if ($sourceMime === 'image/gif' && $this->isAnimatedGif($sourcePath)) {
+                    [$webpContents, $width, $height] = $this->convertAnimatedGifToWebp(
+                        $sourcePath,
+                        (int) $settings->max_image_width,
+                        (int) $settings->max_image_height,
+                        (int) $settings->webp_quality,
+                        (int) $settings->max_gif_frames,
+                    );
+                } else {
+                    $manager = new ImageManager(new Driver);
+                    $image = $manager->read($sourcePath)->scaleDown(
+                        width: (int) $settings->max_image_width,
+                        height: (int) $settings->max_image_height,
+                    );
+                    $webpContents = $image->toWebp((int) $settings->webp_quality)->toString();
+                    $width = $image->width();
+                    $height = $image->height();
+                }
+
+                $outputMime = (new \finfo(FILEINFO_MIME_TYPE))->buffer($webpContents);
+                if (
+                    $outputMime !== 'image/webp'
+                    || substr($webpContents, 0, 4) !== 'RIFF'
+                    || substr($webpContents, 8, 4) !== 'WEBP'
+                ) {
+                    return $this->failure('IMAGE_PROCESSING_FAILED', 'تبدیل تصویر به WebP کامل نشد؛ فایل فعلی بدون تغییر باقی ماند.', 422);
+                }
+                if ($sourceMime === 'image/gif' && $this->isAnimatedGif($sourcePath) && ! $this->isAnimatedWebp($webpContents)) {
+                    return $this->failure('IMAGE_ANIMATION_LOST', 'حفظ فریم‌های تصویر متحرک انجام نشد؛ فایل فعلی بدون تغییر باقی ماند.', 422);
+                }
+
+                $outputExtension = 'webp';
             }
-            $width = (int) $dimensions[0];
-            $height = (int) $dimensions[1];
+        } catch (Throwable $exception) {
+            Log::warning('Media asset replacement processing failed.', [
+                'request_id' => $request->attributes->get('request_id'),
+                'exception' => $exception::class,
+                'message' => $exception->getMessage(),
+            ]);
+
+            return $this->failure('FILE_PROCESSING_FAILED', 'پردازش فایل جایگزین انجام نشد؛ فایل فعلی بدون تغییر باقی ماند.', 422);
         }
+
+        $finalContents = $webpContents ?? $contents;
+        if ($library === 'user' && strlen($finalContents) > 204800) {
+            return $this->failure('USER_MEDIA_SIZE_EXCEEDED', 'حجم فایل نهایی از حداکثر ۲۰۰ کیلوبایت بیشتر است.', 413);
+        }
+        $checksum = hash('sha256', $finalContents);
 
         $diskName = (string) $asset->storage_disk;
         $disk = Storage::disk($diskName);
@@ -618,8 +699,9 @@ final class MediaLibraryController extends Controller
         $removedDerivatives = [];
         try {
             $result = DB::transaction(function () use (
-                $library, $tenantId, $userId, $assetId, $asset, $disk, $diskName, $contents, $checksum,
-                $mime, $width, $height, &$createdPaths, &$removedDerivatives, $request,
+                $library, $tenantId, $userId, $assetId, $asset, $disk, $diskName, $finalContents, $checksum,
+                $sourceChecksum, $contents, $sourceMime, $outputMime, $outputExtension, $width, $height,
+                $imagePpi, $webpContents, $settings, &$createdPaths, &$removedDerivatives, $request,
             ): array {
                 $locked = $this->assets($library, $tenantId, $userId)->lockForUpdate()->find($assetId);
                 if ($locked === null || $locked->original_path !== $asset->original_path) {
@@ -631,6 +713,10 @@ final class MediaLibraryController extends Controller
                 }
                 $currentContents = $disk->get($currentPath);
                 $currentChecksum = hash('sha256', $currentContents);
+                if (! hash_equals((string) $locked->checksum_sha256, $currentChecksum)) {
+                    throw new \RuntimeException('Current asset checksum verification failed.');
+                }
+
                 $table = $library === 'site' ? 'site_media_asset_versions' : 'user_media_asset_versions';
                 $versionQuery = DB::table($table)->where('tenant_id', $tenantId)->where('asset_id', $assetId);
                 if ($library === 'user') {
@@ -639,7 +725,7 @@ final class MediaLibraryController extends Controller
                 $versionNumber = ((int) ($versionQuery->max('version_number') ?? 0)) + 1;
                 $base = dirname($currentPath).'/versions/'.$assetId;
                 $versionPath = $base.'/v'.$versionNumber.'-'.Str::random(20).'.'.(string) $locked->extension;
-                $newPath = dirname($currentPath).'/current/'.Str::random(40).'.'.(string) $locked->extension;
+                $newPath = dirname($currentPath).'/current/'.Str::random(40).'.'.$outputExtension;
 
                 if (! $disk->copy($currentPath, $versionPath)) {
                     throw new \RuntimeException('Current asset snapshot could not be stored.');
@@ -648,12 +734,15 @@ final class MediaLibraryController extends Controller
                 if (! hash_equals($currentChecksum, hash('sha256', $disk->get($versionPath)))) {
                     throw new \RuntimeException('Current asset snapshot verification failed.');
                 }
-                if (! $disk->put($newPath, $contents)) {
+                if (! $disk->put($newPath, $finalContents)) {
                     throw new \RuntimeException('Replacement file could not be stored.');
                 }
                 $createdPaths[] = $newPath;
                 if (! hash_equals($checksum, hash('sha256', $disk->get($newPath)))) {
                     throw new \RuntimeException('Replacement file verification failed.');
+                }
+                if ($outputMime !== (new \finfo(FILEINFO_MIME_TYPE))->file($disk->path($newPath))) {
+                    throw new \RuntimeException('Replacement MIME verification failed.');
                 }
 
                 $versionAttributes = [
@@ -681,17 +770,20 @@ final class MediaLibraryController extends Controller
                 $removedDerivatives = $derivativeQuery->get(['storage_disk', 'storage_path'])->all();
                 $derivativeQuery->delete();
 
-                $metadata = $locked->metadata ?? [];
-                $metadata['source_mime_type'] = $mime;
-                $metadata['source_checksum_sha256'] = $checksum;
+                $metadata = is_array($locked->metadata) ? $locked->metadata : [];
+                $metadata['source_mime_type'] = $sourceMime;
+                $metadata['source_checksum_sha256'] = $sourceChecksum;
                 $metadata['source_byte_size'] = strlen($contents);
                 $metadata['storage_strategy'] = 'canonical_output';
+                $metadata['image_ppi'] = $imagePpi;
+                $metadata['webp_quality'] = $webpContents !== null ? (int) $settings->webp_quality : null;
                 $locked->original_path = $newPath;
                 $locked->storage_disk = $diskName;
-                $locked->mime_type = $mime;
-                $locked->byte_size = strlen($contents);
+                $locked->mime_type = $outputMime;
+                $locked->extension = $outputExtension;
+                $locked->byte_size = strlen($finalContents);
                 $locked->checksum_sha256 = $checksum;
-                $locked->source_checksum_sha256 = $checksum;
+                $locked->source_checksum_sha256 = $sourceChecksum;
                 $locked->source_byte_size = strlen($contents);
                 $locked->width = $width;
                 $locked->height = $height;
@@ -700,6 +792,9 @@ final class MediaLibraryController extends Controller
 
                 $this->recordAudit($library, $tenantId, $userId, $assetId, $locked->folder_id, 'asset.version_created', $request, [
                     'version_number' => $versionNumber,
+                    'source_mime_type' => $sourceMime,
+                    'mime_type' => $outputMime,
+                    'source_checksum_sha256' => $sourceChecksum,
                     'checksum_sha256' => $checksum,
                 ]);
 
