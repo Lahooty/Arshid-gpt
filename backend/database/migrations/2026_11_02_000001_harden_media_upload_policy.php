@@ -60,6 +60,36 @@ return new class extends Migration
             );
             $table->index(['tenant_id', 'library', 'asset_id'], 'media_upload_idempotency_asset_idx');
         });
+
+        foreach (DB::table('site_media_assets')->whereNotNull('upload_key')->get([
+            'id', 'tenant_id', 'upload_key', 'source_checksum_sha256',
+        ]) as $asset) {
+            DB::table('media_upload_idempotencies')->insertOrIgnore([
+                'tenant_id' => $asset->tenant_id,
+                'library' => 'site',
+                'owner_scope' => 0,
+                'idempotency_key' => $asset->upload_key,
+                'source_checksum_sha256' => $asset->source_checksum_sha256,
+                'asset_id' => $asset->id,
+                'created_at' => now(),
+                'updated_at' => now(),
+            ]);
+        }
+
+        foreach (DB::table('user_media_assets')->whereNotNull('upload_key')->get([
+            'id', 'tenant_id', 'owner_user_id', 'upload_key', 'source_checksum_sha256',
+        ]) as $asset) {
+            DB::table('media_upload_idempotencies')->insertOrIgnore([
+                'tenant_id' => $asset->tenant_id,
+                'library' => 'user',
+                'owner_scope' => $asset->owner_user_id,
+                'idempotency_key' => $asset->upload_key,
+                'source_checksum_sha256' => $asset->source_checksum_sha256,
+                'asset_id' => $asset->id,
+                'created_at' => now(),
+                'updated_at' => now(),
+            ]);
+        }
     }
 
     public function down(): void
