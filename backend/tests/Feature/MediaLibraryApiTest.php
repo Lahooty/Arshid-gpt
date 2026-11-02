@@ -118,6 +118,74 @@ final class MediaLibraryApiTest extends TestCase
         ]);
     }
 
+    public function test_site_and_user_version_delete_permissions_are_independent(): void
+    {
+        [$owner, $tenantId] = $this->owner('media-version-permissions@example.com');
+
+        $siteUpload = $this->actingAs($owner)->postJson('/api/v1/media/site/assets', [
+            'file' => UploadedFile::fake()->createWithContent('site.txt', 'site revision one'),
+        ])->assertCreated();
+        $siteAssetId = (int) $siteUpload->json('asset.id');
+        $this->postJson('/api/v1/media/site/assets/'.$siteAssetId.'/versions', [
+            'file' => UploadedFile::fake()->createWithContent('site.txt', 'site revision two'),
+        ])->assertOk();
+        $this->postJson('/api/v1/media/site/assets/'.$siteAssetId.'/versions', [
+            'file' => UploadedFile::fake()->createWithContent('site.txt', 'site revision three'),
+        ])->assertOk();
+        $siteVersionId = (int) $this->getJson('/api/v1/media/site/assets/'.$siteAssetId.'/versions')->json('versions.0.id');
+
+        $userUpload = $this->postJson('/api/v1/media/user/assets', [
+            'file' => UploadedFile::fake()->image('user.png', 64, 64)->mimeType('image/png'),
+        ])->assertCreated();
+        $userAssetId = (int) $userUpload->json('asset.id');
+        $this->postJson('/api/v1/media/user/assets/'.$userAssetId.'/versions', [
+            'file' => UploadedFile::fake()->image('user-two.png', 65, 64)->mimeType('image/png'),
+        ])->assertOk();
+        $this->postJson('/api/v1/media/user/assets/'.$userAssetId.'/versions', [
+            'file' => UploadedFile::fake()->image('user-three.png', 66, 64)->mimeType('image/png'),
+        ])->assertOk();
+        $userVersionId = (int) $this->getJson('/api/v1/media/user/assets/'.$userAssetId.'/versions')->json('versions.0.id');
+
+        $member = User::factory()->create(['name' => 'Version Permission Member']);
+        DB::table('identity_memberships')->insert([
+            'tenant_id' => $tenantId,
+            'user_id' => $member->id,
+            'status' => 'active',
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+        $sitePermissionId = DB::table('identity_permissions')->where('key', 'site_media.assets.versions.delete')->value('id');
+        $userPermissionId = DB::table('identity_permissions')->where('key', 'user_media.assets.versions.delete')->value('id');
+        self::assertNotNull($sitePermissionId);
+        self::assertNotNull($userPermissionId);
+        DB::table('identity_user_permission_overrides')->insert([
+            'tenant_id' => $tenantId,
+            'user_id' => $member->id,
+            'permission_id' => $sitePermissionId,
+            'effect' => 'allow',
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        Queue::fake();
+        $this->actingAs($member)
+            ->deleteJson('/api/v1/media/site/assets/'.$siteAssetId.'/versions/'.$siteVersionId)
+            ->assertAccepted();
+        $this->deleteJson('/api/v1/media/user/assets/'.$userAssetId.'/versions/'.$userVersionId)
+            ->assertForbidden();
+
+        DB::table('identity_user_permission_overrides')->insert([
+            'tenant_id' => $tenantId,
+            'user_id' => $member->id,
+            'permission_id' => $userPermissionId,
+            'effect' => 'allow',
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+        $this->deleteJson('/api/v1/media/user/assets/'.$userAssetId.'/versions/'.$userVersionId)
+            ->assertAccepted();
+    }
+
     public function test_site_asset_version_history_replace_and_restore_preserve_every_revision(): void
     {
         [$owner, $tenantId] = $this->owner('media-version-history@example.com');
