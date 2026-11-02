@@ -38,6 +38,28 @@ final class MediaLibraryApiTest extends TestCase
         return [$owner, (string) $account->tenant_id];
     }
 
+    public function test_bulk_media_routes_accept_distinct_ids_and_return_per_asset_results(): void
+    {
+        [$owner] = $this->owner('media-bulk-routes@example.com');
+        $upload = $this->actingAs($owner)->postJson('/api/v1/media/site/assets', [
+            'file' => UploadedFile::fake()->image('bulk-route.jpg', 64, 48)->mimeType('image/jpeg'),
+        ])->assertCreated();
+        $assetId = (int) $upload->json('asset.id');
+
+        $this->postJson('/api/v1/media/site/assets/bulk-delete', [
+            'asset_ids' => [$assetId, $assetId],
+        ])->assertStatus(422)->assertJsonPath('error.code', 'MEDIA_VALIDATION_FAILED');
+
+        $this->postJson('/api/v1/media/site/assets/bulk-delete', [
+            'asset_ids' => [$assetId],
+        ])->assertOk()->assertJsonPath('summary.succeeded', 1)
+            ->assertJsonPath('results.0.status', 'success');
+
+        $this->postJson('/api/v1/media/site/assets/bulk-restore', [
+            'asset_ids' => [$assetId],
+        ])->assertOk()->assertJsonPath('summary.succeeded', 1);
+    }
+
     public function test_owner_can_upload_list_download_update_and_soft_delete_a_private_image(): void
     {
         [$owner, $tenantId] = $this->owner('media-owner@example.com');
