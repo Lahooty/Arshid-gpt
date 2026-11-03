@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Modules\\Asset\\Application\\Services;
+namespace Modules\Asset\Application\Services;
 
 use DomainException;
 
