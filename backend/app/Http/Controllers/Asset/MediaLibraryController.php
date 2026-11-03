@@ -5,8 +5,8 @@ declare(strict_types=1);
 namespace App\Http\Controllers\Asset;
 
 use App\Http\Controllers\Controller;
-use DomainException;
 use App\Jobs\PurgeMediaAsset;
+use DomainException;
 use Illuminate\Database\Eloquent\Builder as EloquentBuilder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
