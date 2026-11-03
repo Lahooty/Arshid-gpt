@@ -463,7 +463,7 @@ final class MediaLibraryController extends Controller
                     $asset = UserMediaAsset::query()->create($attributes);
                 }
 
-                if ($webpContents !== null && $outputMime === 'image/webp') {
+                if ($webpContents !== null) {
                     app(GenerateMediaDerivatives::class)->execute(
                         $library,
                         $tenantId,
