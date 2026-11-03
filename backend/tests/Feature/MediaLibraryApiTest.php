@@ -29,6 +29,42 @@ final class MediaLibraryApiTest extends TestCase
         Storage::fake('media_private');
     }
 
+    public function test_image_upload_creates_scaled_responsive_derivatives_for_site_library(): void
+    {
+        [$owner, $tenantId] = $this->owner('media-responsive@example.com');
+
+        $response = $this->actingAs($owner)->postJson('/api/v1/media/site/assets', [
+            'file' => UploadedFile::fake()->image('responsive.png', 2400, 1600)->mimeType('image/png'),
+        ])->assertCreated();
+
+        $assetId = (int) $response->json('asset.id');
+        $derivatives = DB::table('site_media_derivatives')
+            ->where('tenant_id', $tenantId)
+            ->where('asset_id', $assetId)
+            ->where('status', 'ready')
+            ->orderBy('variant')
+            ->get()
+            ->keyBy('variant');
+
+        self::assertSame(['large', 'medium', 'thumbnail'], $derivatives->keys()->all());
+        self::assertSame([1600, 960, 320], [
+            (int) $derivatives['large']->width,
+            (int) $derivatives['medium']->width,
+            (int) $derivatives['thumbnail']->width,
+        ]);
+
+        foreach ($derivatives as $derivative) {
+            self::assertSame('image/webp', $derivative->mime_type);
+            self::assertSame('media_private', $derivative->storage_disk);
+            self::assertSame('ready', $derivative->status);
+            self::assertTrue(Storage::disk('media_private')->exists($derivative->storage_path));
+            self::assertSame(
+                $derivative->checksum_sha256,
+                hash('sha256', Storage::disk('media_private')->get($derivative->storage_path)),
+            );
+        }
+    }
+
     /** @return array{0: User, 1: string} */
     private function owner(string $email): array
     {
