@@ -16,6 +16,7 @@ use Illuminate\Support\Str;
 use Intervention\Image\Drivers\Gd\Driver;
 use Intervention\Image\ImageManager;
 use Modules\Asset\Application\Services\DeleteMediaAssetVersion;
+use Modules\Asset\Application\Services\GenerateMediaDerivatives;
 use Modules\Asset\Application\Services\MediaUsageAltService;
 use Modules\Asset\Infrastructure\Persistence\Models\SiteMediaAsset;
 use Modules\Asset\Infrastructure\Persistence\Models\SiteMediaFolder;
@@ -460,6 +461,19 @@ final class MediaLibraryController extends Controller
                 } else {
                     $attributes['owner_user_id'] = $userId;
                     $asset = UserMediaAsset::query()->create($attributes);
+                }
+
+                if ($webpContents !== null && $outputMime === 'image/webp') {
+                    app(GenerateMediaDerivatives::class)->execute(
+                        $library,
+                        $tenantId,
+                        $userId,
+                        (int) $asset->id,
+                        $storagePath,
+                        $finalContents,
+                        (int) $settings->webp_quality,
+                        $storedPaths,
+                    );
                 }
 
                 if ($requestKey !== '') {
