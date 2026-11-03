@@ -604,6 +604,22 @@ final class MediaLibraryController extends Controller
         }
 
         $isImage = in_array($sourceMime, self::IMAGE_MIMES, true);
+        if ($library === 'site' && $isImage) {
+            $usageCount = SiteMediaUsage::query()
+                ->where('tenant_id', $tenantId)
+                ->where('asset_id', $assetId)
+                ->count();
+
+            if ($usageCount > 1) {
+                return $this->failure(
+                    'ASSET_IMAGE_EDIT_BLOCKED_MULTIPLE_USAGES',
+                    'این تصویر در بیش از یک محل فعال استفاده شده است؛ برای جلوگیری از تغییر ناخواسته سایر بخش‌ها، امکان برش یا تغییر ابعاد آن وجود ندارد. از ذخیره و کپی استفاده کنید.',
+                    409,
+                    ['usage_count' => $usageCount, 'recommended_action' => 'save_and_copy'],
+                );
+            }
+        }
+
         if ($library === 'user' && ! in_array($sourceMime, ['image/jpeg', 'image/png'], true)) {
             return $this->failure('USER_MEDIA_FORMAT_NOT_ALLOWED', 'کتابخانه رسانه کاربر فقط فرمت JPG و PNG را می‌پذیرد.', 415);
         }
@@ -714,12 +730,21 @@ final class MediaLibraryController extends Controller
         try {
             $result = DB::transaction(function () use (
                 $library, $tenantId, $userId, $assetId, $asset, $disk, $diskName, $finalContents, $checksum,
-                $sourceChecksum, $contents, $sourceMime, $outputMime, $outputExtension, $width, $height,
+                $sourceChecksum, $contents, $sourceMime, $outputMime, $outputExtension, $width, $height, $isImage,
                 $imagePpi, $webpContents, $settings, &$createdPaths, &$removedDerivatives, $request,
             ): array {
                 $locked = $this->assets($library, $tenantId, $userId)->lockForUpdate()->find($assetId);
                 if ($locked === null || $locked->original_path !== $asset->original_path) {
                     throw new \RuntimeException('Asset changed during replacement.');
+                }
+                if ($library === 'site' && $isImage) {
+                    $usageCount = SiteMediaUsage::query()
+                        ->where('tenant_id', $tenantId)
+                        ->where('asset_id', $assetId)
+                        ->count();
+                    if ($usageCount > 1) {
+                        return ['blocked_multiple_usages' => $usageCount];
+                    }
                 }
                 $currentPath = (string) $locked->original_path;
                 if (! $disk->exists($currentPath)) {
@@ -824,6 +849,15 @@ final class MediaLibraryController extends Controller
             ]);
 
             return $this->failure('VERSION_REPLACE_FAILED', 'جایگزینی فایل انجام نشد و نسخه قبلی حفظ شد.', 409);
+        }
+
+        if (isset($result['blocked_multiple_usages'])) {
+            return $this->failure(
+                'ASSET_IMAGE_EDIT_BLOCKED_MULTIPLE_USAGES',
+                'این تصویر در بیش از یک محل فعال استفاده شده است؛ برای جلوگیری از تغییر ناخواسته سایر بخش‌ها، امکان برش یا تغییر ابعاد آن وجود ندارد. از ذخیره و کپی استفاده کنید.',
+                409,
+                ['usage_count' => (int) $result['blocked_multiple_usages'], 'recommended_action' => 'save_and_copy'],
+            );
         }
 
         foreach ($removedDerivatives as $derivative) {
