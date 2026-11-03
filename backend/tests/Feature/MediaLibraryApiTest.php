@@ -585,6 +585,67 @@ final class MediaLibraryApiTest extends TestCase
         self::assertSame(3, DB::table('site_media_audit_events')->where('tenant_id', $tenantId)->where('action', 'asset.alt_usage_updated')->count());
     }
 
+    public function test_site_image_replacement_is_blocked_when_multiple_active_usages_exist(): void
+    {
+        [$owner, $tenantId] = $this->owner('media-multiple-usages-block@example.com');
+        $upload = $this->actingAs($owner)->postJson('/api/v1/media/site/assets', [
+            'file' => UploadedFile::fake()->image('shared-image.jpg', 64, 48)->mimeType('image/jpeg'),
+        ])->assertCreated();
+        $assetId = (int) $upload->json('asset.id');
+
+        $pages = app(ContentPageRepository::class);
+        $firstPage = $pages->save(new ContentPage(null, $tenantId, 'صفحه اول', 'shared-image-first', [['type' => 'text', 'data' => []]], 'draft'));
+        $secondPage = $pages->save(new ContentPage(null, $tenantId, 'صفحه دوم', 'shared-image-second', [['type' => 'text', 'data' => []]], 'draft'));
+
+        foreach ([$firstPage, $secondPage] as $page) {
+            $this->postJson('/api/v1/media/site/assets/'.$assetId.'/usages/alt', [
+                'content_type' => 'content_page',
+                'content_id' => $page->id,
+                'alt_mode' => 'h1',
+            ])->assertOk();
+        }
+
+        $before = DB::table('site_media_assets')->where('id', $assetId)->first();
+        self::assertNotNull($before);
+
+        $this->postJson('/api/v1/media/site/assets/'.$assetId.'/versions', [
+            'file' => UploadedFile::fake()->image('replacement.jpg', 80, 60)->mimeType('image/jpeg'),
+        ])->assertStatus(409)
+            ->assertJsonPath('error.code', 'ASSET_IMAGE_EDIT_BLOCKED_MULTIPLE_USAGES')
+            ->assertJsonPath('error.usage_count', 2)
+            ->assertJsonPath('error.recommended_action', 'save_and_copy');
+
+        $after = DB::table('site_media_assets')->where('id', $assetId)->first();
+        self::assertNotNull($after);
+        self::assertSame($before->original_path, $after->original_path);
+        self::assertSame($before->checksum_sha256, $after->checksum_sha256);
+        self::assertSame(0, DB::table('site_media_asset_versions')->where('asset_id', $assetId)->count());
+    }
+
+    public function test_site_image_replacement_remains_allowed_with_one_active_usage(): void
+    {
+        [$owner, $tenantId] = $this->owner('media-single-usage-edit@example.com');
+        $upload = $this->actingAs($owner)->postJson('/api/v1/media/site/assets', [
+            'file' => UploadedFile::fake()->image('single-use.jpg', 64, 48)->mimeType('image/jpeg'),
+        ])->assertCreated();
+        $assetId = (int) $upload->json('asset.id');
+
+        $page = app(ContentPageRepository::class)->save(
+            new ContentPage(null, $tenantId, 'صفحه مستقل', 'single-image-page', [['type' => 'text', 'data' => []]], 'draft'),
+        );
+        $this->postJson('/api/v1/media/site/assets/'.$assetId.'/usages/alt', [
+            'content_type' => 'content_page',
+            'content_id' => $page->id,
+            'alt_mode' => 'h1',
+        ])->assertOk();
+
+        $this->postJson('/api/v1/media/site/assets/'.$assetId.'/versions', [
+            'file' => UploadedFile::fake()->image('single-use-replacement.jpg', 80, 60)->mimeType('image/jpeg'),
+        ])->assertOk()->assertJsonPath('current_version', 2);
+
+        self::assertSame(1, DB::table('site_media_asset_versions')->where('asset_id', $assetId)->count());
+    }
+
     public function test_alt_h1_lookup_cannot_cross_account_boundaries(): void
     {
         [$firstOwner, $firstTenant] = $this->owner('media-alt-tenant-one@example.com');
