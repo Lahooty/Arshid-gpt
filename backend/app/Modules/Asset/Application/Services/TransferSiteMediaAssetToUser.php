@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Modules\Asset\Application\Services;
 
 use DomainException;
+use Illuminate\Filesystem\FilesystemAdapter;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
@@ -172,7 +173,7 @@ final class TransferSiteMediaAssetToUser
                     'operation' => $requestedOperation,
                     'usage_count' => $usageCount,
                 ];
-            }, 3);
+            }, 1);
         } catch (Throwable $exception) {
             foreach ($storedPaths as $path) {
                 Storage::disk('media_private')->delete($path);
@@ -186,7 +187,7 @@ final class TransferSiteMediaAssetToUser
      * @param array<int, string> $storedPaths
      */
     private function copyToPrivateStorage(
-        mixed $disk,
+        FilesystemAdapter $disk,
         string $contents,
         string $tenantId,
         int $ownerId,
