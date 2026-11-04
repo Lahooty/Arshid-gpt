@@ -38,7 +38,7 @@ final class CleanupMigratedMediaStorageSources
         DB::table($auditTable)
             ->where('action', 'asset.storage_path_migrated')
             ->orderBy('id')
-            ->chunkById($batch, function ($events) use ($library, $auditTable, $apply, &$result): void {
+            ->chunkById($batch, function ($events) use ($library, $apply, &$result): void {
                 foreach ($events as $event) {
                     try {
                         $metadata = is_array($event->metadata)
@@ -71,12 +71,6 @@ final class CleanupMigratedMediaStorageSources
                         }
 
                         if ($oldDisk === $newDisk && $oldPath === $newPath) {
-                            $result['skipped']++;
-
-                            continue;
-                        }
-
-                        if ($this->hasDatabaseReference($oldDisk, $oldPath)) {
                             $result['skipped']++;
 
                             continue;
@@ -118,7 +112,7 @@ final class CleanupMigratedMediaStorageSources
                             continue;
                         }
 
-                        if (! $source->delete($oldPath) || $source->exists($oldPath)) {
+                        if (! $this->deleteAndConfirm($source, $oldPath)) {
                             throw new RuntimeException('Storage did not confirm source deletion.');
                         }
 
@@ -155,6 +149,11 @@ final class CleanupMigratedMediaStorageSources
             }, 'id');
 
         return $result;
+    }
+
+    private function deleteAndConfirm(FilesystemAdapter $disk, string $path): bool
+    {
+        return $disk->delete($path) && ! $disk->exists($path);
     }
 
     private function hasDatabaseReference(string $disk, string $path): bool
