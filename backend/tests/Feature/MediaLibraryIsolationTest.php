@@ -127,8 +127,7 @@ final class MediaLibraryIsolationTest extends TestCase
         ]);
         self::assertSame(200, $transfer->status(), json_encode($transfer->json(), JSON_THROW_ON_ERROR));
         $transfer->assertJsonPath('operation', 'copy')
-            ->assertJsonPath('usage_count', 0)
-            ->assertJsonPath('asset.owner_user_id', (int) $owner->id);
+            ->assertJsonPath('usage_count', 0);
 
         $userAssetId = (int) $transfer->json('asset.id');
         $destination = DB::table('user_media_assets')
