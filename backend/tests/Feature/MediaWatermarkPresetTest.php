@@ -109,10 +109,14 @@ final class MediaWatermarkPresetTest extends TestCase
             'text' => 'ARSHIDA',
         ])->assertCreated();
         $id = (int) $created->json('preset.id');
+        $asset = $this->postJson('/api/v1/media/site/assets', [
+            'file' => UploadedFile::fake()->image('watermarked-source.png', 40, 40)->mimeType('image/png'),
+        ])->assertCreated();
+        $assetId = (int) $asset->json('asset.id');
 
         DB::table('site_media_derivatives')->insert([
             'tenant_id' => $tenantId,
-            'asset_id' => 1,
+            'asset_id' => $assetId,
             'version_id' => null,
             'variant' => 'watermarked',
             'mime_type' => 'image/webp',
