@@ -90,9 +90,28 @@ final class MediaImageOperationsController extends Controller
                 throw new RuntimeException('تصویر قابل خواندن نیست.');
             }
             $frames = $image->coalesceImages();
-            $opacity = max(0.05, min(1.0, (float) ($config['opacity'] ?? 0.35)));
-            $position = (string) ($config['position'] ?? 'bottom-right');
-            if (!in_array($position, ['top-left', 'top-right', 'bottom-left', 'bottom-right', 'center'], true)) {
+            $level = strtolower(str_replace([' ', '-'], '_', (string) $preset->level));
+            if (!in_array($level, ['random', 'hard', 'light', 'super_light'], true)) {
+                throw new RuntimeException('سطح واترمارک معتبر نیست.');
+            }
+            $defaults = match ($level) {
+                'hard' => ['opacity' => 0.82, 'scale' => 0.32, 'tile' => true],
+                'light' => ['opacity' => 0.28, 'scale' => 0.18, 'tile' => false],
+                'super_light' => ['opacity' => 0.12, 'scale' => 0.09, 'tile' => false],
+                default => ['opacity' => 0.35, 'scale' => 0.18, 'tile' => false],
+            };
+            $opacity = max(0.01, min(1.0, (float) ($config['opacity'] ?? $defaults['opacity'])));
+            $scale = max(0.04, min(0.5, (float) ($config['scale'] ?? $defaults['scale'])));
+            $rotation = max(-180, min(180, (float) ($config['rotation'] ?? 0)));
+            $margin = max(4, min(200, (int) ($config['edge_padding'] ?? $config['margin'] ?? 24)));
+            $spacing = max(20, min(1000, (int) ($config['tile_spacing'] ?? 180)));
+            $tile = (bool) ($config['tile'] ?? $defaults['tile']);
+            $randomSeed = $level === 'random' ? random_int(1, PHP_INT_MAX) : null;
+            $anchors = ['top-left', 'top-right', 'bottom-left', 'bottom-right', 'center'];
+            $position = $level === 'random'
+                ? $anchors[$randomSeed % count($anchors)]
+                : (string) ($config['placement'] ?? $config['position'] ?? 'bottom-right');
+            if (!in_array($position, $anchors, true)) {
                 throw new RuntimeException('جایگاه واترمارک معتبر نیست.');
             }
 
@@ -109,21 +128,37 @@ final class MediaImageOperationsController extends Controller
                 }
                 $logoBytes = Storage::disk((string) $logo->storage_disk)->get((string) $logo->original_path);
             }
+            if (!in_array((string) $preset->kind, ['text', 'image'], true)) {
+                throw new RuntimeException('نوع واترمارک معتبر نیست.');
+            }
+            if ($preset->kind === 'image' && !is_string($logoBytes)) {
+                throw new RuntimeException('لوگوی واترمارک تعریف نشده است.');
+            }
 
             foreach ($frames as $frame) {
                 $w = $frame->getImageWidth();
                 $h = $frame->getImageHeight();
-                $margin = max(4, min(200, (int) ($config['margin'] ?? 24)));
                 if ($preset->kind === 'image' && is_string($logoBytes)) {
                     $mark = new Imagick;
                     $mark->readImageBlob($logoBytes);
                     $mark->setImageFormat('png');
-                    $mark->resizeImage(max(24, (int) ($w * min(0.5, max(0.05, (float) ($config['scale'] ?? 0.18))))), 0, Imagick::FILTER_LANCZOS, 1);
+                    $mark->resizeImage(max(24, (int) ($w * $scale)), 0, Imagick::FILTER_LANCZOS, 1);
                     $mark->evaluateImage(Imagick::EVALUATE_MULTIPLY, $opacity, Imagick::CHANNEL_ALPHA);
+                    if ($rotation !== 0.0) {
+                        $mark->rotateImage(new ImagickPixel('transparent'), $rotation);
+                    }
                     $mw = $mark->getImageWidth();
                     $mh = $mark->getImageHeight();
-                    [$px, $py] = $this->position($position, $w, $h, $mw, $mh, $margin);
-                    $frame->compositeImage($mark, Imagick::COMPOSITE_OVER, $px, $py);
+                    if ($tile) {
+                        for ($py = $margin; $py + $mh < $h; $py += max($spacing, $mh + $margin)) {
+                            for ($px = $margin; $px + $mw < $w; $px += max($spacing, $mw + $margin)) {
+                                $frame->compositeImage($mark, Imagick::COMPOSITE_OVER, $px, $py);
+                            }
+                        }
+                    } else {
+                        [$px, $py] = $this->position($position, $w, $h, $mw, $mh, $margin);
+                        $frame->compositeImage($mark, Imagick::COMPOSITE_OVER, $px, $py);
+                    }
                     $mark->clear();
                 } else {
                     $text = trim((string) $preset->text);
@@ -132,7 +167,7 @@ final class MediaImageOperationsController extends Controller
                     }
                     $draw = new ImagickDraw;
                     $draw->setFont('DejaVu-Sans');
-                    $draw->setFontSize(max(10, min(160, (int) ($config['font_size'] ?? max(18, (int) ($w * 0.035))))));
+                    $draw->setFontSize(max(10, min(160, (int) ($config['font_size'] ?? max(18, (int) ($w * $scale * 0.55))))));
                     $color = (string) ($config['color'] ?? '#ffffff');
                     if (!preg_match('/^#[0-9a-fA-F]{6}$/', $color)) {
                         throw new RuntimeException('رنگ واترمارک معتبر نیست.');
@@ -142,8 +177,16 @@ final class MediaImageOperationsController extends Controller
                     $metrics = $frame->queryFontMetrics($draw, $text);
                     $tw = (int) ceil($metrics['textWidth']);
                     $th = (int) ceil($metrics['textHeight']);
-                    [$px, $py] = $this->position($position, $w, $h, $tw, $th, $margin);
-                    $frame->annotateImage($draw, $px, $py + $th, 0, $text);
+                    if ($tile) {
+                        for ($py = $margin; $py + $th < $h; $py += $spacing) {
+                            for ($px = $margin; $px + $tw < $w; $px += $spacing) {
+                                $frame->annotateImage($draw, $px, $py + $th, $rotation, $text);
+                            }
+                        }
+                    } else {
+                        [$px, $py] = $this->position($position, $w, $h, $tw, $th, $margin);
+                        $frame->annotateImage($draw, $px, $py + $th, $rotation, $text);
+                    }
                     $draw->clear();
                 }
                 $frame->setImageFormat('webp');
@@ -156,7 +199,7 @@ final class MediaImageOperationsController extends Controller
             $frames->clear();
             $image->clear();
 
-            return [$output, $width, $height, 'image/webp', (string) $preset->id, (string) $preset->name, (string) $preset->level];
+            return [$output, $width, $height, 'image/webp', (string) $preset->id, (string) $preset->name, (string) $preset->level, $randomSeed, (int) $preset->config_version];
         }, 'derivative');
     }
 
@@ -315,7 +358,7 @@ final class MediaImageOperationsController extends Controller
                     'asset_id' => $targetId,
                     'action' => $action,
                     'request_id' => $request->attributes->get('request_id'),
-                    'metadata' => json_encode(['source_asset_id' => $assetId, 'width' => $width, 'height' => $height, 'checksum_sha256' => $checksum, 'preset_id' => $processed[4] ?? null, 'preset_name' => $processed[5] ?? null, 'preset_level' => $processed[6] ?? null], JSON_THROW_ON_ERROR),
+                    'metadata' => json_encode(['source_asset_id' => $assetId, 'width' => $width, 'height' => $height, 'checksum_sha256' => $checksum, 'preset_id' => $processed[4] ?? null, 'preset_name' => $processed[5] ?? null, 'preset_level' => $processed[6] ?? null, 'random_seed' => $processed[7] ?? null, 'config_version' => $processed[8] ?? null], JSON_THROW_ON_ERROR),
                     'created_at' => now(),
                 ];
                 if ($library === 'user') {
