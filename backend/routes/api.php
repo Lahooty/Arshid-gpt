@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use App\Http\Controllers\Asset\MediaImageOperationsController;
 use App\Http\Controllers\Asset\MediaLibraryController;
+use App\Http\Controllers\Asset\MediaWatermarkPresetController;
 use App\Http\Controllers\Business\BusinessProfileController;
 use App\Http\Controllers\Content\ContentPageController;
 use App\Http\Controllers\Identity\AccountController;
@@ -166,6 +167,14 @@ Route::prefix('v1')->middleware('web')->group(function (): void {
                     ->whereNumber('assetId')->middleware('media_permission:assets.update')->name('media.assets.crop');
                 Route::post('/assets/{assetId}/watermark', [MediaImageOperationsController::class, 'watermark'])
                     ->whereNumber('assetId')->middleware('media_permission:assets.update')->name('media.assets.watermark');
+                Route::get('/watermark-presets', [MediaWatermarkPresetController::class, 'index'])
+                    ->middleware('media_permission:watermarks.view')->name('media.watermark-presets.index');
+                Route::post('/watermark-presets', [MediaWatermarkPresetController::class, 'store'])
+                    ->middleware('media_permission:watermarks.manage')->name('media.watermark-presets.store');
+                Route::patch('/watermark-presets/{presetId}', [MediaWatermarkPresetController::class, 'update'])
+                    ->whereNumber('presetId')->middleware('media_permission:watermarks.manage')->name('media.watermark-presets.update');
+                Route::delete('/watermark-presets/{presetId}', [MediaWatermarkPresetController::class, 'destroy'])
+                    ->whereNumber('presetId')->middleware('media_permission:watermarks.manage')->name('media.watermark-presets.destroy');
                 Route::post('/assets/{assetId}/transfer-to-user', [MediaLibraryController::class, 'transferToUser'])
                     ->whereNumber('assetId')->middleware('media_permission:assets.manage')->name('media.assets.transfer-to-user');
                 Route::get('/assets/{assetId}/usages', [MediaLibraryController::class, 'usageHistory'])
