@@ -88,6 +88,8 @@ final class MediaVersionPurgeRetryTest extends TestCase
             ->latest('id')
             ->first();
         self::assertNotNull($audit);
-        self::assertStringContainsString('"file_already_missing":true', (string) $audit->metadata);
+        $metadata = json_decode((string) $audit->metadata, true, 512, JSON_THROW_ON_ERROR);
+        self::assertIsArray($metadata);
+        self::assertTrue($metadata['file_already_missing'] ?? false);
     }
 }
