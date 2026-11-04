@@ -98,6 +98,32 @@ final class MediaWatermarkPresetTest extends TestCase
         self::assertDatabaseHas('user_media_watermark_presets', ['id' => $id]);
     }
 
+
+    public function test_watermark_preview_returns_webp_without_creating_derivatives_or_audit_events(): void
+    {
+        [$owner, $tenantId] = $this->owner('watermark-preview@example.com');
+        $asset = $this->actingAs($owner)->postJson('/api/v1/media/site/assets', [
+            'file' => UploadedFile::fake()->image('preview-source.png', 80, 60)->mimeType('image/png'),
+        ])->assertCreated();
+        $assetId = (int) $asset->json('asset.id');
+        $before = DB::table('site_media_assets')->where('id', $assetId)->first();
+        $auditCount = DB::table('site_media_audit_events')->where('tenant_id', $tenantId)->count();
+
+        $response = $this->post('/api/v1/media/site/watermark-preview', [
+            'asset_id' => $assetId,
+            'kind' => 'text',
+            'level' => 'light',
+            'text' => 'ARSHIDA',
+            'config' => ['opacity' => 0.3, 'scale' => 0.2, 'placement' => 'bottom-right'],
+        ]);
+
+        $response->assertOk();
+        self::assertSame('image/webp', $response->headers->get('Content-Type'));
+        self::assertSame($before->original_path, DB::table('site_media_assets')->where('id', $assetId)->value('original_path'));
+        self::assertSame(0, DB::table('site_media_derivatives')->where('tenant_id', $tenantId)->where('asset_id', $assetId)->count());
+        self::assertSame($auditCount, DB::table('site_media_audit_events')->where('tenant_id', $tenantId)->count());
+    }
+
     public function test_watermark_preset_cannot_be_deleted_while_derivatives_reference_it(): void
     {
         [$owner, $tenantId] = $this->owner('watermark-preset-referenced@example.com');
