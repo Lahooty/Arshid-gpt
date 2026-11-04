@@ -84,7 +84,6 @@ final class MediaLibraryIsolationTest extends TestCase
         return [$owner, (string) $account->tenant_id];
     }
 
-
     public function test_asset_and_folder_ids_cannot_be_used_across_library_boundaries(): void
     {
         [$owner] = $this->owner('media-cross-library-ids@example.com');
