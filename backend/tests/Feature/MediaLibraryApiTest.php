@@ -956,6 +956,22 @@ final class MediaLibraryApiTest extends TestCase
             ->where('owner_user_id', $owner->id)
             ->where('asset_id', $assetId)
             ->get();
+        $derivativePath = 'user-media/'.$tenantId.'/'.$owner->id.'/derivatives/purge-thumbnail.webp';
+        Storage::disk('media_private')->put($derivativePath, 'user-derivative-bytes');
+        DB::table('user_media_derivatives')->insert([
+            'tenant_id' => $tenantId,
+            'owner_user_id' => $owner->id,
+            'asset_id' => $assetId,
+            'variant' => 'thumbnail',
+            'mime_type' => 'image/webp',
+            'width' => 32,
+            'height' => 32,
+            'storage_disk' => 'media_private',
+            'storage_path' => $derivativePath,
+            'checksum_sha256' => hash('sha256', 'user-derivative-bytes'),
+            'status' => 'ready',
+            'created_at' => now(),
+        ]);
         $derivatives = DB::table('user_media_derivatives')
             ->where('tenant_id', $tenantId)
             ->where('owner_user_id', $owner->id)
