@@ -1140,10 +1140,10 @@ final class MediaLibraryController extends Controller
         );
     }
 
-    public function adminUserMediaIndex(Request $request, CurrentAccount $accounts): JsonResponse
+    public function adminUserMediaIndex(Request $request, string $library, CurrentAccount $accounts): JsonResponse
     {
         [$tenantId] = $this->identity($request, $accounts);
-        abort_unless($this->library($request) === 'user', 404);
+        abort_unless($this->library($library) === 'user', 404);
 
         $filters = $request->validate([
             'q' => ['sometimes', 'string', 'max:160'],
@@ -1219,11 +1219,12 @@ final class MediaLibraryController extends Controller
 
     public function adminUserMediaShow(
         Request $request,
+        string $library,
         int|string $assetId,
         CurrentAccount $accounts,
     ): JsonResponse {
         [$tenantId] = $this->identity($request, $accounts);
-        abort_unless($this->library($request) === 'user', 404);
+        abort_unless($this->library($library) === 'user', 404);
 
         $asset = UserMediaAsset::query()
             ->where('tenant_id', $tenantId)
