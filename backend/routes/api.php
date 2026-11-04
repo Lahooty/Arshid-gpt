@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\Http\Controllers\Asset\MediaLibraryController;
+use App\Http\Controllers\Asset\MediaImageOperationsController;
 use App\Http\Controllers\Business\BusinessProfileController;
 use App\Http\Controllers\Content\ContentPageController;
 use App\Http\Controllers\Identity\AccountController;
@@ -161,6 +162,10 @@ Route::prefix('v1')->middleware('web')->group(function (): void {
                     ->whereNumber('assetId')->whereNumber('versionId')->middleware('media_permission:assets.update')->name('media.assets.versions.restore');
                 Route::delete('/assets/{assetId}/versions/{versionId}', [MediaLibraryController::class, 'deleteVersion'])
                     ->whereNumber('assetId')->whereNumber('versionId')->middleware('media_permission:assets.versions.delete')->name('media.assets.versions.destroy');
+                Route::post('/assets/{assetId}/crop', [MediaImageOperationsController::class, 'crop'])
+                    ->whereNumber('assetId')->middleware('media_permission:assets.update')->name('media.assets.crop');
+                Route::post('/assets/{assetId}/watermark', [MediaImageOperationsController::class, 'watermark'])
+                    ->whereNumber('assetId')->middleware('media_permission:assets.update')->name('media.assets.watermark');
                 Route::post('/assets/{assetId}/transfer-to-user', [MediaLibraryController::class, 'transferToUser'])
                     ->whereNumber('assetId')->middleware('media_permission:assets.manage')->name('media.assets.transfer-to-user');
                 Route::get('/assets/{assetId}/usages', [MediaLibraryController::class, 'usageHistory'])
