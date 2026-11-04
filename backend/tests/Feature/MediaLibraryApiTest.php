@@ -79,7 +79,15 @@ final class MediaLibraryApiTest extends TestCase
             ->assertJsonPath('assets.data.0.owner_user_id', (int) $owner->id)
             ->assertJsonPath('assets.data.0.original_name', 'central-profile.png');
 
-        self::assertSame($tenantId, (string) DB::table('user_media_assets')->where('id', $response->json('assets.data.0.id'))->value('tenant_id'));
+        $assetId = (int) $response->json('assets.data.0.id');
+        self::assertSame($tenantId, (string) DB::table('user_media_assets')->where('id', $assetId)->value('tenant_id'));
+
+        $this->actingAs($owner)->getJson('/api/v1/media/user/admin/assets/'.$assetId)
+            ->assertOk()
+            ->assertJsonPath('asset.id', $assetId)
+            ->assertJsonPath('asset.owner_user_id', (int) $owner->id)
+            ->assertJsonPath('known_references.total', 0)
+            ->assertJsonStructure(['versions', 'derivatives', 'audit_events']);
     }
 
     /** @return array{0: User, 1: string} */
