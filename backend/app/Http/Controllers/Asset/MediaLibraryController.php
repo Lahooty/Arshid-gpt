@@ -1216,6 +1216,66 @@ final class MediaLibraryController extends Controller
         return response()->json(['message' => 'فهرست مرکزی فایل‌های کاربران دریافت شد.', 'assets' => $assets]);
     }
 
+    public function adminUserMediaShow(
+        Request $request,
+        int|string $assetId,
+        CurrentAccount $accounts,
+    ): JsonResponse {
+        [$tenantId] = $this->identity($request, $accounts);
+        abort_unless($this->library($request) === 'user', 404);
+
+        $asset = UserMediaAsset::query()
+            ->where('tenant_id', $tenantId)
+            ->withTrashed()
+            ->find((int) $assetId);
+
+        if ($asset === null) {
+            return $this->failure('ASSET_NOT_FOUND', 'فایل موردنظر پیدا نشد یا در دسترس نیست.', 404);
+        }
+
+        $versions = DB::table('user_media_asset_versions')
+            ->where('tenant_id', $tenantId)
+            ->where('owner_user_id', $asset->owner_user_id)
+            ->where('asset_id', $asset->id)
+            ->orderByDesc('version_number')
+            ->get(['id', 'version_number', 'checksum_sha256', 'byte_size', 'created_at', 'deleted_at']);
+
+        $derivatives = DB::table('user_media_derivatives')
+            ->where('tenant_id', $tenantId)
+            ->where('owner_user_id', $asset->owner_user_id)
+            ->where('asset_id', $asset->id)
+            ->orderBy('variant')
+            ->get(['id', 'version_id', 'variant', 'mime_type', 'width', 'height', 'status', 'created_at']);
+
+        $watermarkReferences = DB::table('user_media_watermark_presets')
+            ->where('tenant_id', $tenantId)
+            ->where('owner_user_id', $asset->owner_user_id)
+            ->where('logo_asset_id', $asset->id)
+            ->get(['id', 'name', 'kind', 'is_default']);
+
+        $auditEvents = DB::table('user_media_audit_events')
+            ->where('tenant_id', $tenantId)
+            ->where('owner_user_id', $asset->owner_user_id)
+            ->where('asset_id', $asset->id)
+            ->orderByDesc('created_at')
+            ->limit(100)
+            ->get(['id', 'actor_user_id', 'owner_user_id', 'action', 'request_id', 'metadata', 'created_at']);
+
+        return response()->json([
+            'asset' => [
+                ...$this->assetPayload($asset, 'user'),
+                'owner_user_id' => (int) $asset->owner_user_id,
+            ],
+            'versions' => $versions,
+            'derivatives' => $derivatives,
+            'known_references' => [
+                'watermark_presets' => $watermarkReferences,
+                'total' => $watermarkReferences->count(),
+            ],
+            'audit_events' => $auditEvents,
+        ]);
+    }
+
     public function transferToUser(
         Request $request,
         int|string $assetId,
