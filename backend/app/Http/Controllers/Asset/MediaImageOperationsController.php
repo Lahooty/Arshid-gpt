@@ -138,7 +138,7 @@ final class MediaImageOperationsController extends Controller
             foreach ($frames as $frame) {
                 $w = $frame->getImageWidth();
                 $h = $frame->getImageHeight();
-                if ($preset->kind === 'image' && is_string($logoBytes)) {
+                if ($preset->kind === 'image') {
                     $mark = new Imagick;
                     $mark->readImageBlob($logoBytes);
                     $mark->setImageFormat('png');
@@ -256,6 +256,8 @@ final class MediaImageOperationsController extends Controller
                         throw new RuntimeException('ویرایش تصویر با بیش از یک محل استفاده فعال مجاز نیست.');
                     }
                 }
+                $targetId = $assetId;
+                $action = 'asset.crop.saved';
                 if ($operation === 'derivative') {
                     $targetId = $assetId;
                     $action = 'asset.watermark.applied';
