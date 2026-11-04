@@ -123,7 +123,9 @@ final class MediaLibraryIsolationTest extends TestCase
 
         $transfer = $this->postJson('/api/v1/media/site/assets/'.$siteAssetId.'/transfer-to-user', [
             'operation' => 'copy',
-        ])->assertOk()->assertJsonPath('operation', 'copy')
+        ]);
+        self::assertSame(200, $transfer->status(), json_encode($transfer->json(), JSON_THROW_ON_ERROR));
+        $transfer->assertJsonPath('operation', 'copy')
             ->assertJsonPath('usage_count', 0)
             ->assertJsonPath('asset.owner_user_id', (int) $owner->id);
 
