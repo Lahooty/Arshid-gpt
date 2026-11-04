@@ -1281,12 +1281,13 @@ final class MediaLibraryController extends Controller
 
     public function transferToUser(
         Request $request,
+        string $library,
         int|string $assetId,
         CurrentAccount $accounts,
         TransferSiteMediaAssetToUser $transfer,
     ): JsonResponse {
         [$tenantId, $userId] = $this->identity($request, $accounts);
-        abort_unless($this->library($request) === 'site', 404);
+        abort_unless($this->library($library) === 'site', 404);
 
         $data = $request->validate([
             'operation' => ['required', 'in:copy,move'],
