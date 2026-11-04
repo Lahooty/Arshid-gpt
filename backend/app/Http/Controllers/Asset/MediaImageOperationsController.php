@@ -39,7 +39,7 @@ final class MediaImageOperationsController extends Controller
             foreach ($frames as $frame) {
                 $frameWidth = $frame->getImageWidth();
                 $frameHeight = $frame->getImageHeight();
-                if ($validated['x'] + $validated['width'] > $frameWidth || $validated['y'] + $validated['height'] > $frameHeight) {
+                if ($frameWidth < $validated['x'] + $validated['width'] || $frameHeight < $validated['y'] + $validated['height']) {
                     $frames->clear();
                     $image->clear();
                     throw new RuntimeException('محدوده برش خارج از ابعاد تصویر است.');
@@ -68,15 +68,15 @@ final class MediaImageOperationsController extends Controller
 
         return $this->operate($request, $library, $assetId, $accounts, function (object $asset, string $contents) use ($validated, $library): array {
             $tenantId = (string) $asset->tenant_id;
-            $presetTable = 'site' === $library ? 'site_media_watermark_presets' : 'user_media_watermark_presets';
+            $presetTable = $library === 'site' ? 'site_media_watermark_presets' : 'user_media_watermark_presets';
             $presetQuery = DB::table($presetTable)->where('id', $validated['preset_id'])->where('tenant_id', $tenantId);
-            if ('user' === $library) {
+            if ($library === 'user') {
                 $presetQuery->where(function ($query) use ($asset): void {
                     $query->whereNull('owner_user_id')->orWhere('owner_user_id', (int) $asset->owner_user_id);
                 });
             }
             $preset = $presetQuery->first();
-            if (null === $preset) {
+            if ($preset === null) {
                 throw new RuntimeException('قالب واترمارک در دسترس نیست.');
             }
 
@@ -108,7 +108,7 @@ final class MediaImageOperationsController extends Controller
             $tile = (bool) ($config['tile'] ?? $defaults['tile']);
             $randomSeed = random_int(1, PHP_INT_MAX);
             $anchors = ['top-left', 'top-right', 'bottom-left', 'bottom-right', 'center'];
-            $position = 'random' === $level
+            $position = $level === 'random'
                 ? $anchors[$randomSeed % count($anchors)]
                 : (string) ($config['placement'] ?? $config['position'] ?? 'bottom-right');
             if (!in_array($position, $anchors, true)) {
@@ -116,14 +116,14 @@ final class MediaImageOperationsController extends Controller
             }
 
             $logoBytes = null;
-            if ('image' === $preset->kind && null !== $preset->logo_asset_id) {
-                $assetTable = 'site' === $library ? 'site_media_assets' : 'user_media_assets';
+            if ($preset->kind === 'image' && $preset->logo_asset_id !== null) {
+                $assetTable = $library === 'site' ? 'site_media_assets' : 'user_media_assets';
                 $logoQuery = DB::table($assetTable)->where('id', $preset->logo_asset_id)->where('tenant_id', $tenantId)->whereNull('deleted_at');
-                if ('user' === $library) {
+                if ($library === 'user') {
                     $logoQuery->where('owner_user_id', (int) $asset->owner_user_id);
                 }
                 $logo = $logoQuery->first();
-                if (null === $logo) {
+                if ($logo === null) {
                     throw new RuntimeException('تصویر لوگوی واترمارک در دسترس نیست.');
                 }
                 $logoBytes = Storage::disk((string) $logo->storage_disk)->get((string) $logo->original_path);
@@ -131,27 +131,27 @@ final class MediaImageOperationsController extends Controller
             if (!in_array((string) $preset->kind, ['text', 'image'], true)) {
                 throw new RuntimeException('نوع واترمارک معتبر نیست.');
             }
-            if ('image' === $preset->kind && !is_string($logoBytes)) {
+            if ($preset->kind === 'image' && !is_string($logoBytes)) {
                 throw new RuntimeException('لوگوی واترمارک تعریف نشده است.');
             }
 
             foreach ($frames as $frame) {
                 $w = $frame->getImageWidth();
                 $h = $frame->getImageHeight();
-                if ('image' === $preset->kind && is_string($logoBytes)) {
+                if ($preset->kind === 'image' && is_string($logoBytes)) {
                     $mark = new Imagick;
                     $mark->readImageBlob($logoBytes);
                     $mark->setImageFormat('png');
                     $mark->resizeImage(max(24, (int) ($w * $scale)), 0, Imagick::FILTER_LANCZOS, 1);
                     $mark->evaluateImage(Imagick::EVALUATE_MULTIPLY, $opacity, Imagick::CHANNEL_ALPHA);
-                    if (0.0 !== $rotation) {
+                    if ($rotation !== 0.0) {
                         $mark->rotateImage(new ImagickPixel('transparent'), $rotation);
                     }
                     $mw = $mark->getImageWidth();
                     $mh = $mark->getImageHeight();
                     if ($tile) {
-                        for ($py = $margin; $py + $mh < $h; $py += max($spacing, $mh + $margin)) {
-                            for ($px = $margin; $px + $mw < $w; $px += max($spacing, $mw + $margin)) {
+                        for ($py = $margin; $h > $py + $mh; $py += max($spacing, $mh + $margin)) {
+                            for ($px = $margin; $w > $px + $mw; $px += max($spacing, $mw + $margin)) {
                                 $frame->compositeImage($mark, Imagick::COMPOSITE_OVER, $px, $py);
                             }
                         }
@@ -162,7 +162,7 @@ final class MediaImageOperationsController extends Controller
                     $mark->clear();
                 } else {
                     $text = trim((string) $preset->text);
-                    if ('' === $text) {
+                    if ($text === '') {
                         throw new RuntimeException('متن واترمارک خالی است.');
                     }
                     $draw = new ImagickDraw;
@@ -178,8 +178,8 @@ final class MediaImageOperationsController extends Controller
                     $tw = (int) ceil($metrics['textWidth']);
                     $th = (int) ceil($metrics['textHeight']);
                     if ($tile) {
-                        for ($py = $margin; $py + $th < $h; $py += $spacing) {
-                            for ($px = $margin; $px + $tw < $w; $px += $spacing) {
+                        for ($py = $margin; $h > $py + $th; $py += $spacing) {
+                            for ($px = $margin; $w > $px + $tw; $px += $spacing) {
                                 $frame->annotateImage($draw, $px, $py + $th, $rotation, $text);
                             }
                         }
@@ -199,7 +199,7 @@ final class MediaImageOperationsController extends Controller
             $frames->clear();
             $image->clear();
 
-            return [$output, $width, $height, 'image/webp', (string) $preset->id, (string) $preset->name, (string) $preset->level, ('random' === $level ? $randomSeed : null), (int) $preset->config_version];
+            return [$output, $width, $height, 'image/webp', (string) $preset->id, (string) $preset->name, (string) $preset->level, ($level === 'random' ? $randomSeed : null), (int) $preset->config_version];
         }, 'derivative');
     }
 
@@ -209,21 +209,21 @@ final class MediaImageOperationsController extends Controller
             return response()->json(['message' => 'کتابخانه نامعتبر است.'], 404);
         }
         $account = $accounts->forUser((int) $request->user()->getAuthIdentifier());
-        if (null === $account) {
+        if ($account === null) {
             return response()->json(['message' => 'حساب کاربری معتبر نیست.'], 403);
         }
         $tenantId = (string) $account->tenant_id;
         $userId = (int) $request->user()->getAuthIdentifier();
-        $table = 'site' === $library ? 'site_media_assets' : 'user_media_assets';
-        $versionTable = 'site' === $library ? 'site_media_asset_versions' : 'user_media_asset_versions';
-        $derivativeTable = 'site' === $library ? 'site_media_derivatives' : 'user_media_derivatives';
-        $auditTable = 'site' === $library ? 'site_media_audit_events' : 'user_media_audit_events';
+        $table = $library === 'site' ? 'site_media_assets' : 'user_media_assets';
+        $versionTable = $library === 'site' ? 'site_media_asset_versions' : 'user_media_asset_versions';
+        $derivativeTable = $library === 'site' ? 'site_media_derivatives' : 'user_media_derivatives';
+        $auditTable = $library === 'site' ? 'site_media_audit_events' : 'user_media_audit_events';
         $query = DB::table($table)->where('tenant_id', $tenantId)->where('id', $assetId)->whereNull('deleted_at');
-        if ('user' === $library) {
+        if ($library === 'user') {
             $query->where('owner_user_id', $userId);
         }
         $asset = $query->first();
-        if (null === $asset) {
+        if ($asset === null) {
             return response()->json(['message' => 'رسانه پیدا نشد.'], 404);
         }
         if (!str_starts_with((string) $asset->mime_type, 'image/')) {
@@ -236,7 +236,7 @@ final class MediaImageOperationsController extends Controller
             $source = Storage::disk($disk)->get((string) $asset->original_path);
             $processed = $processor($asset, $source);
             [$bytes, $width, $height, $mime] = $processed;
-            if ('' === $bytes || 'RIFF' !== substr($bytes, 0, 4) || 'WEBP' !== substr($bytes, 8, 4)) {
+            if ($bytes === '' || substr($bytes, 0, 4) !== 'RIFF' || substr($bytes, 8, 4) !== 'WEBP') {
                 throw new RuntimeException('خروجی WebP معتبر تولید نشد.');
             }
             $checksum = hash('sha256', $bytes);
@@ -247,19 +247,19 @@ final class MediaImageOperationsController extends Controller
 
             $resultAssetId = DB::transaction(function () use ($request, $library, $operation, $asset, $assetId, $table, $versionTable, $derivativeTable, $auditTable, $tenantId, $userId, $disk, $storedPath, $bytes, $checksum, $width, $height, $mime, $processed, $enforceSingleUsage): int {
                 $locked = DB::table($table)->where('tenant_id', $tenantId)->where('id', $assetId)->lockForUpdate()->first();
-                if (null === $locked) {
+                if ($locked === null) {
                     throw new RuntimeException('رسانه در حین پردازش تغییر کرده است.');
                 }
-                if ('site' === $library && $enforceSingleUsage) {
+                if ($library === 'site' && $enforceSingleUsage) {
                     $usageCount = DB::table('site_media_usages')->where('tenant_id', $tenantId)->where('asset_id', $assetId)->count();
                     if (1 < $usageCount) {
                         throw new RuntimeException('ویرایش تصویر با بیش از یک محل استفاده فعال مجاز نیست.');
                     }
                 }
-                if ('derivative' === $operation) {
+                if ($operation === 'derivative') {
                     $targetId = $assetId;
                     $action = 'asset.watermark.applied';
-                } elseif ('save_and_copy' === $operation) {
+                } elseif ($operation === 'save_and_copy') {
                     $newAttributes = [
                         'tenant_id' => $tenantId,
                         'original_name' => $asset->original_name,
@@ -276,7 +276,7 @@ final class MediaImageOperationsController extends Controller
                         'created_at' => now(),
                         'updated_at' => now(),
                     ];
-                    if ('site' === $library) {
+                    if ($library === 'site') {
                         $newAttributes['uploaded_by_user_id'] = $userId;
                     } else {
                         $newAttributes['owner_user_id'] = $userId;
@@ -292,7 +292,7 @@ final class MediaImageOperationsController extends Controller
                         'byte_size' => strlen($bytes),
                         'created_at' => now(),
                     ];
-                    if ('site' === $library) {
+                    if ($library === 'site') {
                         $versionAttributes['created_by_user_id'] = $userId;
                     } else {
                         $versionAttributes['owner_user_id'] = $userId;
@@ -300,7 +300,7 @@ final class MediaImageOperationsController extends Controller
                     DB::table($versionTable)->insert($versionAttributes);
                     $targetId = $newId;
                     $action = 'asset.crop.copied';
-                } elseif ('derivative' !== $operation) {
+                } elseif ($operation !== 'derivative') {
                     $nextVersion = (int) DB::table($versionTable)->where('tenant_id', $tenantId)->where('asset_id', $assetId)->max('version_number') + 1;
                     $versionAttributes = [
                         'tenant_id' => $tenantId,
@@ -312,7 +312,7 @@ final class MediaImageOperationsController extends Controller
                         'byte_size' => (int) $asset->byte_size,
                         'created_at' => now(),
                     ];
-                    if ('site' === $library) {
+                    if ($library === 'site') {
                         $versionAttributes['created_by_user_id'] = $userId;
                     } else {
                         $versionAttributes['owner_user_id'] = $userId;
@@ -336,18 +336,18 @@ final class MediaImageOperationsController extends Controller
                     'tenant_id' => $tenantId,
                     'asset_id' => $targetId,
                     'version_id' => null,
-                    'variant' => 'derivative' === $operation ? 'watermarked' : 'cropped',
+                    'variant' => $operation === 'derivative' ? 'watermarked' : 'cropped',
                     'mime_type' => $mime,
                     'width' => $width,
                     'height' => $height,
                     'storage_disk' => $disk,
                     'storage_path' => $storedPath,
                     'checksum_sha256' => $checksum,
-                    'watermark_preset_key' => 'derivative' === $operation ? (string) $processed[4] : null,
+                    'watermark_preset_key' => $operation === 'derivative' ? (string) $processed[4] : null,
                     'status' => 'ready',
                     'created_at' => now(),
                 ];
-                if ('user' === $library) {
+                if ($library === 'user') {
                     $derivativeAttributes['owner_user_id'] = $userId;
                 }
                 DB::table($derivativeTable)->insert($derivativeAttributes);
@@ -361,7 +361,7 @@ final class MediaImageOperationsController extends Controller
                     'metadata' => json_encode(['source_asset_id' => $assetId, 'width' => $width, 'height' => $height, 'checksum_sha256' => $checksum, 'preset_id' => $processed[4] ?? null, 'preset_name' => $processed[5] ?? null, 'preset_level' => $processed[6] ?? null, 'random_seed' => $processed[7] ?? null, 'config_version' => $processed[8] ?? null], JSON_THROW_ON_ERROR),
                     'created_at' => now(),
                 ];
-                if ('user' === $library) {
+                if ($library === 'user') {
                     $audit['owner_user_id'] = $userId;
                 }
                 DB::table($auditTable)->insert($audit);
