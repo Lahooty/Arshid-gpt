@@ -65,6 +65,23 @@ final class MediaLibraryApiTest extends TestCase
         }
     }
 
+    public function test_owner_can_list_and_filter_all_user_media_in_their_tenant(): void
+    {
+        [$owner, $tenantId] = $this->owner('media-central-admin@example.com');
+
+        $this->actingAs($owner)->postJson('/api/v1/media/user/assets', [
+            'file' => UploadedFile::fake()->image('central-profile.png', 64, 64)->mimeType('image/png'),
+        ])->assertCreated();
+
+        $response = $this->actingAs($owner)->getJson('/api/v1/media/user/admin/assets?q=central-profile')
+            ->assertOk()
+            ->assertJsonPath('assets.total', 1)
+            ->assertJsonPath('assets.data.0.owner_user_id', (int) $owner->id)
+            ->assertJsonPath('assets.data.0.original_name', 'central-profile.png');
+
+        self::assertSame($tenantId, (string) DB::table('user_media_assets')->where('id', $response->json('assets.data.0.id'))->value('tenant_id'));
+    }
+
     /** @return array{0: User, 1: string} */
     private function owner(string $email): array
     {
