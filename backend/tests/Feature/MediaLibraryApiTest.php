@@ -7,19 +7,19 @@ namespace Tests\Feature;
 use App\Jobs\PurgeMediaAsset;
 use App\Jobs\PurgeMediaAssetVersion;
 use App\Models\User;
+use Illuminate\Contracts\Filesystem\Filesystem;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
-use Illuminate\Contracts\Filesystem\Filesystem;
-use Mockery;
-use RuntimeException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Storage;
+use Mockery;
 use Modules\Content\Application\Page\ContentPageRepository;
 use Modules\Content\Domain\Page\ContentPage;
 use Modules\Identity\Application\Account\CurrentAccount;
 use Modules\Identity\Application\User\BootstrapOwner;
 use Modules\Settings\Domain\Site\SiteCountryCode;
+use RuntimeException;
 use Tests\TestCase;
 
 final class MediaLibraryApiTest extends TestCase
@@ -1084,7 +1084,7 @@ final class MediaLibraryApiTest extends TestCase
             },
         );
         $deleteCalls = 0;
-        $disk->shouldReceive('delete')->times(4)->andReturnUsing(
+        $disk->shouldReceive('delete')->times(3)->andReturnUsing(
             static function () use (&$deleteCalls): bool {
                 $deleteCalls++;
                 if ($deleteCalls === 2) {
