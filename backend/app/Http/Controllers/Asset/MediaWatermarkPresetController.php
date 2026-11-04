@@ -237,20 +237,6 @@ final class MediaWatermarkPresetController extends Controller
         }
     }
 
-    /** @return array{0:int,1:int} */
-    private function previewPosition(string $position, int $width, int $height, int $markWidth, int $markHeight): array
-    {
-        $margin = max(4, min(200, (int) floor(min($width, $height) * 0.025)));
-
-        return match ($position) {
-            'top-left' => [$margin, $margin],
-            'top-right' => [$width - $markWidth - $margin, $margin],
-            'bottom-left' => [$margin, $height - $markHeight - $margin],
-            'center' => [intdiv($width - $markWidth, 2), intdiv($height - $markHeight, 2)],
-            default => [$width - $markWidth - $margin, $height - $markHeight - $margin],
-        };
-    }
-
     public function destroy(Request $request, string $library, int $presetId, CurrentAccount $accounts): JsonResponse
     {
         [$tenantId, $userId] = $this->identity($request, $library, $accounts);
@@ -362,4 +348,18 @@ final class MediaWatermarkPresetController extends Controller
             DB::table('user_media_audit_events')->insert($attributes);
         }
     }
+    /** @return array{0:int,1:int} */
+    private function previewPosition(string $position, int $width, int $height, int $markWidth, int $markHeight): array
+    {
+        $margin = max(4, min(200, (int) floor(min($width, $height) * 0.025)));
+
+        return match ($position) {
+            'top-left' => [$margin, $margin],
+            'top-right' => [$width - $markWidth - $margin, $margin],
+            'bottom-left' => [$margin, $height - $markHeight - $margin],
+            'center' => [intdiv($width - $markWidth, 2), intdiv($height - $markHeight, 2)],
+            default => [$width - $markWidth - $margin, $height - $markHeight - $margin],
+        };
+    }
+
 }
