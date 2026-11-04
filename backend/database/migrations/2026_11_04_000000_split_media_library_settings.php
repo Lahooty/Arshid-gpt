@@ -76,6 +76,8 @@ return new class extends Migration
 
     public function down(): void
     {
+        $this->assertRollbackIsLossless();
+
         Schema::create('media_library_settings', function (Blueprint $table): void {
             $table->id();
             $table->string('tenant_id', 100)->unique();
@@ -112,6 +114,37 @@ return new class extends Migration
 
         Schema::dropIfExists('user_media_library_settings');
         Schema::dropIfExists('site_media_library_settings');
+    }
+
+    private function assertRollbackIsLossless(): void
+    {
+        foreach (DB::table('user_media_library_settings')->get() as $userSettings) {
+            $siteSettings = DB::table('site_media_library_settings')
+                ->where('tenant_id', $userSettings->tenant_id)
+                ->first();
+
+            if ($siteSettings === null) {
+                throw new RuntimeException(
+                    'Media library settings rollback is unsafe: user settings have no matching site settings.',
+                );
+            }
+
+            foreach (self::SETTINGS_COLUMNS as $column) {
+                $userValue = $userSettings->{$column};
+                $siteValue = $siteSettings->{$column};
+
+                if ($column === 'allowed_mimes') {
+                    $userValue = json_decode((string) $userValue, true, 512, JSON_THROW_ON_ERROR);
+                    $siteValue = json_decode((string) $siteValue, true, 512, JSON_THROW_ON_ERROR);
+                }
+
+                if ($userValue != $siteValue) {
+                    throw new RuntimeException(
+                        'Media library settings rollback is unsafe: owner-specific settings cannot be represented by the legacy schema.',
+                    );
+                }
+            }
+        }
     }
 
     private function createSettingsTable(string $name, bool $ownerScoped): void
