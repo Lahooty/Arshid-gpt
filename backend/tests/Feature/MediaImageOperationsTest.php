@@ -1,0 +1,157 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Tests\Feature;
+
+use App\Models\User;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
+use Modules\Identity\Application\Account\CurrentAccount;
+use Modules\Identity\Application\User\BootstrapOwner;
+use Modules\Settings\Domain\Site\SiteCountryCode;
+use Tests\TestCase;
+
+final class MediaImageOperationsTest extends TestCase
+{
+    use RefreshDatabase;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        Storage::fake('media_private');
+    }
+
+    public function test_crop_save_replaces_asset_and_preserves_previous_version(): void
+    {
+        [$owner, $tenantId] = $this->owner('media-crop-save@example.com');
+        $upload = $this->actingAs($owner)->postJson('/api/v1/media/site/assets', [
+            'file' => UploadedFile::fake()->image('crop-source.png', 80, 60)->mimeType('image/png'),
+        ])->assertCreated();
+        $assetId = (int) $upload->json('asset.id');
+        $before = DB::table('site_media_assets')->where('id', $assetId)->first();
+
+        $this->postJson('/api/v1/media/site/assets/'.$assetId.'/crop', [
+            'x' => 5, 'y' => 5, 'width' => 40, 'height' => 30, 'operation' => 'save',
+        ])->assertOk()->assertJsonPath('width', 40)->assertJsonPath('height', 30);
+
+        $after = DB::table('site_media_assets')->where('id', $assetId)->first();
+        self::assertSame(40, (int) $after->width);
+        self::assertSame(30, (int) $after->height);
+        self::assertNotSame($before->original_path, $after->original_path);
+        self::assertDatabaseHas('site_media_asset_versions', [
+            'tenant_id' => $tenantId,
+            'asset_id' => $assetId,
+            'original_path' => $before->original_path,
+            'checksum_sha256' => $before->checksum_sha256,
+        ]);
+        self::assertDatabaseHas('site_media_audit_events', [
+            'tenant_id' => $tenantId,
+            'asset_id' => $assetId,
+            'action' => 'asset.crop.saved',
+        ]);
+    }
+
+    public function test_crop_save_and_copy_creates_independent_asset_without_replacing_source(): void
+    {
+        [$owner, $tenantId] = $this->owner('media-crop-copy@example.com');
+        $upload = $this->actingAs($owner)->postJson('/api/v1/media/site/assets', [
+            'file' => UploadedFile::fake()->image('crop-copy.png', 80, 60)->mimeType('image/png'),
+        ])->assertCreated();
+        $assetId = (int) $upload->json('asset.id');
+        $before = DB::table('site_media_assets')->where('id', $assetId)->first();
+
+        $response = $this->postJson('/api/v1/media/site/assets/'.$assetId.'/crop', [
+            'x' => 0, 'y' => 0, 'width' => 32, 'height' => 24, 'operation' => 'save_and_copy',
+        ])->assertOk();
+        $newId = (int) $response->json('asset_id');
+
+        self::assertNotSame($assetId, $newId);
+        self::assertDatabaseHas('site_media_assets', ['id' => $assetId, 'original_path' => $before->original_path]);
+        self::assertDatabaseHas('site_media_assets', ['id' => $newId, 'tenant_id' => $tenantId, 'width' => 32, 'height' => 24]);
+        self::assertDatabaseHas('site_media_asset_versions', ['asset_id' => $newId, 'version_number' => 1]);
+    }
+
+    public function test_crop_is_blocked_when_site_asset_has_more_than_one_active_usage(): void
+    {
+        [$owner, $tenantId] = $this->owner('media-crop-multi-usage@example.com');
+        $upload = $this->actingAs($owner)->postJson('/api/v1/media/site/assets', [
+            'file' => UploadedFile::fake()->image('multi-usage.png', 80, 60)->mimeType('image/png'),
+        ])->assertCreated();
+        $assetId = (int) $upload->json('asset.id');
+
+        foreach (['hero', 'footer'] as $index => $key) {
+            DB::table('site_media_usages')->insert([
+                'tenant_id' => $tenantId,
+                'asset_id' => $assetId,
+                'content_type' => 'content_page',
+                'content_id' => (string) (100 + $index),
+                'usage_key' => $key,
+                'alt_override' => null,
+                'alt_override_set' => false,
+                'created_at' => now(),
+                'updated_at' => now(),
+            ]);
+        }
+
+        $this->postJson('/api/v1/media/site/assets/'.$assetId.'/crop', [
+            'x' => 0, 'y' => 0, 'width' => 30, 'height' => 30, 'operation' => 'save_and_copy',
+        ])->assertUnprocessable();
+
+        self::assertDatabaseCount('site_media_usages', 2);
+        self::assertSame(80, (int) DB::table('site_media_assets')->where('id', $assetId)->value('width'));
+    }
+
+    public function test_text_watermark_generates_webp_version_and_audit_event(): void
+    {
+        [$owner, $tenantId] = $this->owner('media-watermark-text@example.com');
+        $upload = $this->actingAs($owner)->postJson('/api/v1/media/site/assets', [
+            'file' => UploadedFile::fake()->image('watermark.png', 100, 80)->mimeType('image/png'),
+        ])->assertCreated();
+        $assetId = (int) $upload->json('asset.id');
+
+        $presetId = DB::table('site_media_watermark_presets')->insertGetId([
+            'tenant_id' => $tenantId,
+            'name' => 'Arshida Text',
+            'kind' => 'text',
+            'level' => 'asset',
+            'text' => 'ARSHIDA',
+            'config' => json_encode(['opacity' => 0.4, 'position' => 'bottom-right', 'font_size' => 14, 'color' => '#ffffff']),
+            'is_default' => false,
+            'config_version' => 1,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        $this->postJson('/api/v1/media/site/assets/'.$assetId.'/watermark', [
+            'preset_id' => $presetId,
+        ])->assertOk()->assertJsonPath('width', 100)->assertJsonPath('height', 80);
+
+        self::assertDatabaseHas('site_media_asset_versions', ['tenant_id' => $tenantId, 'asset_id' => $assetId]);
+        self::assertDatabaseHas('site_media_derivatives', [
+            'tenant_id' => $tenantId,
+            'asset_id' => $assetId,
+            'variant' => 'watermarked',
+            'mime_type' => 'image/webp',
+            'watermark_preset_key' => 'Arshida Text',
+            'status' => 'ready',
+        ]);
+        self::assertDatabaseHas('site_media_audit_events', [
+            'tenant_id' => $tenantId,
+            'asset_id' => $assetId,
+            'action' => 'asset.watermark.applied',
+        ]);
+    }
+
+    /** @return array{0: User, 1: string} */
+    private function owner(string $email): array
+    {
+        $owner = app(BootstrapOwner::class)->execute('Media Image Owner', $email, 'password', SiteCountryCode::AZ);
+        $account = app(CurrentAccount::class)->forUser((int) $owner->getAuthIdentifier());
+        self::assertNotNull($account);
+
+        return [$owner, (string) $account->tenant_id];
+    }
+}
