@@ -931,4 +931,40 @@ final class MediaLibraryApiTest extends TestCase
             ->deleteJson('/api/v1/media/site/assets/'.$assetId.'/purge')
             ->assertForbidden();
     }
+
+    public function test_user_version_history_calculates_version_number_inside_owner_scope(): void
+    {
+        [$owner, $tenantId] = $this->owner('media-version-history-owner-scope@example.com');
+        [$other] = $this->owner('media-version-history-other-scope@example.com');
+
+        $upload = $this->actingAs($owner)->postJson('/api/v1/media/user/assets', [
+            'file' => UploadedFile::fake()->image('owner-scope.png', 64, 64)->mimeType('image/png'),
+        ])->assertCreated();
+        $assetId = (int) $upload->json('asset.id');
+
+        DB::table('user_media_asset_versions')->insert([
+            'tenant_id' => $tenantId,
+            'owner_user_id' => (int) $other->id,
+            'asset_id' => $assetId,
+            'version_number' => 99,
+            'storage_disk' => 'media_private',
+            'original_path' => 'user-media/foreign/version-99.webp',
+            'checksum_sha256' => hash('sha256', 'foreign'),
+            'byte_size' => 7,
+            'created_at' => now(),
+        ]);
+
+        $history = $this->actingAs($owner)
+            ->getJson('/api/v1/media/user/assets/'.$assetId.'/versions')
+            ->assertOk();
+
+        self::assertSame(1, $history->json('current_version.version_number'));
+        self::assertCount(0, $history->json('versions'));
+        self::assertSame(99, (int) DB::table('user_media_asset_versions')
+            ->where('tenant_id', $tenantId)
+            ->where('asset_id', $assetId)
+            ->where('owner_user_id', (int) $other->id)
+            ->value('version_number'));
+    }
+
 }
