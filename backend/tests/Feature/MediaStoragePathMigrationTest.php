@@ -111,7 +111,6 @@ final class MediaStoragePathMigrationTest extends TestCase
         ]);
         $this->assertSame(3, DB::table('site_media_audit_events')->count());
         $this->assertSame('media_private', DB::table('site_media_assets')->value('storage_disk'));
-        $this->assertSame('legacy', DB::table('site_media_assets')->value('storage_disk') === 'legacy' ? 'legacy' : 'media_private');
         $this->assertTrue(Storage::disk('legacy')->exists('site-old/image.webp'));
         $this->assertTrue(Storage::disk('media_private')->allFiles('site-media/tenant-a/images/2026/10') !== []);
     }
