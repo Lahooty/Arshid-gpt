@@ -7,9 +7,11 @@ namespace Tests\Feature;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 use Modules\Identity\Application\Account\CurrentAccount;
 use Modules\Identity\Application\User\BootstrapOwner;
 use Modules\Settings\Domain\Site\SiteCountryCode;
+use RuntimeException;
 use Tests\TestCase;
 
 final class MediaLibrarySettingsIsolationTest extends TestCase
@@ -107,13 +109,13 @@ final class MediaLibrarySettingsIsolationTest extends TestCase
         try {
             $migration->down();
             self::fail('Rollback must reject owner-specific settings that the legacy schema cannot preserve.');
-        } catch (\RuntimeException $exception) {
+        } catch (RuntimeException $exception) {
             self::assertStringContainsString('rollback is unsafe', $exception->getMessage());
         }
 
-        self::assertTrue(\Illuminate\Support\Facades\Schema::hasTable('site_media_library_settings'));
-        self::assertTrue(\Illuminate\Support\Facades\Schema::hasTable('user_media_library_settings'));
-        self::assertFalse(\Illuminate\Support\Facades\Schema::hasTable('media_library_settings'));
+        self::assertTrue(Schema::hasTable('site_media_library_settings'));
+        self::assertTrue(Schema::hasTable('user_media_library_settings'));
+        self::assertFalse(Schema::hasTable('media_library_settings'));
         self::assertDatabaseHas('user_media_library_settings', [
             'tenant_id' => $tenantId,
             'owner_user_id' => $owner->id,
