@@ -23,6 +23,8 @@ final class EnsureMediaLibraryPermission
         'assets.versions.delete',
         'folders.view',
         'folders.manage',
+        'watermarks.view',
+        'watermarks.manage',
     ];
 
     public function __construct(
