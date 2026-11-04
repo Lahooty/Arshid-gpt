@@ -124,7 +124,6 @@ final class MediaWatermarkPresetController extends Controller
         return response()->json(['preset' => DB::table($table)->where('id', $presetId)->first()]);
     }
 
-
     public function preview(Request $request, string $library, CurrentAccount $accounts)
     {
         [$tenantId, $userId] = $this->identity($request, $library, $accounts);

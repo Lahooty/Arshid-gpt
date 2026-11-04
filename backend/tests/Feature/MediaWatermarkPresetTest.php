@@ -99,7 +99,6 @@ final class MediaWatermarkPresetTest extends TestCase
         self::assertDatabaseHas('user_media_watermark_presets', ['id' => $id]);
     }
 
-
     public function test_watermark_preview_returns_webp_without_creating_derivatives_or_audit_events(): void
     {
         [$owner, $tenantId] = $this->owner('watermark-preview@example.com');
