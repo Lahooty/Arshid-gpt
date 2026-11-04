@@ -1159,3 +1159,4 @@ final class MediaLibraryApiTest extends TestCase
             ->value('version_number'));
     }
 }
+
