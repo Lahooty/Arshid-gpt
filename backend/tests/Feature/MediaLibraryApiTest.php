@@ -1084,7 +1084,7 @@ final class MediaLibraryApiTest extends TestCase
             },
         );
         $deleteCalls = 0;
-        $disk->shouldReceive('delete')->times(3)->andReturnUsing(
+        $disk->shouldReceive('delete')->times(4)->andReturnUsing(
             static function () use (&$deleteCalls): bool {
                 $deleteCalls++;
                 if ($deleteCalls === 2) {
