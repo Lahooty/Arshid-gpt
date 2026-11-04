@@ -147,6 +147,48 @@ final class MediaImageOperationsTest extends TestCase
         ]);
     }
 
+    public function test_image_watermark_uses_only_same_library_logo_and_keeps_original_clean(): void
+    {
+        [$owner, $tenantId] = $this->owner('media-watermark-image@example.com');
+        $baseUpload = $this->actingAs($owner)->postJson('/api/v1/media/site/assets', [
+            'file' => UploadedFile::fake()->image('watermark-base.png', 120, 90)->mimeType('image/png'),
+        ])->assertCreated();
+        $baseId = (int) $baseUpload->json('asset.id');
+        $baseBefore = DB::table('site_media_assets')->where('id', $baseId)->first();
+
+        $logoUpload = $this->postJson('/api/v1/media/site/assets', [
+            'file' => UploadedFile::fake()->image('watermark-logo.png', 24, 24)->mimeType('image/png'),
+        ])->assertCreated();
+        $logoId = (int) $logoUpload->json('asset.id');
+
+        $presetId = DB::table('site_media_watermark_presets')->insertGetId([
+            'tenant_id' => $tenantId,
+            'name' => 'Arshida Logo',
+            'kind' => 'image',
+            'level' => 'super_light',
+            'text' => null,
+            'logo_asset_id' => $logoId,
+            'config' => json_encode(['opacity' => 0.35, 'scale' => 0.15, 'placement' => 'center']),
+            'is_default' => false,
+            'config_version' => 1,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        $this->postJson('/api/v1/media/site/assets/'.$baseId.'/watermark', [
+            'preset_id' => $presetId,
+        ])->assertOk()->assertJsonPath('width', 120)->assertJsonPath('height', 90);
+
+        self::assertSame($baseBefore->original_path, DB::table('site_media_assets')->where('id', $baseId)->value('original_path'));
+        self::assertDatabaseHas('site_media_derivatives', [
+            'tenant_id' => $tenantId,
+            'asset_id' => $baseId,
+            'variant' => 'watermarked',
+            'watermark_preset_key' => (string) $presetId,
+            'status' => 'ready',
+        ]);
+    }
+
     /** @return array{0: User, 1: string} */
     private function owner(string $email): array
     {
