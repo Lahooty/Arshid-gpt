@@ -1210,6 +1210,7 @@ final class MediaLibraryController extends Controller
             ->paginate((int) ($filters['per_page'] ?? 30))
             ->through(fn (UserMediaAsset $asset): array => [
                 ...$this->assetPayload($asset, 'user'),
+                'original_name' => $asset->original_name,
                 'owner_user_id' => (int) $asset->owner_user_id,
             ]);
 
@@ -1264,6 +1265,7 @@ final class MediaLibraryController extends Controller
         return response()->json([
             'asset' => [
                 ...$this->assetPayload($asset, 'user'),
+                'original_name' => $asset->original_name,
                 'owner_user_id' => (int) $asset->owner_user_id,
             ],
             'versions' => $versions,
