@@ -83,6 +83,15 @@ final class MediaWatermarkPresetController extends Controller
         }
 
         $data = $this->validated($request, $library, $tenantId, $userId, true);
+        $effectiveKind = $data['kind'] ?? $existing->kind;
+        $effectiveText = $data['text'] ?? $existing->text;
+        $effectiveLogoId = $data['logo_asset_id'] ?? $existing->logo_asset_id;
+        if ($effectiveKind === 'text' && trim((string) $effectiveText) === '') {
+            abort(422, 'متن واترمارک الزامی است.');
+        }
+        if ($effectiveKind === 'image' && $effectiveLogoId === null) {
+            abort(422, 'انتخاب لوگوی واترمارک الزامی است.');
+        }
         DB::transaction(function () use ($data, $table, $library, $tenantId, $userId, $presetId, $request, $existing): void {
             if (($data['is_default'] ?? false) === true) {
                 $defaults = DB::table($table)->where('tenant_id', $tenantId)->where('id', '<>', $presetId);
@@ -144,10 +153,19 @@ final class MediaWatermarkPresetController extends Controller
         abort_if($asset === null || ! str_starts_with((string) $asset->mime_type, 'image/'), 404, 'تصویر پیدا نشد.');
 
         $config = $data['config'] ?? [];
-        $opacity = (float) ($config['opacity'] ?? 0.28);
-        $scale = (float) ($config['scale'] ?? 0.18);
+        $defaults = match ($data['level']) {
+            'hard' => ['opacity' => 0.82, 'scale' => 0.32],
+            'light' => ['opacity' => 0.28, 'scale' => 0.18],
+            'super_light' => ['opacity' => 0.12, 'scale' => 0.09],
+            default => ['opacity' => 0.35, 'scale' => 0.18],
+        };
+        $opacity = (float) ($config['opacity'] ?? $defaults['opacity']);
+        $scale = (float) ($config['scale'] ?? $defaults['scale']);
         $rotation = (float) ($config['rotation'] ?? 0);
-        $position = (string) ($config['placement'] ?? $config['position'] ?? 'bottom-right');
+        $anchors = ['top-left', 'top-right', 'bottom-left', 'bottom-right', 'center'];
+        $position = $data['level'] === 'random'
+            ? $anchors[random_int(0, count($anchors) - 1)]
+            : (string) ($config['placement'] ?? $config['position'] ?? 'bottom-right');
         $text = trim((string) ($data['text'] ?? ''));
         $logoBytes = null;
 
@@ -163,6 +181,7 @@ final class MediaWatermarkPresetController extends Controller
             $logo = $logoQuery->first();
             abort_if($logo === null, 422, 'لوگوی واترمارک در همین کتابخانه پیدا نشد.');
             $logoBytes = Storage::disk((string) $logo->storage_disk)->get((string) $logo->original_path);
+            abort_unless(is_string($logoBytes) && $logoBytes !== '', 422, 'فایل لوگوی واترمارک قابل خواندن نیست.');
         }
 
         try {
