@@ -55,7 +55,6 @@ final class PurgeMediaAssetVersion implements ShouldQueue
     public function handle(): void
     {
         if (! in_array($this->library, ['site', 'user'], true)) {
-
             return;
         }
 
@@ -73,7 +72,6 @@ final class PurgeMediaAssetVersion implements ShouldQueue
             }
             $asset = $assetQuery->lockForUpdate()->first();
             if ($asset === null || $asset->deleted_at !== null) {
-
                 return;
             }
 
@@ -89,7 +87,6 @@ final class PurgeMediaAssetVersion implements ShouldQueue
             }
             $version = $versionQuery->lockForUpdate()->first();
             if ($version === null) {
-
                 return;
             }
 
@@ -128,12 +125,15 @@ final class PurgeMediaAssetVersion implements ShouldQueue
 
             $disk = Storage::disk((string) $version->storage_disk);
             $path = (string) $version->original_path;
+            $fileExists = $disk->exists($path);
             $reason = null;
+
             if ($validCount < 1) {
                 $reason = 'last_valid_version_guard';
-            } elseif (! $disk->exists($path)) {
-                $reason = 'version_file_missing';
-            } elseif (! hash_equals((string) $version->checksum_sha256, hash('sha256', $disk->get($path)))) {
+            } elseif ($fileExists && ! hash_equals(
+                (string) $version->checksum_sha256,
+                hash('sha256', $disk->get($path)),
+            )) {
                 $reason = 'version_checksum_mismatch';
             }
 
@@ -167,8 +167,11 @@ final class PurgeMediaAssetVersion implements ShouldQueue
                 return;
             }
 
-            if (! $disk->delete($path)) {
-                throw new \RuntimeException('Media version physical deletion failed.');
+            // A missing file is treated as an already-completed storage deletion.
+            // This makes retries idempotent if the physical delete succeeded but
+            // the database transaction or audit insert failed afterward.
+            if ($fileExists && ! $disk->delete($path)) {
+                throw new RuntimeException('Media version physical deletion failed.');
             }
 
             DB::table($versionTable)->where('id', $this->versionId)->delete();
@@ -183,6 +186,7 @@ final class PurgeMediaAssetVersion implements ShouldQueue
                     'version_number' => (int) $version->version_number,
                     'checksum_sha256' => (string) $version->checksum_sha256,
                     'retention_days' => 30,
+                    'file_already_missing' => ! $fileExists,
                 ], JSON_THROW_ON_ERROR),
                 'created_at' => now(),
             ];
