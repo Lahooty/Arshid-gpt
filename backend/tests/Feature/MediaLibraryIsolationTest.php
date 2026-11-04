@@ -83,4 +83,120 @@ final class MediaLibraryIsolationTest extends TestCase
 
         return [$owner, (string) $account->tenant_id];
     }
+
+
+    public function test_asset_and_folder_ids_cannot_be_used_across_library_boundaries(): void
+    {
+        [$owner] = $this->owner('media-cross-library-ids@example.com');
+
+        $siteFolder = $this->actingAs($owner)->postJson('/api/v1/media/site/folders', [
+            'name' => 'Site only folder',
+        ])->assertCreated();
+        $siteFolderId = (int) $siteFolder->json('folder.id');
+
+        $this->postJson('/api/v1/media/site/assets', [
+            'file' => UploadedFile::fake()->createWithContent('site-first.txt', 'site one'),
+        ])->assertCreated();
+        $siteSecond = $this->postJson('/api/v1/media/site/assets', [
+            'file' => UploadedFile::fake()->createWithContent('site-second.txt', 'site two'),
+        ])->assertCreated();
+        $siteSecondId = (int) $siteSecond->json('asset.id');
+
+        $userUpload = $this->postJson('/api/v1/media/user/assets', [
+            'file' => UploadedFile::fake()->image('user-only.png', 64, 64)->mimeType('image/png'),
+        ])->assertCreated();
+        self::assertSame(1, (int) $userUpload->json('asset.id'));
+
+        $this->get('/api/v1/media/user/assets/'.$siteSecondId.'/download')->assertNotFound();
+
+        $this->postJson('/api/v1/media/user/assets', [
+            'file' => UploadedFile::fake()->image('wrong-folder.png', 64, 64)->mimeType('image/png'),
+            'folder_id' => $siteFolderId,
+        ])->assertNotFound()->assertJsonPath('error.code', 'FOLDER_NOT_FOUND');
+
+        self::assertDatabaseMissing('user_media_folders', ['id' => $siteFolderId]);
+    }
+
+    public function test_site_media_copy_to_user_library_preserves_file_integrity_and_strips_site_alt(): void
+    {
+        [$owner, $tenantId] = $this->owner('media-transfer-copy@example.com');
+        $upload = $this->actingAs($owner)->postJson('/api/v1/media/site/assets', [
+            'file' => UploadedFile::fake()->image('transfer-source.png', 96, 64)->mimeType('image/png'),
+        ])->assertCreated();
+        $siteAssetId = (int) $upload->json('asset.id');
+
+        DB::table('site_media_assets')->where('id', $siteAssetId)->update([
+            'metadata' => json_encode(['alt' => 'متن جایگزین سایت', 'custom' => 'preserved'], JSON_THROW_ON_ERROR),
+        ]);
+        $source = DB::table('site_media_assets')->where('id', $siteAssetId)->first();
+        self::assertNotNull($source);
+        $sourceBytes = Storage::disk('media_private')->get((string) $source->original_path);
+
+        $transfer = $this->postJson('/api/v1/media/site/assets/'.$siteAssetId.'/transfer-to-user', [
+            'operation' => 'copy',
+        ])->assertOk()->assertJsonPath('operation', 'copy')
+            ->assertJsonPath('usage_count', 0)
+            ->assertJsonPath('asset.owner_user_id', (int) $owner->id);
+
+        $userAssetId = (int) $transfer->json('asset.id');
+        $destination = DB::table('user_media_assets')
+            ->where('tenant_id', $tenantId)
+            ->where('id', $userAssetId)
+            ->first();
+
+        self::assertNotNull($destination);
+        self::assertSame((int) $owner->id, (int) $destination->owner_user_id);
+        self::assertStringStartsWith('user-media/'.$tenantId.'/'.(int) $owner->id.'/', (string) $destination->original_path);
+        self::assertSame($sourceBytes, Storage::disk('media_private')->get((string) $destination->original_path));
+        self::assertSame(hash('sha256', $sourceBytes), $destination->checksum_sha256);
+
+        $metadata = json_decode((string) $destination->metadata, true, 512, JSON_THROW_ON_ERROR);
+        self::assertArrayNotHasKey('alt', $metadata);
+        self::assertSame('preserved', $metadata['custom']);
+        self::assertSame('noindex, nofollow, noarchive', $metadata['robots']);
+        self::assertDatabaseHas('site_media_assets', ['id' => $siteAssetId, 'deleted_at' => null]);
+        self::assertDatabaseHas('site_media_audit_events', [
+            'tenant_id' => $tenantId,
+            'asset_id' => $siteAssetId,
+            'action' => 'asset.transferred_to_user_media',
+        ]);
+        self::assertDatabaseHas('user_media_audit_events', [
+            'tenant_id' => $tenantId,
+            'asset_id' => $userAssetId,
+            'owner_user_id' => (int) $owner->id,
+            'action' => 'asset.received_from_site_media',
+        ]);
+    }
+
+    public function test_site_media_move_is_rejected_while_active_usage_exists(): void
+    {
+        [$owner, $tenantId] = $this->owner('media-transfer-used@example.com');
+        $upload = $this->actingAs($owner)->postJson('/api/v1/media/site/assets', [
+            'file' => UploadedFile::fake()->createWithContent('used-site-file.txt', 'still in use'),
+        ])->assertCreated();
+        $siteAssetId = (int) $upload->json('asset.id');
+
+        DB::table('site_media_usages')->insert([
+            'tenant_id' => $tenantId,
+            'asset_id' => $siteAssetId,
+            'content_type' => 'content_page',
+            'content_id' => '9100',
+            'usage_key' => 'body',
+            'alt_override' => null,
+            'alt_override_set' => false,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        $this->postJson('/api/v1/media/site/assets/'.$siteAssetId.'/transfer-to-user', [
+            'operation' => 'move',
+        ])->assertStatus(409)->assertJsonPath('error.code', 'MEDIA_TRANSFER_NOT_ALLOWED');
+
+        self::assertDatabaseHas('site_media_assets', ['id' => $siteAssetId, 'deleted_at' => null]);
+        self::assertDatabaseMissing('user_media_assets', [
+            'tenant_id' => $tenantId,
+            'original_name' => 'used-site-file.txt',
+        ]);
+    }
+
 }
