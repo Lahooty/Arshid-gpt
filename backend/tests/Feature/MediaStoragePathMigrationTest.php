@@ -127,7 +127,7 @@ final class MediaStoragePathMigrationTest extends TestCase
             'created_at' => '2026-10-11 09:00:00',
         ];
         if ($library === 'user') {
-            $values['owner_user_id'] = $ownerId ?? 42;
+            $values['owner_user_id'] = $ownerId;
         }
         $id = DB::table($prefix.'_assets')->insertGetId($values);
 
