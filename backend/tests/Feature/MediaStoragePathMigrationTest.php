@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Tests\Feature;
 
+use App\Models\User;
+use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
@@ -13,77 +15,13 @@ use Tests\TestCase;
 
 final class MediaStoragePathMigrationTest extends TestCase
 {
+    use RefreshDatabase;
+
     protected function setUp(): void
     {
         parent::setUp();
-
         Storage::fake('legacy');
         Storage::fake('media_private');
-
-        foreach (['site', 'user'] as $library) {
-            $prefix = $library.'_media';
-            Schema::create($prefix.'_assets', function (Blueprint $table) use ($library): void {
-                $table->id();
-                $table->string('tenant_id');
-                if ($library === 'user') {
-                    $table->unsignedBigInteger('owner_user_id');
-                }
-                $table->string('storage_disk');
-                $table->string('original_path');
-                $table->string('mime_type');
-                $table->string('checksum_sha256')->nullable();
-                $table->timestamp('created_at')->nullable();
-            });
-            Schema::create($prefix.'_asset_versions', function (Blueprint $table) use ($library): void {
-                $table->id();
-                $table->string('tenant_id');
-                if ($library === 'user') {
-                    $table->unsignedBigInteger('owner_user_id');
-                }
-                $table->unsignedBigInteger('asset_id');
-                $table->string('storage_disk');
-                $table->string('original_path');
-                $table->string('checksum_sha256')->nullable();
-                $table->timestamp('created_at')->nullable();
-            });
-            Schema::create($prefix.'_derivatives', function (Blueprint $table) use ($library): void {
-                $table->id();
-                $table->string('tenant_id');
-                if ($library === 'user') {
-                    $table->unsignedBigInteger('owner_user_id');
-                }
-                $table->unsignedBigInteger('asset_id');
-                $table->string('storage_disk');
-                $table->string('storage_path');
-                $table->string('checksum_sha256')->nullable();
-                $table->timestamp('created_at')->nullable();
-            });
-            Schema::create($prefix.'_audit_events', function (Blueprint $table) use ($library): void {
-                $table->id();
-                $table->string('tenant_id');
-                $table->unsignedBigInteger('actor_user_id')->nullable();
-                if ($library === 'user') {
-                    $table->unsignedBigInteger('owner_user_id')->nullable();
-                }
-                $table->unsignedBigInteger('asset_id')->nullable();
-                $table->string('action');
-                $table->string('request_id')->nullable();
-                $table->text('metadata');
-                $table->timestamp('created_at');
-            });
-        }
-    }
-
-    protected function tearDown(): void
-    {
-        foreach (['site', 'user'] as $library) {
-            $prefix = $library.'_media';
-            foreach (['_audit_events', '_derivatives', '_asset_versions', '_assets'] as $suffix) {
-                Schema::dropIfExists($prefix.$suffix);
-            }
-        }
-
-        parent::tearDown();
     }
 
     public function test_site_media_original_versions_and_derivatives_are_migrated_and_audited(): void
@@ -117,7 +55,8 @@ final class MediaStoragePathMigrationTest extends TestCase
 
     public function test_user_media_uses_owner_scoped_avatar_path_and_preserves_source(): void
     {
-        $asset = $this->seedAsset('user', 'legacy/avatars/profile.webp', 42);
+        $owner = User::factory()->create();
+        $asset = $this->seedAsset('user', 'legacy/avatars/profile.webp', (int) $owner->id);
         Storage::disk('legacy')->put('legacy/avatars/profile.webp', 'avatar-bytes');
 
         $result = app(MigrateMediaStoragePaths::class)->migrateAsset('user', $asset, true);
@@ -177,6 +116,10 @@ final class MediaStoragePathMigrationTest extends TestCase
     private function seedAsset(string $library, string $path, ?int $ownerId = null, ?string $checksum = null): object
     {
         $prefix = $library.'_media';
+        if ($library === 'user' && ($ownerId === null || ! User::query()->whereKey($ownerId)->exists())) {
+            $ownerId = (int) User::factory()->create()->id;
+        }
+
         $values = [
             'tenant_id' => 'tenant-a',
             'storage_disk' => 'legacy',
