@@ -1,0 +1,143 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Tests\Feature;
+
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
+use Modules\Identity\Application\Account\CurrentAccount;
+use Modules\Identity\Application\User\BootstrapOwner;
+use Modules\Settings\Domain\Site\SiteCountryCode;
+use Tests\TestCase;
+
+final class MediaWatermarkPresetTest extends TestCase
+{
+    use RefreshDatabase;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        Storage::fake('media_private');
+    }
+
+    public function test_site_watermark_preset_crud_is_tenant_scoped_and_versioned(): void
+    {
+        [$owner, $tenantId] = $this->owner('watermark-preset-site@example.com');
+
+        $created = $this->actingAs($owner)->postJson('/api/v1/media/site/watermark-presets', [
+            'name' => 'Brand mark',
+            'kind' => 'text',
+            'level' => 'light',
+            'text' => 'ARSHIDA',
+            'config' => ['opacity' => 0.3, 'scale' => 0.2, 'placement' => 'bottom-right'],
+            'is_default' => true,
+        ])->assertCreated()->assertJsonPath('preset.name', 'Brand mark');
+
+        $id = (int) $created->json('preset.id');
+        self::assertDatabaseHas('site_media_audit_events', [
+            'tenant_id' => $tenantId,
+            'action' => 'watermark.preset.created',
+        ]);
+
+        $this->getJson('/api/v1/media/site/watermark-presets')
+            ->assertOk()->assertJsonPath('presets.0.id', $id);
+
+        $this->patchJson('/api/v1/media/site/watermark-presets/'.$id, [
+            'name' => 'Updated brand mark',
+            'config' => ['opacity' => 0.5],
+        ])->assertOk()->assertJsonPath('preset.name', 'Updated brand mark')
+            ->assertJsonPath('preset.config_version', 2);
+
+        $this->deleteJson('/api/v1/media/site/watermark-presets/'.$id)
+            ->assertOk();
+        self::assertDatabaseMissing('site_media_watermark_presets', ['id' => $id]);
+        self::assertDatabaseHas('site_media_audit_events', [
+            'tenant_id' => $tenantId,
+            'action' => 'watermark.preset.deleted',
+        ]);
+    }
+
+    public function test_site_watermark_preset_cannot_reference_a_logo_from_another_tenant(): void
+    {
+        [$first] = $this->owner('watermark-preset-logo-first@example.com');
+        [$second] = $this->owner('watermark-preset-logo-second@example.com');
+
+        $logo = $this->actingAs($first)->postJson('/api/v1/media/site/assets', [
+            'file' => UploadedFile::fake()->image('foreign-logo.png', 32, 32)->mimeType('image/png'),
+        ])->assertCreated();
+        $logoId = (int) $logo->json('asset.id');
+
+        $this->actingAs($second)->postJson('/api/v1/media/site/watermark-presets', [
+            'name' => 'Foreign logo',
+            'kind' => 'image',
+            'level' => 'light',
+            'logo_asset_id' => $logoId,
+        ])->assertUnprocessable();
+    }
+
+    public function test_user_watermark_presets_are_owner_scoped(): void
+    {
+        [$first] = $this->owner('watermark-preset-user-first@example.com');
+        [$second] = $this->owner('watermark-preset-user-second@example.com');
+
+        $created = $this->actingAs($first)->postJson('/api/v1/media/user/watermark-presets', [
+            'name' => 'Personal mark',
+            'kind' => 'text',
+            'level' => 'super_light',
+            'text' => 'AM',
+        ])->assertCreated();
+        $id = (int) $created->json('preset.id');
+
+        $this->actingAs($second)->getJson('/api/v1/media/user/watermark-presets')
+            ->assertOk()->assertJsonCount(0, 'presets');
+
+        $this->deleteJson('/api/v1/media/user/watermark-presets/'.$id)->assertNotFound();
+        self::assertDatabaseHas('user_media_watermark_presets', ['id' => $id]);
+    }
+
+    public function test_watermark_preset_cannot_be_deleted_while_derivatives_reference_it(): void
+    {
+        [$owner, $tenantId] = $this->owner('watermark-preset-referenced@example.com');
+
+        $created = $this->actingAs($owner)->postJson('/api/v1/media/site/watermark-presets', [
+            'name' => 'Protected mark',
+            'kind' => 'text',
+            'level' => 'light',
+            'text' => 'ARSHIDA',
+        ])->assertCreated();
+        $id = (int) $created->json('preset.id');
+
+        DB::table('site_media_derivatives')->insert([
+            'tenant_id' => $tenantId,
+            'asset_id' => 1,
+            'version_id' => null,
+            'variant' => 'watermarked',
+            'mime_type' => 'image/webp',
+            'width' => 20,
+            'height' => 20,
+            'storage_disk' => 'media_private',
+            'storage_path' => 'site-media/test/watermarked.webp',
+            'checksum_sha256' => hash('sha256', 'watermarked'),
+            'watermark_preset_key' => (string) $id,
+            'status' => 'ready',
+            'created_at' => now(),
+        ]);
+
+        $this->deleteJson('/api/v1/media/site/watermark-presets/'.$id)
+            ->assertStatus(409);
+        self::assertDatabaseHas('site_media_watermark_presets', ['id' => $id]);
+    }
+
+    /** @return array{0: \App\Models\User, 1: string} */
+    private function owner(string $email): array
+    {
+        $owner = app(BootstrapOwner::class)->execute('Media Preset Owner', $email, 'password', SiteCountryCode::AZ);
+        $account = app(CurrentAccount::class)->forUser((int) $owner->getAuthIdentifier());
+        self::assertNotNull($account);
+
+        return [$owner, (string) $account->tenant_id];
+    }
+}
