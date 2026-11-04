@@ -1140,6 +1140,82 @@ final class MediaLibraryController extends Controller
         );
     }
 
+    public function adminUserMediaIndex(Request $request, CurrentAccount $accounts): JsonResponse
+    {
+        [$tenantId] = $this->identity($request, $accounts);
+        abort_unless($this->library($request) === 'user', 404);
+
+        $filters = $request->validate([
+            'q' => ['sometimes', 'string', 'max:160'],
+            'owner_user_id' => ['sometimes', 'integer', 'min:1'],
+            'type' => ['sometimes', 'in:image,video,audio,document,font,other'],
+            'from' => ['sometimes', 'date'],
+            'to' => ['sometimes', 'date', 'after_or_equal:from'],
+            'sort' => ['sometimes', 'in:created_at,name,size'],
+            'direction' => ['sometimes', 'in:asc,desc'],
+            'per_page' => ['sometimes', 'integer', 'min:1', 'max:100'],
+            'with_deleted' => ['sometimes', 'boolean'],
+        ]);
+
+        $query = UserMediaAsset::query()->where('tenant_id', $tenantId);
+        if (($filters['with_deleted'] ?? false) === true) {
+            $query->withTrashed();
+        }
+        if (isset($filters['owner_user_id'])) {
+            $query->where('owner_user_id', (int) $filters['owner_user_id']);
+        }
+        if (isset($filters['q']) && trim($filters['q']) !== '') {
+            $query->where('original_name', 'like', '%'.addcslashes(trim($filters['q']), '%_\\\\').'%');
+        }
+        if (isset($filters['from'])) {
+            $query->whereDate('created_at', '>=', $filters['from']);
+        }
+        if (isset($filters['to'])) {
+            $query->whereDate('created_at', '<=', $filters['to']);
+        }
+        if (isset($filters['type'])) {
+            $pattern = match ($filters['type']) {
+                'image' => 'image/%',
+                'video' => 'video/%',
+                'audio' => 'audio/%',
+                'font' => 'font/%',
+                'document' => null,
+                default => null,
+            };
+            if ($pattern !== null) {
+                $query->where('mime_type', 'like', $pattern);
+            } elseif ($filters['type'] === 'document') {
+                $query->whereIn('mime_type', [
+                    'application/pdf', 'text/plain', 'text/csv', 'application/msword',
+                    'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+                    'application/vnd.ms-excel', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+                ]);
+            } else {
+                $query->whereNot(function (EloquentBuilder $builder): void {
+                    foreach (['image/%', 'video/%', 'audio/%', 'font/%'] as $mime) {
+                        $builder->orWhere('mime_type', 'like', $mime);
+                    }
+                });
+            }
+        }
+
+        $sort = match ($filters['sort'] ?? 'created_at') {
+            'name' => 'original_name',
+            'size' => 'byte_size',
+            default => 'created_at',
+        };
+
+        $assets = $query->orderBy($sort, $filters['direction'] ?? 'desc')
+            ->orderBy('id', 'desc')
+            ->paginate((int) ($filters['per_page'] ?? 30))
+            ->through(fn (UserMediaAsset $asset): array => [
+                ...$this->assetPayload($asset, 'user'),
+                'owner_user_id' => (int) $asset->owner_user_id,
+            ]);
+
+        return response()->json(['message' => 'فهرست مرکزی فایل‌های کاربران دریافت شد.', 'assets' => $assets]);
+    }
+
     public function transferToUser(
         Request $request,
         int|string $assetId,
