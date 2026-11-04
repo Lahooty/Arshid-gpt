@@ -53,10 +53,22 @@ return new class extends Migration
                 [...$values, ...$timestamps],
             );
 
-            DB::table('user_media_library_settings')->updateOrInsert(
-                ['tenant_id' => $legacy->tenant_id, 'owner_user_id' => (int) $legacy->tenant_id],
-                [...$values, ...$timestamps],
-            );
+            $ownerIds = DB::table('identity_memberships')
+                ->where('tenant_id', $legacy->tenant_id)
+                ->pluck('user_id')
+                ->merge(DB::table('user_media_assets')
+                    ->where('tenant_id', $legacy->tenant_id)
+                    ->distinct()
+                    ->pluck('owner_user_id'))
+                ->unique()
+                ->values();
+
+            foreach ($ownerIds as $ownerId) {
+                DB::table('user_media_library_settings')->updateOrInsert(
+                    ['tenant_id' => $legacy->tenant_id, 'owner_user_id' => (int) $ownerId],
+                    [...$values, ...$timestamps],
+                );
+            }
         }
 
         Schema::drop('media_library_settings');
