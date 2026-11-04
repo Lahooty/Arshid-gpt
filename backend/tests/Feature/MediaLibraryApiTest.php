@@ -932,6 +932,65 @@ final class MediaLibraryApiTest extends TestCase
             ->assertForbidden();
     }
 
+    public function test_user_media_purge_removes_only_owner_scoped_files_after_retention(): void
+    {
+        [$owner, $tenantId] = $this->owner('media-user-purge@example.com');
+        $upload = $this->actingAs($owner)->postJson('/api/v1/media/user/assets', [
+            'file' => UploadedFile::fake()->image('user-purge.png', 96, 96)->mimeType('image/png'),
+        ])->assertCreated();
+        $assetId = (int) $upload->json('asset.id');
+
+        $this->postJson('/api/v1/media/user/assets/'.$assetId.'/versions', [
+            'file' => UploadedFile::fake()->image('user-purge-revision.png', 96, 96)->mimeType('image/png'),
+        ])->assertOk();
+
+        $asset = DB::table('user_media_assets')
+            ->where('tenant_id', $tenantId)
+            ->where('owner_user_id', $owner->id)
+            ->where('id', $assetId)
+            ->first();
+        self::assertNotNull($asset);
+
+        $versions = DB::table('user_media_asset_versions')
+            ->where('tenant_id', $tenantId)
+            ->where('owner_user_id', $owner->id)
+            ->where('asset_id', $assetId)
+            ->get();
+        $derivatives = DB::table('user_media_derivatives')
+            ->where('tenant_id', $tenantId)
+            ->where('owner_user_id', $owner->id)
+            ->where('asset_id', $assetId)
+            ->get();
+        self::assertNotEmpty($versions);
+        self::assertNotEmpty($derivatives);
+
+        DB::table('user_media_assets')->where('id', $assetId)->update([
+            'deleted_at' => now()->subDays(31),
+        ]);
+
+        (new PurgeMediaAsset('user', $tenantId, (int) $owner->id, $assetId, 'user-purge-test'))->handle();
+
+        self::assertDatabaseMissing('user_media_assets', [
+            'tenant_id' => $tenantId,
+            'owner_user_id' => $owner->id,
+            'id' => $assetId,
+        ]);
+        Storage::disk((string) $asset->storage_disk)->assertMissing((string) $asset->original_path);
+        foreach ($versions as $version) {
+            Storage::disk((string) $version->storage_disk)->assertMissing((string) $version->original_path);
+        }
+        foreach ($derivatives as $derivative) {
+            Storage::disk((string) $derivative->storage_disk)->assertMissing((string) $derivative->storage_path);
+        }
+
+        self::assertDatabaseHas('user_media_audit_events', [
+            'tenant_id' => $tenantId,
+            'owner_user_id' => $owner->id,
+            'asset_id' => $assetId,
+            'action' => 'asset.purged',
+        ]);
+    }
+
     public function test_user_version_history_calculates_version_number_inside_owner_scope(): void
     {
         [$owner, $tenantId] = $this->owner('media-version-history-owner-scope@example.com');
