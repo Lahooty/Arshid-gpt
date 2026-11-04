@@ -114,6 +114,123 @@ final class MediaWatermarkPresetController extends Controller
         return response()->json(['preset' => DB::table($table)->where('id', $presetId)->first()]);
     }
 
+
+    public function preview(Request $request, string $library, CurrentAccount $accounts)
+    {
+        [$tenantId, $userId] = $this->identity($request, $library, $accounts);
+        $data = $request->validate([
+            'asset_id' => ['required', 'integer', 'min:1'],
+            'kind' => ['required', 'in:text,image'],
+            'level' => ['required', 'in:random,hard,light,super_light'],
+            'text' => ['sometimes', 'nullable', 'string', 'max:500'],
+            'logo_asset_id' => ['required_if:kind,image', 'nullable', 'integer', 'min:1'],
+            'config' => ['sometimes', 'array'],
+            'config.opacity' => ['sometimes', 'numeric', 'between:0.01,1'],
+            'config.scale' => ['sometimes', 'numeric', 'between:0.04,0.5'],
+            'config.rotation' => ['sometimes', 'numeric', 'between:-180,180'],
+            'config.placement' => ['sometimes', 'in:top-left,top-right,bottom-left,bottom-right,center'],
+            'config.position' => ['sometimes', 'in:top-left,top-right,bottom-left,bottom-right,center'],
+            'config.font_size' => ['sometimes', 'integer', 'between:10,160'],
+            'config.color' => ['sometimes', 'regex:/^#[0-9a-fA-F]{6}$/'],
+        ]);
+
+        $assetQuery = DB::table($library === 'site' ? 'site_media_assets' : 'user_media_assets')
+            ->where('tenant_id', $tenantId)->where('id', $data['asset_id'])->whereNull('deleted_at');
+        if ($library === 'user') {
+            $assetQuery->where('owner_user_id', $userId);
+        }
+        $asset = $assetQuery->first();
+        abort_if($asset === null || ! str_starts_with((string) $asset->mime_type, 'image/'), 404, 'تصویر پیدا نشد.');
+
+        $config = $data['config'] ?? [];
+        $opacity = (float) ($config['opacity'] ?? 0.28);
+        $scale = (float) ($config['scale'] ?? 0.18);
+        $rotation = (float) ($config['rotation'] ?? 0);
+        $position = (string) ($config['placement'] ?? $config['position'] ?? 'bottom-right');
+        $text = trim((string) ($data['text'] ?? ''));
+        $logoBytes = null;
+
+        if ($data['kind'] === 'text') {
+            abort_if($text === '', 422, 'متن واترمارک الزامی است.');
+        } else {
+            $logoQuery = DB::table($library === 'site' ? 'site_media_assets' : 'user_media_assets')
+                ->where('tenant_id', $tenantId)->where('id', $data['logo_asset_id'])->whereNull('deleted_at')
+                ->where('mime_type', 'like', 'image/%');
+            if ($library === 'user') {
+                $logoQuery->where('owner_user_id', $userId);
+            }
+            $logo = $logoQuery->first();
+            abort_if($logo === null, 422, 'لوگوی واترمارک در همین کتابخانه پیدا نشد.');
+            $logoBytes = Storage::disk((string) $logo->storage_disk)->get((string) $logo->original_path);
+        }
+
+        try {
+            $image = new \Imagick;
+            if (! $image->readImageBlob(Storage::disk((string) $asset->storage_disk)->get((string) $asset->original_path))) {
+                throw new \RuntimeException('تصویر قابل خواندن نیست.');
+            }
+            $frames = $image->coalesceImages();
+            foreach ($frames as $frame) {
+                $width = $frame->getImageWidth();
+                $height = $frame->getImageHeight();
+                if ($data['kind'] === 'text') {
+                    $draw = new \ImagickDraw;
+                    $draw->setFont('DejaVu-Sans');
+                    $draw->setFontSize((int) ($config['font_size'] ?? max(18, (int) ($width * $scale * 0.55))));
+                    $draw->setFillColor(new \ImagickPixel((string) ($config['color'] ?? '#ffffff')));
+                    $draw->setFillOpacity($opacity);
+                    $metrics = $frame->queryFontMetrics($draw, $text);
+                    $markWidth = (int) ceil($metrics['textWidth']);
+                    $markHeight = (int) ceil($metrics['textHeight']);
+                    [$x, $y] = $this->previewPosition($position, $width, $height, $markWidth, $markHeight);
+                    $frame->annotateImage($draw, $x, $y + $markHeight, $rotation, $text);
+                    $draw->clear();
+                } else {
+                    $mark = new \Imagick;
+                    $mark->readImageBlob($logoBytes);
+                    $mark->setImageFormat('png');
+                    $mark->resizeImage(max(24, (int) ($width * $scale)), 0, \Imagick::FILTER_LANCZOS, 1);
+                    $mark->evaluateImage(\Imagick::EVALUATE_MULTIPLY, $opacity, \Imagick::CHANNEL_ALPHA);
+                    if ($rotation !== 0.0) {
+                        $mark->rotateImage(new \ImagickPixel('transparent'), $rotation);
+                    }
+                    [$x, $y] = $this->previewPosition($position, $width, $height, $mark->getImageWidth(), $mark->getImageHeight());
+                    $frame->compositeImage($mark, \Imagick::COMPOSITE_OVER, $x, $y);
+                    $mark->clear();
+                }
+                $frame->setImageFormat('webp');
+                $frame->setImageCompressionQuality(84);
+            }
+
+            $output = $frames->getImagesBlob();
+            $frames->clear();
+            $image->clear();
+            abort_if($output === '' || substr($output, 0, 4) !== 'RIFF' || substr($output, 8, 4) !== 'WEBP', 422, 'پیش‌نمایش WebP معتبر تولید نشد.');
+
+            return response($output, 200, [
+                'Content-Type' => 'image/webp',
+                'Cache-Control' => 'no-store, private',
+                'X-Robots-Tag' => 'noindex, nofollow, noarchive',
+            ]);
+        } catch (\Throwable $exception) {
+            return response()->json(['message' => 'ساخت پیش‌نمایش واترمارک ناموفق بود.'], 422);
+        }
+    }
+
+    /** @return array{0:int,1:int} */
+    private function previewPosition(string $position, int $width, int $height, int $markWidth, int $markHeight): array
+    {
+        $margin = max(4, min(200, (int) floor(min($width, $height) * 0.025)));
+
+        return match ($position) {
+            'top-left' => [$margin, $margin],
+            'top-right' => [$width - $markWidth - $margin, $margin],
+            'bottom-left' => [$margin, $height - $markHeight - $margin],
+            'center' => [intdiv($width - $markWidth, 2), intdiv($height - $markHeight, 2)],
+            default => [$width - $markWidth - $margin, $height - $markHeight - $margin],
+        };
+    }
+
     public function destroy(Request $request, string $library, int $presetId, CurrentAccount $accounts): JsonResponse
     {
         [$tenantId, $userId] = $this->identity($request, $library, $accounts);
