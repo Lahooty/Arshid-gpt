@@ -39,7 +39,7 @@ final class CleanupMigratedMediaStorageSources
         DB::table($auditTable)
             ->where('action', 'asset.storage_path_migrated')
             ->orderBy('id')
-            ->chunkById($batch, function ($events) use ($library, $apply, &$result): void {
+            ->chunkById($batch, function ($events) use ($library, $auditTable, $apply, &$result): void {
                 foreach ($events as $event) {
                     try {
                         $metadata = is_array($event->metadata)
