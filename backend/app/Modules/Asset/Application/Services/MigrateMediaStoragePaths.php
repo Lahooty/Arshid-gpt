@@ -35,7 +35,7 @@ final class MigrateMediaStoragePaths
             str_starts_with((string) $asset->mime_type, 'font/') => 'fonts',
             default => 'documents',
         };
-        $avatar = $library === 'user' && str_contains((string) $asset->original_path, '/avatars/');
+        $avatar = $library === 'user' && preg_match('~(?:^|/)avatars(?:/|$)~', (string) $asset->original_path) === 1;
         $records = [[
             'table' => $prefix.'_assets', 'id' => (int) $asset->id,
             'disk' => (string) $asset->storage_disk, 'path' => (string) $asset->original_path,
