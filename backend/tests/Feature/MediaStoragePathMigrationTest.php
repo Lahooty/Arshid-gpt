@@ -62,9 +62,9 @@ final class MediaStoragePathMigrationTest extends TestCase
         $this->assertSame(1, $result['migrated']);
         $row = DB::table('user_media_assets')->first();
         $this->assertSame('media_private', $row->storage_disk);
-        $this->assertStringStartsWith('user-media/tenant-a/42/avatars/2026/10/', $row->original_path);
+        $this->assertStringStartsWith('user-media/tenant-a/'.$owner->id.'/avatars/2026/10/', $row->original_path);
         $this->assertTrue(Storage::disk('legacy')->exists('legacy/avatars/profile.webp'));
-        $this->assertSame(42, DB::table('user_media_audit_events')->value('owner_user_id'));
+        $this->assertSame((int) $owner->id, (int) DB::table('user_media_audit_events')->value('owner_user_id'));
     }
 
     public function test_dry_run_does_not_copy_or_update_database(): void
