@@ -190,6 +190,44 @@ final class MediaLibraryIsolationTest extends TestCase
         ]);
     }
 
+    public function test_transfer_rejects_corrupt_derivative_and_removes_partial_destination_files(): void
+    {
+        [$owner, $tenantId] = $this->owner('media-transfer-corrupt-derivative@example.com');
+        $upload = $this->actingAs($owner)->postJson('/api/v1/media/site/assets', [
+            'file' => UploadedFile::fake()->createWithContent('corrupt-derivative.txt', 'source bytes'),
+        ])->assertCreated();
+        $assetId = (int) $upload->json('asset.id');
+
+        Storage::disk('media_private')->put('site-media/test/corrupt.webp', 'tampered derivative');
+        DB::table('site_media_derivatives')->insert([
+            'tenant_id' => $tenantId,
+            'asset_id' => $assetId,
+            'version_id' => null,
+            'variant' => 'thumbnail',
+            'mime_type' => 'image/webp',
+            'width' => 10,
+            'height' => 10,
+            'storage_disk' => 'media_private',
+            'storage_path' => 'site-media/test/corrupt.webp',
+            'checksum_sha256' => hash('sha256', 'expected derivative'),
+            'watermark_preset_key' => null,
+            'status' => 'ready',
+            'created_at' => now(),
+        ]);
+
+        $before = Storage::disk('media_private')->allFiles();
+        $this->postJson('/api/v1/media/site/assets/'.$assetId.'/transfer-to-user', [
+            'operation' => 'copy',
+        ])->assertServerError();
+
+        self::assertDatabaseMissing('user_media_assets', [
+            'tenant_id' => $tenantId,
+            'original_name' => 'corrupt-derivative.txt',
+        ]);
+        self::assertSame($before, Storage::disk('media_private')->allFiles());
+        self::assertDatabaseHas('site_media_assets', ['id' => $assetId, 'deleted_at' => null]);
+    }
+
     /** @return array{0: User, 1: string} */
     private function owner(string $email): array
     {
