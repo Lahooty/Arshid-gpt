@@ -348,6 +348,7 @@ final class MediaWatermarkPresetController extends Controller
             DB::table('user_media_audit_events')->insert($attributes);
         }
     }
+
     /** @return array{0:int,1:int} */
     private function previewPosition(string $position, int $width, int $height, int $markWidth, int $markHeight): array
     {
@@ -361,5 +362,4 @@ final class MediaWatermarkPresetController extends Controller
             default => [$width - $markWidth - $margin, $height - $markHeight - $margin],
         };
     }
-
 }
