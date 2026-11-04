@@ -1,0 +1,94 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Tests\\Feature;
+
+use App\\Models\\User;
+use Illuminate\\Foundation\\Testing\\RefreshDatabase;
+use Illuminate\\Support\\Facades\\DB;
+use Modules\\Identity\\Application\\Account\\CurrentAccount;
+use Modules\\Identity\\Application\\User\\BootstrapOwner;
+use Modules\\Settings\\Domain\\Site\\SiteCountryCode;
+use Tests\\TestCase;
+
+final class MediaLibrarySettingsIsolationTest extends TestCase
+{
+    use RefreshDatabase;
+
+    public function test_site_and_user_library_settings_are_persisted_independently(): void
+    {
+        [$owner, $tenantId] = $this->owner('media-settings-independent@example.com');
+
+        $this->actingAs($owner)
+            ->patchJson('/api/v1/media/site/settings', ['webp_quality' => 70])
+            ->assertOk()
+            ->assertJsonPath('settings.webp_quality', 70);
+
+        $this->patchJson('/api/v1/media/user/settings', ['webp_quality' => 91])
+            ->assertOk()
+            ->assertJsonPath('settings.webp_quality', 91);
+
+        $this->getJson('/api/v1/media/site/settings')
+            ->assertOk()
+            ->assertJsonPath('settings.webp_quality', 70);
+
+        $this->getJson('/api/v1/media/user/settings')
+            ->assertOk()
+            ->assertJsonPath('settings.webp_quality', 91);
+
+        self::assertDatabaseHas('site_media_library_settings', [
+            'tenant_id' => $tenantId,
+            'webp_quality' => 70,
+        ]);
+        self::assertDatabaseHas('user_media_library_settings', [
+            'tenant_id' => $tenantId,
+            'owner_user_id' => $owner->id,
+            'webp_quality' => 91,
+        ]);
+    }
+
+    public function test_user_library_settings_are_isolated_per_owner_inside_the_same_tenant(): void
+    {
+        [$owner, $tenantId] = $this->owner('media-settings-owner@example.com');
+        $member = User::factory()->create(['name' => 'Media Settings Member']);
+        DB::table('identity_memberships')->insert([
+            'tenant_id' => $tenantId,
+            'user_id' => $member->id,
+            'status' => 'active',
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        $this->actingAs($owner)
+            ->patchJson('/api/v1/media/user/settings', ['webp_quality' => 93])
+            ->assertOk()
+            ->assertJsonPath('settings.webp_quality', 93);
+
+        $this->actingAs($member)
+            ->getJson('/api/v1/media/user/settings')
+            ->assertOk()
+            ->assertJsonPath('settings.webp_quality', 82);
+
+        self::assertDatabaseHas('user_media_library_settings', [
+            'tenant_id' => $tenantId,
+            'owner_user_id' => $owner->id,
+            'webp_quality' => 93,
+        ]);
+        self::assertDatabaseHas('user_media_library_settings', [
+            'tenant_id' => $tenantId,
+            'owner_user_id' => $member->id,
+            'webp_quality' => 82,
+        ]);
+    }
+
+    /** @return array{0: User, 1: string} */
+    private function owner(string $email): array
+    {
+        $owner = app(BootstrapOwner::class)->execute('Media Settings Owner', $email, 'password', SiteCountryCode::AZ);
+        $account = app(CurrentAccount::class)->forUser((int) $owner->getAuthIdentifier());
+        self::assertNotNull($account);
+
+        return [$owner, (string) $account->tenant_id];
+    }
+}
