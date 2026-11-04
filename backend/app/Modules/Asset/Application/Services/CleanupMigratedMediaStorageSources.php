@@ -6,6 +6,7 @@ namespace Modules\Asset\Application\Services;
 
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Filesystem\FilesystemAdapter;
 use RuntimeException;
 use Throwable;
 
