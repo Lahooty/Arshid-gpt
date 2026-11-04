@@ -2,13 +2,13 @@
 
 declare(strict_types=1);
 
-namespace Tests\\Feature;
+namespace Tests\Feature;
 
-use Illuminate\\Foundation\\Testing\\RefreshDatabase;
-use Illuminate\\Support\\Facades\\DB;
-use Illuminate\\Support\\Facades\\Storage;
-use Modules\\Asset\\Application\\Services\\CleanupMigratedMediaStorageSources;
-use Tests\\TestCase;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
+use Modules\Asset\Application\Services\CleanupMigratedMediaStorageSources;
+use Tests\TestCase;
 
 final class MediaStorageSourceCleanupTest extends TestCase
 {
