@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Feature;
 
+use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
@@ -161,7 +162,7 @@ final class MediaWatermarkPresetTest extends TestCase
         self::assertDatabaseHas('site_media_watermark_presets', ['id' => $id]);
     }
 
-    /** @return array{0: \App\Models\User, 1: string} */
+    /** @return array{0: User, 1: string} */
     private function owner(string $email): array
     {
         $owner = app(BootstrapOwner::class)->execute('Media Preset Owner', $email, 'password', SiteCountryCode::AZ);
