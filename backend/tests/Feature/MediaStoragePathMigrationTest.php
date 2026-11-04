@@ -132,7 +132,7 @@ final class MediaStoragePathMigrationTest extends TestCase
 
     public function test_dry_run_does_not_copy_or_update_database(): void
     {
-        $asset = $this->seedAsset('site', 'old/dry.webp');
+        $asset = $this->seedAsset('site', 'old/dry.webp', null, hash('sha256', 'dry-run'));
         Storage::disk('legacy')->put('old/dry.webp', 'dry-run');
 
         $result = app(MigrateMediaStoragePaths::class)->migrateAsset('site', $asset, false);
@@ -161,7 +161,7 @@ final class MediaStoragePathMigrationTest extends TestCase
 
     public function test_rerunning_migration_skips_canonical_file_without_renaming_it_again(): void
     {
-        $asset = $this->seedAsset('site', 'legacy/retry.webp');
+        $asset = $this->seedAsset('site', 'legacy/retry.webp', null, hash('sha256', 'repeat-safe'));
         Storage::disk('legacy')->put('legacy/retry.webp', 'repeat-safe');
 
         $migrator = app(MigrateMediaStoragePaths::class);
