@@ -57,7 +57,7 @@ final class MediaImageOperationsController extends Controller
             $image->clear();
 
             return [$output, $width, $height, 'image/webp'];
-        }, $validated['operation']);
+        }, $validated['operation'], true);
     }
 
     public function watermark(Request $request, string $library, int $assetId, CurrentAccount $accounts): JsonResponse
@@ -160,7 +160,7 @@ final class MediaImageOperationsController extends Controller
         });
     }
 
-    private function operate(Request $request, string $library, int $assetId, CurrentAccount $accounts, callable $processor, string $operation = 'save'): JsonResponse
+    private function operate(Request $request, string $library, int $assetId, CurrentAccount $accounts, callable $processor, string $operation = 'save', bool $enforceSingleUsage = false): JsonResponse
     {
         if (!in_array($library, ['site', 'user'], true)) {
             return response()->json(['message' => 'کتابخانه نامعتبر است.'], 404);
@@ -202,12 +202,12 @@ final class MediaImageOperationsController extends Controller
                 throw new RuntimeException('ذخیره تصویر پردازش‌شده ناموفق بود.');
             }
 
-            $resultAssetId = DB::transaction(function () use ($request, $library, $operation, $asset, $assetId, $table, $versionTable, $derivativeTable, $auditTable, $tenantId, $userId, $disk, $storedPath, $bytes, $checksum, $width, $height, $mime, $processed): int {
+            $resultAssetId = DB::transaction(function () use ($request, $library, $operation, $asset, $assetId, $table, $versionTable, $derivativeTable, $auditTable, $tenantId, $userId, $disk, $storedPath, $bytes, $checksum, $width, $height, $mime, $processed, $enforceSingleUsage): int {
                 $locked = DB::table($table)->where('tenant_id', $tenantId)->where('id', $assetId)->lockForUpdate()->first();
                 if ($locked === null) {
                     throw new RuntimeException('رسانه در حین پردازش تغییر کرده است.');
                 }
-                if ($library === 'site' && $operation === 'save') {
+                if ($library === 'site' && $enforceSingleUsage) {
                     $usageCount = DB::table('site_media_usages')->where('tenant_id', $tenantId)->where('asset_id', $assetId)->count();
                     if ($usageCount > 1) {
                         throw new RuntimeException('ویرایش تصویر با بیش از یک محل استفاده فعال مجاز نیست.');
