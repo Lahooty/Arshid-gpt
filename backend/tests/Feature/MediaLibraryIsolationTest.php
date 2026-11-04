@@ -197,5 +197,4 @@ final class MediaLibraryIsolationTest extends TestCase
 
         return [$owner, (string) $account->tenant_id];
     }
-
 }
