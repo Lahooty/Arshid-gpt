@@ -14,13 +14,17 @@ final class MigrateMediaStoragePaths
     /** @return array{migrated:int,skipped:int,failed:int,errors:list<array{table:string,id:int,error:string}>} */
     public function migrateAsset(string $library, object $asset, bool $apply, string $targetDisk = 'media_private'): array
     {
+
         if (! in_array($library, ['site', 'user'], true)) {
+
             throw new RuntimeException('Unsupported media library.');
         }
 
         $prefix = $library === 'site' ? 'site_media' : 'user_media';
         $ownerId = $library === 'user' ? (int) $asset->owner_user_id : null;
+
         if ($library === 'user' && $ownerId < 1) {
+
             throw new RuntimeException('User media owner is missing.');
         }
 
@@ -60,13 +64,16 @@ final class MigrateMediaStoragePaths
         }
 
         $result = ['migrated' => 0, 'skipped' => 0, 'failed' => 0, 'errors' => []];
+
         foreach ($records as $record) {
             $targetCreated = false;
             $target = null;
+
             try {
                 $dateValue = $record['date'] ?? $asset->created_at ?? null;
                 $timestamp = $dateValue ? strtotime((string) $dateValue) : false;
                 $date = $timestamp === false ? now()->format('Y/m') : date('Y/m', $timestamp);
+
                 if ($library === 'site') {
                     $base = "site-media/{$asset->tenant_id}/{$category}/{$date}";
                 } else {
@@ -74,7 +81,9 @@ final class MigrateMediaStoragePaths
                 }
 
                 $filename = basename($record['path']);
+
                 if ($filename === '' || $filename === '.' || $filename === '/') {
+
                     throw new RuntimeException('Stored source path has no valid filename.');
                 }
                 $target = $record['kind'] === 'original'
@@ -83,36 +92,51 @@ final class MigrateMediaStoragePaths
 
                 $sourceDisk = Storage::disk($record['disk']);
                 $destinationDisk = Storage::disk($targetDisk);
+
                 if (! $sourceDisk->exists($record['path'])) {
+
                     throw new RuntimeException('Source file is missing.');
                 }
                 $sourceHash = hash('sha256', $sourceDisk->get($record['path']));
+
                 if (is_string($record['checksum']) && $record['checksum'] !== '' && ! hash_equals($record['checksum'], $sourceHash)) {
+
                     throw new RuntimeException('Source SHA-256 does not match the database checksum.');
                 }
 
                 $canonicalPrefix = $record['kind'] === 'original' ? $base.'/' : $base.'/'.$record['kind'].'/';
+
                 if ($record['disk'] === $targetDisk && str_starts_with($record['path'], $canonicalPrefix)) {
                     $result['skipped']++;
+
                     continue;
                 }
+
                 if (! $apply) {
                     $result['migrated']++;
+
                     continue;
                 }
 
                 if ($destinationDisk->exists($target)) {
                     $targetHash = hash('sha256', $destinationDisk->get($target));
+
                     if (! hash_equals($sourceHash, $targetHash)) {
+
                         throw new RuntimeException('Target exists with a different SHA-256.');
                     }
                 } else {
                     $stream = $sourceDisk->readStream($record['path']);
+
                     if (! is_resource($stream)) {
+
                         throw new RuntimeException('Unable to open source stream.');
                     }
+
                     try {
+
                         if (! $destinationDisk->writeStream($target, $stream)) {
+
                             throw new RuntimeException('Storage copy failed.');
                         }
                     } finally {
@@ -120,7 +144,9 @@ final class MigrateMediaStoragePaths
                     }
                     $targetCreated = true;
                     $targetHash = hash('sha256', $destinationDisk->get($target));
+
                     if (! hash_equals($sourceHash, $targetHash)) {
+
                         throw new RuntimeException('Target SHA-256 verification failed.');
                     }
                 }
@@ -131,10 +157,13 @@ final class MigrateMediaStoragePaths
                         ->where('tenant_id', $asset->tenant_id)
                         ->where('storage_disk', $record['disk'])
                         ->where($column, $record['path']);
+
                     if ($library === 'user') {
                         $query->where('owner_user_id', $ownerId);
                     }
+
                     if ($query->update(['storage_disk' => $targetDisk, $column => $target]) !== 1) {
+
                         throw new RuntimeException('Database reference changed or disappeared during migration.');
                     }
 
@@ -149,6 +178,7 @@ final class MigrateMediaStoragePaths
                         ], JSON_THROW_ON_ERROR),
                         'created_at' => now(),
                     ];
+
                     if ($library === 'user') {
                         $audit['owner_user_id'] = $ownerId;
                     }
@@ -156,7 +186,9 @@ final class MigrateMediaStoragePaths
                 });
                 $result['migrated']++;
             } catch (Throwable $exception) {
+
                 if ($targetCreated && is_string($target)) {
+
                     try {
                         Storage::disk($targetDisk)->delete($target);
                     } catch (Throwable) {
@@ -173,8 +205,10 @@ final class MigrateMediaStoragePaths
 
     private function assertScope(string $library, object $asset, object $row, ?int $ownerId): void
     {
+
         if ((string) $row->tenant_id !== (string) $asset->tenant_id
             || ($library === 'user' && (int) $row->owner_user_id !== $ownerId)) {
+
             throw new RuntimeException('Related media record crossed its library ownership boundary.');
         }
     }
