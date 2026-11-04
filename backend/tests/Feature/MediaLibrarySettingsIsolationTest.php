@@ -59,6 +59,16 @@ final class MediaLibrarySettingsIsolationTest extends TestCase
             'created_at' => now(),
             'updated_at' => now(),
         ]);
+        $viewPermissionId = DB::table('identity_permissions')->where('key', 'user_media.assets.view')->value('id');
+        self::assertNotNull($viewPermissionId);
+        DB::table('identity_user_permission_overrides')->insert([
+            'tenant_id' => $tenantId,
+            'user_id' => $member->id,
+            'permission_id' => (int) $viewPermissionId,
+            'effect' => 'allow',
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
 
         $this->actingAs($owner)
             ->patchJson('/api/v1/media/user/settings', ['webp_quality' => 93])
