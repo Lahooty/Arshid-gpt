@@ -119,6 +119,7 @@ final class MediaLibraryIsolationTest extends TestCase
         ]);
         $source = DB::table('site_media_assets')->where('id', $siteAssetId)->first();
         self::assertNotNull($source);
+        self::assertSame($tenantId, (string) $source->tenant_id, 'Uploaded Site Media must belong to the authenticated account tenant.');
         $sourceBytes = Storage::disk('media_private')->get((string) $source->original_path);
 
         $transfer = $this->postJson('/api/v1/media/site/assets/'.$siteAssetId.'/transfer-to-user', [
