@@ -1768,7 +1768,7 @@ final class MediaLibraryController extends Controller
         }
         DB::table($this->settingsTable($library))->updateOrInsert(
             $this->settingsScope($library, $tenantId, $userId),
-            [...$validated, 'updated_at' => now(), 'created_at' => now()],
+            [...$validated, 'updated_at' => now()],
         );
         $this->recordAudit($library, $tenantId, $userId, null, null, 'media.settings.updated', $request, [
             'changed_fields' => array_keys($validated),
