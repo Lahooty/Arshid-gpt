@@ -1012,12 +1012,15 @@ final class MediaLibraryApiTest extends TestCase
             Storage::disk((string) $derivative->storage_disk)->assertMissing((string) $derivative->storage_path);
         }
 
-        self::assertDatabaseHas('user_media_audit_events', [
-            'tenant_id' => $tenantId,
-            'owner_user_id' => $owner->id,
-            'asset_id' => $assetId,
-            'action' => 'asset.purged',
-        ]);
+        $audit = DB::table('user_media_audit_events')
+            ->where('tenant_id', $tenantId)
+            ->where('owner_user_id', $owner->id)
+            ->where('action', 'asset.purged')
+            ->latest('id')
+            ->first();
+        self::assertNotNull($audit);
+        $metadata = json_decode((string) $audit->metadata, true, 512, JSON_THROW_ON_ERROR);
+        self::assertSame($assetId, $metadata['purged_asset_id']);
     }
 
     public function test_user_version_history_calculates_version_number_inside_owner_scope(): void
