@@ -76,7 +76,7 @@ final class MediaImageOperationsController extends Controller
                 });
             }
             $preset = $presetQuery->first();
-            if ($preset === null) {
+            if (null === $preset) {
                 throw new RuntimeException('قالب واترمارک در دسترس نیست.');
             }
 
@@ -116,14 +116,14 @@ final class MediaImageOperationsController extends Controller
             }
 
             $logoBytes = null;
-            if ($preset->kind === 'image' && $preset->logo_asset_id !== null) {
+            if ($preset->kind === 'image' && null !== $preset->logo_asset_id) {
                 $assetTable = $library === 'site' ? 'site_media_assets' : 'user_media_assets';
                 $logoQuery = DB::table($assetTable)->where('id', $preset->logo_asset_id)->where('tenant_id', $tenantId)->whereNull('deleted_at');
                 if ($library === 'user') {
                     $logoQuery->where('owner_user_id', (int) $asset->owner_user_id);
                 }
                 $logo = $logoQuery->first();
-                if ($logo === null) {
+                if (null === $logo) {
                     throw new RuntimeException('تصویر لوگوی واترمارک در دسترس نیست.');
                 }
                 $logoBytes = Storage::disk((string) $logo->storage_disk)->get((string) $logo->original_path);
@@ -209,7 +209,7 @@ final class MediaImageOperationsController extends Controller
             return response()->json(['message' => 'کتابخانه نامعتبر است.'], 404);
         }
         $account = $accounts->forUser((int) $request->user()->getAuthIdentifier());
-        if ($account === null) {
+        if (null === $account) {
             return response()->json(['message' => 'حساب کاربری معتبر نیست.'], 403);
         }
         $tenantId = (string) $account->tenant_id;
@@ -223,7 +223,7 @@ final class MediaImageOperationsController extends Controller
             $query->where('owner_user_id', $userId);
         }
         $asset = $query->first();
-        if ($asset === null) {
+        if (null === $asset) {
             return response()->json(['message' => 'رسانه پیدا نشد.'], 404);
         }
         if (!str_starts_with((string) $asset->mime_type, 'image/')) {
@@ -247,7 +247,7 @@ final class MediaImageOperationsController extends Controller
 
             $resultAssetId = DB::transaction(function () use ($request, $library, $operation, $asset, $assetId, $table, $versionTable, $derivativeTable, $auditTable, $tenantId, $userId, $disk, $storedPath, $bytes, $checksum, $width, $height, $mime, $processed, $enforceSingleUsage): int {
                 $locked = DB::table($table)->where('tenant_id', $tenantId)->where('id', $assetId)->lockForUpdate()->first();
-                if ($locked === null) {
+                if (null === $locked) {
                     throw new RuntimeException('رسانه در حین پردازش تغییر کرده است.');
                 }
                 if ($library === 'site' && $enforceSingleUsage) {
