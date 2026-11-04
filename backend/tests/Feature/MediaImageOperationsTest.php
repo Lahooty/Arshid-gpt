@@ -135,7 +135,7 @@ final class MediaImageOperationsTest extends TestCase
             'asset_id' => $assetId,
             'variant' => 'watermarked',
             'mime_type' => 'image/webp',
-            'watermark_preset_key' => 'Arshida Text',
+            'watermark_preset_key' => (string) $presetId,
             'status' => 'ready',
         ]);
         self::assertDatabaseHas('site_media_audit_events', [
