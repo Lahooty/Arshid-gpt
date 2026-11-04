@@ -297,8 +297,7 @@ final class MediaLibraryApiTest extends TestCase
             'action' => 'asset.version_created',
         ]);
         self::assertDatabaseHas('site_media_audit_events', [
-            'tenant_id' => $tenantId,
-            'asset_id' => $assetId,
+            'tenant_id' => $tenantId,            'asset_id' => $assetId,
             'action' => 'asset.version_restored',
         ]);
     }
@@ -597,8 +596,7 @@ final class MediaLibraryApiTest extends TestCase
             'alt' => 'توضیح دستی مستقل برای این محل استفاده',
         ])->assertOk()->assertJsonPath('usage.alt', 'توضیح دستی مستقل برای این محل استفاده');
 
-        $history = $this->getJson('/api/v1/media/site/assets/'.$assetId.'/usages')
-            ->assertOk()
+        $history = $this->getJson('/api/v1/media/site/assets/'.$assetId.'/usages')            ->assertOk()
             ->assertJsonPath('asset_id', $assetId)
             ->assertJsonPath('reused', true)
             ->assertJsonPath('previous_alt', 'توضیح دستی مستقل برای این محل استفاده');
@@ -897,8 +895,7 @@ final class MediaLibraryApiTest extends TestCase
             'updated_at' => now(),
         ]);
         DB::table('site_media_assets')->where('id', $assetId)->update([
-            'deleted_at' => now()->subDays(31),
-        ]);
+            'deleted_at' => now()->subDays(31),        ]);
 
         (new PurgeMediaAsset('site', $tenantId, (int) $owner->id, $assetId))->handle();
 
@@ -1074,7 +1071,7 @@ final class MediaLibraryApiTest extends TestCase
             static function () use (&$deleteCalls): bool {
                 $deleteCalls++;
                 if ($deleteCalls === 2) {
-                    throw new \\RuntimeException('Simulated storage interruption.');
+                    throw new \RuntimeException('Simulated storage interruption.');
                 }
 
                 return true;
@@ -1086,7 +1083,7 @@ final class MediaLibraryApiTest extends TestCase
         try {
             $job->handle();
             self::fail('The first purge attempt must propagate the storage failure for queue retry.');
-        } catch (\\RuntimeException $exception) {
+        } catch (\RuntimeException $exception) {
             self::assertSame('Simulated storage interruption.', $exception->getMessage());
         }
 
