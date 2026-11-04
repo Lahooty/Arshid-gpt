@@ -74,16 +74,6 @@ final class MediaLibraryIsolationTest extends TestCase
         self::assertSame('user-only.png', $userAssets->json('assets.data.0.name'));
     }
 
-    /** @return array{0: User, 1: string} */
-    private function owner(string $email): array
-    {
-        $owner = app(BootstrapOwner::class)->execute('Media Isolation Owner', $email, 'password', SiteCountryCode::AZ);
-        $account = app(CurrentAccount::class)->forUser((int) $owner->getAuthIdentifier());
-        self::assertNotNull($account);
-
-        return [$owner, (string) $account->tenant_id];
-    }
-
     public function test_asset_and_folder_ids_cannot_be_used_across_library_boundaries(): void
     {
         [$owner] = $this->owner('media-cross-library-ids@example.com');
@@ -196,6 +186,16 @@ final class MediaLibraryIsolationTest extends TestCase
             'tenant_id' => $tenantId,
             'original_name' => 'used-site-file.txt',
         ]);
+    }
+
+    /** @return array{0: User, 1: string} */
+    private function owner(string $email): array
+    {
+        $owner = app(BootstrapOwner::class)->execute('Media Isolation Owner', $email, 'password', SiteCountryCode::AZ);
+        $account = app(CurrentAccount::class)->forUser((int) $owner->getAuthIdentifier());
+        self::assertNotNull($account);
+
+        return [$owner, (string) $account->tenant_id];
     }
 
 }
