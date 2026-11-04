@@ -92,6 +92,35 @@ final class MediaLibrarySettingsIsolationTest extends TestCase
         ]);
     }
 
+    public function test_rollback_refuses_to_drop_owner_specific_settings(): void
+    {
+        [$owner, $tenantId] = $this->owner('media-settings-rollback@example.com');
+
+        $this->actingAs($owner)
+            ->patchJson('/api/v1/media/site/settings', ['webp_quality' => 70])
+            ->assertOk();
+        $this->patchJson('/api/v1/media/user/settings', ['webp_quality' => 91])
+            ->assertOk();
+
+        $migration = require database_path('migrations/2026_11_04_000000_split_media_library_settings.php');
+
+        try {
+            $migration->down();
+            self::fail('Rollback must reject owner-specific settings that the legacy schema cannot preserve.');
+        } catch (\\RuntimeException $exception) {
+            self::assertStringContainsString('rollback is unsafe', $exception->getMessage());
+        }
+
+        self::assertTrue(\\Illuminate\\Support\\Facades\\Schema::hasTable('site_media_library_settings'));
+        self::assertTrue(\\Illuminate\\Support\\Facades\\Schema::hasTable('user_media_library_settings'));
+        self::assertFalse(\\Illuminate\\Support\\Facades\\Schema::hasTable('media_library_settings'));
+        self::assertDatabaseHas('user_media_library_settings', [
+            'tenant_id' => $tenantId,
+            'owner_user_id' => $owner->id,
+            'webp_quality' => 91,
+        ]);
+    }
+
     /** @return array{0: User, 1: string} */
     private function owner(string $email): array
     {
