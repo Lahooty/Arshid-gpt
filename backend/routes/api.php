@@ -167,6 +167,8 @@ Route::prefix('v1')->middleware('web')->group(function (): void {
                     ->whereNumber('assetId')->middleware('media_permission:assets.update')->name('media.assets.crop');
                 Route::post('/assets/{assetId}/watermark', [MediaImageOperationsController::class, 'watermark'])
                     ->whereNumber('assetId')->middleware('media_permission:assets.update')->name('media.assets.watermark');
+                Route::post('/watermark-preview', [MediaWatermarkPresetController::class, 'preview'])
+                    ->middleware('media_permission:watermarks.view')->name('media.watermark-preview');
                 Route::get('/watermark-presets', [MediaWatermarkPresetController::class, 'index'])
                     ->middleware('media_permission:watermarks.view')->name('media.watermark-presets.index');
                 Route::post('/watermark-presets', [MediaWatermarkPresetController::class, 'store'])
