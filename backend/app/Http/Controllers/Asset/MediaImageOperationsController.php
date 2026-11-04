@@ -157,7 +157,7 @@ final class MediaImageOperationsController extends Controller
             $image->clear();
 
             return [$output, $width, $height, 'image/webp', (string) $preset->id, (string) $preset->name, (string) $preset->level];
-        });
+        }, 'derivative');
     }
 
     private function operate(Request $request, string $library, int $assetId, CurrentAccount $accounts, callable $processor, string $operation = 'save', bool $enforceSingleUsage = false): JsonResponse
@@ -213,7 +213,10 @@ final class MediaImageOperationsController extends Controller
                         throw new RuntimeException('ویرایش تصویر با بیش از یک محل استفاده فعال مجاز نیست.');
                     }
                 }
-                if ($operation === 'save_and_copy') {
+                if ($operation === 'derivative') {
+                    $targetId = $assetId;
+                    $action = 'asset.watermark.applied';
+                } elseif ($operation === 'save_and_copy') {
                     $newAttributes = [
                         'tenant_id' => $tenantId,
                         'original_name' => $asset->original_name,
@@ -254,7 +257,7 @@ final class MediaImageOperationsController extends Controller
                     DB::table($versionTable)->insert($versionAttributes);
                     $targetId = $newId;
                     $action = 'asset.crop.copied';
-                } else {
+                } elseif ($operation !== 'derivative') {
                     $nextVersion = (int) DB::table($versionTable)->where('tenant_id', $tenantId)->where('asset_id', $assetId)->max('version_number') + 1;
                     $versionAttributes = [
                         'tenant_id' => $tenantId,
@@ -283,21 +286,21 @@ final class MediaImageOperationsController extends Controller
                         'updated_at' => now(),
                     ]);
                     $targetId = $assetId;
-                    $action = isset($processed[4]) ? 'asset.watermark.applied' : 'asset.crop.saved';
+                    $action = 'asset.crop.saved';
                 }
 
                 $derivativeAttributes = [
                     'tenant_id' => $tenantId,
                     'asset_id' => $targetId,
                     'version_id' => null,
-                    'variant' => isset($processed[4]) ? 'watermarked' : 'cropped',
+                    'variant' => $operation === 'derivative' ? 'watermarked' : 'cropped',
                     'mime_type' => $mime,
                     'width' => $width,
                     'height' => $height,
                     'storage_disk' => $disk,
                     'storage_path' => $storedPath,
                     'checksum_sha256' => $checksum,
-                    'watermark_preset_key' => isset($processed[4]) ? (string) $processed[4] : null,
+                    'watermark_preset_key' => $operation === 'derivative' ? (string) $processed[4] : null,
                     'status' => 'ready',
                     'created_at' => now(),
                 ];
@@ -312,7 +315,7 @@ final class MediaImageOperationsController extends Controller
                     'asset_id' => $targetId,
                     'action' => $action,
                     'request_id' => $request->attributes->get('request_id'),
-                    'metadata' => json_encode(['source_asset_id' => $assetId, 'width' => $width, 'height' => $height, 'checksum_sha256' => $checksum, 'preset_name' => $processed[5] ?? null, 'preset_level' => $processed[6] ?? null], JSON_THROW_ON_ERROR),
+                    'metadata' => json_encode(['source_asset_id' => $assetId, 'width' => $width, 'height' => $height, 'checksum_sha256' => $checksum, 'preset_id' => $processed[4] ?? null, 'preset_name' => $processed[5] ?? null, 'preset_level' => $processed[6] ?? null], JSON_THROW_ON_ERROR),
                     'created_at' => now(),
                 ];
                 if ($library === 'user') {
