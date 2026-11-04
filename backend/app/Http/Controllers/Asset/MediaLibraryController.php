@@ -547,13 +547,20 @@ final class MediaLibraryController extends Controller
         }
 
         $table = $library === 'site' ? 'site_media_asset_versions' : 'user_media_asset_versions';
-        $query = DB::table($table)->where('tenant_id', $tenantId)->where('asset_id', $assetId);
-        $currentVersion = ((int) ((clone $query)->max('version_number') ?? 0)) + 1;
-        $query->whereNull('deleted_at');
+        $query = DB::table($table)
+            ->where('tenant_id', $tenantId)
+            ->where('asset_id', $assetId);
+
         if ($library === 'user') {
             $query->where('owner_user_id', $userId);
         }
-        $versions = $query->orderByDesc('version_number')->get();
+
+        // Apply the complete ownership scope before reading any version metadata.
+        $currentVersion = ((int) ((clone $query)->max('version_number') ?? 0)) + 1;
+        $versions = (clone $query)
+            ->whereNull('deleted_at')
+            ->orderByDesc('version_number')
+            ->get();
 
         return response()->json([
             'asset_id' => $assetId,
