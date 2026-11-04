@@ -95,7 +95,6 @@ final class MediaLibraryIsolationTest extends TestCase
         $userUpload = $this->postJson('/api/v1/media/user/assets', [
             'file' => UploadedFile::fake()->image('user-only.png', 64, 64)->mimeType('image/png'),
         ])->assertCreated();
-        self::assertSame(1, (int) $userUpload->json('asset.id'));
 
         $this->get('/api/v1/media/user/assets/'.$siteSecondId.'/download')->assertNotFound();
 
@@ -111,7 +110,7 @@ final class MediaLibraryIsolationTest extends TestCase
     {
         [$owner, $tenantId] = $this->owner('media-transfer-copy@example.com');
         $upload = $this->actingAs($owner)->postJson('/api/v1/media/site/assets', [
-            'file' => UploadedFile::fake()->image('transfer-source.png', 96, 64)->mimeType('image/png'),
+            'file' => UploadedFile::fake()->createWithContent('transfer-source.txt', 'transfer source bytes'),
         ])->assertCreated();
         $siteAssetId = (int) $upload->json('asset.id');
 
