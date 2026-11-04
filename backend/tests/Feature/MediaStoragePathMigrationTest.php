@@ -120,9 +120,12 @@ final class MediaStoragePathMigrationTest extends TestCase
 
         $values = [
             'tenant_id' => 'tenant-a',
+            'original_name' => basename($path),
+            'mime_type' => 'image/webp',
+            'extension' => 'webp',
+            'byte_size' => 1,
             'storage_disk' => 'legacy',
             'original_path' => $path,
-            'mime_type' => 'image/webp',
             'checksum_sha256' => $checksum ?? hash('sha256', $library === 'user' ? 'avatar-bytes' : 'original-image'),
             'created_at' => '2026-10-11 09:00:00',
         ];
