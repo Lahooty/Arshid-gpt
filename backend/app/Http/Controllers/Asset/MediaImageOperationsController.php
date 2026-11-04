@@ -85,7 +85,7 @@ final class MediaImageOperationsController extends Controller
                 throw new RuntimeException('تنظیمات قالب واترمارک معتبر نیست.');
             }
 
-            $image = new Imagick();
+            $image = new Imagick;
             if (!$image->readImageBlob($contents)) {
                 throw new RuntimeException('تصویر قابل خواندن نیست.');
             }
@@ -115,7 +115,7 @@ final class MediaImageOperationsController extends Controller
                 $h = $frame->getImageHeight();
                 $margin = max(4, min(200, (int) ($config['margin'] ?? 24)));
                 if ($preset->kind === 'image' && is_string($logoBytes)) {
-                    $mark = new Imagick();
+                    $mark = new Imagick;
                     $mark->readImageBlob($logoBytes);
                     $mark->setImageFormat('png');
                     $mark->resizeImage(max(24, (int) ($w * min(0.5, max(0.05, (float) ($config['scale'] ?? 0.18))))), 0, Imagick::FILTER_LANCZOS, 1);
