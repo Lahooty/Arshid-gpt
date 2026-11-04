@@ -256,7 +256,10 @@ final class TransferSiteMediaAssetToUser
         foreach ($derivatives as $derivative) {
             $contents = $disk->get((string) $derivative->storage_path);
             $checksum = $derivative->checksum_sha256;
-            if (is_string($checksum) && $checksum !== '' && ! hash_equals($checksum, hash('sha256', $contents))) {
+            if (! is_string($checksum) || preg_match('/^[a-f0-9]{64}$/D', $checksum) !== 1) {
+                throw new RuntimeException('Media derivative is missing a valid SHA-256 checksum.');
+            }
+            if (! hash_equals($checksum, hash('sha256', $contents))) {
                 throw new RuntimeException('Media derivative checksum verification failed.');
             }
 
