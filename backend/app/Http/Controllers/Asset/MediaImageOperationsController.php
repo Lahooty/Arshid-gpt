@@ -10,10 +10,10 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
-use Modules\Identity\Application\Account\CurrentAccount;
 use Imagick;
 use ImagickDraw;
 use ImagickPixel;
+use Modules\Identity\Application\Account\CurrentAccount;
 use RuntimeException;
 use Throwable;
 
@@ -30,7 +30,7 @@ final class MediaImageOperationsController extends Controller
         ]);
 
         return $this->operate($request, $library, $assetId, $accounts, function (object $asset, string $contents) use ($validated): array {
-            $image = new Imagick();
+            $image = new Imagick;
             if (!$image->readImageBlob($contents)) {
                 throw new RuntimeException('تصویر قابل خواندن نیست.');
             }
@@ -130,7 +130,7 @@ final class MediaImageOperationsController extends Controller
                     if ($text === '') {
                         throw new RuntimeException('متن واترمارک خالی است.');
                     }
-                    $draw = new ImagickDraw();
+                    $draw = new ImagickDraw;
                     $draw->setFont('DejaVu-Sans');
                     $draw->setFontSize(max(10, min(160, (int) ($config['font_size'] ?? max(18, (int) ($w * 0.035))))));
                     $color = (string) ($config['color'] ?? '#ffffff');
@@ -156,7 +156,7 @@ final class MediaImageOperationsController extends Controller
             $frames->clear();
             $image->clear();
 
-            return [$output, $width, $height, 'image/webp', (string) $preset->name, (string) $preset->level];
+            return [$output, $width, $height, 'image/webp', (string) $preset->id, (string) $preset->name, (string) $preset->level];
         });
     }
 
@@ -312,7 +312,7 @@ final class MediaImageOperationsController extends Controller
                     'asset_id' => $targetId,
                     'action' => $action,
                     'request_id' => $request->attributes->get('request_id'),
-                    'metadata' => json_encode(['source_asset_id' => $assetId, 'width' => $width, 'height' => $height, 'checksum_sha256' => $checksum, 'preset_name' => $processed[4] ?? null, 'preset_level' => $processed[5] ?? null], JSON_THROW_ON_ERROR),
+                    'metadata' => json_encode(['source_asset_id' => $assetId, 'width' => $width, 'height' => $height, 'checksum_sha256' => $checksum, 'preset_name' => $processed[5] ?? null, 'preset_level' => $processed[6] ?? null], JSON_THROW_ON_ERROR),
                     'created_at' => now(),
                 ];
                 if ($library === 'user') {
