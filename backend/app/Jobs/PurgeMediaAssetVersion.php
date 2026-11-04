@@ -171,7 +171,7 @@ final class PurgeMediaAssetVersion implements ShouldQueue
             // This makes retries idempotent if the physical delete succeeded but
             // the database transaction or audit insert failed afterward.
             if ($fileExists && ! $disk->delete($path)) {
-                throw new RuntimeException('Media version physical deletion failed.');
+                throw new \RuntimeException('Media version physical deletion failed.');
             }
 
             DB::table($versionTable)->where('id', $this->versionId)->delete();
