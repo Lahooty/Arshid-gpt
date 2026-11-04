@@ -91,7 +91,8 @@ final class MigrateMediaStoragePaths
                     throw new RuntimeException('Source SHA-256 does not match the database checksum.');
                 }
 
-                if ($record['disk'] === $targetDisk && $record['path'] === $target) {
+                $canonicalPrefix = $record['kind'] === 'original' ? $base.'/' : $base.'/'.$record['kind'].'/';
+                if ($record['disk'] === $targetDisk && str_starts_with($record['path'], $canonicalPrefix)) {
                     $result['skipped']++;
                     continue;
                 }
