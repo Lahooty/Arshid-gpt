@@ -7,6 +7,8 @@ namespace Tests\Feature;
 use App\Jobs\PurgeMediaAsset;
 use App\Jobs\PurgeMediaAssetVersion;
 use App\Models\User;
+use Mockery;
+use RuntimeException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
@@ -297,8 +299,7 @@ final class MediaLibraryApiTest extends TestCase
             'action' => 'asset.version_created',
         ]);
         self::assertDatabaseHas('site_media_audit_events', [
-            'tenant_id' => $tenantId,            'asset_id' => $assetId,
-            'action' => 'asset.version_restored',
+            'tenant_id' => $tenantId,            'asset_id' => $assetId,            'action' => 'asset.version_restored',
         ]);
     }
 
@@ -597,8 +598,7 @@ final class MediaLibraryApiTest extends TestCase
         ])->assertOk()->assertJsonPath('usage.alt', 'توضیح دستی مستقل برای این محل استفاده');
 
         $history = $this->getJson('/api/v1/media/site/assets/'.$assetId.'/usages')            ->assertOk()
-            ->assertJsonPath('asset_id', $assetId)
-            ->assertJsonPath('reused', true)
+            ->assertJsonPath('asset_id', $assetId)            ->assertJsonPath('reused', true)
             ->assertJsonPath('previous_alt', 'توضیح دستی مستقل برای این محل استفاده');
 
         self::assertCount(3, $history->json('usages'));
@@ -898,7 +898,6 @@ final class MediaLibraryApiTest extends TestCase
             'deleted_at' => now()->subDays(31),        ]);
 
         (new PurgeMediaAsset('site', $tenantId, (int) $owner->id, $assetId))->handle();
-
         self::assertDatabaseHas('site_media_assets', ['id' => $assetId]);
         self::assertTrue(Storage::disk('media_private')->exists((string) $asset->original_path));
     }
@@ -1059,7 +1058,7 @@ final class MediaLibraryApiTest extends TestCase
             'deleted_at' => now()->subDays(31),
         ]);
 
-        $disk = \Mockery::mock(\Illuminate\Contracts\Filesystem\Filesystem::class);
+        $disk = Mockery::mock(\Illuminate\Contracts\Filesystem\Filesystem::class);
         $existsResults = [true, true, false, true, true];
         $disk->shouldReceive('exists')->times(5)->andReturnUsing(
             static function () use (&$existsResults): bool {
@@ -1071,7 +1070,7 @@ final class MediaLibraryApiTest extends TestCase
             static function () use (&$deleteCalls): bool {
                 $deleteCalls++;
                 if ($deleteCalls === 2) {
-                    throw new \RuntimeException('Simulated storage interruption.');
+                    throw new RuntimeException('Simulated storage interruption.');
                 }
 
                 return true;
@@ -1083,7 +1082,7 @@ final class MediaLibraryApiTest extends TestCase
         try {
             $job->handle();
             self::fail('The first purge attempt must propagate the storage failure for queue retry.');
-        } catch (\RuntimeException $exception) {
+        } catch (RuntimeException $exception) {
             self::assertSame('Simulated storage interruption.', $exception->getMessage());
         }
 
