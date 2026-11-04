@@ -951,6 +951,19 @@ final class MediaLibraryApiTest extends TestCase
             ->first();
         self::assertNotNull($asset);
 
+        $versionPath = 'user-media/'.$tenantId.'/'.$owner->id.'/versions/'.$assetId.'/purge-version.webp';
+        Storage::disk('media_private')->put($versionPath, 'user-version-bytes');
+        DB::table('user_media_asset_versions')->insert([
+            'tenant_id' => $tenantId,
+            'owner_user_id' => $owner->id,
+            'asset_id' => $assetId,
+            'version_number' => 2,
+            'storage_disk' => 'media_private',
+            'original_path' => $versionPath,
+            'checksum_sha256' => hash('sha256', 'user-version-bytes'),
+            'byte_size' => strlen('user-version-bytes'),
+            'created_at' => now(),
+        ]);
         $versions = DB::table('user_media_asset_versions')
             ->where('tenant_id', $tenantId)
             ->where('owner_user_id', $owner->id)
