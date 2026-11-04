@@ -247,8 +247,7 @@ final class MediaLibraryApiTest extends TestCase
         $this->actingAs($member)
             ->deleteJson('/api/v1/media/site/assets/'.$siteAssetId.'/versions/'.$siteVersionId)
             ->assertAccepted();
-        $this->deleteJson('/api/v1/media/user/assets/'.$userAssetId.'/versions/'.$userVersionId)
-            ->assertForbidden();
+        $this->deleteJson('/api/v1/media/user/assets/'.$userAssetId.'/versions/'.$userVersionId)            ->assertForbidden();
 
         DB::table('identity_user_permission_overrides')->insert([
             'tenant_id' => $tenantId,
@@ -497,8 +496,7 @@ final class MediaLibraryApiTest extends TestCase
             'updated_at' => now(),
         ]);
 
-        $this->actingAs($member)->getJson('/api/v1/media/site/assets')->assertForbidden();
-        $this->getJson('/api/v1/media/user/assets')->assertForbidden();
+        $this->actingAs($member)->getJson('/api/v1/media/site/assets')->assertForbidden();        $this->getJson('/api/v1/media/user/assets')->assertForbidden();
         $this->postJson('/api/v1/media/site/assets', [
             'file' => UploadedFile::fake()->createWithContent('report.txt', 'media content'),
         ])->assertForbidden();
@@ -747,8 +745,7 @@ final class MediaLibraryApiTest extends TestCase
             $frame->clear();
             $frame->destroy();
         }
-        $gif->setImageIterations(0);
-        $gif->writeImages($gifPath, true);
+        $gif->setImageIterations(0);        $gif->writeImages($gifPath, true);
         $gif->clear();
         $gif->destroy();
 
@@ -998,7 +995,6 @@ final class MediaLibraryApiTest extends TestCase
         ]);
 
         (new PurgeMediaAsset('user', $tenantId, (int) $owner->id, $assetId, 'user-purge-test'))->handle();
-
         self::assertDatabaseMissing('user_media_assets', [
             'tenant_id' => $tenantId,
             'owner_user_id' => $owner->id,
@@ -1021,6 +1017,102 @@ final class MediaLibraryApiTest extends TestCase
         self::assertNotNull($audit);
         $metadata = json_decode((string) $audit->metadata, true, 512, JSON_THROW_ON_ERROR);
         self::assertSame($assetId, $metadata['purged_asset_id']);
+    }
+
+    public function test_purge_job_retries_idempotently_after_a_partial_physical_delete(): void
+    {
+        [$owner, $tenantId] = $this->owner('media-purge-partial-failure@example.com');
+        $upload = $this->actingAs($owner)->postJson('/api/v1/media/site/assets', [
+            'file' => UploadedFile::fake()->image('partial-purge.jpg', 64, 48)->mimeType('image/jpeg'),
+        ])->assertCreated();
+        $assetId = (int) $upload->json('asset.id');
+        $asset = DB::table('site_media_assets')->where('id', $assetId)->first();
+        self::assertNotNull($asset);
+
+        $versionPath = 'site-media/'.$tenantId.'/versions/partial-purge-version.webp';
+        $derivativePath = 'site-media/'.$tenantId.'/derivatives/partial-purge-thumbnail.webp';
+        Storage::disk('media_private')->put($versionPath, 'version-bytes');
+        Storage::disk('media_private')->put($derivativePath, 'derivative-bytes');
+        $versionId = DB::table('site_media_asset_versions')->insertGetId([
+            'tenant_id' => $tenantId,
+            'asset_id' => $assetId,
+            'version_number' => 2,
+            'storage_disk' => 'media_private',
+            'original_path' => $versionPath,
+            'checksum_sha256' => hash('sha256', 'version-bytes'),
+            'byte_size' => strlen('version-bytes'),
+            'created_by_user_id' => $owner->id,
+            'created_at' => now(),
+        ]);
+        DB::table('site_media_derivatives')->insert([
+            'tenant_id' => $tenantId,
+            'asset_id' => $assetId,
+            'version_id' => $versionId,
+            'variant' => 'thumbnail',
+            'mime_type' => 'image/webp',
+            'width' => 32,
+            'height' => 24,
+            'storage_disk' => 'media_private',
+            'storage_path' => $derivativePath,
+            'checksum_sha256' => hash('sha256', 'derivative-bytes'),
+            'status' => 'ready',
+            'created_at' => now(),
+        ]);
+        DB::table('site_media_assets')->where('id', $assetId)->update([
+            'deleted_at' => now()->subDays(31),
+        ]);
+
+        $disk = \Mockery::mock(\Illuminate\Contracts\Filesystem\Filesystem::class);
+        $existsResults = [true, true, false, true, true];
+        $disk->shouldReceive('exists')->times(5)->andReturnUsing(
+            static function () use (&$existsResults): bool {
+                return array_shift($existsResults);
+            },
+        );
+        $deleteCalls = 0;
+        $disk->shouldReceive('delete')->times(4)->andReturnUsing(
+            static function () use (&$deleteCalls): bool {
+                $deleteCalls++;
+                if ($deleteCalls === 2) {
+                    throw new \\RuntimeException('Simulated storage interruption.');
+                }
+
+                return true;
+            },
+        );
+        Storage::shouldReceive('disk')->with('media_private')->times(5)->andReturn($disk);
+
+        $job = new PurgeMediaAsset('site', $tenantId, (int) $owner->id, $assetId, 'partial-purge-request');
+        try {
+            $job->handle();
+            self::fail('The first purge attempt must propagate the storage failure for queue retry.');
+        } catch (\\RuntimeException $exception) {
+            self::assertSame('Simulated storage interruption.', $exception->getMessage());
+        }
+
+        self::assertDatabaseHas('site_media_assets', ['id' => $assetId]);
+        self::assertDatabaseHas('site_media_asset_versions', ['asset_id' => $assetId, 'id' => $versionId]);
+        self::assertDatabaseHas('site_media_derivatives', ['asset_id' => $assetId]);
+        self::assertDatabaseMissing('site_media_audit_events', [
+            'tenant_id' => $tenantId,
+            'action' => 'asset.purged',
+        ]);
+
+        $job->handle();
+
+        self::assertDatabaseMissing('site_media_assets', ['id' => $assetId]);
+        self::assertSame(1, DB::table('site_media_audit_events')
+            ->where('tenant_id', $tenantId)
+            ->where('action', 'asset.purged')
+            ->count());
+        $audit = DB::table('site_media_audit_events')
+            ->where('tenant_id', $tenantId)
+            ->where('action', 'asset.purged')
+            ->first();
+        self::assertNotNull($audit);
+        $metadata = json_decode((string) $audit->metadata, true, 512, JSON_THROW_ON_ERROR);
+        self::assertSame($assetId, $metadata['purged_asset_id']);
+        self::assertSame(3, $metadata['deleted_file_count']);
     }
 
     public function test_user_version_history_calculates_version_number_inside_owner_scope(): void
