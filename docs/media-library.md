@@ -187,3 +187,26 @@ Rename and copy remain future work. The dedicated bulk routes use the existing d
 - The job removes the asset original, all version originals, and every derivative from their recorded storage disks. If any physical delete fails, database rows remain so the operation can be retried; already-missing files are treated as successfully removed.
 - The audit trail records `asset.purge_scheduled` and `asset.purged`. Idempotency records remain as tombstones so a previously used request key cannot silently create a different asset.
 
+
+
+## Canonical storage path migration
+
+The command \`php artisan media:storage-migrate\` runs a read-only dry run unless \`--apply\` is supplied. It processes Site Media and User Media separately, including original files, historical versions, and derivatives.
+
+Canonical layouts:
+
+- Site: \`site-media/{tenant}/{category}/{YYYY/MM}/\`
+- User: \`user-media/{tenant}/{owner}/{category}/{YYYY/MM}/\`
+- User avatars: \`user-media/{tenant}/{owner}/avatars/{YYYY/MM}/\`
+- Historical versions and derivatives are stored below their respective \`versions/\` and \`derivatives/\` subdirectories.
+
+Example execution:
+
+\`\`\`bash
+php artisan media:storage-migrate --library=all --batch=100
+php artisan media:storage-migrate --library=all --batch=100 --apply
+\`\`\`
+
+Use \`--library=site\` or \`--library=user\` to isolate a library, \`--after-id=N\` to resume after an asset ID, and \`--target-disk=media_private\` to select the destination disk. Each source file is checked for existence and SHA-256; a copied destination is re-hashed before the database pointer and disk are changed in a transaction. Existing canonical paths are skipped on reruns. Every changed reference is audited. The source file is retained and this command never performs source cleanup.
+
+A dry run validates the source records and reports the number of eligible file references; it does not copy files, write audit rows, or change database pointers. Apply only after reviewing the dry-run report. Production execution requires the application environment to have access to both the configured source disks and the destination disk.
