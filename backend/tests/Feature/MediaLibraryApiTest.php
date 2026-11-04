@@ -297,8 +297,7 @@ final class MediaLibraryApiTest extends TestCase
         self::assertDatabaseHas('site_media_audit_events', [
             'tenant_id' => $tenantId,
             'asset_id' => $assetId,
-            'action' => 'asset.version_created',
-        ]);        self::assertDatabaseHas('site_media_audit_events', [
+            'action' => 'asset.version_created',        ]);        self::assertDatabaseHas('site_media_audit_events', [
             'tenant_id' => $tenantId,            'asset_id' => $assetId,            'action' => 'asset.version_restored',
         ]);
     }
@@ -597,8 +596,7 @@ final class MediaLibraryApiTest extends TestCase
             'alt' => 'توضیح دستی مستقل برای این محل استفاده',
         ])->assertOk()->assertJsonPath('usage.alt', 'توضیح دستی مستقل برای این محل استفاده');
 
-        $history = $this->getJson('/api/v1/media/site/assets/'.$assetId.'/usages')            ->assertOk()            ->assertJsonPath('asset_id', $assetId)            ->assertJsonPath('reused', true)
-            ->assertJsonPath('previous_alt', 'توضیح دستی مستقل برای این محل استفاده');
+        $history = $this->getJson('/api/v1/media/site/assets/'.$assetId.'/usages')            ->assertOk()            ->assertJsonPath('asset_id', $assetId)            ->assertJsonPath('reused', true)            ->assertJsonPath('previous_alt', 'توضیح دستی مستقل برای این محل استفاده');
 
         self::assertCount(3, $history->json('usages'));
         self::assertSame(3, DB::table('site_media_usages')->where('tenant_id', $tenantId)->where('asset_id', $assetId)->count());
@@ -897,8 +895,7 @@ final class MediaLibraryApiTest extends TestCase
             'deleted_at' => now()->subDays(31),        ]);
 
         (new PurgeMediaAsset('site', $tenantId, (int) $owner->id, $assetId))->handle();        self::assertDatabaseHas('site_media_assets', ['id' => $assetId]);
-        self::assertTrue(Storage::disk('media_private')->exists((string) $asset->original_path));
-    }
+        self::assertTrue(Storage::disk('media_private')->exists((string) $asset->original_path));    }
 
     public function test_purge_requires_the_dedicated_permission_for_members(): void
     {
@@ -1095,14 +1092,9 @@ final class MediaLibraryApiTest extends TestCase
         $job->handle();
 
         self::assertDatabaseMissing('site_media_assets', ['id' => $assetId]);
-        self::assertSame(1, DB::table('site_media_audit_events')
-            ->where('tenant_id', $tenantId)
-            ->where('action', 'asset.purged')
-            ->count());
-        $audit = DB::table('site_media_audit_events')
-            ->where('tenant_id', $tenantId)
-            ->where('action', 'asset.purged')
-            ->first();
+        $purgedEvents = DB::table('site_media_audit_events')->where('tenant_id', $tenantId)->where('action', 'asset.purged');
+        self::assertSame(1, $purgedEvents->count());
+        $audit = $purgedEvents->first();
         self::assertNotNull($audit);
         $metadata = json_decode((string) $audit->metadata, true, 512, JSON_THROW_ON_ERROR);
         self::assertSame($assetId, $metadata['purged_asset_id']);
