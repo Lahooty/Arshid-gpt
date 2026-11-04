@@ -966,5 +966,4 @@ final class MediaLibraryApiTest extends TestCase
             ->where('owner_user_id', (int) $other->id)
             ->value('version_number'));
     }
-
 }
