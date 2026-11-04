@@ -160,7 +160,7 @@ final class MediaLibraryController extends Controller
             return $this->failure('IDEMPOTENCY_KEY_INVALID', 'درخواست بارگذاری معتبر نیست.', 422);
         }
 
-        $settings = $this->getOrCreateSettings($tenantId);
+        $settings = $this->getOrCreateSettings($tenantId, $library, $userId);
         $isAvatar = ($validated['avatar'] ?? false) === true;
         if ($isAvatar && $library !== 'user') {
             return $this->failure('AVATAR_LIBRARY_INVALID', 'تصویر پروفایل باید در کتابخانه رسانه کاربر بارگذاری شود.', 422);
@@ -346,7 +346,10 @@ final class MediaLibraryController extends Controller
                 $request,
                 &$storedPaths,
             ): array {
-                DB::table('media_library_settings')->where('tenant_id', $tenantId)->lockForUpdate()->first();
+                DB::table($this->settingsTable($library))
+                    ->where($this->settingsScope($library, $tenantId, $userId))
+                    ->lockForUpdate()
+                    ->first();
 
                 $ownerScope = $library === 'user' ? $userId : 0;
                 if ($requestKey !== '') {
@@ -633,7 +636,7 @@ final class MediaLibraryController extends Controller
             return $this->failure('USER_MEDIA_FORMAT_NOT_ALLOWED', 'کتابخانه رسانه کاربر فقط فرمت JPG و PNG را می‌پذیرد.', 415);
         }
 
-        $settings = $this->getOrCreateSettings($tenantId);
+        $settings = $this->getOrCreateSettings($tenantId, $library, $userId);
         $maxBytes = $library === 'user'
             ? 204800
             : ($isImage ? (int) $settings->max_image_bytes : (int) $settings->max_file_bytes);
@@ -1577,7 +1580,7 @@ final class MediaLibraryController extends Controller
             return $this->failure('ASSET_PURGE_BLOCKED', 'تا زمان تعیین تکلیف محل‌های استفاده و وابستگی‌های فایل، حذف دائمی مجاز نیست.', 409);
         }
 
-        $settings = $this->getOrCreateSettings($tenantId);
+        $settings = $this->getOrCreateSettings($tenantId, $library, $userId);
         $retentionDays = max(1, (int) ($settings->trash_retention_days ?? 30));
         $eligibleAt = $asset->deleted_at?->copy()->addDays($retentionDays) ?? now();
         $scheduledAt = $eligibleAt->isFuture() ? $eligibleAt : now();
@@ -1719,8 +1722,9 @@ final class MediaLibraryController extends Controller
 
     public function settings(Request $request, CurrentAccount $accounts): JsonResponse
     {
-        [$tenantId] = $this->identity($request, $accounts);
-        $settings = $this->getOrCreateSettings($tenantId);
+        [$tenantId, $userId] = $this->identity($request, $accounts);
+        $library = $this->library($request);
+        $settings = $this->getOrCreateSettings($tenantId, $library, $userId);
 
         return response()->json(['settings' => $this->settingsPayload($settings)]);
     }
@@ -1755,21 +1759,22 @@ final class MediaLibraryController extends Controller
             }
             $validated['allowed_mimes'] = json_encode(array_values(array_unique($validated['allowed_mimes'])), JSON_THROW_ON_ERROR);
         }
-        $currentSettings = $this->getOrCreateSettings($tenantId);
+        $library = $this->library($request);
+        $currentSettings = $this->getOrCreateSettings($tenantId, $library, $userId);
         $minPpi = (int) ($validated['min_image_ppi'] ?? $currentSettings->min_image_ppi);
         $maxPpi = (int) ($validated['max_image_ppi'] ?? $currentSettings->max_image_ppi);
         if ($minPpi > $maxPpi) {
             return $this->failure('IMAGE_PPI_POLICY_INVALID', 'حداقل PPI نمی‌تواند از حداکثر PPI بیشتر باشد.', 422);
         }
-        DB::table('media_library_settings')->updateOrInsert(
-            ['tenant_id' => $tenantId],
+        DB::table($this->settingsTable($library))->updateOrInsert(
+            $this->settingsScope($library, $tenantId, $userId),
             [...$validated, 'updated_at' => now(), 'created_at' => now()],
         );
-        $this->recordAudit($this->library($request), $tenantId, $userId, null, null, 'media.settings.updated', $request, [
+        $this->recordAudit($library, $tenantId, $userId, null, null, 'media.settings.updated', $request, [
             'changed_fields' => array_keys($validated),
         ]);
 
-        return response()->json(['message' => 'تنظیمات گالری با موفقیت ذخیره شد.', 'settings' => $this->settingsPayload($this->getOrCreateSettings($tenantId))]);
+        return response()->json(['message' => 'تنظیمات گالری با موفقیت ذخیره شد.', 'settings' => $this->settingsPayload($this->getOrCreateSettings($tenantId, $library, $userId))]);
     }
 
     /** @return array<string, mixed> */
@@ -2256,16 +2261,31 @@ final class MediaLibraryController extends Controller
         return substr_count($contents, 'ANMF') > 1 && str_contains($contents, 'ANIM');
     }
 
-    private function getOrCreateSettings(string $tenantId): stdClass
+    private function getOrCreateSettings(string $tenantId, string $library, int $userId): stdClass
     {
-        DB::table('media_library_settings')->insertOrIgnore([
-            'tenant_id' => $tenantId,
+        $table = $this->settingsTable($library);
+        $scope = $this->settingsScope($library, $tenantId, $userId);
+        DB::table($table)->insertOrIgnore([
+            ...$scope,
             'created_at' => now(),
             'updated_at' => now(),
         ]);
 
-        return DB::table('media_library_settings')->where('tenant_id', $tenantId)->first()
+        return DB::table($table)->where($scope)->first()
             ?? throw new \RuntimeException('Media library settings could not be initialized.');
+    }
+
+    private function settingsTable(string $library): string
+    {
+        return $library === 'site' ? 'site_media_library_settings' : 'user_media_library_settings';
+    }
+
+    /** @return array{tenant_id: string, owner_user_id?: int} */
+    private function settingsScope(string $library, string $tenantId, int $userId): array
+    {
+        return $library === 'site'
+            ? ['tenant_id' => $tenantId]
+            : ['tenant_id' => $tenantId, 'owner_user_id' => $userId];
     }
 
     /** @return array<string, mixed> */
