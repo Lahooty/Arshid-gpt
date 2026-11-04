@@ -10,6 +10,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Modules\Identity\Application\Account\CurrentAccount;
+use Symfony\Component\HttpFoundation\Response as SymfonyResponse;
 
 final class MediaWatermarkPresetController extends Controller
 {
@@ -124,7 +125,7 @@ final class MediaWatermarkPresetController extends Controller
         return response()->json(['preset' => DB::table($table)->where('id', $presetId)->first()]);
     }
 
-    public function preview(Request $request, string $library, CurrentAccount $accounts)
+    public function preview(Request $request, string $library, CurrentAccount $accounts): SymfonyResponse
     {
         [$tenantId, $userId] = $this->identity($request, $library, $accounts);
         $data = $request->validate([
@@ -265,6 +266,7 @@ final class MediaWatermarkPresetController extends Controller
         return response()->json(['message' => 'قالب واترمارک حذف شد.']);
     }
 
+    /** @return array<string, mixed> */
     private function validated(Request $request, string $library, string $tenantId, int $userId, bool $partial = false): array
     {
         $required = $partial ? 'sometimes' : 'required';
@@ -292,10 +294,10 @@ final class MediaWatermarkPresetController extends Controller
         }
 
         $data = $request->validate($rules);
-        if (isset($data['folder_id']) && $library === 'site' && $data['folder_id'] !== null) {
+        if (isset($data['folder_id']) && $library === 'site') {
             abort_unless(DB::table('site_media_folders')->where('id', $data['folder_id'])->where('tenant_id', $tenantId)->exists(), 404, 'پوشه پیدا نشد.');
         }
-        if (isset($data['logo_asset_id']) && $data['logo_asset_id'] !== null) {
+        if (isset($data['logo_asset_id'])) {
             $logo = DB::table($library === 'site' ? 'site_media_assets' : 'user_media_assets')
                 ->where('id', $data['logo_asset_id'])->where('tenant_id', $tenantId)->whereNull('deleted_at');
             if ($library === 'user') {
@@ -314,6 +316,7 @@ final class MediaWatermarkPresetController extends Controller
         return $data;
     }
 
+    /** @return array{0: string, 1: int} */
     private function identity(Request $request, string $library, CurrentAccount $accounts): array
     {
         abort_unless(in_array($library, ['site', 'user'], true), 404);
