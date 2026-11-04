@@ -31,6 +31,7 @@ final class MigrateMediaStorageCommand extends Command
             || ! is_int($afterId) || $afterId < 0
             || $targetDisk === '') {
             $this->error('Invalid options. Check library, batch, after-id, and target-disk.');
+
             return self::INVALID;
         }
 
@@ -48,12 +49,15 @@ final class MigrateMediaStorageCommand extends Command
                 ->where('id', '>', $afterId)
                 ->orderBy('id')
                 ->chunkById($batch, function ($assets) use ($migrator, $library, $apply, $targetDisk, &$totals, &$lastId): void {
+
                     foreach ($assets as $asset) {
                         $lastId = (int) $asset->id;
                         $result = $migrator->migrateAsset($library, $asset, $apply, $targetDisk);
+
                         foreach (['migrated', 'skipped', 'failed'] as $key) {
                             $totals[$key] += $result[$key];
                         }
+
                         foreach ($result['errors'] as $error) {
                             $this->error(sprintf('%s #%d: %s', $error['table'], $error['id'], $error['error']));
                         }
@@ -76,6 +80,7 @@ final class MigrateMediaStorageCommand extends Command
             ['Already canonical records', $totals['skipped']],
             ['Failed records', $totals['failed']],
         ]);
+
         foreach ($lastIds as $library => $lastId) {
             $this->line(sprintf('Resume checkpoint (%s): --after-id=%d', $library, $lastId));
         }
