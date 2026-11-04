@@ -7,11 +7,11 @@ namespace Tests\Feature;
 use App\Jobs\PurgeMediaAsset;
 use App\Jobs\PurgeMediaAssetVersion;
 use App\Models\User;
-use Mockery;
-use RuntimeException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Contracts\Filesystem\Filesystem;
+use Mockery;
+use RuntimeException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Storage;
@@ -250,7 +250,8 @@ final class MediaLibraryApiTest extends TestCase
         $this->actingAs($member)
             ->deleteJson('/api/v1/media/site/assets/'.$siteAssetId.'/versions/'.$siteVersionId)
             ->assertAccepted();
-        $this->deleteJson('/api/v1/media/user/assets/'.$userAssetId.'/versions/'.$userVersionId)            ->assertForbidden();
+        $this->deleteJson('/api/v1/media/user/assets/'.$userAssetId.'/versions/'.$userVersionId)
+            ->assertForbidden();
 
         DB::table('identity_user_permission_overrides')->insert([
             'tenant_id' => $tenantId,
@@ -297,8 +298,12 @@ final class MediaLibraryApiTest extends TestCase
         self::assertDatabaseHas('site_media_audit_events', [
             'tenant_id' => $tenantId,
             'asset_id' => $assetId,
-            'action' => 'asset.version_created',        ]);        self::assertDatabaseHas('site_media_audit_events', [
-            'tenant_id' => $tenantId,            'asset_id' => $assetId,            'action' => 'asset.version_restored',
+            'action' => 'asset.version_created',
+        ]);
+        self::assertDatabaseHas('site_media_audit_events', [
+            'tenant_id' => $tenantId,
+            'asset_id' => $assetId,
+            'action' => 'asset.version_restored',
         ]);
     }
 
@@ -495,7 +500,8 @@ final class MediaLibraryApiTest extends TestCase
             'updated_at' => now(),
         ]);
 
-        $this->actingAs($member)->getJson('/api/v1/media/site/assets')->assertForbidden();        $this->getJson('/api/v1/media/user/assets')->assertForbidden();
+        $this->actingAs($member)->getJson('/api/v1/media/site/assets')->assertForbidden();
+        $this->getJson('/api/v1/media/user/assets')->assertForbidden();
         $this->postJson('/api/v1/media/site/assets', [
             'file' => UploadedFile::fake()->createWithContent('report.txt', 'media content'),
         ])->assertForbidden();
@@ -596,7 +602,11 @@ final class MediaLibraryApiTest extends TestCase
             'alt' => 'توضیح دستی مستقل برای این محل استفاده',
         ])->assertOk()->assertJsonPath('usage.alt', 'توضیح دستی مستقل برای این محل استفاده');
 
-        $history = $this->getJson('/api/v1/media/site/assets/'.$assetId.'/usages')            ->assertOk()            ->assertJsonPath('asset_id', $assetId)            ->assertJsonPath('reused', true)            ->assertJsonPath('previous_alt', 'توضیح دستی مستقل برای این محل استفاده');
+        $history = $this->getJson('/api/v1/media/site/assets/'.$assetId.'/usages')
+            ->assertOk()
+            ->assertJsonPath('asset_id', $assetId)
+            ->assertJsonPath('reused', true)
+            ->assertJsonPath('previous_alt', 'توضیح دستی مستقل برای این محل استفاده');
 
         self::assertCount(3, $history->json('usages'));
         self::assertSame(3, DB::table('site_media_usages')->where('tenant_id', $tenantId)->where('asset_id', $assetId)->count());
@@ -740,7 +750,8 @@ final class MediaLibraryApiTest extends TestCase
             $frame->clear();
             $frame->destroy();
         }
-        $gif->setImageIterations(0);        $gif->writeImages($gifPath, true);
+        $gif->setImageIterations(0);
+        $gif->writeImages($gifPath, true);
         $gif->clear();
         $gif->destroy();
 
@@ -892,10 +903,14 @@ final class MediaLibraryApiTest extends TestCase
             'updated_at' => now(),
         ]);
         DB::table('site_media_assets')->where('id', $assetId)->update([
-            'deleted_at' => now()->subDays(31),        ]);
+            'deleted_at' => now()->subDays(31),
+        ]);
 
-        (new PurgeMediaAsset('site', $tenantId, (int) $owner->id, $assetId))->handle();        self::assertDatabaseHas('site_media_assets', ['id' => $assetId]);
-        self::assertTrue(Storage::disk('media_private')->exists((string) $asset->original_path));    }
+        (new PurgeMediaAsset('site', $tenantId, (int) $owner->id, $assetId))->handle();
+
+        self::assertDatabaseHas('site_media_assets', ['id' => $assetId]);
+        self::assertTrue(Storage::disk('media_private')->exists((string) $asset->original_path));
+    }
 
     public function test_purge_requires_the_dedicated_permission_for_members(): void
     {
@@ -986,6 +1001,7 @@ final class MediaLibraryApiTest extends TestCase
         ]);
 
         (new PurgeMediaAsset('user', $tenantId, (int) $owner->id, $assetId, 'user-purge-test'))->handle();
+
         self::assertDatabaseMissing('user_media_assets', [
             'tenant_id' => $tenantId,
             'owner_user_id' => $owner->id,
@@ -1024,6 +1040,7 @@ final class MediaLibraryApiTest extends TestCase
         $derivativePath = 'site-media/'.$tenantId.'/derivatives/partial-purge-thumbnail.webp';
         Storage::disk('media_private')->put($versionPath, 'version-bytes');
         Storage::disk('media_private')->put($derivativePath, 'derivative-bytes');
+
         $versionId = DB::table('site_media_asset_versions')->insertGetId([
             'tenant_id' => $tenantId,
             'asset_id' => $assetId,
@@ -1054,7 +1071,13 @@ final class MediaLibraryApiTest extends TestCase
         ]);
 
         $disk = Mockery::mock(Filesystem::class);
-        $existsResults = [true, true, false, true, true];
+        $existsResults = [
+            true,
+            true,
+            false,
+            true,
+            true,
+        ];
         $disk->shouldReceive('exists')->times(5)->andReturnUsing(
             static function () use (&$existsResults): bool {
                 return array_shift($existsResults);
