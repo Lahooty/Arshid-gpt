@@ -106,7 +106,7 @@ final class MediaImageOperationsController extends Controller
             $margin = max(4, min(200, (int) ($config['edge_padding'] ?? $config['margin'] ?? 24)));
             $spacing = max(20, min(1000, (int) ($config['tile_spacing'] ?? 180)));
             $tile = (bool) ($config['tile'] ?? $defaults['tile']);
-            $randomSeed = $level === 'random' ? random_int(1, PHP_INT_MAX) : null;
+            $randomSeed = random_int(1, PHP_INT_MAX);
             $anchors = ['top-left', 'top-right', 'bottom-left', 'bottom-right', 'center'];
             $position = $level === 'random'
                 ? $anchors[$randomSeed % count($anchors)]
@@ -199,7 +199,7 @@ final class MediaImageOperationsController extends Controller
             $frames->clear();
             $image->clear();
 
-            return [$output, $width, $height, 'image/webp', (string) $preset->id, (string) $preset->name, (string) $preset->level, $randomSeed, (int) $preset->config_version];
+            return [$output, $width, $height, 'image/webp', (string) $preset->id, (string) $preset->name, (string) $preset->level, ($level === 'random' ? $randomSeed : null), (int) $preset->config_version];
         }, 'derivative');
     }
 
