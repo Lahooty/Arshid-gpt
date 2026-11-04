@@ -68,6 +68,7 @@ final class MigrateMediaStorageCommand extends Command
                             $result['skipped'],
                             $result['failed'],
                         ));
+                        $this->line(sprintf('Resume checkpoint (%s): --after-id=%d', $library, $lastId));
                     }
                 }, 'id');
 
