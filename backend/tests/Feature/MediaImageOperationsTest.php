@@ -111,12 +111,13 @@ final class MediaImageOperationsTest extends TestCase
             'file' => UploadedFile::fake()->image('watermark.png', 100, 80)->mimeType('image/png'),
         ])->assertCreated();
         $assetId = (int) $upload->json('asset.id');
+        $before = DB::table('site_media_assets')->where('id', $assetId)->first();
 
         $presetId = DB::table('site_media_watermark_presets')->insertGetId([
             'tenant_id' => $tenantId,
             'name' => 'Arshida Text',
             'kind' => 'text',
-            'level' => 'asset',
+            'level' => 'light',
             'text' => 'ARSHIDA',
             'config' => json_encode(['opacity' => 0.4, 'position' => 'bottom-right', 'font_size' => 14, 'color' => '#ffffff']),
             'is_default' => false,
@@ -129,7 +130,8 @@ final class MediaImageOperationsTest extends TestCase
             'preset_id' => $presetId,
         ])->assertOk()->assertJsonPath('width', 100)->assertJsonPath('height', 80);
 
-        self::assertDatabaseHas('site_media_asset_versions', ['tenant_id' => $tenantId, 'asset_id' => $assetId]);
+        self::assertSame($before->original_path, DB::table('site_media_assets')->where('id', $assetId)->value('original_path'));
+        self::assertSame($before->checksum_sha256, DB::table('site_media_assets')->where('id', $assetId)->value('checksum_sha256'));
         self::assertDatabaseHas('site_media_derivatives', [
             'tenant_id' => $tenantId,
             'asset_id' => $assetId,
