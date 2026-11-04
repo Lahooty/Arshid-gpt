@@ -66,12 +66,7 @@ jobs:
         run: php artisan migrate --force
       - name: Pint (lint)
         working-directory: backend
-        run: |
-          if ! vendor/bin/pint --test; then
-            vendor/bin/pint
-            git diff -- app/Http/Controllers/Asset/MediaImageOperationsController.php
-            exit 1
-          fi
+        run: vendor/bin/pint --test
       - name: PHPStan (static analysis)
         working-directory: backend
         run: vendor/bin/phpstan analyse --no-progress
