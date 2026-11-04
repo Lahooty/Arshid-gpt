@@ -11,6 +11,7 @@ use Mockery;
 use RuntimeException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Contracts\Filesystem\Filesystem;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Storage;
@@ -297,8 +298,7 @@ final class MediaLibraryApiTest extends TestCase
             'tenant_id' => $tenantId,
             'asset_id' => $assetId,
             'action' => 'asset.version_created',
-        ]);
-        self::assertDatabaseHas('site_media_audit_events', [
+        ]);        self::assertDatabaseHas('site_media_audit_events', [
             'tenant_id' => $tenantId,            'asset_id' => $assetId,            'action' => 'asset.version_restored',
         ]);
     }
@@ -597,8 +597,7 @@ final class MediaLibraryApiTest extends TestCase
             'alt' => 'توضیح دستی مستقل برای این محل استفاده',
         ])->assertOk()->assertJsonPath('usage.alt', 'توضیح دستی مستقل برای این محل استفاده');
 
-        $history = $this->getJson('/api/v1/media/site/assets/'.$assetId.'/usages')            ->assertOk()
-            ->assertJsonPath('asset_id', $assetId)            ->assertJsonPath('reused', true)
+        $history = $this->getJson('/api/v1/media/site/assets/'.$assetId.'/usages')            ->assertOk()            ->assertJsonPath('asset_id', $assetId)            ->assertJsonPath('reused', true)
             ->assertJsonPath('previous_alt', 'توضیح دستی مستقل برای این محل استفاده');
 
         self::assertCount(3, $history->json('usages'));
@@ -897,8 +896,7 @@ final class MediaLibraryApiTest extends TestCase
         DB::table('site_media_assets')->where('id', $assetId)->update([
             'deleted_at' => now()->subDays(31),        ]);
 
-        (new PurgeMediaAsset('site', $tenantId, (int) $owner->id, $assetId))->handle();
-        self::assertDatabaseHas('site_media_assets', ['id' => $assetId]);
+        (new PurgeMediaAsset('site', $tenantId, (int) $owner->id, $assetId))->handle();        self::assertDatabaseHas('site_media_assets', ['id' => $assetId]);
         self::assertTrue(Storage::disk('media_private')->exists((string) $asset->original_path));
     }
 
@@ -1058,7 +1056,7 @@ final class MediaLibraryApiTest extends TestCase
             'deleted_at' => now()->subDays(31),
         ]);
 
-        $disk = Mockery::mock(\Illuminate\Contracts\Filesystem\Filesystem::class);
+        $disk = Mockery::mock(Filesystem::class);
         $existsResults = [true, true, false, true, true];
         $disk->shouldReceive('exists')->times(5)->andReturnUsing(
             static function () use (&$existsResults): bool {
