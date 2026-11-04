@@ -2,10 +2,10 @@
 
 declare(strict_types=1);
 
-namespace App\\Console\\Commands;
+namespace App\Console\Commands;
 
-use Illuminate\\Console\\Command;
-use Modules\\Asset\\Application\\Services\\CleanupMigratedMediaStorageSources;
+use Illuminate\Console\Command;
+use Modules\Asset\Application\Services\CleanupMigratedMediaStorageSources;
 use RuntimeException;
 
 final class CleanupMigratedMediaStorageSourcesCommand extends Command
