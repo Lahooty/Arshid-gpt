@@ -131,7 +131,7 @@ final class MediaImageOperationsController extends Controller
             if (! in_array((string) $preset->kind, ['text', 'image'], true)) {
                 throw new RuntimeException('نوع واترمارک معتبر نیست.');
             }
-            if ($preset->kind === 'image' && !is_string($logoBytes)) {
+            if ($preset->kind === 'image' && ! is_string($logoBytes)) {
                 throw new RuntimeException('لوگوی واترمارک تعریف نشده است.');
             }
 
@@ -374,6 +374,7 @@ final class MediaImageOperationsController extends Controller
             if (is_string($storedPath) && Storage::disk((string) $asset->storage_disk)->exists($storedPath)) {
                 Storage::disk((string) $asset->storage_disk)->delete($storedPath);
             }
+
             return response()->json(['message' => $exception->getMessage()], 422);
         }
     }
