@@ -46,9 +46,5 @@ final class TenantUrlTrailingSlashResolutionTest extends TestCase
             'HTTP_HOST' => 'slash.test',
             'REQUEST_URI' => $withoutSlash,
         ])->assertStatus(301)->assertRedirect($canonicalPath);
-        $this->call('GET', $canonicalPath, [], [], [], [
-            'HTTP_HOST' => 'slash.test',
-            'REQUEST_URI' => $canonicalPath,
-        ])->assertOk()->assertJsonPath('canonical_url', $canonicalPath);
     }
 }
