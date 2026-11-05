@@ -20,7 +20,7 @@ final class ProcessingModeTest extends TestCase
             'ten seconds' => [ProcessingMode::EVERY_10_SECONDS, 10],
             'thirty seconds' => [ProcessingMode::EVERY_30_SECONDS, 30],
             'one minute' => [ProcessingMode::EVERY_MINUTE, 60],
-            'twenty minutes' => [ProcessingMode::EVERY_20_MINUTES, 1200],
+            'five minutes' => [ProcessingMode::EVERY_5_MINUTES, 300],
             'manual' => [ProcessingMode::MANUAL, null],
             'never' => [ProcessingMode::NEVER, null],
         ];
