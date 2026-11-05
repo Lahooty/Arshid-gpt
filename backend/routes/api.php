@@ -44,6 +44,13 @@ Route::prefix('v1')->middleware('web')->group(function (): void {
             ->whereNumber('userId')->name('identity.users.group.update');
         Route::get('/account', [AccountController::class, 'show'])->name('account.show');
 
+        Route::get('/integrations/processing-policies', [ProcessingPolicyController::class, 'index'])
+            ->middleware('permission:integrations.policies.view')->name('integrations.processing-policies.index');
+        Route::patch('/integrations/processing-policies/replication', [ProcessingPolicyController::class, 'updateReplication'])
+            ->middleware('permission:integrations.policies.manage')->name('integrations.processing-policies.replication.update');
+        Route::patch('/integrations/processing-policies/notifications', [ProcessingPolicyController::class, 'updateNotifications'])
+            ->middleware('permission:integrations.policies.manage')->name('integrations.processing-policies.notifications.update');
+
         Route::get('/integrations/replication/status', [ManualReplicationController::class, 'status'])
             ->middleware('permission:integrations.replication.sync')->name('integrations.replication.status');
         Route::post('/integrations/replication/sync-now', [ManualReplicationController::class, 'syncNow'])
