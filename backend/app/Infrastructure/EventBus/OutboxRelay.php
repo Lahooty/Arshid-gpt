@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Infrastructure\EventBus;
 
 use Illuminate\Contracts\Events\Dispatcher;
+use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\DB;
 use JsonException;
 use Throwable;
@@ -145,7 +146,7 @@ final class OutboxRelay
     }
 
     /**
-     * @param callable(\Illuminate\Database\Query\Builder): void $eligibility
+     * @param callable(Builder): void $eligibility
      * @return array<int, object>
      */
     private function claim(int $limit, callable $eligibility, string $triggerSource): array
