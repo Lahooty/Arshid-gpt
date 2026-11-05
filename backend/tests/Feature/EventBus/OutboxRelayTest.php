@@ -129,7 +129,7 @@ final class OutboxRelayTest extends TestCase
     public function test_relay_retries_a_failed_delivery_with_backoff(): void
     {
         Event::listen(IntegrationEventPublished::class, function (): void {
-            throw new \\RuntimeException('Temporary adapter failure.');
+            throw new \RuntimeException('Temporary adapter failure.');
         });
 
         $deliveryId = $this->createDueDelivery();
@@ -150,7 +150,7 @@ final class OutboxRelayTest extends TestCase
     public function test_relay_moves_a_delivery_to_dead_letter_after_maximum_attempts(): void
     {
         Event::listen(IntegrationEventPublished::class, function (): void {
-            throw new \\RuntimeException('Permanent adapter failure.');
+            throw new \RuntimeException('Permanent adapter failure.');
         });
 
         $deliveryId = $this->createDueDelivery();
