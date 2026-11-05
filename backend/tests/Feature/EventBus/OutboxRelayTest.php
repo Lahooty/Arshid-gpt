@@ -191,7 +191,11 @@ final class OutboxRelayTest extends TestCase
         );
 
         self::assertNotNull($relayEvent);
-        self::assertSame('*/10 * * * * *', $relayEvent->expression);
+        self::assertTrue($relayEvent->isRepeatable());
+        self::assertSame(
+            10,
+            (new \ReflectionProperty($relayEvent, 'repeatSeconds'))->getValue($relayEvent),
+        );
     }
 
     public function test_manual_sync_only_processes_the_current_tenant_replication_queue(): void
