@@ -54,7 +54,7 @@ final readonly class UrlIdentityService
             contentId: $contentId,
             slug: Slug::fromString($slug),
             isIndexable: $isIndexable,
-            lastModifiedAt: new \DateTimeImmutable,
+            lastModifiedAt: new DateTimeImmutable,
             seoTitle: $seoTitle,
             metaDescription: $metaDescription,
             robots: $robots,
@@ -141,7 +141,7 @@ final readonly class UrlIdentityService
             $newPath = $identity->canonicalPath();
 
             $this->recordRedirect($tenantId, $identity, $oldPath, $newPath);
-            $identity->lastModifiedAt = new \DateTimeImmutable;
+            $identity->lastModifiedAt = new DateTimeImmutable;
             $this->identities->save($identity);
 
             return $identity;
