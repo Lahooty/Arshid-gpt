@@ -552,7 +552,7 @@ final class OutboxRelayTestMandatoryIntegrationEvent implements MandatoryIntegra
         return DateTimeImmutable::createFromMutable($this->time);
     }
 
-    public function deduplicationKey(): ?string
+    public function deduplicationKey(): string
     {
         return 'security.account.locked:mandatory-account';
     }
