@@ -65,28 +65,35 @@ final class ProcessingPolicyController extends Controller
             ->where('event_type', $eventType)
             ->value('mode');
 
-        DB::transaction(function () use ($table, $tenantId, $eventType, $validated): void {
-            DB::table($table)->updateOrInsert(
-                ['tenant_id' => $tenantId, 'event_type' => $eventType],
-                ['mode' => $validated['mode'], 'updated_at' => now(), 'created_at' => now()],
+        DB::transaction(function () use ($table, $tenantId, $eventType, $validated, $request, $category, $previousMode): void {
+            DB::table($table)->upsert(
+                [[
+                    'tenant_id' => $tenantId,
+                    'event_type' => $eventType,
+                    'mode' => $validated['mode'],
+                    'created_at' => now(),
+                    'updated_at' => now(),
+                ]],
+                ['tenant_id', 'event_type'],
+                ['mode', 'updated_at'],
             );
-        });
 
-        DB::table('identity_activity_logs')->insert([
-            'tenant_id' => $tenantId,
-            'actor_user_id' => (int) $request->user()->getAuthIdentifier(),
-            'target_user_id' => null,
-            'event_key' => 'integrations.processing_policy.updated',
-            'metadata' => json_encode([
-                'category' => $category,
-                'event_type' => $eventType,
-                'previous_mode' => $previousMode,
-                'new_mode' => $validated['mode'],
-            ], JSON_THROW_ON_ERROR),
-            'ip_address' => $request->ip(),
-            'user_agent' => mb_substr((string) $request->userAgent(), 0, 512),
-            'created_at' => now(),
-        ]);
+            DB::table('identity_activity_logs')->insert([
+                'tenant_id' => $tenantId,
+                'actor_user_id' => (int) $request->user()->getAuthIdentifier(),
+                'target_user_id' => null,
+                'event_key' => 'integrations.processing_policy.updated',
+                'metadata' => json_encode([
+                    'category' => $category,
+                    'event_type' => $eventType,
+                    'previous_mode' => $previousMode,
+                    'new_mode' => $validated['mode'],
+                ], JSON_THROW_ON_ERROR),
+                'ip_address' => $request->ip(),
+                'user_agent' => mb_substr((string) $request->userAgent(), 0, 512),
+                'created_at' => now(),
+            ]);
+        });
 
         return response()->json([
             'data' => [
