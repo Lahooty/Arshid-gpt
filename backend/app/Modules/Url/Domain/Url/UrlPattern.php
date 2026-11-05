@@ -44,6 +44,7 @@ final readonly class UrlPattern
 
     public static function fromString(string $template): self
     {
+        $hasTrailingSlash = str_ends_with($template, '/') && trim($template, '/') !== '';
         $template = '/'.trim($template, '/');
 
         if ($template === '/') {
@@ -71,7 +72,7 @@ final readonly class UrlPattern
             throw new InvalidArgumentException('URL pattern must contain the immutable public_id token.');
         }
 
-        return new self($template);
+        return new self($hasTrailingSlash ? $template.'/' : $template);
     }
 
     /** @param array<string, string> $values */
@@ -95,7 +96,9 @@ final readonly class UrlPattern
             throw new InvalidArgumentException('Unable to render URL pattern.');
         }
 
-        return '/'.trim($path, '/');
+        $rendered = '/'.trim($path, '/');
+
+        return str_ends_with($this->template, '/') ? $rendered.'/' : $rendered;
     }
 
     /** @return list<string> */
@@ -112,6 +115,6 @@ final readonly class UrlPattern
             return rawurlencode($value);
         }
 
-        return Slug::fromString($value)->value;
+        return Slug::fromString($value, false)->value;
     }
 }
