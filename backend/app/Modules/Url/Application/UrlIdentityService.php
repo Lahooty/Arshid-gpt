@@ -125,6 +125,35 @@ final readonly class UrlIdentityService
         });
     }
 
+    public function deleteContent(string $tenantId, string $contentId): void
+    {
+        DB::transaction(function () use ($tenantId, $contentId): void {
+            $identity = $this->identities->findByContentIdentity($tenantId, 'page', $contentId);
+
+            DB::table('url_content_tombstones')->updateOrInsert(
+                [
+                    'tenant_id' => $tenantId,
+                    'content_type' => 'page',
+                    'content_id' => $contentId,
+                ],
+                [
+                    'deleted_at' => now(),
+                    'updated_at' => now(),
+                    'created_at' => now(),
+                ],
+            );
+
+            if ($identity === null) {
+                return;
+            }
+
+            $identity->isIndexable = false;
+            $identity->robots = 'noindex, nofollow';
+            $identity->lastModifiedAt = new DateTimeImmutable;
+            $this->identities->save($identity);
+        });
+    }
+
     public function changeSlug(string $tenantId, string $id, string $newSlug, bool $createRedirect = true): UrlIdentity
     {
         return DB::transaction(function () use ($tenantId, $id, $newSlug, $createRedirect): UrlIdentity {
