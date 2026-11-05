@@ -120,6 +120,7 @@ final readonly class UrlIdentityService
 
             $identity->seoTitle = $seoTitle;
             $identity->isIndexable = true;
+            $identity->robots = null;
             $identity->lastModifiedAt = new DateTimeImmutable;
             $this->identities->save($identity);
 
