@@ -27,7 +27,7 @@ final readonly class DeleteContentPage
 
             if ($page->status === 'published') {
                 $this->events->publish(
-                    new ContentPageDeleted($pageId, new DateTimeImmutable()),
+                    new ContentPageDeleted($pageId, new DateTimeImmutable('now')),
                     $tenantId,
                 );
             }
