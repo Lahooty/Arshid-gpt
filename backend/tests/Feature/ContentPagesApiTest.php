@@ -259,5 +259,4 @@ final class ContentPagesApiTest extends TestCase
             ->where('tenant_id', $tenantId)
             ->count());
     }
-
 }
