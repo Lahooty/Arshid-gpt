@@ -73,7 +73,7 @@ final class OutboxRelayTest extends TestCase
                 );
 
                 self::fail('Outbox persistence must require the domain transaction.');
-            } catch (\\LogicException $exception) {
+            } catch (\LogicException $exception) {
                 self::assertSame(
                     'Outbox messages must be recorded inside the domain transaction.',
                     $exception->getMessage(),
