@@ -60,25 +60,26 @@ final class OutboxMessageWriter
 
         $policies = app(ProcessingPolicyResolver::class);
         $mandatory = $event instanceof MandatoryIntegrationEvent;
-        $requiresImmediateRelay = $mandatory;
+        $requiresImmediateRelay = false;
 
         foreach ([
             'replication' => $policies->replicationMode($tenantId, $event->eventType()),
             'notification' => $policies->notificationMode($tenantId, $event->eventType()),
         ] as $channel => $mode) {
+            $channelMandatory = $mandatory && $channel === 'replication';
             $status = match (true) {
-                $mandatory => 'pending',
+                $channelMandatory => 'pending',
                 $mode === ProcessingMode::MANUAL => 'manual',
                 $mode === ProcessingMode::NEVER => 'suppressed',
                 default => 'pending',
             };
 
-            $interval = $mandatory ? 0 : $mode->intervalInSeconds();
+            $interval = $channelMandatory ? 0 : $mode->intervalInSeconds();
             $availableAt = $interval === null || $interval === 0
                 ? $occurredAt
                 : $occurredAt->modify("+{$interval} seconds");
 
-            if ($status === 'pending' && $mode === ProcessingMode::REALTIME) {
+            if ($channelMandatory || ($status === 'pending' && $mode === ProcessingMode::REALTIME)) {
                 $requiresImmediateRelay = true;
             }
 
