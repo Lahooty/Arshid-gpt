@@ -41,7 +41,7 @@ final readonly class UrlResolutionController
         $requestUri = (string) request()->server->get('REQUEST_URI', '');
         $requestPath = parse_url($requestUri, PHP_URL_PATH);
         $sourcePath = is_string($requestPath) && $requestPath !== ''
-            ? $requestPath
+            ? rawurldecode($requestPath)
             : request()->getPathInfo();
         if ($sourcePath === '') {
             $sourcePath = $path;
