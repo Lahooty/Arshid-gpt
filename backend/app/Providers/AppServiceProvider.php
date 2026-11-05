@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Providers;
 
+use App\Infrastructure\EventBus\DatabaseEventBus;
+use App\Infrastructure\EventBus\EventBus;
 use Illuminate\Support\ServiceProvider;
 use Modules\Content\Application\Page\ContentPageRepository;
 use Modules\Content\Infrastructure\Persistence\EloquentContentPageRepository;
