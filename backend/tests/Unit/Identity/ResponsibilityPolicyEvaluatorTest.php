@@ -84,6 +84,57 @@ final class ResponsibilityPolicyEvaluatorTest extends TestCase
         }
     }
 
+    public function test_unknown_scope_and_constraint_keys_fail_closed(): void
+    {
+        $evaluator = new ResponsibilityPolicyEvaluator;
+
+        self::assertFalse($evaluator->allows(
+            ['mode' => 'all', 'unrestricted' => true],
+            [],
+            42,
+            [],
+        ));
+        self::assertFalse($evaluator->allows(
+            null,
+            ['max_amout' => 100],
+            42,
+            ['amount' => 10],
+        ));
+    }
+
+    public function test_malformed_allowlist_and_negative_or_non_finite_limits_fail_closed(): void
+    {
+        $evaluator = new ResponsibilityPolicyEvaluator;
+
+        self::assertFalse($evaluator->allows(
+            ['mode' => 'allowlist', 'field' => 'category_id', 'values' => []],
+            [],
+            42,
+            ['category_id' => 10],
+        ));
+        self::assertFalse($evaluator->allows(null, ['max_amount' => -1], 42, ['amount' => 0]));
+        self::assertFalse($evaluator->allows(null, ['max_amount' => INF], 42, ['amount' => 0]));
+        self::assertFalse($evaluator->allows(null, ['max_amount' => 10], 42, ['amount' => -1]));
+    }
+
+    public function test_invalid_status_policy_fails_closed(): void
+    {
+        $evaluator = new ResponsibilityPolicyEvaluator;
+
+        self::assertFalse($evaluator->allows(
+            null,
+            ['allowed_statuses' => []],
+            42,
+            ['status' => 'draft'],
+        ));
+        self::assertFalse($evaluator->allows(
+            null,
+            ['allowed_statuses' => ['draft', 1]],
+            42,
+            ['status' => 'draft'],
+        ));
+    }
+
     public function test_unknown_scope_modes_are_denied(): void
     {
         self::assertFalse((new ResponsibilityPolicyEvaluator)->allows(
