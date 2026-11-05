@@ -10,6 +10,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Modules\Identity\Application\Account\CurrentAccount;
+use Modules\Identity\Domain\Authorization\OwnerOnlyPermission;
 
 final class UserManagementController extends Controller
 {
@@ -118,12 +119,12 @@ final class UserManagementController extends Controller
 
             return response()->json(['message' => 'یک یا چند مجوز ناشناخته است.'], 422);
         }
-        if ($keys->contains(static function (string $key): bool {
-
-            return str_starts_with($key, 'identity.super-admin.')
-                || str_starts_with($key, 'identity.permissions.owner-only.')
-                || str_starts_with($key, 'identity.owner-only.');
-        })) {
+        if ($keys->contains(static fn (string $key): bool =>
+            OwnerOnlyPermission::contains($key)
+            || str_starts_with($key, 'identity.super-admin.')
+            || str_starts_with($key, 'identity.permissions.owner-only.')
+            || str_starts_with($key, 'identity.owner-only.')
+        )) {
 
             return response()->json(['message' => 'اختیارات مالک و مدیر ارشد از نقش عمومی قابل واگذاری نیست.'], 422);
         }
@@ -181,12 +182,12 @@ final class UserManagementController extends Controller
 
             return response()->json(['message' => 'یک یا چند مجوز ناشناخته است.'], 422);
         }
-        if ($keys->contains(static function (string $key): bool {
-
-            return str_starts_with($key, 'identity.super-admin.')
-                || str_starts_with($key, 'identity.permissions.owner-only.')
-                || str_starts_with($key, 'identity.owner-only.');
-        })) {
+        if ($keys->contains(static fn (string $key): bool =>
+            OwnerOnlyPermission::contains($key)
+            || str_starts_with($key, 'identity.super-admin.')
+            || str_starts_with($key, 'identity.permissions.owner-only.')
+            || str_starts_with($key, 'identity.owner-only.')
+        )) {
 
             return response()->json(['message' => 'اختیارات مالک و مدیر ارشد از نقش عمومی قابل واگذاری نیست.'], 422);
         }
