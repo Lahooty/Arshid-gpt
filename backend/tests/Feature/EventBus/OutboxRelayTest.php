@@ -42,45 +42,7 @@ final class OutboxRelayTest extends TestCase
             'updated_at' => now(),
         ]);
 
-        $event = new class implements IntegrationEvent {
-            public Carbon $time;
-
-            public function eventType(): string
-            {
-                return 'order.confirmed';
-            }
-
-            public function schemaVersion(): int
-            {
-                return 1;
-            }
-
-            public function payload(): array
-            {
-                return ['order_id' => 'order-1'];
-            }
-
-            public function occurredAt(): DateTimeImmutable
-            {
-                return DateTimeImmutable::createFromMutable($this->time);
-            }
-
-            public function deduplicationKey(): ?string
-            {
-                return 'order.confirmed:order-1';
-            }
-
-            public function correlationId(): ?string
-            {
-                return null;
-            }
-
-            public function causationId(): ?string
-            {
-                return null;
-            }
-        };
-        $event->time = $occurredAt;
+        $event = new OutboxRelayTestIntegrationEvent($occurredAt);
 
         DB::transaction(fn () => app(OutboxMessageWriter::class)->record($event, $tenantId));
 
@@ -140,5 +102,47 @@ final class OutboxRelayTest extends TestCase
         ]);
 
         return $deliveryId;
+    }
+}
+
+final class OutboxRelayTestIntegrationEvent implements IntegrationEvent
+{
+    public function __construct(private readonly Carbon $time)
+    {
+    }
+
+    public function eventType(): string
+    {
+        return 'order.confirmed';
+    }
+
+    public function schemaVersion(): int
+    {
+        return 1;
+    }
+
+    public function payload(): array
+    {
+        return ['order_id' => 'order-1'];
+    }
+
+    public function occurredAt(): DateTimeImmutable
+    {
+        return DateTimeImmutable::createFromMutable($this->time);
+    }
+
+    public function deduplicationKey(): ?string
+    {
+        return 'order.confirmed:order-1';
+    }
+
+    public function correlationId(): ?string
+    {
+        return null;
+    }
+
+    public function causationId(): ?string
+    {
+        return null;
     }
 }
