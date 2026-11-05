@@ -38,8 +38,10 @@ final readonly class UrlResolutionController
 
     public function path(string $path): Response
     {
-        $normalized = '/'.trim($path, '/');
-        if (str_ends_with($path, '/') && $normalized !== '/') {
+        $requestPath = request()->getPathInfo();
+        $sourcePath = $requestPath === '' ? $path : $requestPath;
+        $normalized = '/'.trim($sourcePath, '/');
+        if (str_ends_with($sourcePath, '/') && $normalized !== '/') {
             $normalized .= '/';
         }
 
