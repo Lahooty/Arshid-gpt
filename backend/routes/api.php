@@ -44,8 +44,10 @@ Route::prefix('v1')->middleware('web')->group(function (): void {
             ->whereNumber('userId')->name('identity.users.group.update');
         Route::get('/account', [AccountController::class, 'show'])->name('account.show');
 
-        Route::get('/integrations/replication/status', [ManualReplicationController::class, 'status'])\n            ->middleware('permission:integrations.replication.sync')->name('integrations.replication.status');
-        Route::post('/integrations/replication/sync-now', [ManualReplicationController::class, 'syncNow'])\n            ->middleware('permission:integrations.replication.sync')->name('integrations.replication.sync-now');
+        Route::get('/integrations/replication/status', [ManualReplicationController::class, 'status'])
+            ->middleware('permission:integrations.replication.sync')->name('integrations.replication.status');
+        Route::post('/integrations/replication/sync-now', [ManualReplicationController::class, 'syncNow'])
+            ->middleware('permission:integrations.replication.sync')->name('integrations.replication.sync-now');
 
         Route::get('/identity/permissions', [PermissionCatalogController::class, 'index'])
             ->middleware('permission:identity.roles.view')->name('identity.permissions.index');
