@@ -59,18 +59,28 @@ final class OutboxRelayTest extends TestCase
     public function test_writer_rejects_outbox_persistence_outside_a_transaction(): void
     {
         $event = new OutboxRelayTestIntegrationEvent(Carbon::now());
+        $connection = DB::connection();
+
+        // RefreshDatabase wraps each test in a transaction; end that wrapper
+        // temporarily so this assertion exercises the writer's real guard.
+        $connection->rollBack();
 
         try {
-            app(OutboxMessageWriter::class)->record(
-                $event,
-                '88888888-8888-4888-8888-888888888888',
-            );
-            self::fail('Outbox persistence must require the domain transaction.');
-        } catch (\LogicException $exception) {
-            self::assertSame(
-                'Outbox messages must be recorded inside the domain transaction.',
-                $exception->getMessage(),
-            );
+            try {
+                app(OutboxMessageWriter::class)->record(
+                    $event,
+                    '88888888-8888-4888-8888-888888888888',
+                );
+
+                self::fail('Outbox persistence must require the domain transaction.');
+            } catch (\\LogicException $exception) {
+                self::assertSame(
+                    'Outbox messages must be recorded inside the domain transaction.',
+                    $exception->getMessage(),
+                );
+            }
+        } finally {
+            $connection->beginTransaction();
         }
 
         self::assertSame(0, DB::table('outbox_messages')->count());
