@@ -4,15 +4,25 @@ declare(strict_types=1);
 
 namespace Modules\Content\Integration\Events;
 
-use App\Infrastructure\EventBus\MandatoryReplicationIntegrationEvent;
+use App\Infrastructure\EventBus\MandatoryAggregateIntegrationEvent;
 use DateTimeImmutable;
 
-final readonly class ContentPageDeleted implements MandatoryReplicationIntegrationEvent
+final readonly class ContentPageDeleted implements MandatoryAggregateIntegrationEvent
 {
     public function __construct(
         private int $pageId,
         private DateTimeImmutable $occurredAt,
     ) {}
+
+    public function aggregateType(): string
+    {
+        return 'content.page';
+    }
+
+    public function aggregateId(): string
+    {
+        return (string) $this->pageId;
+    }
 
     public function eventType(): string
     {
