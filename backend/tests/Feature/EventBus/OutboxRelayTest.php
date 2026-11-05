@@ -90,11 +90,11 @@ final class OutboxRelayTest extends TestCase
 
                 $this->throwSimulatedDomainFailure();
             });
-        } catch (\\RuntimeException $exception) {
+        } catch (\RuntimeException $exception) {
             $caughtException = $exception;
         }
 
-        self::assertInstanceOf(\\RuntimeException::class, $caughtException);
+        self::assertInstanceOf(\RuntimeException::class, $caughtException);
         self::assertSame('Simulated domain write failure.', $caughtException->getMessage());
 
         self::assertSame(0, DB::table('outbox_messages')->where('tenant_id', $tenantId)->count());
@@ -137,7 +137,7 @@ final class OutboxRelayTest extends TestCase
 
     private function throwSimulatedDomainFailure(): void
     {
-        throw new \\RuntimeException('Simulated domain write failure.');
+        throw new \RuntimeException('Simulated domain write failure.');
     }
 
     private function createDeliveryForTenant(string $tenantId, string $channel, string $status): string
