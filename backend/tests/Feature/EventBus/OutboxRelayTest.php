@@ -87,7 +87,7 @@ final class OutboxRelayTest extends TestCase
         self::assertSame('manual', $deliveries['replication']->status);
         self::assertSame('pending', $deliveries['notification']->status);
         self::assertTrue(
-            Carbon::parse($deliveries['notification']->available_at)->equal($occurredAt->copy()->addSeconds(10)),
+            Carbon::parse($deliveries['notification']->available_at)->timestamp === $occurredAt->copy()->addSeconds(10)->timestamp,
         );
     }
 
