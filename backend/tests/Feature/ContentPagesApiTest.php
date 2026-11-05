@@ -176,5 +176,4 @@ final class ContentPagesApiTest extends TestCase
             'status_code' => 301,
         ]);
     }
-
 }
