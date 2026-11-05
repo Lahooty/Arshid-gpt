@@ -38,13 +38,27 @@ final readonly class UrlResolutionController
 
     public function path(string $path): Response
     {
-        return $this->resolvePath('/'.trim($path, '/'));
+        $normalized = '/'.trim($path, '/');
+        if (str_ends_with($path, '/') && $normalized !== '/') {
+            $normalized .= '/';
+        }
+
+        return $this->resolvePath($normalized);
     }
 
     private function resolvePath(string $path): Response
     {
         $tenantId = TenantId::fromRequest(request());
         $identity = $this->identities->findByCanonicalPath($tenantId, $path);
+
+        if ($identity === null) {
+            $alternatePath = str_ends_with($path, '/') ? rtrim($path, '/') : $path.'/';
+            $alternateIdentity = $this->identities->findByCanonicalPath($tenantId, $alternatePath);
+
+            if ($alternateIdentity !== null) {
+                return redirect($alternateIdentity->canonicalPath(), 301);
+            }
+        }
 
         if ($identity !== null) {
             $deleted = DB::table('url_content_tombstones')
