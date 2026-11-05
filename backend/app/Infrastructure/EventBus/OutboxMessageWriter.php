@@ -22,13 +22,14 @@ final class OutboxMessageWriter
         $id = (string) Str::uuid();
         $occurredAt = $event->occurredAt();
 
-        DB::table('outbox_messages')->insert([
+        $deduplicationKey = $event->deduplicationKey();
+        $message = [
             'id' => $id,
             'tenant_id' => $tenantId,
             'event_type' => $event->eventType(),
             'schema_version' => $event->schemaVersion(),
             'payload' => json_encode($event->payload(), JSON_THROW_ON_ERROR),
-            'deduplication_key' => $event->deduplicationKey(),
+            'deduplication_key' => $deduplicationKey,
             'correlation_id' => $event->correlationId(),
             'causation_id' => $event->causationId(),
             'occurred_at' => $occurredAt,
@@ -36,7 +37,26 @@ final class OutboxMessageWriter
             'status' => 'pending',
             'created_at' => now(),
             'updated_at' => now(),
-        ]);
+        ];
+
+        if ($deduplicationKey === null) {
+            DB::table('outbox_messages')->insert($message);
+        } else {
+            $inserted = DB::table('outbox_messages')->insertOrIgnore($message);
+
+            if ($inserted === 0) {
+                $existingId = DB::table('outbox_messages')
+                    ->where('tenant_id', $tenantId)
+                    ->where('deduplication_key', $deduplicationKey)
+                    ->value('id');
+
+                if ($existingId === null) {
+                    throw new LogicException('Outbox message could not be persisted.');
+                }
+
+                return (string) $existingId;
+            }
+        }
 
         $policies = app(ProcessingPolicyResolver::class);
         $mandatory = $event instanceof MandatoryIntegrationEvent;
