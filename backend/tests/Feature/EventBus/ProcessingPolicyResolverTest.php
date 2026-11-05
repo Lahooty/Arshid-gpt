@@ -34,7 +34,7 @@ final class ProcessingPolicyResolverTest extends TestCase
             'updated_at' => now(),
         ]);
 
-        $resolver = new ProcessingPolicyResolver();
+        $resolver = new ProcessingPolicyResolver;
 
         self::assertSame(ProcessingMode::MANUAL, $resolver->replicationMode($tenantId, 'order.confirmed'));
         self::assertSame(ProcessingMode::EVERY_10_SECONDS, $resolver->notificationMode($tenantId, 'order.confirmed'));
@@ -61,7 +61,7 @@ final class ProcessingPolicyResolverTest extends TestCase
             ],
         ]);
 
-        $resolver = new ProcessingPolicyResolver();
+        $resolver = new ProcessingPolicyResolver;
 
         self::assertSame(
             ProcessingMode::REALTIME,
@@ -75,7 +75,7 @@ final class ProcessingPolicyResolverTest extends TestCase
 
     public function test_missing_policy_defaults_to_realtime(): void
     {
-        $resolver = new ProcessingPolicyResolver();
+        $resolver = new ProcessingPolicyResolver;
 
         self::assertSame(
             ProcessingMode::REALTIME,
