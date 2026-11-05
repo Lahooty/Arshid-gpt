@@ -20,6 +20,7 @@ final class OutboxMessageWriter
         }
 
         $id = (string) Str::uuid();
+        $occurredAt = $event->occurredAt();
 
         DB::table('outbox_messages')->insert([
             'id' => $id,
@@ -30,12 +31,43 @@ final class OutboxMessageWriter
             'deduplication_key' => $event->deduplicationKey(),
             'correlation_id' => $event->correlationId(),
             'causation_id' => $event->causationId(),
-            'occurred_at' => $event->occurredAt(),
-            'available_at' => $event->occurredAt(),
+            'occurred_at' => $occurredAt,
+            'available_at' => $occurredAt,
             'status' => 'pending',
             'created_at' => now(),
             'updated_at' => now(),
         ]);
+
+        $policies = app(ProcessingPolicyResolver::class);
+        $mandatory = $event instanceof MandatoryIntegrationEvent;
+
+        foreach ([
+            'replication' => $policies->replicationMode($tenantId, $event->eventType()),
+            'notification' => $policies->notificationMode($tenantId, $event->eventType()),
+        ] as $channel => $mode) {
+            $status = match (true) {
+                $mandatory => 'pending',
+                $mode === ProcessingMode::MANUAL => 'manual',
+                $mode === ProcessingMode::NEVER => 'suppressed',
+                default => 'pending',
+            };
+
+            $interval = $mandatory ? 0 : $mode->intervalInSeconds();
+            $availableAt = $interval === null || $interval === 0
+                ? $occurredAt
+                : $occurredAt->modify("+{$interval} seconds");
+
+            DB::table('outbox_deliveries')->insert([
+                'id' => (string) Str::uuid(),
+                'outbox_message_id' => $id,
+                'tenant_id' => $tenantId,
+                'channel' => $channel,
+                'available_at' => $availableAt,
+                'status' => $status,
+                'created_at' => now(),
+                'updated_at' => now(),
+            ]);
+        }
 
         return $id;
     }
