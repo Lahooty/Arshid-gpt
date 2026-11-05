@@ -165,6 +165,34 @@ final class OutboxRelayTest extends TestCase
         self::assertSame('Permanent adapter failure.', $delivery->last_error);
     }
 
+    public function test_relay_recovers_stale_automatic_processing_deliveries(): void
+    {
+        Event::fake([IntegrationEventPublished::class]);
+
+        $deliveryId = $this->createDueDelivery();
+        DB::table('outbox_deliveries')->where('id', $deliveryId)->update([
+            'status' => 'processing',
+            'trigger_source' => 'automatic',
+            'updated_at' => now()->subMinutes(6),
+        ]);
+
+        $published = app(OutboxRelay::class)->relay();
+
+        self::assertSame(1, $published);
+        self::assertSame('published', DB::table('outbox_deliveries')->where('id', $deliveryId)->value('status'));
+        Event::assertDispatchedTimes(IntegrationEventPublished::class, 1);
+    }
+
+    public function test_automatic_outbox_relay_is_scheduled_every_ten_seconds(): void
+    {
+        $relayEvent = collect(Schedule::events())->first(
+            fn ($event): bool => str_contains((string) $event->command, 'event-bus:relay'),
+        );
+
+        self::assertNotNull($relayEvent);
+        self::assertSame('*/10 * * * * *', $relayEvent->expression);
+    }
+
     public function test_manual_sync_only_processes_the_current_tenant_replication_queue(): void
     {
         Event::fake([IntegrationEventPublished::class]);
