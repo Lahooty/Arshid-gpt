@@ -6,6 +6,7 @@ namespace Modules\Url\Application;
 
 use App\Support\Exceptions\ConflictException;
 use App\Support\Exceptions\ResourceNotFoundException;
+use DateTimeImmutable;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Modules\Url\Domain\Redirect\Redirect;
@@ -95,7 +96,7 @@ final readonly class UrlIdentityService
 
             $identity->seoTitle = $seoTitle;
             $identity->isIndexable = true;
-            $identity->lastModifiedAt = new \\DateTimeImmutable;
+            $identity->lastModifiedAt = new DateTimeImmutable;
             $this->identities->save($identity);
 
             return $identity;
