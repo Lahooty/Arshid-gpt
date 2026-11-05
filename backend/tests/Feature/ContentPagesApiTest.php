@@ -111,7 +111,7 @@ final class ContentPagesApiTest extends TestCase
         $payload['status'] = 'published';
         $response = $this->actingAs($owner)->postJson('/api/v1/content/pages', $payload)->assertCreated();
         $pageId = (int) $response->json('page.id');
-        app(\\App\\Infrastructure\\EventBus\\OutboxRelay::class)->relay();
+        app(OutboxRelay::class)->relay();
 
         $identity = DB::table('url_identities')
             ->where('tenant_id', $tenantId)
@@ -159,7 +159,7 @@ final class ContentPagesApiTest extends TestCase
         $updatedPayload = $this->payload('Published page revised', 'our-team');
         $updatedPayload['status'] = 'published';
         $this->actingAs($owner)->patchJson('/api/v1/content/pages/'.$pageId, $updatedPayload)->assertOk();
-        app(\\App\\Infrastructure\\EventBus\\OutboxRelay::class)->relay();
+        app(OutboxRelay::class)->relay();
 
         $updatedIdentity = DB::table('url_identities')
             ->where('tenant_id', $tenantId)
