@@ -17,5 +17,4 @@ Artisan::command('event-bus:relay {--limit=100}', function (OutboxRelay $relay) 
 
 Schedule::command('event-bus:relay --limit=100')
     ->everyTenSeconds()
-    ->withoutOverlapping()
-    ->purpose('Process due automatic outbox deliveries');
+    ->withoutOverlapping();
