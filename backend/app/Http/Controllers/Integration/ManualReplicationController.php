@@ -64,6 +64,67 @@ final class ManualReplicationController extends Controller
         ]);
     }
 
+    public function retryFailed(
+        Request $request,
+        string $deliveryId,
+        CurrentAccount $accounts,
+        OutboxRelay $relay,
+    ): JsonResponse {
+        $account = $accounts->forUser((int) $request->user()->getAuthIdentifier());
+        abort_if($account === null, 403, 'Account access denied.');
+
+        $tenantId = (string) $account->tenant_id;
+        $previousAttempts = DB::transaction(function () use ($deliveryId, $tenantId, $request): int {
+            $delivery = DB::table('outbox_deliveries')
+                ->where('id', $deliveryId)
+                ->where('tenant_id', $tenantId)
+                ->where('channel', 'replication')
+                ->where('status', 'failed')
+                ->lockForUpdate()
+                ->first();
+
+            abort_if($delivery === null, 404, 'Failed replication delivery not found.');
+
+            DB::table('outbox_deliveries')
+                ->where('id', $deliveryId)
+                ->update([
+                    'status' => 'manual',
+                    'attempts' => 0,
+                    'available_at' => now(),
+                    'last_error' => null,
+                    'trigger_source' => 'manual',
+                    'updated_at' => now(),
+                ]);
+
+            DB::table('identity_activity_logs')->insert([
+                'tenant_id' => $tenantId,
+                'actor_user_id' => (int) $request->user()->getAuthIdentifier(),
+                'target_user_id' => null,
+                'event_key' => 'integrations.replication.retry_failed',
+                'metadata' => json_encode([
+                    'delivery_id' => $deliveryId,
+                    'previous_attempts' => (int) $delivery->attempts,
+                ], JSON_THROW_ON_ERROR),
+                'ip_address' => $request->ip(),
+                'user_agent' => mb_substr((string) $request->userAgent(), 0, 512),
+                'created_at' => now(),
+            ]);
+
+            return (int) $delivery->attempts;
+        });
+
+        $published = $relay->relayManualForTenant($tenantId, 1);
+
+        return response()->json([
+            'data' => [
+                'delivery_id' => $deliveryId,
+                'previous_attempts' => $previousAttempts,
+                'published' => $published,
+                ...$this->snapshot($tenantId),
+            ],
+        ]);
+    }
+
     /**
      * @return array{pending: int, processing: int, failed: int, last_synced_at: mixed}
      */
