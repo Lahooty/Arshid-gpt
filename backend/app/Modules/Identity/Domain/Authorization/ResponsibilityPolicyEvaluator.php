@@ -23,6 +23,18 @@ final class ResponsibilityPolicyEvaluator
     {
         $scope ??= ['mode' => 'all'];
         $constraints ??= [];
+
+        if (array_diff(array_keys($scope), ['mode', 'field', 'values']) !== []
+            || array_diff(array_keys($constraints), [
+                'max_amount',
+                'max_quantity',
+                'max_discount_percent',
+                'allowed_statuses',
+                'expires_at',
+            ]) !== []) {
+            return false;
+        }
+
         $mode = $scope['mode'] ?? 'all';
 
         if ($mode === 'assigned' && (int) ($context['assigned_user_id'] ?? 0) !== $actorUserId) {
@@ -32,43 +44,52 @@ final class ResponsibilityPolicyEvaluator
         if ($mode === 'allowlist') {
             $field = $scope['field'] ?? null;
             $values = $scope['values'] ?? [];
-            if (! is_string($field) || ! is_array($values) || ! array_key_exists($field, $context)) {
+            if (! is_string($field) || $field === '' || ! is_array($values) || $values === []
+                || ! array_key_exists($field, $context)) {
                 return false;
             }
             if (in_array($context[$field], $values, true) === false) {
                 return false;
             }
-        } elseif (in_array($mode, ['all', 'assigned'], true) === false) {
+        } elseif ($mode !== 'all' && $mode !== 'assigned') {
+            return false;
+        } elseif (array_key_exists('field', $scope) || array_key_exists('values', $scope)) {
             return false;
         }
 
-        if (isset($constraints['expires_at'])) {
+        if (array_key_exists('expires_at', $constraints)) {
+            if (! is_string($constraints['expires_at']) || $constraints['expires_at'] === '') {
+                return false;
+            }
+
             try {
-                if (now()->greaterThanOrEqualTo((string) $constraints['expires_at'])) {
+                if (now()->greaterThanOrEqualTo($constraints['expires_at'])) {
                     return false;
                 }
-            } catch (\Throwable) {
+            } catch (\\Throwable) {
                 return false;
             }
         }
 
         foreach (['max_amount' => 'amount', 'max_quantity' => 'quantity', 'max_discount_percent' => 'discount_percent'] as $limit => $field) {
-            if (isset($constraints[$limit])) {
-                if (! is_numeric($constraints[$limit]) || ! isset($context[$field]) || ! is_numeric($context[$field])
-                    || (float) $context[$field] > (float) $constraints[$limit]) {
+            if (array_key_exists($limit, $constraints)) {
+                if (! is_numeric($constraints[$limit]) || ! is_finite((float) $constraints[$limit])
+                    || (float) $constraints[$limit] < 0 || ! isset($context[$field])
+                    || ! is_numeric($context[$field]) || ! is_finite((float) $context[$field])
+                    || (float) $context[$field] < 0 || (float) $context[$field] > (float) $constraints[$limit]) {
                     return false;
                 }
             }
         }
 
-        if (isset($constraints['allowed_statuses'])) {
-            if (! is_array($constraints['allowed_statuses'])
-                || ! isset($context['status'])
+        if (array_key_exists('allowed_statuses', $constraints)) {
+            if (! is_array($constraints['allowed_statuses']) || $constraints['allowed_statuses'] === []
+                || array_filter($constraints['allowed_statuses'], static fn (mixed $status): bool => ! is_string($status) || $status === '') !== []
+                || ! isset($context['status']) || ! is_string($context['status'])
                 || in_array($context['status'], $constraints['allowed_statuses'], true) === false) {
                 return false;
             }
         }
-
         return true;
     }
 }
