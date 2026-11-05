@@ -6,6 +6,7 @@ namespace Tests\Feature;
 
 use App\Infrastructure\EventBus\IntegrationEventPublished;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Modules\Url\Infrastructure\Consumers\SyncPublishedContentUrlIdentity;
 use Tests\TestCase;
@@ -31,7 +32,7 @@ final class ContentUrlRepublishTest extends TestCase
             'slug' => 'public-page-again',
         ]));
 
-        $identity = \Illuminate\Support\Facades\DB::table('url_identities')
+        $identity = DB::table('url_identities')
             ->where('tenant_id', $tenantId)
             ->where('content_type', 'page')
             ->where('content_id', '90')
@@ -44,9 +45,18 @@ final class ContentUrlRepublishTest extends TestCase
     }
 
     /** @param array<string, mixed> $payload */
-    private function event(string $tenantId, string $eventType, int $version, array $payload): IntegrationEventPublished
+    private function event(
+        string $tenantId,
+        string $eventType,
+        int $version,
+        array $payload,
+    ): IntegrationEventPublished
     {
-        $payload['_aggregate'] = ['type' => 'content.page', 'id' => (string) $payload['page_id'], 'version' => $version];
+        $payload['_aggregate'] = [
+            'type' => 'content.page',
+            'id' => (string) $payload['page_id'],
+            'version' => $version,
+        ];
 
         return new IntegrationEventPublished(
             deliveryId: (string) Str::uuid(),
