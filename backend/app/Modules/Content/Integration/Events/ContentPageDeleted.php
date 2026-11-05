@@ -4,10 +4,10 @@ declare(strict_types=1);
 
 namespace Modules\Content\Integration\Events;
 
-use App\Infrastructure\EventBus\IntegrationEvent;
+use App\Infrastructure\EventBus\MandatoryIntegrationEvent;
 use DateTimeImmutable;
 
-final readonly class ContentPageDeleted implements IntegrationEvent
+final readonly class ContentPageDeleted implements MandatoryIntegrationEvent
 {
     public function __construct(
         private int $pageId,
