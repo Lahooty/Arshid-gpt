@@ -39,10 +39,10 @@ use Modules\Settings\Infrastructure\Persistence\JsonSiteRegionRepository;
 use Modules\Url\Domain\Redirect\RedirectRepository;
 use Modules\Url\Domain\ShortLink\ShortLinkRepository;
 use Modules\Url\Domain\Url\UrlIdentityRepository;
+use Modules\Url\Infrastructure\Consumers\SyncPublishedContentUrlIdentity;
 use Modules\Url\Infrastructure\Persistence\EloquentRedirectRepository;
 use Modules\Url\Infrastructure\Persistence\EloquentShortLinkRepository;
 use Modules\Url\Infrastructure\Persistence\EloquentUrlIdentityRepository;
-use Modules\Url\Infrastructure\Consumers\SyncPublishedContentUrlIdentity;
 
 class AppServiceProvider extends ServiceProvider
 {
