@@ -15,12 +15,14 @@ use Modules\Url\Domain\Url\Slug;
 use Modules\Url\Domain\Url\UrlIdentity;
 use Modules\Url\Domain\Url\UrlIdentityRepository;
 use Modules\Url\Domain\Url\UrlPattern;
+use Modules\Settings\Application\Url\TenantUrlSettingsRepository;
 
 final readonly class UrlIdentityService
 {
     public function __construct(
         private UrlIdentityRepository $identities,
         private RedirectRepository $redirects,
+        private TenantUrlSettingsRepository $urlSettings,
     ) {}
 
     /** @param array<string, mixed>|null $schema
@@ -77,6 +79,9 @@ final readonly class UrlIdentityService
         string $seoTitle,
     ): UrlIdentity {
         return DB::transaction(function () use ($tenantId, $contentId, $slug, $seoTitle): UrlIdentity {
+            $settings = $this->urlSettings->get($tenantId);
+            $pagePattern = $settings->patterns['page'] ?? '/{slug}';
+            $identityPattern = rtrim($pagePattern, '/').'/{public_id}';
             $identity = $this->identities->findByContentIdentity($tenantId, 'page', $contentId);
 
             if ($identity === null) {
@@ -87,11 +92,12 @@ final readonly class UrlIdentityService
                     slug: $slug,
                     isIndexable: true,
                     seoTitle: $seoTitle,
+                    urlPattern: $identityPattern,
                 );
             }
 
             if ($identity->slug->value !== Slug::fromString($slug)->value) {
-                $identity = $this->changeSlug($tenantId, $identity->id, $slug);
+                $identity = $this->changeSlug($tenantId, $identity->id, $slug, $settings->redirectOnSlugChange);
             }
 
             $identity->seoTitle = $seoTitle;
@@ -119,9 +125,9 @@ final readonly class UrlIdentityService
         });
     }
 
-    public function changeSlug(string $tenantId, string $id, string $newSlug): UrlIdentity
+    public function changeSlug(string $tenantId, string $id, string $newSlug, bool $createRedirect = true): UrlIdentity
     {
-        return DB::transaction(function () use ($tenantId, $id, $newSlug): UrlIdentity {
+        return DB::transaction(function () use ($tenantId, $id, $newSlug, $createRedirect): UrlIdentity {
             $identity = $this->identities->findById($tenantId, $id);
 
             if ($identity === null) {
@@ -131,7 +137,9 @@ final readonly class UrlIdentityService
             $oldPath = $identity->changeSlug(Slug::fromString($newSlug));
             $newPath = $identity->canonicalPath();
 
-            $this->recordRedirect($tenantId, $identity, $oldPath, $newPath);
+            if ($createRedirect) {
+                $this->recordRedirect($tenantId, $identity, $oldPath, $newPath);
+            }
             $this->identities->save($identity);
 
             return $identity;
