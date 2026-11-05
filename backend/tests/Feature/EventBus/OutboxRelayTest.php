@@ -71,6 +71,57 @@ final class OutboxRelayTest extends TestCase
         );
     }
 
+    public function test_manual_sync_only_processes_the_current_tenant_replication_queue(): void
+    {
+        Event::fake([IntegrationEventPublished::class]);
+
+        $tenantId = '66666666-6666-4666-8666-666666666666';
+        $otherTenantId = '77777777-7777-4777-8777-777777777777';
+        $manualReplicationId = $this->createDeliveryForTenant($tenantId, 'replication', 'manual');
+        $manualNotificationId = $this->createDeliveryForTenant($tenantId, 'notification', 'manual');
+        $otherTenantDeliveryId = $this->createDeliveryForTenant($otherTenantId, 'replication', 'manual');
+
+        $published = app(OutboxRelay::class)->relayManualForTenant($tenantId);
+
+        self::assertSame(1, $published);
+        self::assertSame('published', DB::table('outbox_deliveries')->where('id', $manualReplicationId)->value('status'));
+        self::assertSame('manual', DB::table('outbox_deliveries')->where('id', $manualNotificationId)->value('status'));
+        self::assertSame('manual', DB::table('outbox_deliveries')->where('id', $otherTenantDeliveryId)->value('status'));
+        Event::assertDispatchedTimes(IntegrationEventPublished::class, 1);
+    }
+
+    private function createDeliveryForTenant(string $tenantId, string $channel, string $status): string
+    {
+        $messageId = (string) Str::uuid();
+        $deliveryId = (string) Str::uuid();
+
+        DB::table('outbox_messages')->insert([
+            'id' => $messageId,
+            'tenant_id' => $tenantId,
+            'event_type' => 'order.confirmed',
+            'schema_version' => 1,
+            'payload' => json_encode(['order_id' => 'manual-order'], JSON_THROW_ON_ERROR),
+            'occurred_at' => now()->subMinute(),
+            'available_at' => now()->subMinute(),
+            'status' => 'pending',
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        DB::table('outbox_deliveries')->insert([
+            'id' => $deliveryId,
+            'outbox_message_id' => $messageId,
+            'tenant_id' => $tenantId,
+            'channel' => $channel,
+            'available_at' => now()->subSecond(),
+            'status' => $status,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        return $deliveryId;
+    }
+
     private function createDueDelivery(): string
     {
         $tenantId = '55555555-5555-4555-8555-555555555555';
