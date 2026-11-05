@@ -66,7 +66,7 @@ final class OutboxRelayTest extends TestCase
                 '88888888-8888-4888-8888-888888888888',
             );
             self::fail('Outbox persistence must require the domain transaction.');
-        } catch (\\LogicException $exception) {
+        } catch (\LogicException $exception) {
             self::assertSame(
                 'Outbox messages must be recorded inside the domain transaction.',
                 $exception->getMessage(),
@@ -86,10 +86,10 @@ final class OutboxRelayTest extends TestCase
             DB::transaction(function () use ($event, $tenantId): void {
                 app(OutboxMessageWriter::class)->record($event, $tenantId);
 
-                throw new \\RuntimeException('Simulated domain write failure.');
+                throw new \RuntimeException('Simulated domain write failure.');
             });
             self::fail('The simulated domain failure must escape the transaction.');
-        } catch (\\RuntimeException $exception) {
+        } catch (\RuntimeException $exception) {
             self::assertSame('Simulated domain write failure.', $exception->getMessage());
         }
 
