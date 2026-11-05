@@ -16,6 +16,7 @@ use App\Http\Controllers\Identity\SuperAdminController;
 use App\Http\Controllers\Identity\UserController;
 use App\Http\Controllers\Identity\UserManagementController;
 use App\Http\Controllers\Integration\ManualReplicationController;
+use App\Http\Controllers\Integration\ProcessingPolicyController;
 use App\Http\Controllers\Settings\SiteDomainController;
 use App\Http\Controllers\Settings\SiteIdentityController;
 use App\Http\Controllers\Settings\SiteRegionController;
