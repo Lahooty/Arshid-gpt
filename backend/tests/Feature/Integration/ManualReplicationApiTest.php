@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace Tests\Feature\Integration;
 
-use App\Models\User;
 use App\Infrastructure\EventBus\IntegrationEventPublished;
+use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
