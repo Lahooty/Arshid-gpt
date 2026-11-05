@@ -42,9 +42,8 @@ final class TenantUrlTrailingSlashResolutionTest extends TestCase
         $canonicalPath = $identity->canonicalPath();
         $withoutSlash = rtrim($canonicalPath, '/');
 
-        $this->call('GET', $withoutSlash, [], [], [], [
-            'HTTP_HOST' => 'slash.test',
-            'REQUEST_URI' => $withoutSlash,
-        ])->assertStatus(301)->assertRedirect($canonicalPath);
+        $this->get('http://slash.test'.$withoutSlash)
+            ->assertStatus(301)
+            ->assertRedirect($canonicalPath);
     }
 }
