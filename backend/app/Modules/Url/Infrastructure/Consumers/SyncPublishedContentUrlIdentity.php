@@ -75,6 +75,12 @@ final readonly class SyncPublishedContentUrlIdentity
                 return;
             }
 
+            if ($event->eventType === 'content.page.deleted') {
+                $this->identities->deleteContent($event->tenantId, (string) $pageId);
+
+                return;
+            }
+
             $this->identities->unpublishContent(
                 tenantId: $event->tenantId,
                 contentId: (string) $pageId,
