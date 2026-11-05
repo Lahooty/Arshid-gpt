@@ -10,7 +10,7 @@ enum ProcessingMode: string
     case EVERY_10_SECONDS = '10_seconds';
     case EVERY_30_SECONDS = '30_seconds';
     case EVERY_MINUTE = '1_minute';
-    case EVERY_20_MINUTES = '20_minutes';
+    case EVERY_5_MINUTES = '5_minutes';
     case MANUAL = 'manual';
     case NEVER = 'never';
 
@@ -21,7 +21,7 @@ enum ProcessingMode: string
             self::EVERY_10_SECONDS => 10,
             self::EVERY_30_SECONDS => 30,
             self::EVERY_MINUTE => 60,
-            self::EVERY_20_MINUTES => 1200,
+            self::EVERY_5_MINUTES => 300,
             self::MANUAL, self::NEVER => null,
         };
     }
