@@ -174,8 +174,8 @@ final class ContentPagesApiTest extends TestCase
         self::assertSame('Published page revised', $updatedIdentity->seo_title);
         self::assertDatabaseHas('url_redirects', [
             'tenant_id' => $tenantId,
-            'source_path' => '/page/about-us/'.$identity->public_id,
-            'destination_path' => '/page/our-team/'.$identity->public_id,
+            'source_path' => '/about-us/'.$identity->public_id,
+            'destination_path' => '/our-team/'.$identity->public_id,
             'status_code' => 301,
         ]);
     }
