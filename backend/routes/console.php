@@ -3,6 +3,7 @@
 use App\Infrastructure\EventBus\OutboxRelay;
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\Schedule;
 
 Artisan::command('inspire', function () {
     $this->comment(Inspiring::quote());
@@ -13,3 +14,8 @@ Artisan::command('event-bus:relay {--limit=100}', function (OutboxRelay $relay) 
 
     $this->info("Published {$published} outbox deliveries.");
 })->purpose('Publish due transactional outbox deliveries');
+
+Schedule::command('event-bus:relay --limit=100')
+    ->everyTenSeconds()
+    ->withoutOverlapping()
+    ->purpose('Process due automatic outbox deliveries');
