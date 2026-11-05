@@ -2,14 +2,14 @@
 
 declare(strict_types=1);
 
-namespace App\\Http\\Controllers\\Integration;
+namespace App\Http\Controllers\Integration;
 
-use App\\Http\\Controllers\\Controller;
-use App\\Infrastructure\\EventBus\\ProcessingMode;
-use Illuminate\\Http\\JsonResponse;
-use Illuminate\\Http\\Request;
-use Illuminate\\Support\\Facades\\DB;
-use Modules\\Identity\\Application\\Account\\CurrentAccount;
+use App\Http\Controllers\Controller;
+use App\Infrastructure\EventBus\ProcessingMode;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Modules\Identity\Application\Account\CurrentAccount;
 
 final class ProcessingPolicyController extends Controller
 {
@@ -52,7 +52,7 @@ final class ProcessingPolicyController extends Controller
     ): JsonResponse {
         $tenantId = $this->tenantId($request, $accounts);
         $validated = $request->validate([
-            'event_type' => ['sometimes', 'string', 'max:191', 'regex:/^(\\*|[a-z][a-z0-9_.-]*)$/'],
+            'event_type' => ['sometimes', 'string', 'max:191', 'regex:/^(\*|[a-z][a-z0-9_.-]*)$/'],
             'mode' => ['required', 'string', 'in:'.implode(',', array_map(
                 static fn (ProcessingMode $mode): string => $mode->value,
                 ProcessingMode::cases(),
