@@ -40,6 +40,30 @@ final class ProcessingPolicyResolverTest extends TestCase
         self::assertSame(ProcessingMode::EVERY_10_SECONDS, $resolver->notificationMode($tenantId, 'order.confirmed'));
     }
 
+    public function test_each_approved_mode_is_resolved_for_both_policy_categories(): void
+    {
+        $tenantId = '12121212-1212-4212-8212-121212121212';
+        $resolver = new ProcessingPolicyResolver;
+
+        foreach (ProcessingMode::cases() as $mode) {
+            DB::table('replication_policies')->where('tenant_id', $tenantId)->delete();
+            DB::table('notification_delivery_policies')->where('tenant_id', $tenantId)->delete();
+
+            foreach (['replication_policies', 'notification_delivery_policies'] as $table) {
+                DB::table($table)->insert([
+                    'tenant_id' => $tenantId,
+                    'event_type' => '*',
+                    'mode' => $mode->value,
+                    'created_at' => now(),
+                    'updated_at' => now(),
+                ]);
+            }
+
+            self::assertSame($mode, $resolver->replicationMode($tenantId, 'order.confirmed'));
+            self::assertSame($mode, $resolver->notificationMode($tenantId, 'order.confirmed'));
+        }
+    }
+
     public function test_event_specific_policy_overrides_account_default(): void
     {
         $tenantId = '22222222-2222-4222-8222-222222222222';
