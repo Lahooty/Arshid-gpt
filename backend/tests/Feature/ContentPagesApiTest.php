@@ -87,4 +87,89 @@ final class ContentPagesApiTest extends TestCase
         $this->postJson('/api/v1/content/pages', $this->payload('Duplicate'))->assertUnprocessable();
         $this->postJson('/api/v1/content/pages', ['title' => 'Bad', 'slug' => 'bad', 'blocks' => '<script/>'])->assertUnprocessable();
     }
+
+    public function test_published_page_is_synchronized_to_url_module_and_replayed_idempotently(): void
+    {
+        $owner = app(BootstrapOwner::class)->execute('Published Owner', 'pages-published@example.com', 'password', SiteCountryCode::AZ);
+        $account = app(CurrentAccount::class)->forUser((int) $owner->getAuthIdentifier());
+        self::assertNotNull($account);
+        $tenantId = (string) $account->tenant_id;
+        app(SelectSiteType::class)->execute($tenantId, SiteType::PERSONAL);
+
+        DB::table('replication_policies')->insert([
+            'tenant_id' => $tenantId,
+            'event_type' => '*',
+            'mode' => 'real_time',
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        $payload = $this->payload('Published page', 'about-us');
+        $payload['status'] = 'published';
+        $response = $this->actingAs($owner)->postJson('/api/v1/content/pages', $payload)->assertCreated();
+        $pageId = (int) $response->json('page.id');
+
+        $identity = DB::table('url_identities')
+            ->where('tenant_id', $tenantId)
+            ->where('content_type', 'page')
+            ->where('content_id', (string) $pageId)
+            ->first();
+
+        self::assertNotNull($identity);
+        self::assertSame('about-us', $identity->slug);
+        self::assertSame('Published page', $identity->seo_title);
+        self::assertSame(1, DB::table('integration_consumer_receipts')
+            ->where('consumer', 'url.sync-published-content.v1')
+            ->where('tenant_id', $tenantId)
+            ->count());
+
+        $message = DB::table('outbox_messages')
+            ->where('tenant_id', $tenantId)
+            ->where('event_type', 'content.page.published')
+            ->first();
+        self::assertNotNull($message);
+
+        \Illuminate\Support\Facades\Event::dispatch(new \App\Infrastructure\EventBus\IntegrationEventPublished(
+            deliveryId: (string) DB::table('outbox_deliveries')
+                ->where('outbox_message_id', $message->id)
+                ->where('channel', 'replication')
+                ->value('id'),
+            messageId: (string) $message->id,
+            tenantId: $tenantId,
+            channel: 'replication',
+            eventType: 'content.page.published',
+            schemaVersion: 1,
+            payload: json_decode((string) $message->payload, true, 512, JSON_THROW_ON_ERROR),
+        ));
+
+        self::assertSame(1, DB::table('url_identities')
+            ->where('tenant_id', $tenantId)
+            ->where('content_type', 'page')
+            ->where('content_id', (string) $pageId)
+            ->count());
+        self::assertSame(1, DB::table('integration_consumer_receipts')
+            ->where('consumer', 'url.sync-published-content.v1')
+            ->where('message_id', $message->id)
+            ->count());
+
+        $updatedPayload = $this->payload('Published page revised', 'our-team');
+        $updatedPayload['status'] = 'published';
+        $this->actingAs($owner)->patchJson('/api/v1/content/pages/'.$pageId, $updatedPayload)->assertOk();
+
+        $updatedIdentity = DB::table('url_identities')
+            ->where('tenant_id', $tenantId)
+            ->where('content_type', 'page')
+            ->where('content_id', (string) $pageId)
+            ->first();
+
+        self::assertSame('our-team', $updatedIdentity->slug);
+        self::assertSame('Published page revised', $updatedIdentity->seo_title);
+        self::assertDatabaseHas('url_redirects', [
+            'tenant_id' => $tenantId,
+            'source_path' => '/page/about-us/'.$identity->public_id,
+            'destination_path' => '/page/our-team/'.$identity->public_id,
+            'status_code' => 301,
+        ]);
+    }
+
 }
