@@ -236,5 +236,4 @@ final class UserManagementApiTest extends TestCase
             'group_id' => $ownGroup['id'],
         ]);
     }
-
 }
