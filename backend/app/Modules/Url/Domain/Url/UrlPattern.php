@@ -115,6 +115,6 @@ final readonly class UrlPattern
             return rawurlencode($value);
         }
 
-        return Slug::fromString($value, false)->value;
+        return Slug::fromString($value, $token === 'slug' ? false : true)->value;
     }
 }
