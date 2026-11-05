@@ -6,6 +6,8 @@ namespace App\Providers;
 
 use App\Infrastructure\EventBus\DatabaseEventBus;
 use App\Infrastructure\EventBus\EventBus;
+use App\Infrastructure\EventBus\IntegrationEventPublished;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\ServiceProvider;
 use Modules\Content\Application\Page\ContentPageRepository;
 use Modules\Content\Infrastructure\Persistence\EloquentContentPageRepository;
@@ -40,9 +42,15 @@ use Modules\Url\Domain\Url\UrlIdentityRepository;
 use Modules\Url\Infrastructure\Persistence\EloquentRedirectRepository;
 use Modules\Url\Infrastructure\Persistence\EloquentShortLinkRepository;
 use Modules\Url\Infrastructure\Persistence\EloquentUrlIdentityRepository;
+use Modules\Url\Infrastructure\Consumers\SyncPublishedContentUrlIdentity;
 
 class AppServiceProvider extends ServiceProvider
 {
+    public function boot(): void
+    {
+        Event::listen(IntegrationEventPublished::class, [SyncPublishedContentUrlIdentity::class, 'handle']);
+    }
+
     public function register(): void
     {
         $this->app->bind(EventBus::class, DatabaseEventBus::class);
