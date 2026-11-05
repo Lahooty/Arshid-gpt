@@ -4,9 +4,12 @@ declare(strict_types=1);
 
 namespace Tests\Feature;
 
+use App\Infrastructure\EventBus\IntegrationEventPublished;
+use App\Infrastructure\EventBus\OutboxRelay;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Event;
 use Modules\Identity\Application\Account\CurrentAccount;
 use Modules\Identity\Application\User\BootstrapOwner;
 use Modules\Settings\Application\Site\SelectSiteType;
@@ -130,7 +133,7 @@ final class ContentPagesApiTest extends TestCase
             ->first();
         self::assertNotNull($message);
 
-        \Illuminate\Support\Facades\Event::dispatch(new \App\Infrastructure\EventBus\IntegrationEventPublished(
+        Event::dispatch(new IntegrationEventPublished(
             deliveryId: (string) DB::table('outbox_deliveries')
                 ->where('outbox_message_id', $message->id)
                 ->where('channel', 'replication')
