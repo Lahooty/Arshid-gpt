@@ -66,7 +66,7 @@ final class ResponsibilityPolicyEvaluator
                 if (now()->greaterThanOrEqualTo($constraints['expires_at'])) {
                     return false;
                 }
-            } catch (\\Throwable) {
+            } catch (\Throwable) {
                 return false;
             }
         }
@@ -90,6 +90,7 @@ final class ResponsibilityPolicyEvaluator
                 return false;
             }
         }
+
         return true;
     }
 }
