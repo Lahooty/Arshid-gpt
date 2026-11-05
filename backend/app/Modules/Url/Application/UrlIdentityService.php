@@ -81,7 +81,9 @@ final readonly class UrlIdentityService
         return DB::transaction(function () use ($tenantId, $contentId, $slug, $seoTitle): UrlIdentity {
             $settings = $this->urlSettings->get($tenantId);
             $pagePattern = $settings->patterns['page'] ?? '/{slug}';
-            $identityPattern = rtrim($pagePattern, '/').'/{public_id}';
+            $identityPattern = $pagePattern === '/{slug}'
+                ? '/page/{slug}/{public_id}'
+                : rtrim($pagePattern, '/').'/{public_id}';
             $identity = $this->identities->findByContentIdentity($tenantId, 'page', $contentId);
 
             if ($identity === null) {
