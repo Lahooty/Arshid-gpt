@@ -82,16 +82,20 @@ final class OutboxRelayTest extends TestCase
         $event = new OutboxRelayTestIntegrationEvent(Carbon::now());
         $tenantId = '99999999-9999-4999-8999-999999999999';
 
+        $caughtException = null;
+
         try {
             DB::transaction(function () use ($event, $tenantId): void {
                 app(OutboxMessageWriter::class)->record($event, $tenantId);
 
-                throw new \RuntimeException('Simulated domain write failure.');
+                $this->throwSimulatedDomainFailure();
             });
-            self::fail('The simulated domain failure must escape the transaction.');
-        } catch (\RuntimeException $exception) {
-            self::assertSame('Simulated domain write failure.', $exception->getMessage());
+        } catch (\\RuntimeException $exception) {
+            $caughtException = $exception;
         }
+
+        self::assertInstanceOf(\\RuntimeException::class, $caughtException);
+        self::assertSame('Simulated domain write failure.', $caughtException->getMessage());
 
         self::assertSame(0, DB::table('outbox_messages')->where('tenant_id', $tenantId)->count());
         self::assertSame(0, DB::table('outbox_deliveries')->where('tenant_id', $tenantId)->count());
@@ -129,6 +133,11 @@ final class OutboxRelayTest extends TestCase
         self::assertSame('manual', DB::table('outbox_deliveries')->where('id', $manualNotificationId)->value('status'));
         self::assertSame('manual', DB::table('outbox_deliveries')->where('id', $otherTenantDeliveryId)->value('status'));
         Event::assertDispatchedTimes(IntegrationEventPublished::class, 1);
+    }
+
+    private function throwSimulatedDomainFailure(): void
+    {
+        throw new \\RuntimeException('Simulated domain write failure.');
     }
 
     private function createDeliveryForTenant(string $tenantId, string $channel, string $status): string
