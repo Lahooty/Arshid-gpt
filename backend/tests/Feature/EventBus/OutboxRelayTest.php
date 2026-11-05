@@ -252,6 +252,23 @@ final class OutboxRelayTest extends TestCase
         Event::assertDispatchedTimes(IntegrationEventPublished::class, 1);
     }
 
+    public function test_writer_is_idempotent_for_a_repeated_tenant_deduplication_key(): void
+    {
+        $tenantId = '46464646-4646-4646-8464-464646464646';
+        $event = new OutboxRelayTestIntegrationEvent(Carbon::now());
+
+        $firstId = DB::transaction(
+            fn (): string => app(OutboxMessageWriter::class)->record($event, $tenantId),
+        );
+        $secondId = DB::transaction(
+            fn (): string => app(OutboxMessageWriter::class)->record($event, $tenantId),
+        );
+
+        self::assertSame($firstId, $secondId);
+        self::assertSame(1, DB::table('outbox_messages')->where('tenant_id', $tenantId)->count());
+        self::assertSame(2, DB::table('outbox_deliveries')->where('tenant_id', $tenantId)->count());
+    }
+
     private function throwSimulatedDomainFailure(): void
     {
         throw new \RuntimeException('Simulated domain write failure.');
