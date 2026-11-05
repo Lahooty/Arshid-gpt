@@ -154,8 +154,12 @@ final readonly class UrlIdentityService
         });
     }
 
-    public function changeSlug(string $tenantId, string $id, string $newSlug, bool $createRedirect = true): UrlIdentity
-    {
+    public function changeSlug(
+        string $tenantId,
+        string $id,
+        string $newSlug,
+        bool $createRedirect = true,
+    ): UrlIdentity {
         return DB::transaction(function () use ($tenantId, $id, $newSlug, $createRedirect): UrlIdentity {
             $identity = $this->identities->findById($tenantId, $id);
 
