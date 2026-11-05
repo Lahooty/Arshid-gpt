@@ -57,6 +57,41 @@ final class OutboxRelayTest extends TestCase
         );
     }
 
+    public function test_writer_applies_five_minute_delay_to_both_independent_channels(): void
+    {
+        $tenantId = '45454545-4545-4545-8545-454545454545';
+        $occurredAt = Carbon::now();
+
+        foreach (['replication_policies', 'notification_delivery_policies'] as $table) {
+            DB::table($table)->insert([
+                'tenant_id' => $tenantId,
+                'event_type' => '*',
+                'mode' => ProcessingMode::EVERY_5_MINUTES->value,
+                'created_at' => now(),
+                'updated_at' => now(),
+            ]);
+        }
+
+        $event = new OutboxRelayTestIntegrationEvent($occurredAt);
+
+        DB::transaction(fn () => app(OutboxMessageWriter::class)->record($event, $tenantId));
+
+        $deliveries = DB::table('outbox_deliveries')
+            ->where('tenant_id', $tenantId)
+            ->orderBy('channel')
+            ->get();
+
+        self::assertCount(2, $deliveries);
+
+        foreach ($deliveries as $delivery) {
+            self::assertSame('pending', $delivery->status);
+            self::assertSame(
+                $occurredAt->copy()->addMinutes(5)->timestamp,
+                Carbon::parse($delivery->available_at)->timestamp,
+            );
+        }
+    }
+
     public function test_writer_rejects_outbox_persistence_outside_a_transaction(): void
     {
         $event = new OutboxRelayTestIntegrationEvent(Carbon::now());
