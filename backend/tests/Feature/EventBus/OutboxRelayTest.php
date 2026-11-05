@@ -523,7 +523,6 @@ final class OutboxRelayTestIntegrationEvent implements IntegrationEvent
     }
 }
 
-
 final class OutboxRelayTestMandatoryIntegrationEvent implements MandatoryIntegrationEvent
 {
     private readonly Carbon $time;
