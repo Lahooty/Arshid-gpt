@@ -9,13 +9,13 @@ use App\Support\Exceptions\ResourceNotFoundException;
 use DateTimeImmutable;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
+use Modules\Settings\Application\Url\TenantUrlSettingsRepository;
 use Modules\Url\Domain\Redirect\Redirect;
 use Modules\Url\Domain\Redirect\RedirectRepository;
 use Modules\Url\Domain\Url\Slug;
 use Modules\Url\Domain\Url\UrlIdentity;
 use Modules\Url\Domain\Url\UrlIdentityRepository;
 use Modules\Url\Domain\Url\UrlPattern;
-use Modules\Settings\Application\Url\TenantUrlSettingsRepository;
 
 final readonly class UrlIdentityService
 {
