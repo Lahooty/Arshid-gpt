@@ -20,27 +20,37 @@ final readonly class SyncPublishedContentUrlIdentity
 
     public function handle(IntegrationEventPublished $event): void
     {
-        if ($event->channel !== 'replication' || $event->eventType !== 'content.page.published') {
+        if ($event->channel !== 'replication'
+            || ! in_array($event->eventType, [
+                'content.page.published',
+                'content.page.unpublished',
+                'content.page.deleted',
+            ], true)) {
             return;
         }
 
         if ($event->schemaVersion !== 1) {
-            throw new RuntimeException('Unsupported content.page.published schema version.');
+            throw new RuntimeException('Unsupported content page lifecycle event schema version.');
         }
 
         $pageId = $event->payload['page_id'] ?? null;
-        $title = $event->payload['title'] ?? null;
-        $slug = $event->payload['slug'] ?? null;
-
         if (! is_int($pageId) && (! is_string($pageId) || ! ctype_digit($pageId))) {
-            throw new InvalidArgumentException('Published content event requires a numeric page_id.');
+            throw new InvalidArgumentException('Content page lifecycle event requires a numeric page_id.');
         }
 
-        if ((int) $pageId < 1 || ! is_string($title) || trim($title) === '' || ! is_string($slug) || trim($slug) === '') {
-            throw new InvalidArgumentException('Published content event payload is invalid.');
+        if ((int) $pageId < 1) {
+            throw new InvalidArgumentException('Content page lifecycle event page_id must be positive.');
         }
 
-        DB::transaction(function () use ($event, $pageId, $title, $slug): void {
+        if ($event->eventType === 'content.page.published') {
+            $title = $event->payload['title'] ?? null;
+            $slug = $event->payload['slug'] ?? null;
+            if (! is_string($title) || trim($title) === '' || ! is_string($slug) || trim($slug) === '') {
+                throw new InvalidArgumentException('Published content event payload is invalid.');
+            }
+        }
+
+        DB::transaction(function () use ($event, $pageId): void {
             $inserted = DB::table('integration_consumer_receipts')->insertOrIgnore([
                 'consumer' => self::CONSUMER,
                 'message_id' => $event->messageId,
@@ -54,11 +64,20 @@ final readonly class SyncPublishedContentUrlIdentity
                 return;
             }
 
-            $this->identities->synchronizePublishedContent(
+            if ($event->eventType === 'content.page.published') {
+                $this->identities->synchronizePublishedContent(
+                    tenantId: $event->tenantId,
+                    contentId: (string) $pageId,
+                    slug: (string) $event->payload['slug'],
+                    seoTitle: (string) $event->payload['title'],
+                );
+
+                return;
+            }
+
+            $this->identities->unpublishContent(
                 tenantId: $event->tenantId,
                 contentId: (string) $pageId,
-                slug: $slug,
-                seoTitle: $title,
             );
         });
     }
