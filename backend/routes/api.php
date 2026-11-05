@@ -48,6 +48,8 @@ Route::prefix('v1')->middleware('web')->group(function (): void {
             ->middleware('permission:integrations.replication.sync')->name('integrations.replication.status');
         Route::post('/integrations/replication/sync-now', [ManualReplicationController::class, 'syncNow'])
             ->middleware('permission:integrations.replication.sync')->name('integrations.replication.sync-now');
+        Route::post('/integrations/replication/failed/{deliveryId}/retry', [ManualReplicationController::class, 'retryFailed'])
+            ->whereUuid('deliveryId')->middleware('permission:integrations.replication.sync')->name('integrations.replication.failed.retry');
 
         Route::get('/identity/permissions', [PermissionCatalogController::class, 'index'])
             ->middleware('permission:identity.roles.view')->name('identity.permissions.index');
