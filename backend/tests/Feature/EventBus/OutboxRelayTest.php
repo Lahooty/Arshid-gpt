@@ -526,8 +526,12 @@ final class OutboxRelayTestIntegrationEvent implements IntegrationEvent
 
 final class OutboxRelayTestMandatoryIntegrationEvent implements MandatoryIntegrationEvent
 {
-    public function __construct(private readonly Carbon $time)
-    {}
+    private readonly Carbon $time;
+
+    public function __construct(Carbon $time)
+    {
+        $this->time = $time;
+    }
 
     public function eventType(): string
     {
