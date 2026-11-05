@@ -10,6 +10,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
 use Modules\Content\Application\Page\ContentPageRepository;
+use Modules\Content\Application\Page\DeleteContentPage;
 use Modules\Content\Application\Page\SaveContentPage;
 use Modules\Content\Domain\Page\ContentPage;
 use Modules\Identity\Application\Account\CurrentAccount;
