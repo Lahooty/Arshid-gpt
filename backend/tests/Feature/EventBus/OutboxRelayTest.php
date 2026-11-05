@@ -42,10 +42,8 @@ final class OutboxRelayTest extends TestCase
             'updated_at' => now(),
         ]);
 
-        $event = new class($occurredAt) implements IntegrationEvent {
-            public function __construct(private readonly Carbon $time)
-            {
-            }
+        $event = new class implements IntegrationEvent {
+            public Carbon $time;
 
             public function eventType(): string
             {
@@ -82,6 +80,7 @@ final class OutboxRelayTest extends TestCase
                 return null;
             }
         };
+        $event->time = $occurredAt;
 
         DB::transaction(fn () => app(OutboxMessageWriter::class)->record($event, $tenantId));
 
