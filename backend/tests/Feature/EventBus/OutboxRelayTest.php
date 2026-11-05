@@ -270,6 +270,89 @@ final class OutboxRelayTest extends TestCase
         self::assertSame(2, DB::table('outbox_deliveries')->where('tenant_id', $tenantId)->count());
     }
 
+    public function test_parallel_worker_skips_a_delivery_locked_by_another_worker(): void
+    {
+        if (DB::connection()->getDriverName() !== 'pgsql') {
+            self::markTestSkipped('SKIP LOCKED concurrency is verified against PostgreSQL.');
+        }
+
+        $defaultConnection = (string) config('database.default');
+        $workerConnection = 'outbox_worker';
+        config([
+            "database.connections.{$workerConnection}" => config("database.connections.{$defaultConnection}"),
+        ]);
+        DB::purge($workerConnection);
+
+        $worker = DB::connection($workerConnection);
+        $tenantId = '50505050-5050-4050-8050-505050505050';
+        $messageId = (string) Str::uuid();
+        $deliveryId = (string) Str::uuid();
+
+        $worker->table('outbox_messages')->insert([
+            'id' => $messageId,
+            'tenant_id' => $tenantId,
+            'event_type' => 'order.confirmed',
+            'schema_version' => 1,
+            'payload' => json_encode(['order_id' => 'parallel-order'], JSON_THROW_ON_ERROR),
+            'occurred_at' => now()->subMinute(),
+            'available_at' => now()->subMinute(),
+            'status' => 'pending',
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+        $worker->table('outbox_deliveries')->insert([
+            'id' => $deliveryId,
+            'outbox_message_id' => $messageId,
+            'tenant_id' => $tenantId,
+            'channel' => 'replication',
+            'available_at' => now()->subSecond(),
+            'status' => 'pending',
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        $default = DB::connection($defaultConnection);
+        $default->beginTransaction();
+
+        try {
+            self::assertNotNull(
+                $default->table('outbox_deliveries')
+                    ->where('id', $deliveryId)
+                    ->lock('for update')
+                    ->first(),
+            );
+
+            Event::fake([IntegrationEventPublished::class]);
+            DB::setDefaultConnection($workerConnection);
+
+            self::assertSame(0, app(OutboxRelay::class)->relay());
+            self::assertSame(
+                'pending',
+                $worker->table('outbox_deliveries')->where('id', $deliveryId)->value('status'),
+            );
+
+            DB::setDefaultConnection($defaultConnection);
+            $default->rollBack();
+
+            DB::setDefaultConnection($workerConnection);
+            self::assertSame(1, app(OutboxRelay::class)->relay());
+            self::assertSame(
+                'published',
+                $worker->table('outbox_deliveries')->where('id', $deliveryId)->value('status'),
+            );
+            Event::assertDispatchedTimes(IntegrationEventPublished::class, 1);
+        } finally {
+            DB::setDefaultConnection($defaultConnection);
+            if ($default->transactionLevel() > 1) {
+                $default->rollBack();
+            }
+
+            $worker->table('outbox_deliveries')->where('id', $deliveryId)->delete();
+            $worker->table('outbox_messages')->where('id', $messageId)->delete();
+            DB::purge($workerConnection);
+        }
+    }
+
     public function test_never_policy_suppresses_optional_deliveries_on_both_channels(): void
     {
         $tenantId = '48484848-4848-4848-8484-484848484848';
