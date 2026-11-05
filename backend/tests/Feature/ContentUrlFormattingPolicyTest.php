@@ -44,6 +44,6 @@ final class ContentUrlFormattingPolicyTest extends TestCase
             'Getting Started',
         );
 
-        self::assertSame('/page/getting-started/'.$identity->publicId, $identity->canonicalPath());
+        self::assertSame('/getting-started/'.$identity->publicId, $identity->canonicalPath());
     }
 }
