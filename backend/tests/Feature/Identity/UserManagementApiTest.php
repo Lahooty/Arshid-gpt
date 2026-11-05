@@ -144,4 +144,97 @@ final class UserManagementApiTest extends TestCase
             'tenant_id' => $tenantId, 'actor_user_id' => $owner->id, 'event_key' => 'identity.auth.logout',
         ]);
     }
+
+    public function test_non_owner_cannot_manage_roles_groups_or_invitations(): void
+    {
+        $owner = app(BootstrapOwner::class)->execute('Management Owner', 'management-owner@example.test', 'password', SiteCountryCode::AZ);
+        $member = User::factory()->create(['name' => 'Restricted Member', 'email' => 'restricted-member@example.test']);
+        $tenantId = (string) DB::table('accounts')->where('owner_user_id', $owner->id)->value('tenant_id');
+        DB::table('identity_memberships')->insert([
+            'tenant_id' => $tenantId,
+            'user_id' => $member->id,
+            'status' => 'active',
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        $this->actingAs($member)->postJson('/api/v1/identity/roles', ['name' => 'Unauthorized Role'])->assertForbidden();
+        $this->actingAs($member)->postJson('/api/v1/identity/groups', ['name' => 'Unauthorized Group'])->assertForbidden();
+        $this->actingAs($member)->postJson('/api/v1/identity/invitations', ['email' => 'unauthorized@example.test'])->assertForbidden();
+
+        $this->assertDatabaseMissing('identity_roles', ['tenant_id' => $tenantId, 'name' => 'Unauthorized Role']);
+        $this->assertDatabaseMissing('identity_groups', ['tenant_id' => $tenantId, 'name' => 'Unauthorized Group']);
+        $this->assertDatabaseMissing('identity_invitations', ['tenant_id' => $tenantId, 'email' => 'unauthorized@example.test']);
+    }
+
+    public function test_role_management_rejects_owner_only_permission_grants(): void
+    {
+        $owner = app(BootstrapOwner::class)->execute('Protected Role Owner', 'protected-role-owner@example.test', 'password', SiteCountryCode::AZ);
+
+        $this->actingAs($owner)->postJson('/api/v1/identity/roles', [
+            'name' => 'Invalid Owner Role',
+            'permissions' => [['key' => 'settings.site.type.change', 'effect' => 'allow']],
+        ])->assertUnprocessable();
+
+        $role = $this->actingAs($owner)->postJson('/api/v1/identity/roles', [
+            'name' => 'Ordinary Role',
+            'permissions' => [['key' => 'identity.members.view', 'effect' => 'allow']],
+        ])->assertCreated()->json();
+
+        $this->actingAs($owner)->patchJson('/api/v1/identity/roles/'.$role['id'], [
+            'permissions' => [['key' => 'settings.site.type.change', 'effect' => 'allow']],
+        ])->assertUnprocessable();
+
+        $this->assertDatabaseMissing('identity_role_permissions', [
+            'role_id' => $role['id'],
+            'permission_id' => DB::table('identity_permissions')->where('key', 'settings.site.type.change')->value('id'),
+        ]);
+    }
+
+    public function test_role_and_group_management_reject_cross_account_ids(): void
+    {
+        $ownerA = app(BootstrapOwner::class)->execute('Group Owner A', 'group-owner-a@example.test', 'password', SiteCountryCode::AZ);
+        $ownerB = app(BootstrapOwner::class)->execute('Group Owner B', 'group-owner-b@example.test', 'password', SiteCountryCode::AZ);
+        $memberB = User::factory()->create(['name' => 'Foreign Member', 'email' => 'foreign-member@example.test']);
+        $tenantB = (string) DB::table('accounts')->where('owner_user_id', $ownerB->id)->value('tenant_id');
+        DB::table('identity_memberships')->insert([
+            'tenant_id' => $tenantB,
+            'user_id' => $memberB->id,
+            'status' => 'active',
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        $foreignRole = $this->actingAs($ownerB)->postJson('/api/v1/identity/roles', [
+            'name' => 'Foreign Role',
+            'permissions' => [['key' => 'identity.members.view', 'effect' => 'allow']],
+        ])->assertCreated()->json();
+        $foreignGroup = $this->actingAs($ownerB)->postJson('/api/v1/identity/groups', [
+            'name' => 'Foreign Group',
+            'role_ids' => [$foreignRole['id']],
+        ])->assertCreated()->json();
+
+        $this->actingAs($ownerA)->postJson('/api/v1/identity/groups', [
+            'name' => 'Invalid Cross Account Group',
+            'role_ids' => [$foreignRole['id']],
+        ])->assertUnprocessable();
+
+        $this->actingAs($ownerA)->postJson('/api/v1/identity/groups/'.$foreignGroup['id'].'/members', [
+            'user_id' => $ownerA->id,
+        ])->assertNotFound();
+
+        $ownGroup = $this->actingAs($ownerA)->postJson('/api/v1/identity/groups', [
+            'name' => 'Local Group',
+        ])->assertCreated()->json();
+
+        $this->actingAs($ownerA)->postJson('/api/v1/identity/groups/'.$ownGroup['id'].'/members', [
+            'user_id' => $memberB->id,
+        ])->assertUnprocessable();
+
+        $this->assertDatabaseMissing('identity_user_groups', [
+            'membership_id' => DB::table('identity_memberships')->where('tenant_id', $tenantB)->where('user_id', $memberB->id)->value('id'),
+            'group_id' => $ownGroup['id'],
+        ]);
+    }
+
 }
