@@ -8,6 +8,7 @@ use App\Infrastructure\EventBus\EventBus;
 use Illuminate\Support\Facades\DB;
 use Modules\Content\Domain\Page\ContentPage;
 use Modules\Content\Integration\Events\ContentPagePublished;
+use Modules\Content\Integration\Events\ContentPageUnpublished;
 
 final readonly class SaveContentPage
 {
@@ -35,13 +36,11 @@ final readonly class SaveContentPage
                 status: $attributes['status'],
             ));
 
-            $becameOrChangedPublished = $page->status === 'published'
+            if ($page->id !== null && $page->status === 'published'
                 && ($previous === null
                     || $previous->status !== 'published'
                     || $previous->slug !== $page->slug
-                    || $previous->title !== $page->title);
-
-            if ($becameOrChangedPublished && $page->id !== null) {
+                    || $previous->title !== $page->title)) {
                 $this->events->publish(
                     new ContentPagePublished(
                         pageId: $page->id,
@@ -49,6 +48,11 @@ final readonly class SaveContentPage
                         slug: $page->slug,
                         publishedAt: new \DateTimeImmutable,
                     ),
+                    $tenantId,
+                );
+            } elseif ($page->id !== null && $previous?->status === 'published' && $page->status === 'draft') {
+                $this->events->publish(
+                    new ContentPageUnpublished($page->id, new \DateTimeImmutable),
                     $tenantId,
                 );
             }
