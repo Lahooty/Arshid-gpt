@@ -4,18 +4,17 @@ declare(strict_types=1);
 
 namespace Modules\Content\Application\Page;
 
+use DateTimeImmutable;
 use App\Infrastructure\EventBus\EventBus;
 use Illuminate\Support\Facades\DB;
 use Modules\Content\Integration\Events\ContentPageDeleted;
-use DateTimeImmutable;
 
 final readonly class DeleteContentPage
 {
     public function __construct(
         private ContentPageRepository $pages,
         private EventBus $events,
-    ) {
-    }
+    ) {}
 
     public function execute(string $tenantId, int $pageId): bool
     {
