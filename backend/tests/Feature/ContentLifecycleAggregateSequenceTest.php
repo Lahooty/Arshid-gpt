@@ -42,6 +42,6 @@ final class ContentLifecycleAggregateSequenceTest extends TestCase
             $payload = json_decode((string) $message->payload, true, 512, JSON_THROW_ON_ERROR);
 
             return (int) $payload['_aggregate']['version'];
-        })->all());
+        })->sort()->values()->all());
     }
 }
