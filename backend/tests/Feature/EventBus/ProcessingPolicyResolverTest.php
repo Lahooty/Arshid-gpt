@@ -48,7 +48,7 @@ final class ProcessingPolicyResolverTest extends TestCase
             [
                 'tenant_id' => $tenantId,
                 'event_type' => '*',
-                'mode' => ProcessingMode::EVERY_20_MINUTES->value,
+                'mode' => ProcessingMode::EVERY_5_MINUTES->value,
                 'created_at' => now(),
                 'updated_at' => now(),
             ],
@@ -68,7 +68,7 @@ final class ProcessingPolicyResolverTest extends TestCase
             $resolver->replicationMode($tenantId, 'inventory.stock.changed'),
         );
         self::assertSame(
-            ProcessingMode::EVERY_20_MINUTES,
+            ProcessingMode::EVERY_5_MINUTES,
             $resolver->replicationMode($tenantId, 'order.confirmed'),
         );
     }
