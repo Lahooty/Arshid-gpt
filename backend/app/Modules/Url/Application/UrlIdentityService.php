@@ -42,6 +42,7 @@ final readonly class UrlIdentityService
         ?array $schema = null,
         ?string $urlPattern = null,
         array $components = [],
+        bool $lowercaseSlug = true,
     ): UrlIdentity {
         if ($this->identities->findByContentIdentity($tenantId, $contentType, $contentId) !== null) {
             throw new ConflictException('URL identity already exists for this content identity.');
@@ -54,7 +55,7 @@ final readonly class UrlIdentityService
             publicId: (string) Str::ulid(),
             contentType: $contentType,
             contentId: $contentId,
-            slug: Slug::fromString($slug),
+            slug: Slug::fromString($slug, $lowercaseSlug),
             isIndexable: $isIndexable,
             lastModifiedAt: new DateTimeImmutable,
             seoTitle: $seoTitle,
@@ -84,6 +85,9 @@ final readonly class UrlIdentityService
             $identityPattern = $pagePattern === '/{slug}'
                 ? '/page/{slug}/{public_id}'
                 : rtrim($pagePattern, '/').'/{public_id}';
+            if ($settings->trailingSlashPolicy === 'always') {
+                $identityPattern = rtrim($identityPattern, '/').'/';
+            }
             $identity = $this->identities->findByContentIdentity($tenantId, 'page', $contentId);
 
             if ($identity === null) {
@@ -95,11 +99,23 @@ final readonly class UrlIdentityService
                     isIndexable: true,
                     seoTitle: $seoTitle,
                     urlPattern: $identityPattern,
+                    lowercaseSlug: $settings->lowercaseSlugs,
                 );
             }
 
-            if ($identity->slug->value !== Slug::fromString($slug)->value) {
-                $identity = $this->changeSlug($tenantId, $identity->id, $slug, $settings->redirectOnSlugChange);
+            $configuredPattern = UrlPattern::fromString($identityPattern);
+            if ($identity->urlPattern->template !== $configuredPattern->template) {
+                $identity = $this->changePattern($tenantId, $identity->id, $identityPattern);
+            }
+
+            if ($identity->slug->value !== Slug::fromString($slug, $settings->lowercaseSlugs)->value) {
+                $identity = $this->changeSlug(
+                    $tenantId,
+                    $identity->id,
+                    $slug,
+                    $settings->redirectOnSlugChange,
+                    $settings->lowercaseSlugs,
+                );
             }
 
             $identity->seoTitle = $seoTitle;
@@ -161,15 +177,16 @@ final readonly class UrlIdentityService
         string $id,
         string $newSlug,
         bool $createRedirect = true,
+        bool $lowercase = true,
     ): UrlIdentity {
-        return DB::transaction(function () use ($tenantId, $id, $newSlug, $createRedirect): UrlIdentity {
+        return DB::transaction(function () use ($tenantId, $id, $newSlug, $createRedirect, $lowercase): UrlIdentity {
             $identity = $this->identities->findById($tenantId, $id);
 
             if ($identity === null) {
                 throw new ResourceNotFoundException('URL identity not found.');
             }
 
-            $oldPath = $identity->changeSlug(Slug::fromString($newSlug));
+            $oldPath = $identity->changeSlug(Slug::fromString($newSlug, $lowercase));
             $newPath = $identity->canonicalPath();
 
             if ($createRedirect) {
