@@ -9,11 +9,12 @@ use App\Infrastructure\EventBus\IntegrationEventPublished;
 use App\Infrastructure\EventBus\OutboxMessageWriter;
 use App\Infrastructure\EventBus\OutboxRelay;
 use App\Infrastructure\EventBus\ProcessingMode;
+use DateTimeImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
-use RuntimeException;
+use Illuminate\Support\Str;
 use Tests\TestCase;
 
 final class OutboxRelayTest extends TestCase
@@ -41,8 +42,7 @@ final class OutboxRelayTest extends TestCase
             'updated_at' => now(),
         ]);
 
-        $event = new class($occurredAt) implements IntegrationEvent
-        {
+        $event = new class($occurredAt) implements IntegrationEvent {
             public function __construct(private readonly Carbon $time) {}
 
             public function eventType(): string
@@ -60,9 +60,9 @@ final class OutboxRelayTest extends TestCase
                 return ['order_id' => 'order-1'];
             }
 
-            public function occurredAt(): \DateTimeImmutable
+            public function occurredAt(): DateTimeImmutable
             {
-                return \DateTimeImmutable::createFromMutable($this->time);
+                return DateTimeImmutable::createFromMutable($this->time);
             }
 
             public function deduplicationKey(): ?string
@@ -87,8 +87,9 @@ final class OutboxRelayTest extends TestCase
 
         self::assertSame('manual', $deliveries['replication']->status);
         self::assertSame('pending', $deliveries['notification']->status);
-        self::assertTrue(
-            Carbon::parse($deliveries['notification']->available_at)->timestamp === $occurredAt->copy()->addSeconds(10)->timestamp,
+        self::assertSame(
+            $occurredAt->copy()->addSeconds(10)->timestamp,
+            Carbon::parse($deliveries['notification']->available_at)->timestamp,
         );
     }
 
@@ -101,14 +102,17 @@ final class OutboxRelayTest extends TestCase
 
         self::assertSame(1, $published);
         self::assertSame('published', DB::table('outbox_deliveries')->where('id', $deliveryId)->value('status'));
-        Event::assertDispatched(IntegrationEventPublished::class, fn (IntegrationEventPublished $event): bool => $event->deliveryId === $deliveryId);
+        Event::assertDispatched(
+            IntegrationEventPublished::class,
+            fn (IntegrationEventPublished $event): bool => $event->deliveryId === $deliveryId,
+        );
     }
 
     private function createDueDelivery(): string
     {
         $tenantId = '55555555-5555-4555-8555-555555555555';
-        $messageId = (string) \Illuminate\Support\Str::uuid();
-        $deliveryId = (string) \Illuminate\Support\Str::uuid();
+        $messageId = (string) Str::uuid();
+        $deliveryId = (string) Str::uuid();
 
         DB::table('outbox_messages')->insert([
             'id' => $messageId,
