@@ -6,6 +6,7 @@ namespace Tests\Feature\EventBus;
 
 use App\Infrastructure\EventBus\IntegrationEvent;
 use App\Infrastructure\EventBus\IntegrationEventPublished;
+use App\Infrastructure\EventBus\MandatoryIntegrationEvent;
 use App\Infrastructure\EventBus\OutboxMessageWriter;
 use App\Infrastructure\EventBus\OutboxRelay;
 use App\Infrastructure\EventBus\ProcessingMode;
@@ -269,6 +270,60 @@ final class OutboxRelayTest extends TestCase
         self::assertSame(2, DB::table('outbox_deliveries')->where('tenant_id', $tenantId)->count());
     }
 
+    public function test_never_policy_suppresses_optional_deliveries_on_both_channels(): void
+    {
+        $tenantId = '48484848-4848-4848-8484-484848484848';
+
+        foreach (['replication_policies', 'notification_delivery_policies'] as $table) {
+            DB::table($table)->insert([
+                'tenant_id' => $tenantId,
+                'event_type' => '*',
+                'mode' => ProcessingMode::NEVER->value,
+                'created_at' => now(),
+                'updated_at' => now(),
+            ]);
+        }
+
+        $event = new OutboxRelayTestIntegrationEvent(Carbon::now());
+
+        DB::transaction(fn () => app(OutboxMessageWriter::class)->record($event, $tenantId));
+
+        $deliveries = DB::table('outbox_deliveries')
+            ->where('tenant_id', $tenantId)
+            ->orderBy('channel')
+            ->get();
+
+        self::assertCount(2, $deliveries);
+        self::assertSame(['suppressed', 'suppressed'], $deliveries->pluck('status')->all());
+    }
+
+    public function test_mandatory_events_bypass_never_policy_for_both_channels(): void
+    {
+        $tenantId = '49494949-4949-4949-8494-494949494949';
+
+        foreach (['replication_policies', 'notification_delivery_policies'] as $table) {
+            DB::table($table)->insert([
+                'tenant_id' => $tenantId,
+                'event_type' => '*',
+                'mode' => ProcessingMode::NEVER->value,
+                'created_at' => now(),
+                'updated_at' => now(),
+            ]);
+        }
+
+        $event = new OutboxRelayTestMandatoryIntegrationEvent(Carbon::now());
+
+        DB::transaction(fn () => app(OutboxMessageWriter::class)->record($event, $tenantId));
+
+        $deliveries = DB::table('outbox_deliveries')
+            ->where('tenant_id', $tenantId)
+            ->orderBy('channel')
+            ->get();
+
+        self::assertCount(2, $deliveries);
+        self::assertSame(['pending', 'pending'], $deliveries->pluck('status')->all());
+    }
+
     private function throwSimulatedDomainFailure(): void
     {
         throw new \RuntimeException('Simulated domain write failure.');
@@ -372,6 +427,47 @@ final class OutboxRelayTestIntegrationEvent implements IntegrationEvent
     public function deduplicationKey(): string
     {
         return 'order.confirmed:order-1';
+    }
+
+    public function correlationId(): ?string
+    {
+        return null;
+    }
+
+    public function causationId(): ?string
+    {
+        return null;
+    }
+}
+
+
+final class OutboxRelayTestMandatoryIntegrationEvent implements MandatoryIntegrationEvent
+{
+    public function __construct(private readonly Carbon $time) {}
+
+    public function eventType(): string
+    {
+        return 'security.account.locked';
+    }
+
+    public function schemaVersion(): int
+    {
+        return 1;
+    }
+
+    public function payload(): array
+    {
+        return ['account_id' => 'mandatory-account'];
+    }
+
+    public function occurredAt(): DateTimeImmutable
+    {
+        return DateTimeImmutable::createFromMutable($this->time);
+    }
+
+    public function deduplicationKey(): ?string
+    {
+        return 'security.account.locked:mandatory-account';
     }
 
     public function correlationId(): ?string
