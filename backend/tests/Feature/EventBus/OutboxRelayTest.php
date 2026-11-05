@@ -134,7 +134,7 @@ final class OutboxRelayTestIntegrationEvent implements IntegrationEvent
         return DateTimeImmutable::createFromMutable($this->time);
     }
 
-    public function deduplicationKey(): ?string
+    public function deduplicationKey(): string
     {
         return 'order.confirmed:order-1';
     }
