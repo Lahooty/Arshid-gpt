@@ -12,9 +12,9 @@ final readonly class Slug
         public string $value,
     ) {}
 
-    public static function fromString(string $value): self
+    public static function fromString(string $value, bool $lowercase = true): self
     {
-        $value = trim(mb_strtolower($value));
+        $value = trim($lowercase ? mb_strtolower($value) : $value);
         $value = self::normalizePersianArabicCharacters($value);
         $value = preg_replace('/[\x{064B}-\x{065F}\x{0670}\x{06D6}-\x{06ED}]+/u', '', $value) ?? '';
         $value = preg_replace('/[\s\x{200C}\x{200D}]+/u', '-', $value) ?? '';
