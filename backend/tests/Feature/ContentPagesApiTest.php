@@ -179,4 +179,85 @@ final class ContentPagesApiTest extends TestCase
             'status_code' => 301,
         ]);
     }
+
+    public function test_unpublishing_published_page_marks_url_identity_non_indexable(): void
+    {
+        $owner = app(BootstrapOwner::class)->execute('Unpublish Owner', 'pages-unpublish@example.com', 'password', SiteCountryCode::AZ);
+        $account = app(CurrentAccount::class)->forUser((int) $owner->getAuthIdentifier());
+        self::assertNotNull($account);
+        $tenantId = (string) $account->tenant_id;
+        app(SelectSiteType::class)->execute($tenantId, SiteType::PERSONAL);
+        DB::table('replication_policies')->insert([
+            'tenant_id' => $tenantId,
+            'event_type' => '*',
+            'mode' => 'realtime',
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        $published = $this->payload('Temporary page', 'temporary-page');
+        $published['status'] = 'published';
+        $response = $this->actingAs($owner)->postJson('/api/v1/content/pages', $published)->assertCreated();
+        $pageId = (int) $response->json('page.id');
+        app(OutboxRelay::class)->relay();
+
+        $draft = $this->payload('Temporary page', 'temporary-page');
+        $this->actingAs($owner)->patchJson('/api/v1/content/pages/'.$pageId, $draft)->assertOk();
+        app(OutboxRelay::class)->relay();
+
+        $identity = DB::table('url_identities')
+            ->where('tenant_id', $tenantId)
+            ->where('content_type', 'page')
+            ->where('content_id', (string) $pageId)
+            ->first();
+
+        self::assertNotNull($identity);
+        self::assertFalse((bool) $identity->is_indexable);
+        self::assertSame('noindex, nofollow', $identity->robots);
+        self::assertSame(2, DB::table('integration_consumer_receipts')
+            ->where('consumer', 'url.sync-published-content.v1')
+            ->where('tenant_id', $tenantId)
+            ->count());
+    }
+
+    public function test_deleting_published_page_preserves_non_indexable_url_history(): void
+    {
+        $owner = app(BootstrapOwner::class)->execute('Delete Published Owner', 'pages-delete-published@example.com', 'password', SiteCountryCode::AZ);
+        $account = app(CurrentAccount::class)->forUser((int) $owner->getAuthIdentifier());
+        self::assertNotNull($account);
+        $tenantId = (string) $account->tenant_id;
+        app(SelectSiteType::class)->execute($tenantId, SiteType::PERSONAL);
+        DB::table('replication_policies')->insert([
+            'tenant_id' => $tenantId,
+            'event_type' => '*',
+            'mode' => 'realtime',
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        $published = $this->payload('Deleted page', 'deleted-page');
+        $published['status'] = 'published';
+        $response = $this->actingAs($owner)->postJson('/api/v1/content/pages', $published)->assertCreated();
+        $pageId = (int) $response->json('page.id');
+        app(OutboxRelay::class)->relay();
+
+        $this->actingAs($owner)->deleteJson('/api/v1/content/pages/'.$pageId)->assertOk();
+        app(OutboxRelay::class)->relay();
+
+        self::assertDatabaseMissing('content_pages', ['tenant_id' => $tenantId, 'id' => $pageId]);
+        $identity = DB::table('url_identities')
+            ->where('tenant_id', $tenantId)
+            ->where('content_type', 'page')
+            ->where('content_id', (string) $pageId)
+            ->first();
+
+        self::assertNotNull($identity);
+        self::assertFalse((bool) $identity->is_indexable);
+        self::assertSame('noindex, nofollow', $identity->robots);
+        self::assertSame(2, DB::table('integration_consumer_receipts')
+            ->where('consumer', 'url.sync-published-content.v1')
+            ->where('tenant_id', $tenantId)
+            ->count());
+    }
+
 }
