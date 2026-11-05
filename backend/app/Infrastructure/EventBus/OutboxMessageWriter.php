@@ -23,12 +23,50 @@ final class OutboxMessageWriter
         $occurredAt = $event->occurredAt();
 
         $deduplicationKey = $event->deduplicationKey();
+        $payload = $event->payload();
+
+        if ($event instanceof AggregateIntegrationEvent) {
+            $aggregateType = $event->aggregateType();
+            $aggregateId = $event->aggregateId();
+
+            DB::table('integration_aggregate_sequences')->insertOrIgnore([
+                'tenant_id' => $tenantId,
+                'aggregate_type' => $aggregateType,
+                'aggregate_id' => $aggregateId,
+                'last_version' => 0,
+                'created_at' => now(),
+                'updated_at' => now(),
+            ]);
+
+            $sequence = DB::table('integration_aggregate_sequences')
+                ->where('tenant_id', $tenantId)
+                ->where('aggregate_type', $aggregateType)
+                ->where('aggregate_id', $aggregateId)
+                ->lockForUpdate()
+                ->first();
+
+            if ($sequence === null) {
+                throw new LogicException('Aggregate event sequence could not be allocated.');
+            }
+
+            $aggregateVersion = (int) $sequence->last_version + 1;
+            DB::table('integration_aggregate_sequences')
+                ->where('id', $sequence->id)
+                ->update(['last_version' => $aggregateVersion, 'updated_at' => now()]);
+
+            $payload['_aggregate'] = [
+                'type' => $aggregateType,
+                'id' => $aggregateId,
+                'version' => $aggregateVersion,
+            ];
+        }
+
         $message = [
             'id' => $id,
             'tenant_id' => $tenantId,
             'event_type' => $event->eventType(),
             'schema_version' => $event->schemaVersion(),
-            'payload' => json_encode($event->payload(), JSON_THROW_ON_ERROR),
+            'payload' => json_encode($payload, JSON_THROW_ON_ERROR),
             'deduplication_key' => $deduplicationKey,
             'correlation_id' => $event->correlationId(),
             'causation_id' => $event->causationId(),
