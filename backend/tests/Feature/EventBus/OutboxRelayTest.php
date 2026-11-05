@@ -56,6 +56,47 @@ final class OutboxRelayTest extends TestCase
         );
     }
 
+    public function test_writer_rejects_outbox_persistence_outside_a_transaction(): void
+    {
+        $event = new OutboxRelayTestIntegrationEvent(Carbon::now());
+
+        try {
+            app(OutboxMessageWriter::class)->record(
+                $event,
+                '88888888-8888-4888-8888-888888888888',
+            );
+            self::fail('Outbox persistence must require the domain transaction.');
+        } catch (\\LogicException $exception) {
+            self::assertSame(
+                'Outbox messages must be recorded inside the domain transaction.',
+                $exception->getMessage(),
+            );
+        }
+
+        self::assertSame(0, DB::table('outbox_messages')->count());
+        self::assertSame(0, DB::table('outbox_deliveries')->count());
+    }
+
+    public function test_outbox_message_and_deliveries_roll_back_with_domain_transaction(): void
+    {
+        $event = new OutboxRelayTestIntegrationEvent(Carbon::now());
+        $tenantId = '99999999-9999-4999-8999-999999999999';
+
+        try {
+            DB::transaction(function () use ($event, $tenantId): void {
+                app(OutboxMessageWriter::class)->record($event, $tenantId);
+
+                throw new \\RuntimeException('Simulated domain write failure.');
+            });
+            self::fail('The simulated domain failure must escape the transaction.');
+        } catch (\\RuntimeException $exception) {
+            self::assertSame('Simulated domain write failure.', $exception->getMessage());
+        }
+
+        self::assertSame(0, DB::table('outbox_messages')->where('tenant_id', $tenantId)->count());
+        self::assertSame(0, DB::table('outbox_deliveries')->where('tenant_id', $tenantId)->count());
+    }
+
     public function test_relay_dispatches_due_delivery_and_marks_it_published(): void
     {
         Event::fake([IntegrationEventPublished::class]);
