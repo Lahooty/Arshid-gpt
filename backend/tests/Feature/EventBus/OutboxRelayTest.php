@@ -404,7 +404,8 @@ final class OutboxRelayTest extends TestCase
             ->get();
 
         self::assertCount(2, $deliveries);
-        self::assertSame(['pending', 'pending'], $deliveries->pluck('status')->all());
+        self::assertSame(['published', 'published'], $deliveries->pluck('status')->all());
+        self::assertTrue($deliveries->every(fn ($delivery): bool => $delivery->published_at !== null));
     }
 
     private function throwSimulatedDomainFailure(): void
