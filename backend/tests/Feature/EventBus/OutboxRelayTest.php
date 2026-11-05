@@ -43,7 +43,9 @@ final class OutboxRelayTest extends TestCase
         ]);
 
         $event = new class($occurredAt) implements IntegrationEvent {
-            public function __construct(private readonly Carbon $time) {}
+            public function __construct(private readonly Carbon $time)
+            {
+            }
 
             public function eventType(): string
             {
