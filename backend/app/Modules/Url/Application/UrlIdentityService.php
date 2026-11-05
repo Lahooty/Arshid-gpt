@@ -103,6 +103,22 @@ final readonly class UrlIdentityService
         });
     }
 
+    public function unpublishContent(string $tenantId, string $contentId): void
+    {
+        DB::transaction(function () use ($tenantId, $contentId): void {
+            $identity = $this->identities->findByContentIdentity($tenantId, 'page', $contentId);
+
+            if ($identity === null) {
+                return;
+            }
+
+            $identity->isIndexable = false;
+            $identity->robots = 'noindex, nofollow';
+            $identity->lastModifiedAt = new DateTimeImmutable;
+            $this->identities->save($identity);
+        });
+    }
+
     public function changeSlug(string $tenantId, string $id, string $newSlug): UrlIdentity
     {
         return DB::transaction(function () use ($tenantId, $id, $newSlug): UrlIdentity {
