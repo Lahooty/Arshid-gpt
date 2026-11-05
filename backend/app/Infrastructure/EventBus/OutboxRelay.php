@@ -163,6 +163,7 @@ final class OutboxRelay
                 ->orderBy('delivery.id')
                 ->limit($limit)
                 ->lockForUpdate()
+                ->skipLocked()
                 ->select([
                     'delivery.id as delivery_id',
                     'delivery.tenant_id',
