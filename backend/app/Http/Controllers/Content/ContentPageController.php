@@ -57,11 +57,11 @@ final class ContentPageController extends Controller
         return response()->json(['page' => $page->toArray()]);
     }
 
-    public function destroy(Request $request, int $pageId, CurrentAccount $accounts, SelectSiteType $siteTypes, ContentPageRepository $pages): JsonResponse
+    public function destroy(Request $request, int $pageId, CurrentAccount $accounts, SelectSiteType $siteTypes, DeleteContentPage $deletePage): JsonResponse
     {
         $tenantId = $this->tenantId($request, $accounts);
         $this->ensurePagesEnabled($tenantId, $siteTypes);
-        abort_unless($pages->deleteForTenant($tenantId, $pageId), 404, 'Page not found.');
+        abort_unless($deletePage->execute($tenantId, $pageId), 404, 'Page not found.');
 
         return response()->json(['deleted' => true]);
     }
