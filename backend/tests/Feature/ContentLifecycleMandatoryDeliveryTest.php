@@ -48,7 +48,7 @@ final class ContentLifecycleMandatoryDeliveryTest extends TestCase
             ->get()
             ->groupBy('channel');
 
-        self::assertSame(['pending', 'pending', 'pending'], $deliveries['replication']->pluck('status')->all());
+        self::assertSame(['published', 'published', 'published'], $deliveries['replication']->pluck('status')->all());
         self::assertSame(['suppressed', 'suppressed', 'suppressed'], $deliveries['notification']->pluck('status')->all());
     }
 }
