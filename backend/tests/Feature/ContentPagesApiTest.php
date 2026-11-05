@@ -133,6 +133,9 @@ final class ContentPagesApiTest extends TestCase
             ->first();
         self::assertNotNull($message);
 
+        /** @var array<string, mixed> $eventPayload */
+        $eventPayload = json_decode((string) $message->payload, true, 512, JSON_THROW_ON_ERROR);
+
         Event::dispatch(new IntegrationEventPublished(
             deliveryId: (string) DB::table('outbox_deliveries')
                 ->where('outbox_message_id', $message->id)
