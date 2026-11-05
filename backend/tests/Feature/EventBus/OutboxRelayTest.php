@@ -126,6 +126,45 @@ final class OutboxRelayTest extends TestCase
         );
     }
 
+    public function test_relay_retries_a_failed_delivery_with_backoff(): void
+    {
+        Event::listen(IntegrationEventPublished::class, function (): void {
+            throw new \\RuntimeException('Temporary adapter failure.');
+        });
+
+        $deliveryId = $this->createDueDelivery();
+        $published = app(OutboxRelay::class)->relay();
+
+        $delivery = DB::table('outbox_deliveries')->where('id', $deliveryId)->first();
+
+        self::assertSame(0, $published);
+        self::assertSame('pending', $delivery->status);
+        self::assertSame(1, (int) $delivery->attempts);
+        self::assertSame('Temporary adapter failure.', $delivery->last_error);
+        self::assertGreaterThanOrEqual(
+            now()->addSeconds(29)->timestamp,
+            Carbon::parse($delivery->available_at)->timestamp,
+        );
+    }
+
+    public function test_relay_moves_a_delivery_to_dead_letter_after_maximum_attempts(): void
+    {
+        Event::listen(IntegrationEventPublished::class, function (): void {
+            throw new \\RuntimeException('Permanent adapter failure.');
+        });
+
+        $deliveryId = $this->createDueDelivery();
+        DB::table('outbox_deliveries')->where('id', $deliveryId)->update(['attempts' => 7]);
+
+        $published = app(OutboxRelay::class)->relay();
+        $delivery = DB::table('outbox_deliveries')->where('id', $deliveryId)->first();
+
+        self::assertSame(0, $published);
+        self::assertSame('failed', $delivery->status);
+        self::assertSame(8, (int) $delivery->attempts);
+        self::assertSame('Permanent adapter failure.', $delivery->last_error);
+    }
+
     public function test_manual_sync_only_processes_the_current_tenant_replication_queue(): void
     {
         Event::fake([IntegrationEventPublished::class]);
