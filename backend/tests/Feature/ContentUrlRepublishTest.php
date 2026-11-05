@@ -50,8 +50,7 @@ final class ContentUrlRepublishTest extends TestCase
         string $eventType,
         int $version,
         array $payload,
-    ): IntegrationEventPublished
-    {
+    ): IntegrationEventPublished {
         $payload['_aggregate'] = [
             'type' => 'content.page',
             'id' => (string) $payload['page_id'],
