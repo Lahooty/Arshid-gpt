@@ -69,6 +69,39 @@ final readonly class UrlIdentityService
         return $identity;
     }
 
+    public function synchronizePublishedContent(
+        string $tenantId,
+        string $contentId,
+        string $slug,
+        string $seoTitle,
+    ): UrlIdentity {
+        return DB::transaction(function () use ($tenantId, $contentId, $slug, $seoTitle): UrlIdentity {
+            $identity = $this->identities->findByContentIdentity($tenantId, 'page', $contentId);
+
+            if ($identity === null) {
+                return $this->register(
+                    tenantId: $tenantId,
+                    contentType: 'page',
+                    contentId: $contentId,
+                    slug: $slug,
+                    isIndexable: true,
+                    seoTitle: $seoTitle,
+                );
+            }
+
+            if ($identity->slug->value !== Slug::fromString($slug)->value) {
+                $identity = $this->changeSlug($tenantId, $identity->id, $slug);
+            }
+
+            $identity->seoTitle = $seoTitle;
+            $identity->isIndexable = true;
+            $identity->lastModifiedAt = new \\DateTimeImmutable;
+            $this->identities->save($identity);
+
+            return $identity;
+        });
+    }
+
     public function changeSlug(string $tenantId, string $id, string $newSlug): UrlIdentity
     {
         return DB::transaction(function () use ($tenantId, $id, $newSlug): UrlIdentity {
