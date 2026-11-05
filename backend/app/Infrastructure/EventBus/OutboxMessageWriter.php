@@ -40,6 +40,7 @@ final class OutboxMessageWriter
 
         $policies = app(ProcessingPolicyResolver::class);
         $mandatory = $event instanceof MandatoryIntegrationEvent;
+        $requiresImmediateRelay = $mandatory;
 
         foreach ([
             'replication' => $policies->replicationMode($tenantId, $event->eventType()),
@@ -57,6 +58,10 @@ final class OutboxMessageWriter
                 ? $occurredAt
                 : $occurredAt->modify("+{$interval} seconds");
 
+            if ($status === 'pending' && $mode === ProcessingMode::REALTIME) {
+                $requiresImmediateRelay = true;
+            }
+
             DB::table('outbox_deliveries')->insert([
                 'id' => (string) Str::uuid(),
                 'outbox_message_id' => $id,
@@ -67,6 +72,12 @@ final class OutboxMessageWriter
                 'created_at' => now(),
                 'updated_at' => now(),
             ]);
+        }
+
+        if ($requiresImmediateRelay) {
+            DB::afterCommit(static function (): void {
+                app(OutboxRelay::class)->relay();
+            });
         }
 
         return $id;
