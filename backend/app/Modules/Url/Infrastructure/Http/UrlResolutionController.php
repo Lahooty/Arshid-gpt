@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Modules\Url\Infrastructure\Http;
 
+use Illuminate\Support\Facades\DB;
 use Modules\Url\Domain\Redirect\RedirectRepository;
 use Modules\Url\Domain\Url\UrlIdentityRepository;
 use Symfony\Component\HttpFoundation\Response;
@@ -46,6 +47,16 @@ final readonly class UrlResolutionController
         $identity = $this->identities->findByCanonicalPath($tenantId, $path);
 
         if ($identity !== null) {
+            $deleted = DB::table('url_content_tombstones')
+                ->where('tenant_id', $tenantId)
+                ->where('content_type', $identity->contentType)
+                ->where('content_id', $identity->contentId)
+                ->exists();
+
+            if ($deleted) {
+                return response()->json(['error' => 'content_gone'], 410);
+            }
+
             return response()->json([
                 'canonical_url' => $identity->canonicalPath(),
                 'public_id' => $identity->publicId,
