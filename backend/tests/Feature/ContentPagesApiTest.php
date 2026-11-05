@@ -140,7 +140,7 @@ final class ContentPagesApiTest extends TestCase
             channel: 'replication',
             eventType: 'content.page.published',
             schemaVersion: 1,
-            payload: json_decode((string) $message->payload, true, 512, JSON_THROW_ON_ERROR),
+            payload: $eventPayload,
         ));
 
         self::assertSame(1, DB::table('url_identities')
