@@ -25,12 +25,13 @@ final readonly class DeleteContentPage
                 return false;
             }
 
-            if ($page->status === 'published') {
-                $this->events->publish(
-                    new ContentPageDeleted($pageId, new DateTimeImmutable('now')),
-                    $tenantId,
-                );
-            }
+            // Always publish the deletion tombstone. The URL consumer may already
+            // hold an identity from an earlier publication, even if the page was
+            // unpublished before it was deleted.
+            $this->events->publish(
+                new ContentPageDeleted($pageId, new DateTimeImmutable('now')),
+                $tenantId,
+            );
 
             return $this->pages->deleteForTenant($tenantId, $pageId);
         });
