@@ -262,6 +262,8 @@ final class UserController extends Controller
         $account = $accounts->forUser((int) $user->getAuthIdentifier());
         $avatarProvided = array_key_exists('avatar_asset_id', $validated);
         abort_if($avatarProvided && $validated['avatar_asset_id'] !== null && $account === null, 403, 'Account access denied.');
+        $beforeName = (string) $user->name;
+        $beforeAvatarAssetId = $user->avatar_asset_id === null ? null : (int) $user->avatar_asset_id;
         $updated = $profile->execute(
             $user,
             $validated['name'],
@@ -270,6 +272,34 @@ final class UserController extends Controller
             (string) ($account->tenant_id ?? ''),
             $avatars,
         );
+
+        $changedFields = [];
+        if ($beforeName !== (string) $updated->name) {
+            $changedFields[] = 'name';
+        }
+        $afterAvatarAssetId = $updated->avatar_asset_id === null ? null : (int) $updated->avatar_asset_id;
+        if ($avatarProvided && $beforeAvatarAssetId !== $afterAvatarAssetId) {
+            $changedFields[] = 'avatar';
+        }
+
+        if ($changedFields !== [] && $account !== null && DB::getSchemaBuilder()->hasTable('identity_activity_logs')) {
+            $metadata = ['changed_fields' => $changedFields];
+            if (in_array('avatar', $changedFields, true)) {
+                $metadata['avatar_asset_id_before'] = $beforeAvatarAssetId;
+                $metadata['avatar_asset_id_after'] = $afterAvatarAssetId;
+            }
+
+            DB::table('identity_activity_logs')->insert([
+                'tenant_id' => (string) $account->tenant_id,
+                'actor_user_id' => (int) $user->getAuthIdentifier(),
+                'target_user_id' => (int) $user->getAuthIdentifier(),
+                'event_key' => 'identity.profile.updated',
+                'metadata' => json_encode($metadata, JSON_THROW_ON_ERROR),
+                'ip_address' => $request->ip(),
+                'user_agent' => mb_substr((string) $request->userAgent(), 0, 512),
+                'created_at' => now(),
+            ]);
+        }
 
         return response()->json([
             'user' => $updated->makeHidden('avatar_asset_id'),

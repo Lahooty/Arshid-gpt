@@ -83,6 +83,17 @@ final class UserProfileSecurityTest extends TestCase
 
         $this->getJson('/api/v1/user')->assertOk()->assertJsonPath('avatar.id', $assetId);
         self::assertSame($assetId, (int) DB::table('users')->where('id', $owner->id)->value('avatar_asset_id'));
+        $avatarEvent = DB::table('identity_activity_logs')
+            ->where('tenant_id', $tenantId)
+            ->where('target_user_id', $owner->id)
+            ->where('event_key', 'identity.profile.updated')
+            ->orderByDesc('id')
+            ->first();
+        self::assertNotNull($avatarEvent);
+        $avatarMetadata = json_decode((string) $avatarEvent->metadata, true, 512, JSON_THROW_ON_ERROR);
+        self::assertSame(['avatar'], $avatarMetadata['changed_fields']);
+        self::assertNull($avatarMetadata['avatar_asset_id_before']);
+        self::assertSame($assetId, $avatarMetadata['avatar_asset_id_after']);
         $this->deleteJson('/api/v1/media/user/assets/'.$assetId)
             ->assertStatus(409)->assertJsonPath('error.code', 'AVATAR_IN_USE');
 
@@ -97,6 +108,17 @@ final class UserProfileSecurityTest extends TestCase
         $this->actingAs($owner)->patchJson('/api/v1/user', ['name' => 'Avatar Owner', 'avatar_asset_id' => null])
             ->assertOk()->assertJsonPath('avatar', null);
         self::assertNull(DB::table('users')->where('id', $owner->id)->value('avatar_asset_id'));
+        $clearEvent = DB::table('identity_activity_logs')
+            ->where('tenant_id', $tenantId)
+            ->where('target_user_id', $owner->id)
+            ->where('event_key', 'identity.profile.updated')
+            ->orderByDesc('id')
+            ->first();
+        self::assertNotNull($clearEvent);
+        $clearMetadata = json_decode((string) $clearEvent->metadata, true, 512, JSON_THROW_ON_ERROR);
+        self::assertSame(['avatar'], $clearMetadata['changed_fields']);
+        self::assertSame($assetId, $clearMetadata['avatar_asset_id_before']);
+        self::assertNull($clearMetadata['avatar_asset_id_after']);
         $this->deleteJson('/api/v1/media/user/assets/'.$assetId)->assertOk();
     }
 }
