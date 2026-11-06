@@ -27,6 +27,7 @@ use App\Http\Controllers\Settings\SiteSitemapController;
 use App\Http\Controllers\Settings\SiteTypeMigrationController;
 use App\Http\Controllers\Settings\SiteUrlSettingsController;
 use App\Http\Middleware\MediaErrorEnvelope;
+use App\Http\Middleware\RejectFilledHoneypot;
 use Illuminate\Support\Facades\Route;
 
 Route::prefix('v1')->middleware('web')->group(function (): void {
