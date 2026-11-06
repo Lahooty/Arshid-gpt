@@ -18,7 +18,7 @@ final class NormalizeGlobalInputTest extends TestCase
         $request = Request::create(
             '/test?filter=%D9%A1%D9%A2%D9%A3',
             'POST',
-            ['name' => 'کد ۱۲۳', 'nested' => ['amount' => '٠٩٨٧']],
+            ['name' => 'کد ۱۲۳', 'nested' => ['amount' => '٠٩٨٧', 'math' => '𝟘𝟙𝟚𝟛']],
         );
 
         $response = app(NormalizeGlobalInput::class)->handle(
@@ -30,7 +30,7 @@ final class NormalizeGlobalInputTest extends TestCase
         );
 
         self::assertSame(
-            ['input' => ['name' => 'کد 123', 'nested' => ['amount' => '0987'], 'filter' => '123'], 'query' => ['filter' => '123']],
+            ['input' => ['name' => 'کد 123', 'nested' => ['amount' => '0987', 'math' => '0123'], 'filter' => '123'], 'query' => ['filter' => '123']],
             json_decode((string) $response->getContent(), true, flags: JSON_THROW_ON_ERROR),
         );
     }
