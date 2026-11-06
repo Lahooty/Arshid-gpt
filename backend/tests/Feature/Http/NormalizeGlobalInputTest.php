@@ -35,6 +35,20 @@ final class NormalizeGlobalInputTest extends TestCase
         );
     }
 
+    public function test_normalizes_encoded_digits_in_request_path_before_routing(): void
+    {
+        $request = Request::create('/identity/users/%DB%B1%DB%B2');
+
+        app(NormalizeGlobalInput::class)->handle(
+            $request,
+            static function (Request $request): Response {
+                self::assertSame('/identity/users/12', $request->getPathInfo());
+
+                return new Response;
+            },
+        );
+    }
+
     public function test_rejects_non_ascii_password_in_regular_form_input(): void
     {
         $request = Request::create('/test', 'POST', ['password' => 'Pass۱۲۳!']);
