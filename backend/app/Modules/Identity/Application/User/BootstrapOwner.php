@@ -7,14 +7,21 @@ namespace Modules\Identity\Application\User;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
+use Modules\Identity\Application\Person\PersistPerson;
+use Modules\Identity\Application\Person\RegisterPersonEmailIdentity;
 use Modules\Identity\Domain\Authorization\GroupCode;
 use Modules\Identity\Domain\Authorization\RoleClass;
 use Modules\Identity\Domain\Person\Person;
+use Modules\Identity\Domain\Person\PersonIdentityStatus;
 use Modules\Settings\Domain\Site\SiteCountryCode;
 
 final class BootstrapOwner
 {
-    public function __construct(private readonly SidGenerator $sidGenerator) {}
+    public function __construct(
+        private readonly SidGenerator $sidGenerator,
+        private readonly PersistPerson $persistPerson,
+        private readonly RegisterPersonEmailIdentity $registerEmailIdentity,
+    ) {}
 
     public function execute(
         string $name,
@@ -26,6 +33,7 @@ final class BootstrapOwner
         return DB::transaction(function () use ($name, $email, $password, $countryCode, $username): User {
             $tenantId = (string) Str::uuid();
             $person = Person::create($countryCode);
+            $this->persistPerson->execute($person);
             $createdAt = now();
             $username = $this->uniqueUsername($username ?: $name);
             $groupCode = GroupCode::OWNER;
@@ -38,6 +46,7 @@ final class BootstrapOwner
                 'status' => 'active',
                 'username' => $username,
             ]);
+            $this->registerEmailIdentity->execute($person, $email, PersonIdentityStatus::UNVERIFIED);
 
             $user->forceFill([
                 'group_code' => $groupCode->value,
