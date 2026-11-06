@@ -10,7 +10,8 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 use Modules\Identity\Application\Person\RegisterPersonPhoneIdentity;
 use Modules\Identity\Domain\Person\Person;
-use Modules\Identity\Domain\Person\PersonIdentityStatus;
+use Modules\Identity\Domain\Person\PersonIdentityKey;
+use Modules\Identity\Domain\Person\PersonIdentityType;
 use Modules\Settings\Domain\Site\SiteCountryCode;
 use Tests\TestCase;
 
@@ -31,6 +32,7 @@ final class PersonPhoneIdentityTest extends TestCase
         self::assertSame('unverified', $identity->status);
         self::assertSame('IR', $identity->country_code);
         self::assertNull($identity->verified_at);
+        self::assertNull($identity->revoked_at);
         self::assertSame('+989121234567', Crypt::decryptString($identity->identifier_ciphertext));
         self::assertNotSame('+989121234567', $identity->identifier_ciphertext);
         $this->assertDatabaseHas('person_identity_audits', [
@@ -58,19 +60,62 @@ final class PersonPhoneIdentityTest extends TestCase
         self::assertSame(1, DB::table('person_login_identities')->where('identity_type', 'phone')->count());
     }
 
-    public function test_existing_verified_phone_cannot_be_downgraded_by_re_registration(): void
+    public function test_re_registering_the_same_phone_for_the_same_person_is_idempotent(): void
     {
         $person = $this->createPerson();
         $service = app(RegisterPersonPhoneIdentity::class);
 
-        $service->execute($person, '+989121234567', 'IR', PersonIdentityStatus::VERIFIED);
-        $service->execute($person, '۰۹۱۲۱۲۳۴۵۶۷', 'IR', PersonIdentityStatus::UNVERIFIED);
+        $service->execute($person, '+989121234567', 'IR');
+        $service->execute($person, '۰۹۱۲۱۲۳۴۵۶۷', 'IR');
 
+        self::assertSame(1, DB::table('person_login_identities')->where('person_id', $person->id)->count());
+        self::assertSame(1, DB::table('person_identity_audits')
+            ->where('person_id', $person->id)
+            ->where('action', 'identity_created')
+            ->count());
+    }
+
+    public function test_re_registration_cannot_verify_an_existing_unverified_identity(): void
+    {
+        $person = $this->createPerson();
+        $service = app(RegisterPersonPhoneIdentity::class);
+
+        $service->execute($person, '+989121234567', 'IR');
         $identity = DB::table('person_login_identities')->where('person_id', $person->id)->first();
+
+        self::assertSame('unverified', $identity->status);
+        self::assertNull($identity->verified_at);
+    }
+
+    public function test_re_registration_does_not_downgrade_an_existing_verified_identity(): void
+    {
+        $person = $this->createPerson();
+        $identityId = $this->insertIdentity($person, '+989121234567', 'verified');
+
+        app(RegisterPersonPhoneIdentity::class)->execute($person, '۰۹۱۲۱۲۳۴۵۶۷', 'IR');
+
+        $identity = DB::table('person_login_identities')->where('id', $identityId)->first();
 
         self::assertSame('verified', $identity->status);
         self::assertNotNull($identity->verified_at);
-        self::assertSame(1, DB::table('person_login_identities')->where('person_id', $person->id)->count());
+        self::assertNull($identity->revoked_at);
+    }
+
+    public function test_revoked_phone_identity_cannot_be_reactivated_by_registration(): void
+    {
+        $person = $this->createPerson();
+        $identityId = $this->insertIdentity($person, '+989121234567', 'revoked', now());
+
+        try {
+            app(RegisterPersonPhoneIdentity::class)->execute($person, '+989121234567', 'IR');
+            self::fail('A revoked phone identity must not be reactivated by registration.');
+        } catch (ValidationException $exception) {
+            self::assertArrayHasKey('phone', $exception->errors());
+        }
+
+        $identity = DB::table('person_login_identities')->where('id', $identityId)->first();
+        self::assertSame('revoked', $identity->status);
+        self::assertNotNull($identity->revoked_at);
     }
 
     public function test_invalid_phone_or_region_is_rejected_without_persisting_identity(): void
@@ -85,6 +130,29 @@ final class PersonPhoneIdentityTest extends TestCase
         }
 
         self::assertSame(0, DB::table('person_login_identities')->where('person_id', $person->id)->count());
+    }
+
+    private function insertIdentity(Person $person, string $phone, string $status, mixed $revokedAt = null): string
+    {
+        $id = (string) \Illuminate\Support\Str::uuid();
+        $now = now();
+
+        DB::table('person_login_identities')->insert([
+            'id' => $id,
+            'person_id' => $person->id,
+            'identity_type' => PersonIdentityType::PHONE->value,
+            'provider' => null,
+            'identity_key' => PersonIdentityKey::fromPhoneInput($phone)->value,
+            'identifier_ciphertext' => Crypt::encryptString($phone),
+            'country_code' => 'IR',
+            'status' => $status,
+            'verified_at' => $status === 'verified' ? $now : null,
+            'revoked_at' => $revokedAt,
+            'created_at' => $now,
+            'updated_at' => $now,
+        ]);
+
+        return $id;
     }
 
     private function createPerson(): Person

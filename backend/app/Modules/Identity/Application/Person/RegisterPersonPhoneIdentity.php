@@ -16,12 +16,8 @@ use Modules\Identity\Domain\Person\PersonIdentityType;
 
 final class RegisterPersonPhoneIdentity
 {
-    public function execute(
-        Person $person,
-        string $phone,
-        string $region,
-        PersonIdentityStatus $status = PersonIdentityStatus::UNVERIFIED,
-    ): void {
+    public function execute(Person $person, string $phone, string $region): void
+    {
         $normalizedRegion = strtoupper(trim($region));
 
         try {
@@ -34,45 +30,13 @@ final class RegisterPersonPhoneIdentity
 
         $identityKey = PersonIdentityKey::from(PersonIdentityType::PHONE, $normalizedPhone);
 
-        DB::transaction(function () use ($person, $normalizedPhone, $normalizedRegion, $identityKey, $status): void {
-            $existing = DB::table('person_login_identities')
-                ->where('identity_key', $identityKey->value)
-                ->lockForUpdate()
-                ->first();
-
-            if ($existing !== null) {
-                if ((string) $existing->person_id !== $person->id) {
-                    throw ValidationException::withMessages([
-                        'phone' => 'این شماره تلفن قبلاً به هویت دیگری متصل شده است.',
-                    ]);
-                }
-
-                $wasVerified = $existing->status === PersonIdentityStatus::VERIFIED->value;
-                $nextStatus = $wasVerified || $status === PersonIdentityStatus::VERIFIED
-                    ? PersonIdentityStatus::VERIFIED
-                    : $status;
-
-                DB::table('person_login_identities')->where('id', $existing->id)->update([
-                    'status' => $nextStatus->value,
-                    'country_code' => $normalizedRegion,
-                    'verified_at' => $nextStatus === PersonIdentityStatus::VERIFIED
-                        ? ($existing->verified_at ?? now())
-                        : null,
-                    'revoked_at' => null,
-                    'updated_at' => now(),
-                ]);
-
-                if (! $wasVerified && $nextStatus === PersonIdentityStatus::VERIFIED) {
-                    $this->audit($person, (string) $existing->id, 'identity_verified', $nextStatus, $normalizedRegion);
-                }
-
-                return;
-            }
-
+        DB::transaction(function () use ($person, $normalizedPhone, $normalizedRegion, $identityKey): void {
             $identityId = (string) Str::uuid();
-            $verifiedAt = $status === PersonIdentityStatus::VERIFIED ? now() : null;
+            $now = now();
 
-            DB::table('person_login_identities')->insert([
+            // The unique identity_key index is the concurrency boundary. INSERT IGNORE/ON CONFLICT
+            // lets a concurrent registration win without leaving a failed transaction behind.
+            $inserted = DB::table('person_login_identities')->insertOrIgnore([
                 'id' => $identityId,
                 'person_id' => $person->id,
                 'identity_type' => PersonIdentityType::PHONE->value,
@@ -80,17 +44,45 @@ final class RegisterPersonPhoneIdentity
                 'identity_key' => $identityKey->value,
                 'identifier_ciphertext' => Crypt::encryptString($normalizedPhone),
                 'country_code' => $normalizedRegion,
-                'status' => $status->value,
-                'verified_at' => $verifiedAt,
+                'status' => PersonIdentityStatus::UNVERIFIED->value,
+                'verified_at' => null,
                 'revoked_at' => null,
-                'created_at' => now(),
-                'updated_at' => now(),
+                'created_at' => $now,
+                'updated_at' => $now,
             ]);
 
-            $this->audit($person, $identityId, 'identity_created', $status, $normalizedRegion);
-            if ($status === PersonIdentityStatus::VERIFIED) {
-                $this->audit($person, $identityId, 'identity_verified', $status, $normalizedRegion);
+            if ($inserted === 1) {
+                $this->audit($person, $identityId, 'identity_created', $normalizedRegion);
+
+                return;
             }
+
+            $existing = DB::table('person_login_identities')
+                ->where('identity_key', $identityKey->value)
+                ->lockForUpdate()
+                ->first();
+
+            if ($existing === null) {
+                throw new \RuntimeException('Phone identity insert conflicted but the existing identity could not be loaded.');
+            }
+
+            if ((string) $existing->person_id !== $person->id) {
+                throw ValidationException::withMessages([
+                    'phone' => 'این شماره تلفن قبلاً به هویت دیگری متصل شده است.',
+                ]);
+            }
+
+            if ($existing->status === PersonIdentityStatus::REVOKED->value || $existing->revoked_at !== null) {
+                throw ValidationException::withMessages([
+                    'phone' => 'این هویت تلفنی لغو شده و برای اتصال مجدد به فرایند بازیابی امن نیاز دارد.',
+                ]);
+            }
+
+            // Re-registration is idempotent. It must never verify, downgrade, or revive an identity.
+            DB::table('person_login_identities')->where('id', $existing->id)->update([
+                'country_code' => $normalizedRegion,
+                'updated_at' => $now,
+            ]);
         });
     }
 
@@ -98,7 +90,6 @@ final class RegisterPersonPhoneIdentity
         Person $person,
         string $identityId,
         string $action,
-        PersonIdentityStatus $status,
         string $region,
     ): void {
         DB::table('person_identity_audits')->insert([
@@ -111,7 +102,7 @@ final class RegisterPersonPhoneIdentity
             'actor_id' => $person->id,
             'metadata' => json_encode([
                 'identity_type' => PersonIdentityType::PHONE->value,
-                'status' => $status->value,
+                'status' => PersonIdentityStatus::UNVERIFIED->value,
                 'country_code' => $region,
             ], JSON_THROW_ON_ERROR),
             'created_at' => now(),
