@@ -132,7 +132,22 @@ final class NormalizeGlobalInput
 
     private function isPasswordField(string $key): bool
     {
-        return str_contains(strtolower(str_replace(['_', '-'], '', $key)), 'password');
+        return in_array(
+            strtolower(str_replace(['_', '-'], '', $key)),
+            [
+                'password',
+                'passwordconfirmation',
+                'passwordconfirm',
+                'confirmpassword',
+                'currentpassword',
+                'currentpasswordconfirmation',
+                'newpassword',
+                'newpasswordconfirmation',
+                'oldpassword',
+                'oldpasswordconfirmation',
+            ],
+            true,
+        );
     }
 
     private function normalizeDigits(string $value): string
