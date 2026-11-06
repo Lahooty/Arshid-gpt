@@ -8,8 +8,15 @@ use App\Http\Controllers\Controller;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
+use App\Models\User;
 use Modules\Identity\Application\Account\CurrentAccount;
+use Modules\Identity\Application\User\SidGenerator;
+use Modules\Identity\Domain\Authorization\GroupCode;
+use Modules\Identity\Domain\Person\Person;
+use Modules\Settings\Domain\Site\SiteCountryCode;
 use Modules\Identity\Domain\Authorization\OwnerOnlyPermission;
 
 final class UserManagementController extends Controller
@@ -92,11 +99,14 @@ final class UserManagementController extends Controller
             abort_if($invitation === null, 404, 'Invitation not found.');
             abort_if($invitation->status !== 'pending', 409, 'Invitation is no longer pending.');
             abort_if(now()->greaterThanOrEqualTo($invitation->expires_at), 410, 'Invitation has expired.');
+            $account = DB::table('accounts')->where('tenant_id', (string) $invitation->tenant_id)->where('status', 'active')->first();
+            abort_if($account === null, 409, 'The invited account is not active.');
 
             $email = mb_strtolower(trim((string) $invitation->email));
             $existing = User::query()->whereRaw('LOWER(email) = ?', [$email])->lockForUpdate()->first();
             if ($existing !== null) {
                 abort_if($existing->status !== 'active', 403, 'This identity is not active.');
+                abort_unless(Hash::check($validated['password'], (string) $existing->getAuthPassword()), 422, 'The existing account password is invalid.');
                 abort_if(DB::table('identity_memberships')->where('user_id', $existing->id)->exists(), 409, 'This identity already belongs to an account.');
                 $user = $existing;
                 if ($user->email_verified_at === null) {
@@ -125,9 +135,9 @@ final class UserManagementController extends Controller
                     'person_id' => $person->id,
                     'status' => 'active',
                     'username' => $username,
-                    'email_verified_at' => now(),
                 ]);
                 $user->forceFill([
+                    'email_verified_at' => now(),
                     'group_code' => GroupCode::SITE_MEMBER->value,
                     'sid' => $sidGenerator->generateUnique($username, GroupCode::SITE_MEMBER, $user->created_at),
                 ])->save();
