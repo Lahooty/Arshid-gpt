@@ -769,6 +769,23 @@ final class MediaLibraryController extends Controller
                         return ['blocked_multiple_usages' => $usageCount];
                     }
                 }
+
+                DB::table($this->settingsTable($library))
+                    ->where($this->settingsScope($library, $tenantId, $userId))
+                    ->lockForUpdate()
+                    ->first();
+
+                $usedBytes = $library === 'site'
+                    ? (int) DB::table('site_media_assets')->where('tenant_id', $tenantId)->sum('byte_size')
+                    : (int) DB::table('user_media_assets')
+                        ->where('tenant_id', $tenantId)
+                        ->where('owner_user_id', $userId)
+                        ->sum('byte_size');
+                $usedBytes = max(0, $usedBytes - (int) $locked->byte_size);
+                if ($usedBytes + strlen($finalContents) > (int) $settings->storage_quota_bytes) {
+                    return ['quota_exceeded' => true];
+                }
+
                 $currentPath = (string) $locked->original_path;
                 if (! $disk->exists($currentPath)) {
                     throw new \RuntimeException('Current asset file is missing.');
@@ -872,6 +889,10 @@ final class MediaLibraryController extends Controller
             ]);
 
             return $this->failure('VERSION_REPLACE_FAILED', 'جایگزینی فایل انجام نشد و نسخه قبلی حفظ شد.', 409);
+        }
+
+        if (($result['quota_exceeded'] ?? false) === true) {
+            return $this->failure('STORAGE_QUOTA_EXCEEDED', 'سهمیه فضای ذخیره‌سازی کتابخانه کافی نیست.', 413);
         }
 
         if (isset($result['blocked_multiple_usages'])) {
