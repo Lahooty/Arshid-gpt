@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Modules\\Identity\\Domain\\Person;
+namespace Modules\Identity\Domain\Person;
 
 final readonly class PersonIdentityKey
 {
@@ -17,7 +17,7 @@ final readonly class PersonIdentityKey
         $providerKey = strtolower(trim((string) $provider));
 
         if (($type === PersonIdentityType::GOOGLE || $type === PersonIdentityType::APPLE) && $providerKey === '') {
-            throw new \\InvalidArgumentException('Provider is required for external identities.');
+            throw new \InvalidArgumentException('Provider is required for external identities.');
         }
 
         return new self(hash('sha256', implode('|', [$type->value, $providerKey, $normalized])));
@@ -28,7 +28,7 @@ final readonly class PersonIdentityKey
         $value = trim($identifier);
 
         if ($value === '') {
-            throw new \\InvalidArgumentException('Identity identifier cannot be empty.');
+            throw new \InvalidArgumentException('Identity identifier cannot be empty.');
         }
 
         return match ($type) {
@@ -47,10 +47,10 @@ final readonly class PersonIdentityKey
             '٠' => '0', '١' => '1', '٢' => '2', '٣' => '3', '٤' => '4',
             '٥' => '5', '٦' => '6', '٧' => '7', '٨' => '8', '٩' => '9',
         ]);
-        $normalized = preg_replace('/[\\\\s().-]+/', '', $value);
+        $normalized = preg_replace('/[\s().-]+/', '', $value);
 
-        if ($normalized === null || preg_match('/^\\\\+[1-9]\\\\d{7,14}$/', $normalized) !== 1) {
-            throw new \\InvalidArgumentException('Phone identity must use E.164 format.');
+        if ($normalized === null || preg_match('/^\+[1-9]\d{7,14}$/', $normalized) !== 1) {
+            throw new \InvalidArgumentException('Phone identity must use E.164 format.');
         }
 
         return $normalized;
