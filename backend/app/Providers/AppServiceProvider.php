@@ -9,7 +9,6 @@ use App\Infrastructure\EventBus\EventBus;
 use App\Infrastructure\EventBus\IntegrationEventPublished;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\ServiceProvider;
-use Modules\Automation\Infrastructure\Consumers\CaptureCampaignTrigger;
 use Modules\Content\Application\Page\ContentPageRepository;
 use Modules\Content\Infrastructure\Persistence\EloquentContentPageRepository;
 use Modules\Identity\Application\Authorization\PermissionAssignmentRepository;
@@ -50,7 +49,7 @@ class AppServiceProvider extends ServiceProvider
     public function boot(): void
     {
         Event::listen(IntegrationEventPublished::class, [SyncPublishedContentUrlIdentity::class, 'handle']);
-        Event::listen(IntegrationEventPublished::class, [CaptureCampaignTrigger::class, 'handle']);
+        Event::listen(IntegrationEventPublished::class, ['Modules\\Automation\\Infrastructure\\Consumers\\CaptureCampaignTrigger', 'handle']);
     }
 
     public function register(): void
