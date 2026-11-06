@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Modules\Identity\Application\User;
 
 use App\Models\User;
+use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Support\Facades\DB;
 use Modules\Asset\Application\Services\ResolveUserAvatar;
 
@@ -22,7 +23,7 @@ final class UpdateUserProfile
             $userId = (int) $user->getAuthIdentifier();
             $lockedUser = DB::table('users')->where('id', $userId)->lockForUpdate()->first();
             if ($lockedUser === null) {
-                throw new \Illuminate\Database\Eloquent\ModelNotFoundException;
+                throw new ModelNotFoundException;
             }
 
             if ($avatarWasProvided && $avatarAssetId !== null) {

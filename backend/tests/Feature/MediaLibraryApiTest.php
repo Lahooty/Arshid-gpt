@@ -1156,7 +1156,6 @@ final class MediaLibraryApiTest extends TestCase
         self::assertSame($assetId, $metadata['purged_asset_id']);
     }
 
-
     public function test_user_media_purge_job_preserves_an_avatar_referenced_by_the_profile(): void
     {
         [$owner, $tenantId] = $this->owner('media-user-purge-avatar-reference@example.com');
