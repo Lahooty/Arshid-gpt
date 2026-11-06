@@ -7,7 +7,7 @@ namespace App\Providers;
 use App\Infrastructure\EventBus\DatabaseEventBus;
 use App\Infrastructure\EventBus\EventBus;
 use App\Infrastructure\EventBus\IntegrationEventPublished;
-use App\Modules\Automation\Infrastructure\Consumers\CaptureCampaignTrigger;
+use Modules\Automation\Infrastructure\Consumers\CaptureCampaignTrigger;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\ServiceProvider;
 use Modules\Content\Application\Page\ContentPageRepository;

@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace App\Modules\Automation\Infrastructure\Consumers;
+namespace Modules\Automation\Infrastructure\Consumers;
 
 use App\Infrastructure\EventBus\IntegrationEventPublished;
 use Illuminate\Support\Facades\DB;

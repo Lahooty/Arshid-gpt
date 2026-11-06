@@ -95,7 +95,7 @@ final class AutomationCampaignApiTest extends TestCase
             payload: ['order_id' => 'order-123'],
         );
 
-        app(\App\Modules\Automation\Infrastructure\Consumers\CaptureCampaignTrigger::class)->handle($event);
+        app(\Modules\Automation\Infrastructure\Consumers\CaptureCampaignTrigger::class)->handle($event);
         app(\App\Modules\Automation\Infrastructure\Consumers\CaptureCampaignTrigger::class)->handle($event);
 
         $this->assertDatabaseCount('automation_campaign_runs', 1);
