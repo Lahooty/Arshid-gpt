@@ -236,4 +236,50 @@ final class UserManagementApiTest extends TestCase
             'group_id' => $ownGroup['id'],
         ]);
     }
+
+    public function test_owner_can_suspend_and_restore_a_member_with_audit_history(): void
+    {
+        $owner = app(BootstrapOwner::class)->execute('Lifecycle Owner', 'lifecycle-owner@example.test', 'password', SiteCountryCode::AZ);
+        $member = User::factory()->create(['name' => 'Lifecycle Member', 'email' => 'lifecycle-member@example.test']);
+        $tenantId = (string) DB::table('accounts')->where('owner_user_id', $owner->id)->value('tenant_id');
+        DB::table('identity_memberships')->insert([
+            'tenant_id' => $tenantId, 'user_id' => $member->id, 'status' => 'active',
+            'created_at' => now(), 'updated_at' => now(),
+        ]);
+
+        $this->actingAs($owner)->patchJson('/api/v1/identity/users/'.$member->id.'/status', [
+            'status' => 'suspended',
+        ])->assertOk()->assertJsonPath('member.identity_status', 'suspended')
+            ->assertJsonPath('member.membership_status', 'suspended');
+
+        $this->assertDatabaseHas('users', ['id' => $member->id, 'status' => 'suspended']);
+        $this->assertDatabaseHas('identity_memberships', ['tenant_id' => $tenantId, 'user_id' => $member->id, 'status' => 'suspended']);
+        $this->assertDatabaseHas('identity_activity_logs', [
+            'tenant_id' => $tenantId, 'actor_user_id' => $owner->id, 'target_user_id' => $member->id,
+            'event_key' => 'identity.member.suspended',
+        ]);
+
+        $this->actingAs($owner)->patchJson('/api/v1/identity/users/'.$member->id.'/status', [
+            'status' => 'active',
+        ])->assertOk()->assertJsonPath('member.identity_status', 'active')
+            ->assertJsonPath('member.membership_status', 'active');
+
+        $this->assertDatabaseHas('users', ['id' => $member->id, 'status' => 'active']);
+        $this->assertDatabaseHas('identity_memberships', ['tenant_id' => $tenantId, 'user_id' => $member->id, 'status' => 'active']);
+        $this->assertDatabaseHas('identity_activity_logs', [
+            'tenant_id' => $tenantId, 'actor_user_id' => $owner->id, 'target_user_id' => $member->id,
+            'event_key' => 'identity.member.restored',
+        ]);
+    }
+
+    public function test_member_lifecycle_endpoint_cannot_suspend_the_account_owner(): void
+    {
+        $owner = app(BootstrapOwner::class)->execute('Protected Lifecycle Owner', 'protected-lifecycle-owner@example.test', 'password', SiteCountryCode::AZ);
+
+        $this->actingAs($owner)->patchJson('/api/v1/identity/users/'.$owner->id.'/status', [
+            'status' => 'suspended',
+        ])->assertForbidden();
+
+        $this->assertDatabaseHas('users', ['id' => $owner->id, 'status' => 'active']);
+    }
 }
