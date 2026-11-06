@@ -35,7 +35,7 @@ The following is the authoritative logical owner register for current business t
 | `identity_responsibility_audit_events` | Identity | Authorization audit |
 | `identity_super_admins`, `identity_authority_audit_events` | Identity | Owner-controlled authority and authority audit |
 | `identity_code_catalog` | Identity | Group/role code registry |
-| `identity_operation_permission_keys`, `identity_catalog_followup_permission_keys` | Identity | Permission-key registry and migration follow-up registry |
+| `identity_operation_permission_keys`, `identity_catalog_followup_permission_keys`, `identity_builtin_template_permission_keys` | Identity | Permission-key and built-in template permission registries |
 | `identity_invitations` | Identity | Member invitation lifecycle |
 | `identity_activity_logs` | Identity | Member/account activity |
 | `identity_settings` | Identity | Identity-specific settings only |
@@ -65,6 +65,7 @@ The following is the authoritative logical owner register for current business t
 | `tenant_site_sitemaps` | Website Builder | Sitemap inclusion/output policy |
 | `tenant_site_domains` | Integration | Domain verification and external DNS/HTTPS integration state |
 | `integration_consumer_receipts` | Integration | Idempotent event-consumer receipts |
+| `integration_aggregate_sequences`, `integration_consumer_aggregate_offsets` | Integration | Per-aggregate event ordering and consumer offsets |
 | `replication_policies` | Integration | Internal replication delivery policy |
 | `outbox_deliveries` | Integration | Event delivery attempts and status |
 | `notification_delivery_policies` | Notification | Notification delivery mode |
