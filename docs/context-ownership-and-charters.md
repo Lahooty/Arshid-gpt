@@ -38,6 +38,7 @@ The following is the authoritative logical owner register for current business t
 | `identity_operation_permission_keys`, `identity_catalog_followup_permission_keys`, `identity_builtin_template_permission_keys` | Identity | Permission-key and built-in template permission registries |
 | `identity_invitations` | Identity | Member invitation lifecycle |
 | `identity_activity_logs` | Identity | Member/account activity |
+| `identity_otp_gateways`, `identity_otp_challenges` | Identity | OTP provider configuration, encrypted credentials and challenge lifecycle |
 | `identity_settings` | Identity | Identity-specific settings only |
 | `identity_site_type_migrations` | Experience | Site-type capability migration/reconciliation state |
 | `persons` | Identity | Identity person record |
@@ -385,6 +386,7 @@ The API route file contains 96 declared routes at the audited revision. Ownershi
 | Controller | Owner | Route family |
 |---|---|---|
 | AuthenticationController, AccountController, UserController, UserManagementController, ResponsibilityController, SuperAdminController, OwnerPermissionController, PermissionCatalogController | Identity | `/auth/*`, `/user*`, `/account`, `/identity/*` |
+| OtpGatewayController | Identity | `/identity/otp-gateways*` |
 | ContentPageController | Content | `/content/pages*` |
 | MediaLibraryController, MediaImageOperationsController, MediaWatermarkPresetController | Asset | `/media/*`, crop, watermark, usage, version, folder and library settings |
 | BusinessProfileController | CRM | `/business/profile` |
