@@ -80,4 +80,53 @@ final class NormalizeGlobalInputTest extends TestCase
             },
         );
     }
+    public function test_normalizes_multipart_text_fields_without_mutating_uploaded_files(): void
+    {
+        $file = UploadedFile::fake()->create('document.txt', 2, 'text/plain');
+        $request = Request::create('/test', 'POST', [
+            'phone' => '۰۹۱۲٣٤',
+            'description' => 'شماره ۱۲۳',
+            'password' => 'Pass123!',
+        ], files: ['attachment' => $file]);
+
+        app(NormalizeGlobalInput::class)->handle(
+            $request,
+            static function (Request $request) use ($file): Response {
+                self::assertSame('091234', $request->input('phone'));
+                self::assertSame('شماره 123', $request->input('description'));
+                self::assertSame('Pass123!', $request->input('password'));
+                self::assertSame($file, $request->file('attachment'));
+
+                return new Response;
+            },
+        );
+    }
+
+    public function test_rejects_non_ascii_password_in_query_string(): void
+    {
+        $request = Request::create('/test?password=Pass%DB%B1%DB%B2%DB%B3%21');
+
+        try {
+            app(NormalizeGlobalInput::class)->handle($request, static fn (): Response => new Response);
+            self::fail('A localized query password must be rejected.');
+        } catch (ValidationException $exception) {
+            self::assertArrayHasKey('password', $exception->errors());
+        }
+    }
+
+    public function test_rejects_keys_that_collide_after_digit_normalization(): void
+    {
+        $request = Request::create('/test', 'POST', [
+            'code۱۲' => 'first',
+            'code12' => 'second',
+        ]);
+
+        try {
+            app(NormalizeGlobalInput::class)->handle($request, static fn (): Response => new Response);
+            self::fail('Colliding normalized keys must not overwrite one another.');
+        } catch (ValidationException $exception) {
+            self::assertArrayHasKey('input', $exception->errors());
+        }
+    }
+
 }
