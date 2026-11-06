@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Modules\Asset\Application\Services;
 
+use Illuminate\Validation\ValidationException;
 use Modules\Asset\Infrastructure\Persistence\Models\UserMediaAsset;
 
 final class ResolveUserAvatar
