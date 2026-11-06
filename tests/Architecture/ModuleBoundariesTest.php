@@ -150,7 +150,7 @@ final class ModuleBoundariesTest extends TestCase
         foreach (glob($directory.DIRECTORY_SEPARATOR.'*.php') ?: [] as $migration) {
             $source = file_get_contents($migration);
             self::assertNotFalse($source);
-            preg_match_all('/Schema::(?:create|table)\\(\\s*["\\']([a-zA-Z0-9_]+)["\\']/', $source, $matches);
+            preg_match_all("~Schema::(?:create|table)\\(\\s*'([a-zA-Z0-9_]+)'~", $source, $matches);
             foreach ($matches[1] as $table) {
                 if (! isset($registered[$table])) {
                     $missing[] = basename($migration).': '.$table;
