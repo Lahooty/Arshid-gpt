@@ -538,7 +538,7 @@ final class MediaLibraryController extends Controller
         if ($result['idempotency_conflict']) {
             return $this->failure('IDEMPOTENCY_KEY_REUSED', 'این کلید قبلاً برای محتوای فایل دیگری استفاده شده است.', 409);
         }
-        if (($result['settings_changed'] ?? false) === true) {
+        if ($result['settings_changed']) {
             return $this->failure('MEDIA_SETTINGS_CHANGED', 'تنظیمات کتابخانه هنگام پردازش تغییر کرد؛ فایل ذخیره نشد. درخواست را دوباره ارسال کنید.', 409);
         }
         if ($result['quota_exceeded']) {
@@ -918,7 +918,7 @@ final class MediaLibraryController extends Controller
             return $this->failure('VERSION_REPLACE_FAILED', 'جایگزینی فایل انجام نشد و نسخه قبلی حفظ شد.', 409);
         }
 
-        if (($result['settings_changed'] ?? false) === true) {
+        if ($result['settings_changed']) {
             return $this->failure('MEDIA_SETTINGS_CHANGED', 'تنظیمات کتابخانه هنگام پردازش تغییر کرد؛ نسخه فعلی دست‌نخورده ماند. درخواست را دوباره ارسال کنید.', 409);
         }
         if (($result['quota_exceeded'] ?? false) === true) {
