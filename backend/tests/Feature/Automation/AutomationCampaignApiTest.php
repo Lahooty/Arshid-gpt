@@ -97,7 +97,7 @@ final class AutomationCampaignApiTest extends TestCase
         );
 
         app(CaptureCampaignTrigger::class)->handle($event);
-        app(\App\Modules\Automation\Infrastructure\Consumers\CaptureCampaignTrigger::class)->handle($event);
+        app(CaptureCampaignTrigger::class)->handle($event);
 
         $this->assertDatabaseCount('automation_campaign_runs', 1);
         $run = DB::table('automation_campaign_runs')->first();
@@ -132,7 +132,7 @@ final class AutomationCampaignApiTest extends TestCase
             payload: [],
         );
 
-        app(\App\Modules\Automation\Infrastructure\Consumers\CaptureCampaignTrigger::class)->handle($event);
+        app(CaptureCampaignTrigger::class)->handle($event);
         self::assertSame(0, DB::table('automation_campaign_runs')->count());
 
         $this->assertDatabaseHas('automation_campaigns', [
