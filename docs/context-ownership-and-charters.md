@@ -367,7 +367,7 @@ The API route file contains 96 declared routes at the audited revision. Ownershi
 | SiteIdentityController | Website Builder | `/settings/site/identity` |
 | SiteDomainController | Integration | `/settings/site/domain` |
 | SiteSeoController | Content | `/settings/site/seo` |
-| SiteSitemapController, SiteUrlSettingsController | URL | `/settings/site/sitemap`, `/settings/site/urls` |
+| SiteSitemapController, SiteUrlSettingsController | Website Builder | `/settings/site/sitemap`, `/settings/site/urls` |
 | SiteRegionController | Experience | `/regions` |
 | ManualReplicationController, ProcessingPolicyController | Integration | `/integrations/*` |
 
@@ -383,7 +383,7 @@ The route count is a snapshot of the audited `backend/routes/api.php`; route own
 
 ### Event contracts evidenced
 - Content publishes page published/unpublished/deleted facts.
-- URL consumes Content lifecycle events through `SyncPublishedContentUrlIdentity`.
+- The transitional URL adapter consumes Content lifecycle events through `SyncPublishedContentUrlIdentity` on behalf of Website Builder's routing capability.
 - Outbox message/delivery and consumer receipt persistence are integration plumbing; the relay is Platform Infrastructure and consumer receipt/idempotency is Integration.
 - Other event names and consumer relationships are not asserted as implemented without code/test evidence.
 
