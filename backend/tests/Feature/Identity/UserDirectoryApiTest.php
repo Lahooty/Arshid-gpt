@@ -6,6 +6,7 @@ namespace Tests\Feature\Identity;
 
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Modules\Identity\Application\User\BootstrapOwner;
 use Modules\Settings\Domain\Site\SiteCountryCode;
@@ -47,7 +48,7 @@ final class UserDirectoryApiTest extends TestCase
         );
 
         $avatarUpload = $this->actingAs($member)->postJson('/api/v1/media/user/assets', [
-            'file' => \\Illuminate\\Http\\UploadedFile::fake()->image('directory-avatar.png', 96, 96)->mimeType('image/png'),
+            'file' => UploadedFile::fake()->image('directory-avatar.png', 96, 96)->mimeType('image/png'),
             'avatar' => true,
         ])->assertCreated();
         $avatarId = (int) $avatarUpload->json('asset.id');
@@ -68,7 +69,7 @@ final class UserDirectoryApiTest extends TestCase
                 'mime_type' => 'image/webp',
                 'width' => 96,
                 'height' => 96,
-                'url' => route('media.assets.download', ['library' => 'user', 'assetId' => $avatarId]),
+                'url' => route('identity.users.avatar', ['userId' => $member->id]),
             ],
         ]);
         $response->assertJsonMissing(['email' => 'directory-other-owner@example.test']);
