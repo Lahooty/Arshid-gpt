@@ -70,7 +70,7 @@ final class UserProfileSecurityTest extends TestCase
         $tenantId = (string) DB::table('accounts')->where('owner_user_id', $owner->id)->value('tenant_id');
 
         $upload = $this->actingAs($owner)->postJson('/api/v1/media/user/assets', [
-            'file' => \\Illuminate\\Http\\UploadedFile::fake()->image('avatar.png', 96, 96)->mimeType('image/png'),
+            'file' => \Illuminate\Http\UploadedFile::fake()->image('avatar.png', 96, 96)->mimeType('image/png'),
             'avatar' => true,
         ])->assertCreated();
         $assetId = (int) $upload->json('asset.id');
