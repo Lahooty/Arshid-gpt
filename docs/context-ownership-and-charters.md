@@ -1,6 +1,6 @@
 # Arshida — Context Ownership Audit and Charters
 
-**Status:** Phase 1 ownership baseline — audited against branch `backend` at `726f6110ad74a580c8c22a12c2d3a302c74718d4` on 2026-11-06. The audit inspected all 62 migration files and all 96 API route declarations at that revision.  
+**Status:** Phase 1 ownership baseline — refreshed against branch `backend` at `1fc705a59538226a83b7d8052ddb8510dcfd1952` on 2026-11-06. The refresh includes the Automation campaign queue metadata migration and its execution-preparation job.  
 **Decision scope:** architecture classification and ownership documentation only. No runtime code, schema, data, or deployment changes are authorized by this document.
 
 ## 1. Binding decisions
@@ -40,7 +40,7 @@ The following is the authoritative logical owner register for current business t
 | `identity_activity_logs` | Identity | Member/account activity |
 | `identity_otp_gateways`, `identity_otp_challenges` | Identity | OTP provider configuration, encrypted credentials and challenge lifecycle |
 | `identity_settings` | Identity | Identity-specific settings only |
-| `automation_campaigns`, `automation_campaign_runs`, `automation_campaign_audit_events` | Automation | Campaign definitions, trigger/audience/channel configuration, versioned message snapshots, idempotent scheduled-run records and campaign audit |
+| `automation_campaigns`, `automation_campaign_runs`, `automation_campaign_audit_events` | Automation | Campaign definitions, trigger/audience/channel configuration, versioned message snapshots, idempotent scheduled-run records, queue/preparation timestamps and campaign audit |
 | `identity_site_type_migrations` | Experience | Site-type capability migration/reconciliation state |
 | `persons` | Identity | Identity person record |
 | `person_login_identities` | Identity | Login identity binding |
@@ -82,7 +82,7 @@ The following is the authoritative logical owner register for current business t
 | `site_media_library_settings`, `user_media_library_settings`, `media_upload_idempotencies` | Asset | Independent Site/User media settings and upload idempotency |
 | `media_library_settings` | Asset | Single legacy table created by the media policy migration and retired by the Site/User settings split migration; historical only |
 
-**Migration note:** The 69 migration files at the current backend baseline were inspected, including schema create/alter/drop operations and the dynamic `createSettingsTable` helper that creates the two active library-settings tables. The OTP challenge identity-binding and email-delivery configuration migrations are included; `identity_otp_gateways` and `identity_otp_challenges` remain Identity-owned. Email delivery configuration extends the Identity-owned gateway record and does not create a separate persistence owner. `identity_permissions` is owned by Identity even where Content, Asset, or Integration migrations insert permission catalog rows. Such migrations are allowed to register keys through the approved Identity registry; they do not own or redefine Identity authorization tables. Framework cache/queue tables are Platform Infrastructure. The retired `media_library_settings` table is migration history only; the active settings tables are the separate Site/User tables listed above.
+**Migration note:** The 70 migration files at the refreshed backend baseline were inspected, including schema create/alter/drop operations and the dynamic `createSettingsTable` helper that creates the two active library-settings tables. The OTP challenge identity-binding and email-delivery configuration migrations are included; `identity_otp_gateways` and `identity_otp_challenges` remain Identity-owned. Email delivery configuration extends the Identity-owned gateway record and does not create a separate persistence owner. `identity_permissions` is owned by Identity even where Content, Asset, or Integration migrations insert permission catalog rows. Such migrations are allowed to register keys through the approved Identity registry; they do not own or redefine Identity authorization tables. Framework cache/queue tables are Platform Infrastructure. The retired `media_library_settings` table is migration history only; the active settings tables are the separate Site/User tables listed above.
 
 ## 3. Settings and URL resolution
 
@@ -405,6 +405,7 @@ The route count is a snapshot of the audited `backend/routes/api.php`; route own
 ## 6. Job, command, event and migration ownership
 
 ### Jobs and scheduled commands
+- `PrepareAutomationCampaignRun`, `DispatchDueAutomationCampaignRuns` → Automation; the job freezes the selected campaign version into a run snapshot, while the command dispatches due runs for preparation. This is not yet the final campaign delivery executor.
 - `PurgeMediaAsset`, `PurgeMediaAssetVersion` → Asset.
 - `ReconcileSiteTypeDowngrade` → Experience; it coordinates approved capability reconciliation and must call other Contexts through contracts.
 - `event-bus:relay` command and `OutboxRelay` → Platform Infrastructure (transport/relay only).
