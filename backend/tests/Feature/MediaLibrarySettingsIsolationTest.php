@@ -275,7 +275,6 @@ final class MediaLibrarySettingsIsolationTest extends TestCase
         ]);
     }
 
-
     public function test_upload_aborts_without_persisting_when_any_library_setting_changes_after_snapshot(): void
     {
         [$owner] = $this->owner('media-settings-upload-race@example.com');
