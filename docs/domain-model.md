@@ -4,42 +4,38 @@ This document defines the bounded contexts and modeling conventions. Detailed ag
 
 ## 1. Bounded contexts and ownership
 
-Each context exclusively owns its tables, invariants, and public contracts.
+Each context exclusively owns its tables, invariants, and public contracts. The canonical inventory contains exactly 22 contexts and is maintained in `MASTER_CONTEXT.md` §4 (ADR 0011). This document summarizes ownership; it does not define a competing context count.
 
-| # | Context | Owns (domain responsibility) |
-|---|---|---|
-| 1 | Identity | Users, credentials, memberships, roles/permissions, tenant membership, sessions |
-| 2 | Content | Content objects, versions, publication lifecycle |
-| 3 | Experience | Experiential offerings, configurations, availability linkage |
-| 4 | Commerce | Carts, orders, pricing application, checkout orchestration |
-| 5 | CRM | Parties, relationships, leads, segments |
-| 6 | Inventory | Stock levels, reservations, availability |
-| 7 | Logistics | Shipments, fulfillment, delivery status |
-| 8 | Business Rules | Rule definitions and evaluations invoked by other contexts via contracts |
-| 9 | Workflow | Workflow definitions, executions, state transitions |
-| 10 | Automation | Triggers, flows, cross-context automated actions (via contracts/events) |
-| 11 | Payment | Payment intents, provider integrations, reconciliation |
-| 12 | Document | Document templates, generated documents, render jobs |
-| 13 | Notification | Notification templates, channel dispatch, preferences |
-| 14 | Messaging | Conversations, messages, channel connectors |
-| 15 | Asset | Media assets, derivatives, storage metadata |
-| 16 | Search | Indexes and queries over published read models |
-| 17 | Analytics | Tracking events, metrics, reporting read models |
-| 18 | AI | Agent runtime, tool registry, permissions, prompts, AI audit trail |
-| 19 | Scheduling | Calendars, availability, appointments, bookings |
-| 20 | Integration | Third-party connectors, inbound webhooks, outbound API clients |
-| 23 | Website Builder | Page composition and presentation structure: pages, sections/blocks/components, reusable components, page configuration as structured JSON, themes/templates, SEO metadata, preview vs published state (ADR 0007) |
+| Context | Owns (domain responsibility) |
+|---|---|
+| Identity | Users, credentials, memberships, roles/permissions, account membership, authentication |
+| Content | Editorial pages/posts, categories, versions, publication lifecycle |
+| Website Builder | Page composition, structured page representation, sections/blocks/components, reusable components, themes/templates, preview/published state |
+| Experience | Experiential offerings and configurations |
+| Commerce | Carts, orders, pricing application, checkout orchestration |
+| CRM | Parties, relationships, leads, customer records, segments |
+| Inventory | Stock levels, reservations, availability |
+| Logistics | Shipments, fulfillment, delivery status |
+| Business Rules | Rule definitions and evaluations invoked through contracts |
+| Workflow | Workflow definitions, executions, state transitions |
+| Automation | Triggers, flows, cross-context automated actions via contracts/events |
+| Payment | Payment intents, provider integrations, transactions, reconciliation |
+| Document | Document templates, generated documents, rendering |
+| Notification | Notification templates, preferences, channel dispatch |
+| Messaging | Conversations, messages, communication channels |
+| Asset | Media assets, derivatives, versions, storage metadata |
+| Search | Indexes and queries over published read models |
+| Analytics | Tracking events, metrics, reporting read models |
+| AI Operations | Permission-gated agent runtime, tool execution, prompts, AI audit trail |
+| Scheduling | Calendars, availability, appointments, bookings |
+| Integration | Third-party connectors, inbound webhooks, outbound API clients |
+| Subscription | Plans, entitlements, account subscription billing |
 
-> **Content ≠ Website Builder.** Content owns editorial objects and their lifecycle; Website Builder owns page composition/presentation structure and treats structured page data (JSON) as the source of truth — arbitrary HTML is never the canonical representation. Public rendering is Next.js' job; the backend stays the source of truth (see `architecture.md` §6).
+**Content ≠ Website Builder.** Content owns editorial objects and their lifecycle; Website Builder owns page composition and presentation structure. Structured page data is the source of truth; arbitrary HTML is not canonical. Public rendering is Next.js' job; the backend remains the source of truth (ADR 0007).
 
-> **Long-term domain map.** This table (23 contexts) maps the full domain. Code for a context is created only when the current vertical slice requires it — no speculative modules or tables.
-| 21 | Subscription | Tenant plans, entitlements, tenant billing |
-| 22 | Platform | Cross-cutting platform settings and utilities not owned elsewhere |
-| 23 | Website Builder | Page composition and presentation structure: pages, sections/blocks/components, reusable components, page configuration as structured JSON, themes/templates, SEO metadata, preview vs published state (ADR 0007) |
+**Platform Infrastructure is not a bounded context.** It provides cross-cutting technical capabilities and does not own domain data or business rules (ADR 0011).
 
-> **Content ≠ Website Builder.** Content owns editorial objects and their lifecycle; Website Builder owns page composition/presentation structure and treats structured page data (JSON) as the source of truth — arbitrary HTML is never the canonical representation. Public rendering is Next.js' job; the backend stays the source of truth (see `architecture.md` §6).
-
-> **Long-term domain map.** This table (23 contexts) maps the full domain. Code for a context is created only when the current vertical slice requires it — no speculative modules or tables.
+**Settings and URL** remain unresolved supporting modules/capabilities pending a code-and-data ownership audit. Do not assign them automatically to a context or to Platform Infrastructure.
 
 ## 2. Modeling conventions
 
