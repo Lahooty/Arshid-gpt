@@ -1522,6 +1522,9 @@ final class MediaLibraryController extends Controller
                         if ($asset->trashed()) {
                             return ['asset_id' => $assetId, 'status' => 'skipped', 'code' => 'ASSET_ALREADY_DELETED'];
                         }
+                        if ($library === 'user' && DB::table('users')->where('id', $userId)->where('avatar_asset_id', $assetId)->exists()) {
+                            return ['asset_id' => $assetId, 'status' => 'failed', 'code' => 'AVATAR_IN_USE'];
+                        }
                         if ($library === 'site' && SiteMediaUsage::query()->where('tenant_id', $tenantId)->where('asset_id', $assetId)->exists()) {
                             return ['asset_id' => $assetId, 'status' => 'failed', 'code' => 'ASSET_IN_USE'];
                         }
@@ -1591,6 +1594,9 @@ final class MediaLibraryController extends Controller
         if (($asset->metadata['is_system'] ?? false) === true) {
             return $this->failure('ASSET_SYSTEM_PROTECTED', 'امکان حذف این فایل وجود ندارد؛ فایل موردنیاز سیستم است.', 409);
         }
+        if ($library === 'user' && DB::table('users')->where('id', $userId)->where('avatar_asset_id', $assetId)->exists()) {
+            return $this->failure('AVATAR_IN_USE', 'ابتدا این تصویر را از پروفایل خود بردارید؛ سپس می‌توانید آن را حذف کنید.', 409);
+        }
         if ($library === 'site' && SiteMediaUsage::query()->where('tenant_id', $tenantId)->where('asset_id', $assetId)->exists()) {
             $history = app(MediaUsageAltService::class)->history($tenantId, $assetId);
 
@@ -1625,11 +1631,13 @@ final class MediaLibraryController extends Controller
         }
 
         try {
-            $hasReferences = $library === 'site'
+            $hasAvatarReference = $library === 'user'
+                && DB::table('users')->where('id', $userId)->where('avatar_asset_id', $assetId)->exists();
+            $hasReferences = $hasAvatarReference || ($library === 'site'
                 ? SiteMediaUsage::query()->where('tenant_id', $tenantId)->where('asset_id', $assetId)->exists()
                     || DB::table('site_media_watermark_presets')->where('tenant_id', $tenantId)->where('logo_asset_id', $assetId)->exists()
                 : DB::table('user_media_watermark_presets')->where('tenant_id', $tenantId)
-                    ->where('owner_user_id', $userId)->where('logo_asset_id', $assetId)->exists();
+                    ->where('owner_user_id', $userId)->where('logo_asset_id', $assetId)->exists());
         } catch (Throwable $exception) {
             Log::warning('Media purge reference lookup failed.', [
                 'request_id' => $request->attributes->get('request_id'),
