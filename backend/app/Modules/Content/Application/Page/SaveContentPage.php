@@ -18,9 +18,9 @@ final readonly class SaveContentPage
     ) {}
 
     /** @param array{title: string, slug: string, blocks: list<array{type: string, data: array<string, mixed>}>, status: string} $attributes */
-    public function execute(string $tenantId, array $attributes, ?int $pageId = null): ?ContentPage
+    public function execute(string $tenantId, array $attributes, int $actorUserId, ?int $pageId = null): ?ContentPage
     {
-        return DB::transaction(function () use ($tenantId, $attributes, $pageId): ?ContentPage {
+        return DB::transaction(function () use ($tenantId, $attributes, $actorUserId, $pageId): ?ContentPage {
             $previous = $pageId === null ? null : $this->pages->findForTenant($tenantId, $pageId);
 
             if ($pageId !== null && $previous === null) {
@@ -34,7 +34,19 @@ final readonly class SaveContentPage
                 slug: $attributes['slug'],
                 blocks: $attributes['blocks'],
                 status: $attributes['status'],
+                authorUserId: $previous?->authorUserId ?? $actorUserId,
             ));
+
+            if ($page->id !== null && $page->authorUserId !== null
+                && ($previous === null || $previous->authorUserId !== $page->authorUserId)) {
+                DB::table('content_page_author_history')->insert([
+                    'tenant_id' => $tenantId,
+                    'content_page_id' => $page->id,
+                    'author_user_id' => $page->authorUserId,
+                    'assigned_by_user_id' => $actorUserId,
+                    'assigned_at' => now(),
+                ]);
+            }
 
             if ($page->id !== null && $page->status === 'published'
                 && ($previous === null
