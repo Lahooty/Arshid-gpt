@@ -2324,6 +2324,7 @@ final class MediaLibraryController extends Controller
         $scope = $this->settingsScope($library, $tenantId, $userId);
         DB::table($table)->insertOrIgnore([
             ...$scope,
+            'allowed_mimes' => json_encode($this->defaultAllowedMimes(), JSON_THROW_ON_ERROR),
             'created_at' => now(),
             'updated_at' => now(),
         ]);
