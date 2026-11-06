@@ -301,6 +301,9 @@ final class MediaLibraryController extends Controller
 
         $sourceChecksum = hash('sha256', $sourceContents);
         $finalContents = $webpContents ?? $sourceContents;
+        if (strlen($finalContents) > min($maxBytes, $categoryLimit)) {
+            return $this->failure('FILE_TOO_LARGE', 'حجم فایل پردازش‌شده از سقف تنظیم‌شده بیشتر است.', 413);
+        }
         $finalChecksum = hash('sha256', $finalContents);
         $basePath = $isAvatar
             ? "user-media/{$tenantId}/{$userId}/avatars"
@@ -734,6 +737,9 @@ final class MediaLibraryController extends Controller
         }
 
         $finalContents = $webpContents ?? $contents;
+        if (strlen($finalContents) > $maxBytes) {
+            return $this->failure('FILE_TOO_LARGE', 'حجم فایل پردازش‌شده از سقف تنظیم‌شده بیشتر است.', 413);
+        }
         $checksum = hash('sha256', $finalContents);
 
         $diskName = (string) $asset->storage_disk;
