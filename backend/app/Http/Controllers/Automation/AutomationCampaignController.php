@@ -100,6 +100,7 @@ final class AutomationCampaignController extends Controller
     private function validateCampaign(Request $request, bool $required = true): array
     {
         $presence = $required ? 'required' : 'sometimes';
+
         return $request->validate([
             'name' => [$presence, 'string', 'min:2', 'max:160'], 'description' => ['sometimes', 'nullable', 'string', 'max:5000'],
             'trigger_type' => [$presence, 'in:calendar,relative,event'], 'trigger_config' => [$presence, 'array', 'min:1', 'max:30'],
@@ -118,6 +119,7 @@ final class AutomationCampaignController extends Controller
         abort_if($campaign === null, 404);
         abort_unless(in_array($campaign->status, $allowed, true), 409);
         DB::table('automation_campaigns')->where('id', $campaignId)->update(['status' => $status, 'updated_at' => now()]);
+
         $this->audit($tenantId, $request, 'automation.campaign.'.$status, $campaignId);
         return response()->json(['campaign' => $this->present(DB::table('automation_campaigns')->where('id', $campaignId)->first())]);
     }
@@ -131,6 +133,7 @@ final class AutomationCampaignController extends Controller
         $isOwner = (int) $account->owner_user_id === $userId;
         $isVerifiedSuperAdmin = DB::table('identity_super_admins')->where('tenant_id', $tenantId)->where('user_id', $userId)->where('status', 'active')->exists();
         abort_unless($isOwner || $isVerifiedSuperAdmin, 403, 'Only the Owner or an active verified Super Admin may manage campaigns.');
+
         return $tenantId;
     }
 

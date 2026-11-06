@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Feature\Automation;
 
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use App\Models\User;
 use Illuminate\Support\Facades\DB;
 use Modules\Identity\Application\User\BootstrapOwner;
 use Modules\Settings\Domain\Site\SiteCountryCode;
@@ -50,7 +51,7 @@ final class AutomationCampaignApiTest extends TestCase
         DB::table('identity_memberships')->insert([
             'tenant_id' => $tenantId, 'user_id' => $memberId, 'status' => 'active', 'created_at' => now(), 'updated_at' => now(),
         ]);
-        $member = \App\Models\User::query()->findOrFail($memberId);
+        $member = User::query()->findOrFail($memberId);
         $this->actingAs($member)->postJson('/api/v1/automation/campaigns', $this->campaignPayload())->assertForbidden();
     }
 
