@@ -210,11 +210,11 @@ final class MediaLibraryController extends Controller
         }
 
         $categoryLimit = match ($this->mediaCategory($sourceMime)) {
-                'images' => (int) $settings->max_image_bytes,
-                'videos' => (int) $settings->max_video_bytes,
-                'audios' => (int) $settings->max_audio_bytes,
-                'documents' => (int) $settings->max_document_bytes,
-                'fonts' => (int) $settings->max_font_bytes,
+            'images' => (int) $settings->max_image_bytes,
+            'videos' => (int) $settings->max_video_bytes,
+            'audios' => (int) $settings->max_audio_bytes,
+            'documents' => (int) $settings->max_document_bytes,
+            'fonts' => (int) $settings->max_font_bytes,
             default => (int) $settings->max_file_bytes,
         };
         if ($file->getSize() > $categoryLimit) {
