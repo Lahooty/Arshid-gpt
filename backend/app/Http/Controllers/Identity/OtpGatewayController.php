@@ -34,7 +34,7 @@ final class OtpGatewayController extends Controller
         $this->assertChannelEnabled(
             (bool) $validated['sms_enabled'],
             (bool) $validated['voice_enabled'],
-            (bool) $validated['email_enabled'],
+            (bool) ($validated['email_enabled'] ?? false),
         );
         $tenantId = $this->tenantId($request, $accounts);
         $id = (string) Str::uuid();
