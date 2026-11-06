@@ -45,34 +45,38 @@ Laravel version policy: use the current stable major release at implementation t
 
 ## 4. Bounded contexts
 
-The platform is partitioned into the following bounded contexts. Each owns its data, invariants, and public contracts.
+The platform is partitioned into exactly **22 bounded contexts**. Each owns its domain data, invariants, and public contracts. This is the canonical inventory; other documents must refer to this list rather than maintain competing numbered inventories.
 
-1. **Identity** — users, memberships, roles, authentication/session concerns, tenant membership.
-2. **Content** — editorial/content objects and their lifecycle (Content ≠ Website Builder; see ADR 0007).
-3. **Experience** — customer-facing experiential offerings and their configuration.
-4. **Commerce** — carts, orders, pricing application, checkout orchestration.
-5. **CRM** — parties, relationships, leads, customer records.
-6. **Inventory** — stock, reservations, availability.
-7. **Logistics** — shipments, fulfillment, delivery orchestration.
-8. **Business Rules** — declarative rules engine input/evaluation owned as an explicit context.
-9. **Workflow** — state machines / workflow definitions and executions.
-10. **Automation** — triggers, flows, automated actions across contexts (via contracts/events only).
-11. **Payment** — payment intents, providers, reconciliation.
-12. **Document** — document generation, storage metadata, rendering.
-13. **Notification** — notification templates and dispatch across channels.
-14. **Messaging** — conversations and messages (internal and external channels).
-15. **Asset** — media/assets, derivatives, storage abstraction.
-16. **Search** — indexing and querying across published/read-model data.
-17. **Analytics** — events, metrics, reporting read models.
-18. **AI** — agent runtime, prompts/tools registry, AI audit trail.
-19. **Scheduling** — calendars, availability, appointments.
-20. **Integration** — third-party connectors, webhooks, external API clients.
-21. **Subscription** — tenant subscription plans, entitlements, billing of tenants.
-22. **Platform** — cross-cutting platform concerns not owned by any other context.
+1. **Identity** — users, credentials, memberships, roles, permissions, authentication, and account membership.
+2. **Content** — editorial pages/posts, categories, versions, and publication lifecycle.
+3. **Website Builder** — page composition, structured page data, sections/blocks/components, reusable components, themes/templates, and preview/published presentation state. It is independent from Content (ADR 0007).
+4. **Experience** — customer-facing experiential offerings and their configuration.
+5. **Commerce** — carts, orders, pricing application, and checkout orchestration.
+6. **CRM** — parties, relationships, leads, customer records, and segments.
+7. **Inventory** — stock, reservations, and availability.
+8. **Logistics** — shipments, fulfillment, and delivery orchestration.
+9. **Business Rules** — declarative business-rule definitions and evaluation.
+10. **Workflow** — workflow definitions, executions, and state machines.
+11. **Automation** — triggers, flows, and automated actions across contexts through contracts/events.
+12. **Payment** — payment intents, providers, transactions, and reconciliation.
+13. **Document** — document templates, generation, storage metadata, and rendering.
+14. **Notification** — notification templates, preferences, and dispatch across channels.
+15. **Messaging** — conversations, messages, and communication channels.
+16. **Asset** — media/assets, derivatives, versions, and storage metadata.
+17. **Search** — indexing and querying across published/read-model data.
+18. **Analytics** — events, metrics, and reporting read models.
+19. **AI Operations** — permission-controlled agent runtime, Copilot/tool execution, prompts, and AI audit trail.
+20. **Scheduling** — calendars, availability, appointments, and bookings.
+21. **Integration** — third-party connectors, webhooks, and external API clients.
+22. **Subscription** — plans, entitlements, and account subscription billing.
+
+**Platform Infrastructure is not a bounded context.** It provides cross-cutting technical capabilities such as logging, cache, queue/runtime support, Event Bus plumbing, Outbox relay, monitoring, and tracing. It does not own domain data or business rules.
+
+**Unresolved supporting modules:** Settings and URL remain subject to an explicit ownership audit. Do not automatically classify either as a bounded context or as Platform Infrastructure; determine ownership from actual data, invariants, contracts, and consumers.
 
 ## 5. Non-negotiable rules
 
-The canonical numbered list lives in `AGENTS.md` and `IMPLEMENTATION_PROTOCOL.md`. Summary:
+The canonical numbered list lives only in this section of `MASTER_CONTEXT.md`. `AGENTS.md` and `IMPLEMENTATION_PROTOCOL.md` enforce this inventory and must not maintain competing lists. See ADR 0011. Summary:
 
 - Domain richness lives in the domain layer; controllers and repositories stay thin (rules 1, 2, 10, 11).
 - Contexts are strictly encapsulated: no shared tables, no cross-context joins; integration via public contracts and domain events through the Event Bus (rules 3–6).
@@ -86,7 +90,7 @@ The canonical numbered list lives in `AGENTS.md` and `IMPLEMENTATION_PROTOCOL.md
 ## 6. Current state
 
 - Repository foundation restored (this commit). Documentation complete.
-- Architecture decisions recorded as ADRs: 0001 modular architecture (custom, no nwidart), 0002 site database isolation (separate DB per independent site; retained `tenant_id` is local to a site's DB; RLS is optional defense-in-depth), 0003 authentication (Sanctum), 0004 API naming (snake_case), 0005 test organization (module-local + root cross-cutting), 0006 admin frontend (React + TS + Vite + TanStack Query), 0007 CMS/Website Builder boundary.
+- Architecture decisions recorded as ADRs: 0001 modular architecture (custom, no nwidart), 0002 site database isolation (separate DB per independent site; retained `tenant_id` is local to a site's DB; RLS is optional defense-in-depth), 0003 authentication (Sanctum), 0004 API naming (snake_case), 0005 test organization (module-local + root cross-cutting), 0006 admin frontend (React + TS + Vite + TanStack Query), 0007 CMS/Website Builder boundary, 0011 canonical 22 bounded contexts and Platform Infrastructure.
 - **Current implementation baseline:** the repository contains site settings, a single site-type/capability profile per tenant, and a single domain-settings record per tenant. These configure one site; they are not a multi-site management feature. See ADR 0008 and `docs/site-type-capabilities.md`.
 - **Phase 2A profile scope — accepted by code/test evidence (2026-10-09).** The branch contains the site-type enum, capability-profile model, tenant-scoped persistence, and the `SelectSiteType` application service. Feature tests persist and restore all six site types (Personal, Corporate, Commerce, Service, Education, News) and verify tenant isolation. Domain tests reject duplicate capabilities, missing required baseline capabilities, and conflicting site-specific capabilities; optional reservation enablement is explicit and idempotent. CI passed for the implementation and test changes in [run 37960170387](https://github.com/Lahooty/Arshid-gpt/actions/runs/37960170387).
 - **Boundary:** Phase 2A acceptance covers profile selection, validation, and persistence only. It does not establish that all 30 directed site-type transitions reconcile memberships, responsibilities, permission overrides, group compatibility, retries, and recovery; those remain Gate 2 acceptance requirements.
