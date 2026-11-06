@@ -123,7 +123,6 @@ final class UserController extends Controller
         ]);
     }
 
-
     public function directoryAvatar(Request $request, int $userId, CurrentAccount $accounts, ResolveUserAvatar $avatars): StreamedResponse
     {
         $viewer = $request->user();
