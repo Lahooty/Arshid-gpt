@@ -408,8 +408,12 @@ final class MediaLibraryController extends Controller
                     ];
                 }
 
-                $usedBytes = (int) DB::table('site_media_assets')->where('tenant_id', $tenantId)->sum('byte_size')
-                    + (int) DB::table('user_media_assets')->where('tenant_id', $tenantId)->sum('byte_size');
+                $usedBytes = $library === 'site'
+                    ? (int) DB::table('site_media_assets')->where('tenant_id', $tenantId)->sum('byte_size')
+                    : (int) DB::table('user_media_assets')
+                        ->where('tenant_id', $tenantId)
+                        ->where('owner_user_id', $userId)
+                        ->sum('byte_size');
                 if ($usedBytes + strlen($finalContents) > (int) $settings->storage_quota_bytes) {
                     return [
                         'asset' => null,
