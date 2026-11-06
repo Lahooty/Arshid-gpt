@@ -78,4 +78,42 @@ final class OtpGatewaySettingsTest extends TestCase
         ])->assertUnprocessable()
             ->assertJsonPath('error.details.fields.channels.0', 'At least one OTP delivery channel must be enabled.');
     }
+
+    public function test_owner_can_configure_email_delivery_with_encrypted_smtp_credentials(): void
+    {
+        $owner = app(BootstrapOwner::class)->execute('Email Gateway Owner', 'gateway-email@example.test', 'password', SiteCountryCode::AZ);
+
+        $response = $this->actingAs($owner)->postJson('/api/v1/identity/otp-gateways', [
+            'name' => 'Email provider',
+            'driver_key' => 'generic_rest',
+            'protocol' => 'rest',
+            'supported_country_codes' => ['IR'],
+            'sms_enabled' => false,
+            'voice_enabled' => false,
+            'email_enabled' => true,
+            'email_driver' => 'smtp',
+            'email_host' => 'smtp.example.test',
+            'email_port' => 587,
+            'email_username' => 'mailer@example.test',
+            'email_credentials' => ['password' => 'smtp-secret'],
+            'email_encryption' => 'tls',
+            'email_from_address' => 'no-reply@example.test',
+            'email_from_name' => 'Arshida',
+            'email_subject' => 'Verification code',
+            'email_template' => 'Your code is {{ code }}',
+        ])->assertCreated()
+            ->assertJsonPath('gateway.channels.email', true)
+            ->assertJsonPath('gateway.email.credentials_configured', true)
+            ->assertJsonMissing(['smtp-secret']);
+
+        $id = (string) $response->json('gateway.id');
+        $stored = DB::table('identity_otp_gateways')->where('id', $id)->first();
+
+        self::assertNotSame('smtp-secret', $stored->email_credentials_ciphertext);
+        self::assertSame(
+            ['password' => 'smtp-secret'],
+            json_decode(Crypt::decryptString($stored->email_credentials_ciphertext), true),
+        );
+        self::assertSame('draft', $stored->status);
+    }
 }
