@@ -68,25 +68,22 @@ final class UserProfileSecurityTest extends TestCase
     {
         $owner = app(BootstrapOwner::class)->execute('Avatar Owner', 'avatar-owner@example.test', 'password', SiteCountryCode::AZ);
         $tenantId = (string) DB::table('accounts')->where('owner_user_id', $owner->id)->value('tenant_id');
-        $member = User::factory()->create(['name' => 'Avatar Member']);
-        DB::table('identity_memberships')->insert([
-            'tenant_id' => $tenantId, 'user_id' => $member->id, 'status' => 'active',
-            'created_at' => now(), 'updated_at' => now(),
-        ]);
 
-        $upload = $this->actingAs($member)->postJson('/api/v1/media/user/assets', [
-            'file' => \Illuminate\Http\UploadedFile::fake()->image('avatar.png', 96, 96)->mimeType('image/png'),
+        $upload = $this->actingAs($owner)->postJson('/api/v1/media/user/assets', [
+            'file' => \\Illuminate\\Http\\UploadedFile::fake()->image('avatar.png', 96, 96)->mimeType('image/png'),
             'avatar' => true,
         ])->assertCreated();
         $assetId = (int) $upload->json('asset.id');
 
-        $this->patchJson('/api/v1/user', ['name' => 'Avatar Member', 'avatar_asset_id' => $assetId])
+        $this->patchJson('/api/v1/user', ['name' => 'Avatar Owner', 'avatar_asset_id' => $assetId])
             ->assertOk()
             ->assertJsonPath('avatar.id', $assetId)
             ->assertJsonPath('avatar.mime_type', 'image/webp');
 
         $this->getJson('/api/v1/user')->assertOk()->assertJsonPath('avatar.id', $assetId);
-        self::assertSame($assetId, (int) DB::table('users')->where('id', $member->id)->value('avatar_asset_id'));
+        self::assertSame($assetId, (int) DB::table('users')->where('id', $owner->id)->value('avatar_asset_id'));
+        $this->deleteJson('/api/v1/media/user/assets/'.$assetId)
+            ->assertStatus(409)->assertJsonPath('error.code', 'AVATAR_IN_USE');
 
         $other = User::factory()->create(['name' => 'Other Member']);
         DB::table('identity_memberships')->insert([
@@ -96,9 +93,9 @@ final class UserProfileSecurityTest extends TestCase
         $this->actingAs($other)->patchJson('/api/v1/user', ['name' => 'Other Member', 'avatar_asset_id' => $assetId])
             ->assertUnprocessable();
 
-        $this->actingAs($member)->patchJson('/api/v1/user', ['name' => 'Avatar Member', 'avatar_asset_id' => null])
+        $this->actingAs($owner)->patchJson('/api/v1/user', ['name' => 'Avatar Owner', 'avatar_asset_id' => null])
             ->assertOk()->assertJsonPath('avatar', null);
-        self::assertNull(DB::table('users')->where('id', $member->id)->value('avatar_asset_id'));
+        self::assertNull(DB::table('users')->where('id', $owner->id)->value('avatar_asset_id'));
+        $this->deleteJson('/api/v1/media/user/assets/'.$assetId)->assertOk();
     }
-
 }
