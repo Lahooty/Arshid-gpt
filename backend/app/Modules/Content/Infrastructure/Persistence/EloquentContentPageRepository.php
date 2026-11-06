@@ -34,6 +34,7 @@ final class EloquentContentPageRepository implements ContentPageRepository
             'slug' => $page->slug,
             'blocks' => $page->blocks,
             'status' => $page->status,
+            'author_user_id' => $page->authorUserId,
         ]);
         $model->save();
 
@@ -58,6 +59,7 @@ final class EloquentContentPageRepository implements ContentPageRepository
             slug: (string) $model->slug,
             blocks: $blocks,
             status: (string) $model->status,
+            authorUserId: $model->author_user_id === null ? null : (int) $model->author_user_id,
         );
     }
 }
