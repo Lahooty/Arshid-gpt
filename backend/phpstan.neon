@@ -6,3 +6,5 @@ parameters:
     paths:
         - app
         - tests
+    parallel:
+        maximumNumberOfProcesses: 1
