@@ -261,7 +261,7 @@ final class ModuleBoundariesTest extends TestCase
         foreach ($commandFiles as $commandFile) {
             $name = basename($commandFile, '.php');
             $hasOwner = false;
-            foreach (preg_split('/\\\\R/', $ownership) ?: [] as $line) {
+            foreach (preg_split('/\\R/', $ownership) ?: [] as $line) {
                 if (str_contains($line, '`'.$name.'`') && str_contains($line, '→')) {
                     $hasOwner = true;
                     break;
