@@ -140,7 +140,7 @@ final class MediaLibrarySettingsIsolationTest extends TestCase
             'file' => UploadedFile::fake()->image('quota-replace-first.png', 64, 64)->mimeType('image/png'),
         ])->assertCreated();
         $second = $this->postJson('/api/v1/media/site/assets', [
-            'file' => UploadedFile::fake()->image('quota-replace-second.png', 64, 64)->mimeType('image/png'),
+            'file' => UploadedFile::fake()->image('quota-replace-second.png', 80, 80)->mimeType('image/png'),
         ])->assertCreated();
 
         DB::table('site_media_assets')
@@ -151,7 +151,7 @@ final class MediaLibrarySettingsIsolationTest extends TestCase
         $this->patchJson('/api/v1/media/site/settings', ['storage_quota_bytes' => 1048576])->assertOk();
 
         $this->postJson('/api/v1/media/site/assets/'.(int) $first->json('asset.id').'/versions', [
-            'file' => UploadedFile::fake()->image('quota-replace-new.png', 64, 64)->mimeType('image/png'),
+            'file' => UploadedFile::fake()->image('quota-replace-new.png', 96, 96)->mimeType('image/png'),
         ])->assertStatus(413)
             ->assertJsonPath('error.code', 'STORAGE_QUOTA_EXCEEDED');
     }
