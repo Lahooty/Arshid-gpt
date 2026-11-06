@@ -1065,6 +1065,69 @@ final class MediaLibraryApiTest extends TestCase
             ->assertForbidden();
     }
 
+    public function test_user_media_restore_is_owner_scoped_atomic_and_audited(): void
+    {
+        [$owner] = $this->owner('media-user-restore@example.com');
+        [$other] = $this->owner('media-user-restore-other@example.com');
+
+        $upload = $this->actingAs($owner)->postJson('/api/v1/media/user/assets', [
+            'file' => UploadedFile::fake()->image('restore-avatar.png', 96, 96)->mimeType('image/png'),
+        ])->assertCreated();
+        $assetId = (int) $upload->json('asset.id');
+
+        $this->deleteJson('/api/v1/media/user/assets/'.$assetId)->assertOk();
+        self::assertNotNull(DB::table('user_media_assets')->where('id', $assetId)->value('deleted_at'));
+
+        $this->actingAs($other)
+            ->postJson('/api/v1/media/user/assets/'.$assetId.'/restore')
+            ->assertNotFound()
+            ->assertJsonPath('error.code', 'ASSET_NOT_FOUND');
+
+        $this->actingAs($owner)
+            ->postJson('/api/v1/media/user/assets/'.$assetId.'/restore')
+            ->assertOk()
+            ->assertJsonPath('asset.id', $assetId);
+
+        self::assertNull(DB::table('user_media_assets')->where('id', $assetId)->value('deleted_at'));
+        self::assertDatabaseHas('user_media_audit_events', [
+            'asset_id' => $assetId,
+            'action' => 'asset.deleted',
+        ]);
+        self::assertDatabaseHas('user_media_audit_events', [
+            'asset_id' => $assetId,
+            'action' => 'asset.restored',
+        ]);
+    }
+
+    public function test_user_media_bulk_restore_is_owner_scoped_and_audited(): void
+    {
+        [$owner] = $this->owner('media-user-bulk-restore@example.com');
+        [$other] = $this->owner('media-user-bulk-restore-other@example.com');
+
+        $upload = $this->actingAs($owner)->postJson('/api/v1/media/user/assets', [
+            'file' => UploadedFile::fake()->image('bulk-restore.png', 96, 96)->mimeType('image/png'),
+        ])->assertCreated();
+        $assetId = (int) $upload->json('asset.id');
+        $this->deleteJson('/api/v1/media/user/assets/'.$assetId)->assertOk();
+
+        $this->actingAs($other)
+            ->postJson('/api/v1/media/user/assets/bulk-restore', ['asset_ids' => [$assetId]])
+            ->assertStatus(207)
+            ->assertJsonPath('results.0.code', 'ASSET_NOT_FOUND');
+
+        $this->actingAs($owner)
+            ->postJson('/api/v1/media/user/assets/bulk-restore', ['asset_ids' => [$assetId]])
+            ->assertOk()
+            ->assertJsonPath('summary.succeeded', 1)
+            ->assertJsonPath('results.0.status', 'success');
+
+        self::assertNull(DB::table('user_media_assets')->where('id', $assetId)->value('deleted_at'));
+        self::assertDatabaseHas('user_media_audit_events', [
+            'asset_id' => $assetId,
+            'action' => 'asset.restored',
+        ]);
+    }
+
     public function test_user_media_purge_removes_only_owner_scoped_files_after_retention(): void
     {
         [$owner, $tenantId] = $this->owner('media-user-purge@example.com');
