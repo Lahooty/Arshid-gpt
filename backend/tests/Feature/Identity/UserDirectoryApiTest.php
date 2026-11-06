@@ -74,6 +74,7 @@ final class UserDirectoryApiTest extends TestCase
         $response->assertJsonMissing(['email' => 'directory-other-owner@example.test']);
         $response->assertJsonMissingPath('data.0.password');
         $response->assertJsonMissingPath('data.0.avatar_asset_id');
+        $this->actingAs($owner)->get('/api/v1/identity/users/'.$member->id.'/avatar')->assertOk()->assertHeader('Content-Type', 'image/webp');
         self::assertStringNotContainsString('"sid"', $response->getContent());
     }
 

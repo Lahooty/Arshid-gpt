@@ -9,6 +9,8 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Storage;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 use Illuminate\Validation\Rules\Password;
 use Modules\Asset\Application\Services\ResolveUserAvatar;
 use Modules\Identity\Application\Account\CurrentAccount;
@@ -95,6 +97,9 @@ final class UserController extends Controller
             $avatarAssetId = $member->avatar_asset_id === null ? null : (int) $member->avatar_asset_id;
             unset($member->avatar_asset_id);
             $member->avatar = $avatars->payload($avatarAssetId, (string) $account->tenant_id, (int) $member->id);
+            if ($member->avatar !== null) {
+                $member->avatar['url'] = route('identity.users.avatar', ['userId' => (int) $member->id]);
+            }
 
             return (array) $member;
         });
@@ -116,6 +121,54 @@ final class UserController extends Controller
                 'group_code' => $group->value,
             ],
         ]);
+    }
+
+
+    public function directoryAvatar(Request $request, int $userId, CurrentAccount $accounts, ResolveUserAvatar $avatars): StreamedResponse
+    {
+        $viewer = $request->user();
+        $account = $accounts->forUser((int) $viewer->getAuthIdentifier());
+        abort_if($account === null, 403, 'Account access denied.');
+
+        $member = DB::table('identity_memberships')
+            ->where('tenant_id', (string) $account->tenant_id)
+            ->where('user_id', $userId)
+            ->exists();
+        abort_unless($member, 404);
+
+        $target = DB::table('users')->where('id', $userId)->first(['avatar_asset_id']);
+        abort_if($target === null || $target->avatar_asset_id === null, 404);
+        $asset = $avatars->assertUsable((int) $target->avatar_asset_id, (string) $account->tenant_id, $userId);
+
+        $derivative = DB::table('user_media_derivatives')
+            ->where('tenant_id', (string) $account->tenant_id)
+            ->where('owner_user_id', $userId)
+            ->where('asset_id', (int) $asset->id)
+            ->where('variant', 'webp')
+            ->where('status', 'ready')
+            ->orderByDesc('created_at')
+            ->first();
+
+        $path = $derivative === null ? (string) $asset->original_path : (string) $derivative->storage_path;
+        $disk = Storage::disk('media_private');
+        abort_unless($disk->exists($path), 404);
+
+        return response()->stream(
+            static function () use ($disk, $path): void {
+                $stream = $disk->readStream($path);
+                if (is_resource($stream)) {
+                    fpassthru($stream);
+                    fclose($stream);
+                }
+            },
+            200,
+            [
+                'Content-Type' => $derivative === null ? (string) $asset->mime_type : 'image/webp',
+                'X-Content-Type-Options' => 'nosniff',
+                'X-Robots-Tag' => 'noindex, nofollow, noarchive',
+                'Cache-Control' => 'private, max-age=60',
+            ],
+        );
     }
 
     public function passwordPolicy(Request $request, CurrentAccount $accounts): JsonResponse

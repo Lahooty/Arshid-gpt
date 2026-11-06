@@ -45,6 +45,8 @@ Route::prefix('v1')->middleware('web')->group(function (): void {
         Route::patch('/user/password', [UserController::class, 'changePassword'])->middleware('throttle:6,1')->name('user.password.update');
         Route::get('/identity/users', [UserController::class, 'index'])
             ->middleware('permission:identity.members.view')->name('identity.users.index');
+        Route::get('/identity/users/{userId}/avatar', [UserController::class, 'directoryAvatar'])
+            ->whereNumber('userId')->middleware('permission:identity.members.view')->name('identity.users.avatar');
         Route::patch('/identity/users/{userId}/status', [UserManagementController::class, 'changeMemberStatus'])
             ->whereNumber('userId')->middleware('permission:identity.members.manage')->name('identity.users.status.update');
         Route::patch('/identity/users/{userId}/group', [UserController::class, 'changeGroup'])
