@@ -121,11 +121,11 @@ final class UserManagementController extends Controller
                 abort_if($countryCode === null, 409, 'Account country configuration is invalid.');
 
                 $person = Person::create($countryCode);
-                $usernameBase = mb_strtolower(preg_replace('/[^A-Za-z0-9]/', '', \Illuminate\Support\Str::ascii(strstr($email, '@', true) ?: $name)) ?? '');
+                $usernameBase = mb_strtolower(preg_replace('/[^A-Za-z0-9]/', '', Str::ascii(strstr($email, '@', true) ?: $name)) ?? '');
                 $usernameBase = $usernameBase !== '' ? substr($usernameBase, 0, 56) : 'user';
                 $username = $usernameBase;
                 while (User::query()->where('username', $username)->exists()) {
-                    $username = substr($usernameBase, 0, 56).mb_strtolower(\Illuminate\Support\Str::random(6));
+                    $username = substr($usernameBase, 0, 56).mb_strtolower(Str::random(6));
                 }
 
                 $user = User::query()->create([
