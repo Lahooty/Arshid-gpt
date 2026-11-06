@@ -33,8 +33,8 @@ final class NormalizeGlobalInput
             ? $request->json()->all()
             : $request->request->all();
 
+        $this->assertEnglishPasswords($input);
         $normalizedInput = $this->normalizeArray($input);
-        $this->assertEnglishPasswords($normalizedInput);
 
         if ($request->isJson()) {
             $request->json()->replace($normalizedInput);
@@ -42,8 +42,8 @@ final class NormalizeGlobalInput
             $request->request->replace($normalizedInput);
         }
 
+        $this->assertEnglishPasswords($request->query->all());
         $query = $this->normalizeArray($request->query->all());
-        $this->assertEnglishPasswords($query);
         $request->query->replace($query);
 
         return $next($request);
