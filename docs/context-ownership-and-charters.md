@@ -45,7 +45,7 @@ The following is the authoritative logical owner register for current business t
 | `person_identity_documents` | Identity | Identity verification documents |
 | `person_identity_audits` | Identity | Identity audit trail |
 | `user_localization_settings` | Identity | Per-user locale/time display preference |
-| `content_pages` | Content | `Modules/Content` |
+| `content_pages`, `content_page_author_history` | Content | `Modules/Content`; page-author attribution and history |
 | `tenant_site_seo` | Content | Site-wide editorial/SEO defaults; page-level SEO remains Content data |
 | `tenant_site_profiles` | Experience | Site-type and enabled experience profile |
 | `tenant_site_countries` | Experience | Site's country selection |
