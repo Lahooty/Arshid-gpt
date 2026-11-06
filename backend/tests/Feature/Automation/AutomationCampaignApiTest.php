@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Feature\Automation;
 
 use App\Models\User;
+use Modules\Automation\Infrastructure\Consumers\CaptureCampaignTrigger;
 use App\Infrastructure\EventBus\IntegrationEventPublished;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
@@ -95,7 +96,7 @@ final class AutomationCampaignApiTest extends TestCase
             payload: ['order_id' => 'order-123'],
         );
 
-        app(\Modules\Automation\Infrastructure\Consumers\CaptureCampaignTrigger::class)->handle($event);
+        app(CaptureCampaignTrigger::class)->handle($event);
         app(\App\Modules\Automation\Infrastructure\Consumers\CaptureCampaignTrigger::class)->handle($event);
 
         $this->assertDatabaseCount('automation_campaign_runs', 1);
