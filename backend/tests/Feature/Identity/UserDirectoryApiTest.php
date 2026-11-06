@@ -47,6 +47,17 @@ final class UserDirectoryApiTest extends TestCase
             SiteCountryCode::AZ,
         );
 
+        $uploadPermissionId = DB::table('identity_permissions')->where('key', 'user_media.assets.create')->value('id');
+        self::assertNotNull($uploadPermissionId);
+        DB::table('identity_user_permission_overrides')->insert([
+            'tenant_id' => $tenantId,
+            'user_id' => $member->id,
+            'permission_id' => $uploadPermissionId,
+            'effect' => 'allow',
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
         $avatarUpload = $this->actingAs($member)->postJson('/api/v1/media/user/assets', [
             'file' => UploadedFile::fake()->image('directory-avatar.png', 96, 96)->mimeType('image/png'),
             'avatar' => true,
