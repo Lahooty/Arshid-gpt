@@ -255,6 +255,24 @@ final class ModuleBoundariesTest extends TestCase
         }
         self::assertSame([], $missing, 'Jobs without an explicit Context owner: '.implode(', ', $missing));
 
+        $commandsDirectory = $root.DIRECTORY_SEPARATOR.'backend'.DIRECTORY_SEPARATOR.'app'.DIRECTORY_SEPARATOR.'Console'.DIRECTORY_SEPARATOR.'Commands';
+        $commandFiles = glob($commandsDirectory.DIRECTORY_SEPARATOR.'*.php') ?: [];
+        $unownedCommands = [];
+        foreach ($commandFiles as $commandFile) {
+            $name = basename($commandFile, '.php');
+            $hasOwner = false;
+            foreach (preg_split('/\\\\R/', $ownership) ?: [] as $line) {
+                if (str_contains($line, '`'.$name.'`') && str_contains($line, '→')) {
+                    $hasOwner = true;
+                    break;
+                }
+            }
+            if (! $hasOwner) {
+                $unownedCommands[] = $name;
+            }
+        }
+        self::assertSame([], $unownedCommands, 'Console command classes without an explicit owner: '.implode(', ', $unownedCommands));
+
         $consoleRoutes = file_get_contents($root.DIRECTORY_SEPARATOR.'backend'.DIRECTORY_SEPARATOR.'routes'.DIRECTORY_SEPARATOR.'console.php');
         self::assertNotFalse($consoleRoutes);
         self::assertStringContainsString("Artisan::command('event-bus:relay", $consoleRoutes);
