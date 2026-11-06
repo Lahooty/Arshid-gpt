@@ -787,7 +787,7 @@ final class MediaLibraryController extends Controller
                         ->where('asset_id', $assetId)
                         ->count();
                     if ($usageCount > 1) {
-                        return ['blocked_multiple_usages' => $usageCount];
+                        return ['blocked_multiple_usages' => $usageCount, 'settings_changed' => false, 'quota_exceeded' => false];
                     }
                 }
 
@@ -799,7 +799,7 @@ final class MediaLibraryController extends Controller
                     throw new \RuntimeException('Media library settings could not be locked.');
                 }
                 if ($this->settingsPayload($settings) !== $this->settingsPayload($lockedSettings)) {
-                    return ['settings_changed' => true];
+                    return ['settings_changed' => true, 'quota_exceeded' => false];
                 }
 
                 $usedBytes = $library === 'site'
@@ -810,7 +810,7 @@ final class MediaLibraryController extends Controller
                         ->sum('byte_size');
                 $usedBytes = max(0, $usedBytes - (int) $locked->byte_size);
                 if ($usedBytes + strlen($finalContents) > (int) $lockedSettings->storage_quota_bytes) {
-                    return ['quota_exceeded' => true];
+                    return ['settings_changed' => false, 'quota_exceeded' => true];
                 }
 
                 $currentPath = (string) $locked->original_path;
@@ -904,7 +904,7 @@ final class MediaLibraryController extends Controller
                     'checksum_sha256' => $checksum,
                 ]);
 
-                return ['asset' => $locked->fresh() ?? $locked, 'version_number' => $versionNumber + 1];
+                return ['asset' => $locked->fresh() ?? $locked, 'version_number' => $versionNumber + 1, 'settings_changed' => false, 'quota_exceeded' => false];
             });
         } catch (Throwable $exception) {
             foreach (array_unique($createdPaths) as $path) {
@@ -921,7 +921,7 @@ final class MediaLibraryController extends Controller
         if ($result['settings_changed']) {
             return $this->failure('MEDIA_SETTINGS_CHANGED', 'تنظیمات کتابخانه هنگام پردازش تغییر کرد؛ نسخه فعلی دست‌نخورده ماند. درخواست را دوباره ارسال کنید.', 409);
         }
-        if (($result['quota_exceeded'] ?? false) === true) {
+        if ($result['quota_exceeded']) {
             return $this->failure('STORAGE_QUOTA_EXCEEDED', 'سهمیه فضای ذخیره‌سازی کتابخانه کافی نیست.', 413);
         }
 
