@@ -10,7 +10,7 @@ CMS and Website Builder are **core Arshida product capabilities**, not optional 
 
 ## Decision
 
-**1. Content ≠ Website Builder.** Content manages editorial/content objects and their lifecycle (creation, versioning, publication). Website Builder owns **page composition and presentation structure**. They are distinct responsibilities with a defined contract between them.
+**1. Content ≠ Website Builder.** Content manages editorial/content objects and their lifecycle (creation, versioning, publication). Website Builder owns **page composition and presentation structure**. They are distinct responsibilities with a defined contract between them. ADR 0011 formally classifies Website Builder as an independent bounded context within the canonical 22.
 
 **2. Structured data is the source of truth.** Builder-generated pages are represented as **structured data (JSON)**: pages, sections/blocks/components, page configuration, and reusable components. **Arbitrary generated HTML is NOT the canonical page representation** and is not stored as the primary source of truth.
 
