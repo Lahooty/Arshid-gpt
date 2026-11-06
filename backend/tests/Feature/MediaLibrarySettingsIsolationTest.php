@@ -23,31 +23,74 @@ final class MediaLibrarySettingsIsolationTest extends TestCase
     {
         [$owner, $tenantId] = $this->owner('media-settings-independent@example.com');
 
-        $this->actingAs($owner)
-            ->patchJson('/api/v1/media/site/settings', ['webp_quality' => 70])
-            ->assertOk()
-            ->assertJsonPath('settings.webp_quality', 70);
+        $siteSettings = [
+            'max_file_bytes' => 20971520,
+            'max_avatar_bytes' => 1048576,
+            'max_image_width' => 5000,
+            'max_image_height' => 4000,
+            'webp_quality' => 70,
+            'storage_quota_bytes' => 2097152,
+            'allowed_mimes' => ['image/jpeg', 'image/png'],
+            'max_image_bytes' => 3145728,
+            'max_video_bytes' => 41943040,
+            'max_audio_bytes' => 15728640,
+            'max_document_bytes' => 18874368,
+            'max_font_bytes' => 4194304,
+            'min_image_ppi' => 80,
+            'max_image_ppi' => 300,
+            'max_gif_frames' => 80,
+            'trash_retention_days' => 15,
+            'use_date_path' => false,
+        ];
+        $userSettings = [
+            'max_file_bytes' => 31457280,
+            'max_avatar_bytes' => 3145728,
+            'max_image_width' => 3000,
+            'max_image_height' => 2500,
+            'webp_quality' => 91,
+            'storage_quota_bytes' => 4194304,
+            'allowed_mimes' => ['image/webp', 'application/pdf'],
+            'max_image_bytes' => 4194304,
+            'max_video_bytes' => 47185920,
+            'max_audio_bytes' => 17825792,
+            'max_document_bytes' => 19922944,
+            'max_font_bytes' => 4718592,
+            'min_image_ppi' => 100,
+            'max_image_ppi' => 450,
+            'max_gif_frames' => 120,
+            'trash_retention_days' => 45,
+            'use_date_path' => true,
+        ];
 
-        $this->patchJson('/api/v1/media/user/settings', ['webp_quality' => 91])
+        $this->actingAs($owner)
+            ->patchJson('/api/v1/media/site/settings', $siteSettings)
             ->assertOk()
-            ->assertJsonPath('settings.webp_quality', 91);
+            ->assertJsonPath('settings', $siteSettings);
+
+        $this->patchJson('/api/v1/media/user/settings', $userSettings)
+            ->assertOk()
+            ->assertJsonPath('settings', $userSettings);
 
         $this->getJson('/api/v1/media/site/settings')
             ->assertOk()
-            ->assertJsonPath('settings.webp_quality', 70);
+            ->assertJsonPath('settings', $siteSettings);
 
         $this->getJson('/api/v1/media/user/settings')
             ->assertOk()
-            ->assertJsonPath('settings.webp_quality', 91);
+            ->assertJsonPath('settings', $userSettings);
 
         self::assertDatabaseHas('site_media_library_settings', [
             'tenant_id' => $tenantId,
             'webp_quality' => 70,
+            'max_file_bytes' => 20971520,
+            'storage_quota_bytes' => 2097152,
         ]);
         self::assertDatabaseHas('user_media_library_settings', [
             'tenant_id' => $tenantId,
             'owner_user_id' => $owner->id,
             'webp_quality' => 91,
+            'max_file_bytes' => 31457280,
+            'storage_quota_bytes' => 4194304,
         ]);
     }
 
