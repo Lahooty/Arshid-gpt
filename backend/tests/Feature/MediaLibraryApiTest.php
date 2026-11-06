@@ -107,7 +107,7 @@ final class MediaLibraryApiTest extends TestCase
                     return false;
                 },
             );
-            Storage::shouldReceive('disk')->with('media_private')->andReturn($disk);
+            Storage::getFacadeRoot()->set('media_private', $disk);
 
             $this->actingAs($owner)->postJson('/api/v1/media/'.$library.'/assets', [
                 'file' => UploadedFile::fake()->createWithContent('partial-'.$library.'.txt', 'canonical payload that must not survive'),
@@ -141,7 +141,7 @@ final class MediaLibraryApiTest extends TestCase
                     return $realDisk->put($path, $contents, $options);
                 },
             );
-            Storage::shouldReceive('disk')->with('media_private')->andReturn($disk);
+            Storage::getFacadeRoot()->set('media_private', $disk);
 
             $this->actingAs($owner)->postJson('/api/v1/media/'.$library.'/assets', [
                 'file' => UploadedFile::fake()->image('partial-derivative-'.$library.'.png', 2400, 1600)->mimeType('image/png'),
@@ -179,7 +179,7 @@ final class MediaLibraryApiTest extends TestCase
                     return false;
                 },
             );
-            Storage::shouldReceive('disk')->with('media_private')->andReturn($disk);
+            Storage::getFacadeRoot()->set('media_private', $disk);
 
             $this->postJson('/api/v1/media/'.$library.'/assets/'.$assetId.'/versions', [
                 'file' => UploadedFile::fake()->createWithContent('replace-target-'.$library.'.txt', 'replacement payload must not survive'),
