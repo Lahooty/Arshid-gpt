@@ -72,7 +72,7 @@ The platform is partitioned into exactly **22 bounded contexts**. Each owns its 
 
 **Platform Infrastructure is not a bounded context.** It provides cross-cutting technical capabilities such as logging, cache, queue/runtime support, Event Bus plumbing, Outbox relay, monitoring, and tracing. It does not own domain data or business rules.
 
-**Unresolved supporting modules:** Settings and URL remain subject to an explicit ownership audit. Do not automatically classify either as a bounded context or as Platform Infrastructure; determine ownership from actual data, invariants, contracts, and consumers.
+**Supporting modules resolved by ADR 0012:** Settings and URL are not bounded contexts. Their current code roots are transitional implementation locations; logical data and operation ownership is assigned to the existing 22 contexts in `docs/context-ownership-and-charters.md`. URL/routing capability is owned by Website Builder. This classification does not authorize runtime code or schema moves.
 
 ## 5. Non-negotiable rules
 
@@ -91,6 +91,7 @@ The canonical numbered list lives only in this section of `MASTER_CONTEXT.md`. `
 
 - Repository foundation restored (this commit). Documentation complete.
 - Architecture decisions recorded as ADRs: 0001 modular architecture (custom, no nwidart), 0002 site database isolation (separate DB per independent site; retained `tenant_id` is local to a site's DB; RLS is optional defense-in-depth), 0003 authentication (Sanctum), 0004 API naming (snake_case), 0005 test organization (module-local + root cross-cutting), 0006 admin frontend (React + TS + Vite + TanStack Query), 0007 CMS/Website Builder boundary, 0011 canonical 22 bounded contexts and Platform Infrastructure.
+- **Context ownership baseline:** ADR 0012 and `docs/context-ownership-and-charters.md` define logical table ownership, Settings/URL resolution, 22 Context charters, and API/controller/job/command ownership. Architecture tests enforce the inventory and ownership register; this is not a claim that all 22 Contexts are implemented.
 - **Current implementation baseline:** the repository contains site settings, a single site-type/capability profile per tenant, and a single domain-settings record per tenant. These configure one site; they are not a multi-site management feature. See ADR 0008 and `docs/site-type-capabilities.md`.
 - **Phase 2A profile scope — accepted by code/test evidence (2026-10-09).** The branch contains the site-type enum, capability-profile model, tenant-scoped persistence, and the `SelectSiteType` application service. Feature tests persist and restore all six site types (Personal, Corporate, Commerce, Service, Education, News) and verify tenant isolation. Domain tests reject duplicate capabilities, missing required baseline capabilities, and conflicting site-specific capabilities; optional reservation enablement is explicit and idempotent. CI passed for the implementation and test changes in [run 37960170387](https://github.com/Lahooty/Arshid-gpt/actions/runs/37960170387).
 - **Boundary:** Phase 2A acceptance covers profile selection, validation, and persistence only. It does not establish that all 30 directed site-type transitions reconcile memberships, responsibilities, permission overrides, group compatibility, retries, and recovery; those remain Gate 2 acceptance requirements.
