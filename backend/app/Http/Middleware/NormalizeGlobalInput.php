@@ -29,6 +29,8 @@ final class NormalizeGlobalInput
 
     public function handle(Request $request, Closure $next): Response
     {
+        $this->normalizePath($request);
+
         $input = $request->isJson()
             ? $request->json()->all()
             : $request->request->all();
@@ -47,6 +49,40 @@ final class NormalizeGlobalInput
         $request->query->replace($query);
 
         return $next($request);
+    }
+
+
+    private function normalizePath(Request $request): void
+    {
+        $requestUri = (string) $request->server->get('REQUEST_URI', '/');
+        $path = parse_url($requestUri, PHP_URL_PATH);
+
+        if (! is_string($path)) {
+            return;
+        }
+
+        $normalizedPath = preg_replace_callback(
+            '/(?:%[0-9A-Fa-f]{2})+/',
+            function (array $matches): string {
+                $decoded = rawurldecode($matches[0]);
+                $normalized = $this->normalizeDigits($decoded);
+
+                return $normalized === $decoded ? $matches[0] : rawurlencode($normalized);
+            },
+            $path,
+        ) ?? $path;
+        $normalizedPath = $this->normalizeDigits($normalizedPath);
+
+        if ($normalizedPath === $path) {
+            return;
+        }
+
+        $query = parse_url($requestUri, PHP_URL_QUERY);
+        $request->server->set(
+            'REQUEST_URI',
+            $normalizedPath.($query === null ? '' : '?'.$query),
+        );
+        $request->server->set('PATH_INFO', $normalizedPath);
     }
 
     /**
