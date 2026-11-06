@@ -96,12 +96,11 @@ final class UserController extends Controller
     {
         $user = $request->user();
         $account = $accounts->forUser((int) $user->getAuthIdentifier());
-        abort_if($account === null, 403, 'Account access denied.');
         $group = GroupCode::tryFrom((string) $user->getAttribute('group_code'));
 
         return response()->json([
             'user' => $user->makeHidden('avatar_asset_id'),
-            'avatar' => $avatars->payload($user->avatar_asset_id === null ? null : (int) $user->avatar_asset_id, (string) $account->tenant_id, (int) $user->getAuthIdentifier()),
+            'avatar' => $account === null ? null : $avatars->payload($user->avatar_asset_id === null ? null : (int) $user->avatar_asset_id, (string) $account->tenant_id, (int) $user->getAuthIdentifier()),
             'workspace' => $group === null ? null : [
                 'key' => $group->workspaceKey(),
                 'group_code' => $group->value,
@@ -199,20 +198,20 @@ final class UserController extends Controller
         ]);
         $user = $request->user();
         $account = $accounts->forUser((int) $user->getAuthIdentifier());
-        abort_if($account === null, 403, 'Account access denied.');
         $avatarProvided = array_key_exists('avatar_asset_id', $validated);
+        abort_if($avatarProvided && $validated['avatar_asset_id'] !== null && $account === null, 403, 'Account access denied.');
         $updated = $profile->execute(
             $user,
             $validated['name'],
             $avatarProvided ? ($validated['avatar_asset_id'] === null ? null : (int) $validated['avatar_asset_id']) : null,
             $avatarProvided,
-            (string) $account->tenant_id,
+            (string) ($account?->tenant_id ?? ''),
             $avatars,
         );
 
         return response()->json([
             'user' => $updated->makeHidden('avatar_asset_id'),
-            'avatar' => $avatars->payload($updated->avatar_asset_id === null ? null : (int) $updated->avatar_asset_id, (string) $account->tenant_id, (int) $updated->getAuthIdentifier()),
+            'avatar' => $account === null ? null : $avatars->payload($updated->avatar_asset_id === null ? null : (int) $updated->avatar_asset_id, (string) $account->tenant_id, (int) $updated->getAuthIdentifier()),
         ]);
     }
 }
