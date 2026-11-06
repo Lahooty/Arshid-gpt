@@ -146,12 +146,15 @@ final class ModuleBoundariesTest extends TestCase
         }
 
         $directory = $root.DIRECTORY_SEPARATOR.'backend'.DIRECTORY_SEPARATOR.'database'.DIRECTORY_SEPARATOR.'migrations';
+        $migrations = glob($directory.DIRECTORY_SEPARATOR.'*.php') ?: [];
+        self::assertCount(62, $migrations, 'Migration inventory changed; refresh the ownership audit.');
         $missing = [];
-        foreach (glob($directory.DIRECTORY_SEPARATOR.'*.php') ?: [] as $migration) {
+        foreach ($migrations as $migration) {
             $source = file_get_contents($migration);
             self::assertNotFalse($source);
-            preg_match_all("~Schema::(?:create|table)\\(\\s*'([a-zA-Z0-9_]+)'~", $source, $matches);
-            foreach ($matches[1] as $table) {
+            preg_match_all("~Schema::(?:create|table|dropIfExists|drop)\\(\\s*'([a-zA-Z0-9_]+)'~", $source, $matches);
+            preg_match_all("~createSettingsTable\\(\\s*'([a-zA-Z0-9_]+)'~", $source, $dynamicMatches);
+            foreach (array_merge($matches[1], $dynamicMatches[1]) as $table) {
                 if (! isset($registered[$table])) {
                     $missing[] = basename($migration).': '.$table;
                 }
@@ -162,7 +165,7 @@ final class ModuleBoundariesTest extends TestCase
     }
 
     #[Test]
-    public function every_api_controller_is_listed_in_the_ownership_audit(): void
+    public function every_api_controller_has_an_explicit_context_owner(): void
     {
         $root = dirname(__DIR__, 2);
         $routes = file_get_contents($root.DIRECTORY_SEPARATOR.'backend'.DIRECTORY_SEPARATOR.'routes'.DIRECTORY_SEPARATOR.'api.php');
@@ -171,12 +174,34 @@ final class ModuleBoundariesTest extends TestCase
         self::assertNotFalse($ownership);
 
         preg_match_all('/^use App\\\\Http\\\\Controllers\\\\[^;]*\\\\([A-Za-z0-9_]+);/m', $routes, $imports);
-        foreach (array_unique($imports[1]) as $controller) {
-            self::assertStringContainsString($controller, $ownership, 'Controller missing from ownership audit: '.$controller);
+        self::assertNotEmpty($imports[1]);
+
+        $map = strstr($ownership, '## 5. API/controller ownership map');
+        self::assertNotFalse($map);
+        $map = strstr($map, '## 6. Job, command, event and migration ownership', true);
+        self::assertNotFalse($map);
+
+        $owners = [];
+        preg_match_all('/^\\| (.+?) \\| ([A-Za-z ]+) \\|/m', $map, $rows, PREG_SET_ORDER);
+        foreach ($rows as $row) {
+            foreach (explode(',', $row[1]) as $controller) {
+                $controller = trim($controller);
+                if ($controller !== 'Controller' && $controller !== '') {
+                    $owners[$controller] = trim($row[2]);
+                }
+            }
         }
+
+        $missing = [];
+        foreach (array_unique($imports[1]) as $controller) {
+            if (! isset($owners[$controller]) || $owners[$controller] === '') {
+                $missing[] = $controller;
+            }
+        }
+
+        self::assertSame([], $missing, 'API controllers without an explicit Context owner: '.implode(', ', $missing));
+        self::assertSame(96, preg_match_all('/Route::(?:get|post|put|patch|delete|any|match)\\s*\\(/', $routes));
     }
-
-
 
     #[Test]
     public function modules_do_not_import_another_contexts_persistence_internals(): void
@@ -203,20 +228,33 @@ final class ModuleBoundariesTest extends TestCase
     }
 
     #[Test]
-    public function every_application_job_and_event_bus_command_has_an_owner_entry(): void
+    public function every_application_job_and_event_bus_command_has_an_explicit_owner(): void
     {
         $root = dirname(__DIR__, 2);
         $ownership = file_get_contents($root.DIRECTORY_SEPARATOR.'docs'.DIRECTORY_SEPARATOR.'context-ownership-and-charters.md');
         self::assertNotFalse($ownership);
 
         $jobsDirectory = $root.DIRECTORY_SEPARATOR.'backend'.DIRECTORY_SEPARATOR.'app'.DIRECTORY_SEPARATOR.'Jobs';
-        foreach (glob($jobsDirectory.DIRECTORY_SEPARATOR.'*.php') ?: [] as $job) {
-            self::assertStringContainsString(basename($job, '.php'), $ownership, 'Job missing from ownership audit: '.basename($job));
+        $jobFiles = glob($jobsDirectory.DIRECTORY_SEPARATOR.'*.php') ?: [];
+        $jobOwners = [];
+        preg_match_all('/^- \'([^\']+)\' → ([A-Za-z ]+)[.;]/m', $ownership, $matches, PREG_SET_ORDER);
+        foreach ($matches as $match) {
+            $jobOwners[$match[1]] = trim($match[2]);
         }
+
+        $missing = [];
+        foreach ($jobFiles as $job) {
+            $name = basename($job, '.php');
+            if (! isset($jobOwners[$name]) || $jobOwners[$name] === '') {
+                $missing[] = $name;
+            }
+        }
+        self::assertSame([], $missing, 'Jobs without an explicit Context owner: '.implode(', ', $missing));
 
         $consoleRoutes = file_get_contents($root.DIRECTORY_SEPARATOR.'backend'.DIRECTORY_SEPARATOR.'routes'.DIRECTORY_SEPARATOR.'console.php');
         self::assertNotFalse($consoleRoutes);
-        self::assertStringContainsString('event-bus:relay', $consoleRoutes);
+        self::assertStringContainsString("Artisan::command('event-bus:relay", $consoleRoutes);
+        self::assertStringContainsString("Schedule::command('event-bus:relay", $consoleRoutes);
         self::assertStringContainsString('event-bus:relay', $ownership);
         self::assertStringContainsString('OutboxRelay', $ownership);
     }
