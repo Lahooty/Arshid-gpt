@@ -199,6 +199,46 @@ final class MediaLibrarySettingsIsolationTest extends TestCase
             ->assertJsonPath('error.code', 'STORAGE_QUOTA_EXCEEDED');
     }
 
+    public function test_explicitly_empty_mime_allow_list_blocks_upload_in_both_libraries(): void
+    {
+        [$owner] = $this->owner('media-settings-empty-mimes@example.com');
+
+        foreach (['site', 'user'] as $library) {
+            $this->actingAs($owner)
+                ->patchJson('/api/v1/media/'.$library.'/settings', ['allowed_mimes' => []])
+                ->assertOk()
+                ->assertJsonPath('settings.allowed_mimes', []);
+
+            $this->postJson('/api/v1/media/'.$library.'/assets', [
+                'file' => UploadedFile::fake()->image('blocked-'.$library.'.png', 64, 64)->mimeType('image/png'),
+            ])->assertStatus(415)->assertJsonPath('error.code', 'FILE_TYPE_NOT_ALLOWED');
+        }
+    }
+
+    public function test_crop_dimension_limit_uses_the_selected_library_settings(): void
+    {
+        [$owner] = $this->owner('media-settings-crop-limit@example.com');
+
+        foreach (['site', 'user'] as $library) {
+            $upload = $this->actingAs($owner)->postJson('/api/v1/media/'.$library.'/assets', [
+                'file' => UploadedFile::fake()->image('crop-limit-'.$library.'.png', 80, 80)->mimeType('image/png'),
+            ])->assertCreated();
+
+            $this->patchJson('/api/v1/media/'.$library.'/settings', [
+                'max_image_width' => 64,
+                'max_image_height' => 64,
+            ])->assertOk();
+
+            $this->postJson('/api/v1/media/'.$library.'/assets/'.(int) $upload->json('asset.id').'/crop', [
+                'x' => 0,
+                'y' => 0,
+                'width' => 80,
+                'height' => 80,
+                'operation' => 'save',
+            ])->assertUnprocessable();
+        }
+    }
+
     public function test_rollback_refuses_to_drop_owner_specific_settings(): void
     {
         [$owner, $tenantId] = $this->owner('media-settings-rollback@example.com');
