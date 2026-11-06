@@ -41,6 +41,40 @@ final class PersonIdentityKeyTest extends TestCase
         );
     }
 
+    public function test_normalizes_national_numbers_using_the_selected_iso_region(): void
+    {
+        $this->assertSame(
+            PersonIdentityKey::from(PersonIdentityType::PHONE, '+989121234567')->value,
+            PersonIdentityKey::fromPhoneInput('۰۹۱۲۱۲۳۴۵۶۷', 'IR')->value,
+        );
+
+        $this->assertSame(
+            PersonIdentityKey::from(PersonIdentityType::PHONE, '+442079460018')->value,
+            PersonIdentityKey::fromPhoneInput('020 7946 0018', 'GB')->value,
+        );
+    }
+
+    public function test_requires_a_region_for_national_phone_numbers(): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+
+        PersonIdentityKey::fromPhoneInput('09121234567');
+    }
+
+    public function test_rejects_unsupported_phone_regions(): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+
+        PersonIdentityKey::fromPhoneInput('09121234567', 'ZZ');
+    }
+
+    public function test_rejects_invalid_phone_numbers_using_country_metadata(): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+
+        PersonIdentityKey::fromPhoneInput('12345', 'IR');
+    }
+
     public function test_requires_a_provider_for_external_identities(): void
     {
         $this->expectException(InvalidArgumentException::class);
