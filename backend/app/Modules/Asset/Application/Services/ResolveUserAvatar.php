@@ -45,7 +45,6 @@ final class ResolveUserAvatar
 
         return [
             'id' => (int) $asset->id,
-            'name' => $asset->original_name,
             'mime_type' => $asset->mime_type,
             'width' => $asset->width,
             'height' => $asset->height,
