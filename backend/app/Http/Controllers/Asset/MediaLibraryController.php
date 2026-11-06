@@ -1826,8 +1826,10 @@ final class MediaLibraryController extends Controller
     /** @return array<string, mixed> */
     private function settingsPayload(stdClass $settings): array
     {
-        $allowedMimes = json_decode((string) $settings->allowed_mimes, true);
-        if (! is_array($allowedMimes) || $allowedMimes === []) {
+        $allowedMimes = $settings->allowed_mimes === null
+            ? $this->defaultAllowedMimes()
+            : json_decode((string) $settings->allowed_mimes, true);
+        if (! is_array($allowedMimes)) {
             $allowedMimes = $this->defaultAllowedMimes();
         }
 
