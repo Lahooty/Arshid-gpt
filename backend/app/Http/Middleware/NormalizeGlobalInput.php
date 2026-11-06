@@ -51,7 +51,6 @@ final class NormalizeGlobalInput
 
     /**
      * @param array<array-key, mixed> $values
-     *
      * @return array<array-key, mixed>
      */
     private function normalizeArray(array $values): array
