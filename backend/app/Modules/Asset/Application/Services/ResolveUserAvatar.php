@@ -19,7 +19,7 @@ final class ResolveUserAvatar
             ->find($assetId);
 
         if ($asset === null) {
-            throw new \InvalidArgumentException('آواتار باید یک تصویر آماده و متعلق به کتابخانه رسانه شخصی همین کاربر باشد.');
+            throw ValidationException::withMessages(['avatar_asset_id' => 'آواتار باید یک تصویر آماده و متعلق به کتابخانه رسانه شخصی همین کاربر باشد.']);
         }
 
         return $asset;
