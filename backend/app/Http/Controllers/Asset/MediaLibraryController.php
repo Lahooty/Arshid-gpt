@@ -1537,26 +1537,15 @@ final class MediaLibraryController extends Controller
                         if (! $asset->trashed()) {
                             return ['asset_id' => $assetId, 'status' => 'skipped', 'code' => 'ASSET_NOT_DELETED'];
                         }
-                        if (! Storage::disk('media_private')->exists($asset->original_path)) {
-                            return ['asset_id' => $assetId, 'status' => 'failed', 'code' => 'ASSET_FILE_MISSING'];
+
+                        $restoreError = $this->restorableAssetError($library, $tenantId, $userId, $asset);
+                        if ($restoreError !== null) {
+                            return ['asset_id' => $assetId, 'status' => 'failed', 'code' => $restoreError];
                         }
-                        $sourceMime = (string) ($asset->metadata['source_mime_type'] ?? $asset->mime_type);
-                        if (str_starts_with($sourceMime, 'image/')) {
-                            $table = $library === 'site' ? 'site_media_derivatives' : 'user_media_derivatives';
-                            $derivativeQuery = DB::table($table)->where('tenant_id', $tenantId)->where('asset_id', $assetId)->where('variant', 'webp')->where('status', 'ready');
-                            if ($library === 'user') {
-                                $derivativeQuery->where('owner_user_id', $userId);
-                            }
-                            $derivative = $derivativeQuery->first();
-                            $canonical = ($asset->metadata['storage_strategy'] ?? null) === 'canonical_output';
-                            if ($derivative === null && ! $canonical && $sourceMime !== 'image/webp') {
-                                return ['asset_id' => $assetId, 'status' => 'failed', 'code' => 'ASSET_DERIVATIVE_MISSING'];
-                            }
-                            if ($derivative !== null && ! Storage::disk('media_private')->exists((string) $derivative->storage_path)) {
-                                return ['asset_id' => $assetId, 'status' => 'failed', 'code' => 'ASSET_DERIVATIVE_MISSING'];
-                            }
+                        if (! $asset->restore()) {
+                            return ['asset_id' => $assetId, 'status' => 'failed', 'code' => 'ASSET_RESTORE_FAILED'];
                         }
-                        $asset->restore();
+
                         $this->recordAudit($library, $tenantId, $userId, $assetId, null, 'asset.restored', $request, ['source' => 'bulk']);
                     } else {
                         if ($asset->trashed()) {
@@ -1717,65 +1706,109 @@ final class MediaLibraryController extends Controller
         [$tenantId, $userId] = $this->identity($request, $accounts);
         $library = $this->library($library);
 
+        /**
+         * @var array{
+         *     asset: SiteMediaAsset|UserMediaAsset|null,
+         *     error: string|null
+         * } $result
+         */
         $result = DB::transaction(function () use ($library, $tenantId, $userId, $assetId, $request): array {
             if ($library === 'user') {
-                DB::table('users')->where('id', $userId)->lockForUpdate()->first();
+                $user = DB::table('users')
+                    ->where('id', $userId)
+                    ->lockForUpdate()
+                    ->first();
+
+                if ($user === null) {
+                    return ['asset' => null, 'error' => 'ASSET_NOT_FOUND'];
+                }
             }
 
             $asset = $this->assets($library, $tenantId, $userId)
                 ->withTrashed()
                 ->lockForUpdate()
                 ->find($assetId);
+
             if ($asset === null || ! $asset->trashed()) {
-                return ['error' => 'ASSET_NOT_FOUND'];
-            }
-            if (! Storage::disk('media_private')->exists($asset->original_path)) {
-                return ['error' => 'ASSET_FILE_MISSING'];
+                return ['asset' => null, 'error' => 'ASSET_NOT_FOUND'];
             }
 
-            $sourceMime = (string) ($asset->metadata['source_mime_type'] ?? $asset->mime_type);
-            if (str_starts_with($sourceMime, 'image/')) {
-                $derivativeTable = $library === 'site' ? 'site_media_derivatives' : 'user_media_derivatives';
-                $derivativeQuery = DB::table($derivativeTable)
-                    ->where('tenant_id', $tenantId)
-                    ->where('asset_id', $assetId)
-                    ->where('variant', 'webp')
-                    ->where('status', 'ready');
-                if ($library === 'user') {
-                    $derivativeQuery->where('owner_user_id', $userId);
-                }
-                $derivative = $derivativeQuery->first();
-                if ($derivative === null) {
-                    $isCanonicalOutput = ($asset->metadata['storage_strategy'] ?? null) === 'canonical_output';
-                    if (! $isCanonicalOutput && $sourceMime !== 'image/webp') {
-                        return ['error' => 'ASSET_DERIVATIVE_MISSING'];
-                    }
-                } elseif (! Storage::disk('media_private')->exists((string) $derivative->storage_path)) {
-                    return ['error' => 'ASSET_DERIVATIVE_MISSING'];
-                }
+            $restoreError = $this->restorableAssetError($library, $tenantId, $userId, $asset);
+            if ($restoreError !== null) {
+                return ['asset' => null, 'error' => $restoreError];
             }
 
-            $asset->restore();
+            if (! $asset->restore()) {
+                return ['asset' => null, 'error' => 'ASSET_RESTORE_FAILED'];
+            }
+
             $this->recordAudit($library, $tenantId, $userId, $assetId, null, 'asset.restored', $request);
 
-            return ['asset' => $asset];
+            return ['asset' => $asset, 'error' => null];
         });
 
-        if (isset($result['error'])) {
-            $messages = [
-                'ASSET_NOT_FOUND' => ['فایل حذف‌شده پیدا نشد.', 404],
-                'ASSET_FILE_MISSING' => ['فایل ذخیره‌شده در دسترس نیست و بازیابی انجام نشد.', 409],
-                'ASSET_DERIVATIVE_MISSING' => ['نسخه WebP تصویر در دسترس نیست و بازیابی انجام نشد.', 409],
-            ];
-            [$message, $status] = $messages[$result['error']];
+        if ($result['error'] !== null) {
+            return match ($result['error']) {
+                'ASSET_NOT_FOUND' => $this->failure('ASSET_NOT_FOUND', 'فایل حذف‌شده پیدا نشد.', 404),
+                'ASSET_FILE_MISSING' => $this->failure('ASSET_FILE_MISSING', 'فایل ذخیره‌شده در دسترس نیست و بازیابی انجام نشد.', 409),
+                'ASSET_DERIVATIVE_MISSING' => $this->failure('ASSET_DERIVATIVE_MISSING', 'نسخه WebP تصویر در دسترس نیست و بازیابی انجام نشد.', 409),
+                'ASSET_RESTORE_FAILED' => $this->failure('ASSET_RESTORE_FAILED', 'بازیابی فایل در پایگاه داده انجام نشد.', 409),
+                default => $this->failure('MEDIA_RESTORE_FAILED', 'بازیابی فایل انجام نشد.', 500),
+            };
+        }
 
-            return $this->failure($result['error'], $message, $status);
+        $asset = $result['asset'];
+        if ($asset === null) {
+            return $this->failure('MEDIA_RESTORE_FAILED', 'بازیابی فایل انجام نشد.', 500);
         }
 
         return response()->json([
             'message' => 'فایل با موفقیت بازیابی شد.',
-            'asset' => $this->assetPayload($result['asset'], $library),
+            'asset' => $this->assetPayload($asset, $library),
         ]);
+    }
+
+    /**
+     * Verify every stored object required by an asset before restoring it.
+     */
+    private function restorableAssetError(
+        string $library,
+        int $tenantId,
+        int $userId,
+        SiteMediaAsset|UserMediaAsset $asset,
+    ): ?string {
+        if (! Storage::disk('media_private')->exists($asset->original_path)) {
+            return 'ASSET_FILE_MISSING';
+        }
+
+        $sourceMime = (string) ($asset->metadata['source_mime_type'] ?? $asset->mime_type);
+        if (! str_starts_with($sourceMime, 'image/')) {
+            return null;
+        }
+
+        $table = $library === 'site' ? 'site_media_derivatives' : 'user_media_derivatives';
+        $query = DB::table($table)
+            ->where('tenant_id', $tenantId)
+            ->where('asset_id', $asset->id)
+            ->where('variant', 'webp')
+            ->where('status', 'ready');
+
+        if ($library === 'user') {
+            $query->where('owner_user_id', $userId);
+        }
+
+        $derivative = $query->first();
+        if ($derivative === null) {
+            $canonicalOutput = ($asset->metadata['storage_strategy'] ?? null) === 'canonical_output';
+
+            return $canonicalOutput || $sourceMime === 'image/webp'
+                ? null
+                : 'ASSET_DERIVATIVE_MISSING';
+        }
+
+        return Storage::disk('media_private')->exists((string) $derivative->storage_path)
+            ? null
+            : 'ASSET_DERIVATIVE_MISSING';
     }
 
     public function folders(Request $request, CurrentAccount $accounts): JsonResponse
