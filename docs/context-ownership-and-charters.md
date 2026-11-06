@@ -42,6 +42,7 @@ The following is the authoritative logical owner register for current business t
 | `identity_site_type_migrations` | Experience | Site-type capability migration/reconciliation state |
 | `persons` | Identity | Identity person record |
 | `person_login_identities` | Identity | Login identity binding |
+| `person_login_identities` | Identity | Login identity binding |
 | `person_identity_documents` | Identity | Identity verification documents |
 | `person_identity_audits` | Identity | Identity audit trail |
 | `user_localization_settings` | Identity | Per-user locale/time display preference |
@@ -77,6 +78,7 @@ The following is the authoritative logical owner register for current business t
 | `user_media_derivatives`, `user_media_watermark_presets` | Asset | User media derivatives and watermark |
 | `user_media_audit_events` | Asset | User media audit |
 | `site_media_library_settings`, `user_media_library_settings`, `media_upload_idempotencies` | Asset | Independent Site/User media settings and upload idempotency |
+| `media_library_settings` | Asset | Legacy table created and later retired by the media-settings split migration |
 | `media_library_settings` | Asset | Legacy media settings table retained in migration history; dropped by the split migration |
 
 **Migration note:** `identity_permissions` is owned by Identity even where Content, Asset, or Integration migrations insert permission catalog rows. Such migrations are allowed to register keys through the approved Identity registry; they do not own or redefine Identity authorization tables. Framework cache/queue tables are Platform Infrastructure. The retired `media_library_settings` table is migration history only; the active settings tables are the separate Site/User tables listed above.
