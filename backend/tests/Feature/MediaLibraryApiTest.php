@@ -93,6 +93,111 @@ final class MediaLibraryApiTest extends TestCase
             ->assertJsonStructure(['versions', 'derivatives', 'audit_events']);
     }
 
+
+    public function test_upload_cleans_partial_canonical_writes_for_both_libraries(): void
+    {
+        [$owner] = $this->owner('media-partial-canonical-write@example.com');
+
+        foreach (['site', 'user'] as $library) {
+            $realDisk = Storage::disk('media_private');
+            $disk = Mockery::mock($realDisk)->makePartial();
+            $disk->shouldReceive('put')->once()->andReturnUsing(
+                static function (string $path, mixed $contents, mixed $options = []) use ($realDisk): bool {
+                    $realDisk->put($path, substr((string) $contents, 0, max(1, intdiv(strlen((string) $contents), 2))));
+
+                    return false;
+                },
+            );
+            Storage::shouldReceive('disk')->with('media_private')->andReturn($disk);
+
+            $this->actingAs($owner)->postJson('/api/v1/media/'.$library.'/assets', [
+                'file' => UploadedFile::fake()->createWithContent('partial-'.$library.'.txt', 'canonical payload that must not survive'),
+            ])->assertStatus(500)->assertJsonPath('error.code', 'FILE_SAVE_FAILED');
+
+            self::assertSame(0, DB::table($library.'_media_assets')->count());
+            self::assertSame([], $realDisk->allFiles());
+            Mockery::close();
+            Storage::clearResolvedInstances();
+            Storage::fake('media_private');
+        }
+    }
+
+    public function test_upload_cleans_partial_derivative_writes_for_both_libraries(): void
+    {
+        [$owner] = $this->owner('media-partial-derivative-write@example.com');
+
+        foreach (['site', 'user'] as $library) {
+            $realDisk = Storage::disk('media_private');
+            $disk = Mockery::mock($realDisk)->makePartial();
+            $putCalls = 0;
+            $disk->shouldReceive('put')->andReturnUsing(
+                static function (string $path, mixed $contents, mixed $options = []) use ($realDisk, &$putCalls): bool {
+                    $putCalls++;
+                    if ($putCalls === 2) {
+                        $realDisk->put($path, substr((string) $contents, 0, max(1, intdiv(strlen((string) $contents), 2))));
+
+                        return false;
+                    }
+
+                    return $realDisk->put($path, $contents, $options);
+                },
+            );
+            Storage::shouldReceive('disk')->with('media_private')->andReturn($disk);
+
+            $this->actingAs($owner)->postJson('/api/v1/media/'.$library.'/assets', [
+                'file' => UploadedFile::fake()->image('partial-derivative-'.$library.'.png', 2400, 1600)->mimeType('image/png'),
+            ])->assertStatus(500)->assertJsonPath('error.code', 'FILE_SAVE_FAILED');
+
+            self::assertSame(0, DB::table($library.'_media_assets')->count());
+            self::assertSame(0, DB::table($library.'_media_derivatives')->count());
+            self::assertSame([], $realDisk->allFiles());
+            Mockery::close();
+            Storage::clearResolvedInstances();
+            Storage::fake('media_private');
+        }
+    }
+
+    public function test_replace_cleans_partial_new_file_and_snapshot_and_preserves_original_for_both_libraries(): void
+    {
+        [$owner] = $this->owner('media-partial-replace-write@example.com');
+
+        foreach (['site', 'user'] as $library) {
+            $upload = $this->actingAs($owner)->postJson('/api/v1/media/'.$library.'/assets', [
+                'file' => UploadedFile::fake()->createWithContent('replace-source-'.$library.'.txt', 'original immutable payload'),
+            ])->assertCreated();
+            $assetId = (int) $upload->json('asset.id');
+            $table = $library.'_media_assets';
+            $versionTable = $library.'_media_asset_versions';
+            $before = DB::table($table)->where('id', $assetId)->first();
+            self::assertNotNull($before);
+            $realDisk = Storage::disk('media_private');
+            $beforeFiles = $realDisk->allFiles();
+            $disk = Mockery::mock($realDisk)->makePartial();
+            $disk->shouldReceive('put')->once()->andReturnUsing(
+                static function (string $path, mixed $contents, mixed $options = []) use ($realDisk): bool {
+                    $realDisk->put($path, substr((string) $contents, 0, max(1, intdiv(strlen((string) $contents), 2))));
+
+                    return false;
+                },
+            );
+            Storage::shouldReceive('disk')->with('media_private')->andReturn($disk);
+
+            $this->postJson('/api/v1/media/'.$library.'/assets/'.$assetId.'/versions', [
+                'file' => UploadedFile::fake()->createWithContent('replace-target-'.$library.'.txt', 'replacement payload must not survive'),
+            ])->assertStatus(409)->assertJsonPath('error.code', 'VERSION_REPLACE_FAILED');
+
+            $after = DB::table($table)->where('id', $assetId)->first();
+            self::assertNotNull($after);
+            self::assertSame($before->original_path, $after->original_path);
+            self::assertSame($before->checksum_sha256, $after->checksum_sha256);
+            self::assertSame(0, DB::table($versionTable)->where('asset_id', $assetId)->count());
+            self::assertSame($beforeFiles, $realDisk->allFiles());
+            Mockery::close();
+            Storage::clearResolvedInstances();
+            Storage::fake('media_private');
+        }
+    }
+
     /** @return array{0: User, 1: string} */
     private function owner(string $email): array
     {

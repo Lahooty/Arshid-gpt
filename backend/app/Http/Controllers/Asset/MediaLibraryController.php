@@ -435,11 +435,12 @@ final class MediaLibraryController extends Controller
                     ];
                 }
 
+                // Track the destination before writing: a failed write may still leave partial bytes.
+                $storedPaths[] = $storagePath;
                 if (! Storage::disk('media_private')->put($storagePath, $finalContents)
                     || ! $this->verifyStoredFile($storagePath, $finalChecksum, strlen($finalContents))) {
                     throw new \RuntimeException('Canonical media output could not be stored and verified.');
                 }
-                $storedPaths[] = $storagePath;
 
                 $attributes = [
                     'tenant_id' => $tenantId,
@@ -833,17 +834,19 @@ final class MediaLibraryController extends Controller
                 $versionPath = $base.'/v'.$versionNumber.'-'.Str::random(20).'.'.(string) $locked->extension;
                 $newPath = dirname($currentPath).'/current/'.Str::random(40).'.'.$outputExtension;
 
+                // Track before copy because an interrupted copy can leave a partial snapshot.
+                $createdPaths[] = $versionPath;
                 if (! $disk->copy($currentPath, $versionPath)) {
                     throw new \RuntimeException('Current asset snapshot could not be stored.');
                 }
-                $createdPaths[] = $versionPath;
                 if (! hash_equals($currentChecksum, hash('sha256', $disk->get($versionPath)))) {
                     throw new \RuntimeException('Current asset snapshot verification failed.');
                 }
+                // Track before write because a failed write can still create a partial destination.
+                $createdPaths[] = $newPath;
                 if (! $disk->put($newPath, $finalContents)) {
                     throw new \RuntimeException('Replacement file could not be stored.');
                 }
-                $createdPaths[] = $newPath;
                 if (! hash_equals($checksum, hash('sha256', $disk->get($newPath)))) {
                     throw new \RuntimeException('Replacement file verification failed.');
                 }

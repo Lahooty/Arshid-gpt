@@ -67,10 +67,11 @@ final class GenerateMediaDerivatives
             }
 
             $path = $directory.'/'.$variant.'/'.Str::random(40).'.webp';
+            // Track before writing so a partial failed write is removed by the upload rollback.
+            $storedPaths[] = $path;
             if (! Storage::disk('media_private')->put($path, $output)) {
                 throw new RuntimeException('Responsive media derivative could not be stored.');
             }
-            $storedPaths[] = $path;
 
             $attributes = [
                 'tenant_id' => $tenantId,
