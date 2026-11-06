@@ -202,7 +202,10 @@ final class MediaLibraryController extends Controller
         }
 
         $allowedMimes = json_decode((string) $settings->allowed_mimes, true);
-        if (is_array($allowedMimes) && $allowedMimes !== [] && ! in_array($sourceMime, $allowedMimes, true)) {
+        if (! is_array($allowedMimes) || $allowedMimes === []) {
+            $allowedMimes = $this->defaultAllowedMimes();
+        }
+        if (! in_array($sourceMime, $allowedMimes, true)) {
             return $this->failure('FILE_TYPE_NOT_ALLOWED', 'فرمت این فایل در تنظیمات کتابخانه مجاز نیست.', 415);
         }
 
@@ -625,7 +628,10 @@ final class MediaLibraryController extends Controller
 
         $settings = $this->getOrCreateSettings($tenantId, $library, $userId);
         $allowedMimes = json_decode((string) $settings->allowed_mimes, true);
-        if (is_array($allowedMimes) && $allowedMimes !== [] && ! in_array($sourceMime, $allowedMimes, true)) {
+        if (! is_array($allowedMimes) || $allowedMimes === []) {
+            $allowedMimes = $this->defaultAllowedMimes();
+        }
+        if (! in_array($sourceMime, $allowedMimes, true)) {
             return $this->failure('FILE_TYPE_NOT_ALLOWED', 'فرمت این فایل در تنظیمات کتابخانه مجاز نیست.', 415);
         }
 
@@ -1776,6 +1782,9 @@ final class MediaLibraryController extends Controller
     private function settingsPayload(stdClass $settings): array
     {
         $allowedMimes = json_decode((string) $settings->allowed_mimes, true);
+        if (! is_array($allowedMimes) || $allowedMimes === []) {
+            $allowedMimes = $this->defaultAllowedMimes();
+        }
 
         return [
             'max_file_bytes' => (int) $settings->max_file_bytes,
@@ -1796,6 +1805,12 @@ final class MediaLibraryController extends Controller
             'use_date_path' => (bool) $settings->use_date_path,
             'allowed_mimes' => is_array($allowedMimes) ? $allowedMimes : [],
         ];
+    }
+
+    /** @return list<string> */
+    private function defaultAllowedMimes(): array
+    {
+        return array_keys(self::MIME_EXTENSIONS);
     }
 
     private function verifyStoredFile(string $path, string $expectedChecksum, int $expectedBytes): bool
