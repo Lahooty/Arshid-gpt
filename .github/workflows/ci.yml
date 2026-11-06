@@ -83,7 +83,7 @@ jobs:
         run: vendor/bin/pint --test
       - name: PHPStan (static analysis)
         working-directory: backend
-        run: vendor/bin/phpstan analyse --no-progress
+        run: vendor/bin/phpstan analyse --no-progress --debug
       - name: Unit & feature tests
         working-directory: backend
         env:
