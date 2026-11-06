@@ -28,12 +28,23 @@ final class AuthenticationController extends Controller
             ]);
         }
 
-        $request->session()->regenerate();
-        $user = $request->user();
+        $user = Auth::user();
+        $account = $user === null ? null : $accounts->forUser((int) $user->getAuthIdentifier());
 
+        // Credentials alone do not grant access: require an active identity and
+        // exactly one active account membership before establishing a session.
+        if ($user === null || $user->status !== 'active' || $account === null) {
+            Auth::logout();
+
+            throw ValidationException::withMessages([
+                'email' => ['The provided credentials are invalid.'],
+            ]);
+        }
+
+        $request->session()->regenerate();
         $user->forceFill(['last_login_at' => now()])->save();
-        $account = $accounts->forUser((int) $user->getAuthIdentifier());
-        if ($account !== null && Schema::hasTable('identity_activity_logs')) {
+
+        if (Schema::hasTable('identity_activity_logs')) {
             DB::table('identity_activity_logs')->insert([
                 'tenant_id' => (string) $account->tenant_id,
                 'actor_user_id' => (int) $user->getAuthIdentifier(),
@@ -46,9 +57,7 @@ final class AuthenticationController extends Controller
             ]);
         }
 
-        return response()->json([
-            'user' => $user,
-        ]);
+        return response()->json(['user' => $user]);
     }
 
     public function logout(Request $request, CurrentAccount $accounts): JsonResponse
