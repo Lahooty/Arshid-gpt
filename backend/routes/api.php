@@ -40,6 +40,7 @@ Route::prefix('v1')->middleware('web')->group(function (): void {
         Route::post('/settings/site-type-migration/retry', [SiteTypeMigrationController::class, 'retry'])->name('settings.site-type-migration.retry');
         Route::post('/auth/logout', [AuthenticationController::class, 'logout'])->name('auth.logout');
         Route::get('/user', [UserController::class, 'show'])->name('user.show');
+        Route::get('/user/avatar', [UserController::class, 'profileAvatar'])->name('user.avatar.show');
         Route::patch('/user', [UserController::class, 'update'])->name('user.update');
         Route::get('/user/password-policy', [UserController::class, 'passwordPolicy'])->name('user.password-policy.show');
         Route::patch('/user/password', [UserController::class, 'changePassword'])->middleware('throttle:6,1')->name('user.password.update');

@@ -64,6 +64,10 @@ final class UserDirectoryApiTest extends TestCase
         ])->assertCreated();
         $avatarId = (int) $avatarUpload->json('asset.id');
         $this->patchJson('/api/v1/user', ['name' => 'Directory Member', 'avatar_asset_id' => $avatarId])->assertOk();
+        $this->getJson('/api/v1/media/user/assets')->assertForbidden();
+        $profile = $this->getJson('/api/v1/user')->assertOk();
+        self::assertSame(route('user.avatar.show'), $profile->json('avatar.url'));
+        $this->get((string) $profile->json('avatar.url'))->assertOk()->assertHeader('Content-Type', 'image/webp');
         DB::table('identity_memberships')->where('tenant_id', $tenantId)->where('user_id', $member->id)->update(['status' => 'inactive', 'updated_at' => now()]);
 
         $response = $this->actingAs($owner)->getJson('/api/v1/identity/users?per_page=10')->assertOk();

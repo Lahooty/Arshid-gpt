@@ -48,7 +48,7 @@ final class ResolveUserAvatar
             'mime_type' => $asset->mime_type,
             'width' => $asset->width,
             'height' => $asset->height,
-            'url' => route('media.assets.download', ['library' => 'user', 'assetId' => $asset->id]),
+            'url' => route('user.avatar.show'),
         ];
     }
 }

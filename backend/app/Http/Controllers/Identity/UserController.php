@@ -123,17 +123,29 @@ final class UserController extends Controller
         ]);
     }
 
+    public function profileAvatar(Request $request, CurrentAccount $accounts, ResolveUserAvatar $avatars): StreamedResponse
+    {
+        return $this->streamAvatar($request, (int) $request->user()->getAuthIdentifier(), $accounts, $avatars, false);
+    }
+
     public function directoryAvatar(Request $request, int $userId, CurrentAccount $accounts, ResolveUserAvatar $avatars): StreamedResponse
+    {
+        return $this->streamAvatar($request, $userId, $accounts, $avatars, true);
+    }
+
+    private function streamAvatar(Request $request, int $userId, CurrentAccount $accounts, ResolveUserAvatar $avatars, bool $requireMembership): StreamedResponse
     {
         $viewer = $request->user();
         $account = $accounts->forUser((int) $viewer->getAuthIdentifier());
         abort_if($account === null, 403, 'Account access denied.');
 
-        $member = DB::table('identity_memberships')
-            ->where('tenant_id', (string) $account->tenant_id)
-            ->where('user_id', $userId)
-            ->exists();
-        abort_unless($member, 404);
+        if ($requireMembership) {
+            $member = DB::table('identity_memberships')
+                ->where('tenant_id', (string) $account->tenant_id)
+                ->where('user_id', $userId)
+                ->exists();
+            abort_unless($member, 404);
+        }
 
         $target = DB::table('users')->where('id', $userId)->first(['avatar_asset_id']);
         abort_if($target === null || $target->avatar_asset_id === null, 404);
