@@ -39,7 +39,7 @@ final class NormalizeGlobalInputTest extends TestCase
         $request = Request::create('/test', 'POST', ['password' => 'Pass۱۲۳!']);
 
         try {
-            app(NormalizeGlobalInput::class)->handle($request, static fn (): Response => new Response());
+            app(NormalizeGlobalInput::class)->handle($request, static fn (): Response => new Response);
             self::fail('A localized password must be rejected before reaching the controller.');
         } catch (ValidationException $exception) {
             self::assertArrayHasKey('password', $exception->errors());
@@ -56,7 +56,7 @@ final class NormalizeGlobalInputTest extends TestCase
         );
 
         try {
-            app(NormalizeGlobalInput::class)->handle($request, static fn (): Response => new Response());
+            app(NormalizeGlobalInput::class)->handle($request, static fn (): Response => new Response);
             self::fail('A localized password must be rejected before reaching the controller.');
         } catch (ValidationException $exception) {
             self::assertArrayHasKey('password', $exception->errors());
@@ -76,7 +76,7 @@ final class NormalizeGlobalInputTest extends TestCase
                 self::assertSame('کاربر 123', $request->input('name'));
                 self::assertSame('Pass123!@#', $request->input('password'));
 
-                return new Response();
+                return new Response;
             },
         );
     }
