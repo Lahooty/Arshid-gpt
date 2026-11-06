@@ -19,7 +19,7 @@ The following is the authoritative logical owner register for current business t
 
 | Table | Logical owner | Current code location / note |
 |---|---|---|
-| `users` | Identity | Laravel user model and Identity services |
+| `users`, `password_reset_tokens` | Identity | Laravel user model, authentication and credential recovery |
 | `accounts` | Identity | `Modules/Identity` |
 | `identity_memberships` | Identity | `Modules/Identity` |
 | `identity_permissions` | Identity | Central permission registry |
@@ -31,14 +31,15 @@ The following is the authoritative logical owner register for current business t
 | `identity_user_permission_overrides` | Identity | `Modules/Identity` |
 | `identity_responsibilities` | Identity | Responsibility policy |
 | `identity_responsibility_permissions` | Identity | Permission assignment |
-| `identity_responsibility_assignments` | Identity | Responsibility lifecycle |
+| `identity_membership_responsibilities` | Identity | Responsibility assignment lifecycle |
 | `identity_responsibility_audit_events` | Identity | Authorization audit |
-| `identity_super_admin_authorities` | Identity | Owner-controlled authority |
+| `identity_super_admins`, `identity_authority_audit_events` | Identity | Owner-controlled authority and authority audit |
 | `identity_code_catalog` | Identity | Group/role code registry |
-| `identity_operation_permission_keys` | Identity | Permission-key registry |
+| `identity_operation_permission_keys`, `identity_catalog_followup_permission_keys` | Identity | Permission-key registry and migration follow-up registry |
 | `identity_invitations` | Identity | Member invitation lifecycle |
 | `identity_activity_logs` | Identity | Member/account activity |
 | `identity_settings` | Identity | Identity-specific settings only |
+| `identity_site_type_migrations` | Experience | Site-type capability migration/reconciliation state |
 | `persons` | Identity | Identity person record |
 | `person_login_identities` | Identity | Login identity binding |
 | `person_identity_documents` | Identity | Identity verification documents |
@@ -67,7 +68,7 @@ The following is the authoritative logical owner register for current business t
 | `outbox_deliveries` | Integration | Event delivery attempts and status |
 | `notification_delivery_policies` | Notification | Notification delivery mode |
 | `outbox_messages` | Platform Infrastructure | Transactional outbox transport record; not a domain aggregate |
-| `cache`, `cache_locks` | Platform Infrastructure | Laravel cache runtime |
+| `cache`, `cache_locks`, `sessions` | Platform Infrastructure | Laravel cache and session runtime |
 | `jobs`, `job_batches`, `failed_jobs` | Platform Infrastructure | Queue runtime |
 | `site_media_folders`, `site_media_assets`, `site_media_asset_versions` | Asset | Site media library |
 | `site_media_derivatives`, `site_media_usages` | Asset | Site media derivatives and usage |
@@ -75,7 +76,8 @@ The following is the authoritative logical owner register for current business t
 | `user_media_folders`, `user_media_assets`, `user_media_asset_versions` | Asset | User media library |
 | `user_media_derivatives`, `user_media_watermark_presets` | Asset | User media derivatives and watermark |
 | `user_media_audit_events` | Asset | User media audit |
-| `site_media_library_settings`, `user_media_library_settings` | Asset | Independent Site/User media settings |
+| `site_media_library_settings`, `user_media_library_settings`, `media_upload_idempotencies` | Asset | Independent Site/User media settings and upload idempotency |
+| `media_library_settings` | Asset | Legacy media settings table retained in migration history; dropped by the split migration |
 
 **Migration note:** `identity_permissions` is owned by Identity even where Content, Asset, or Integration migrations insert permission catalog rows. Such migrations are allowed to register keys through the approved Identity registry; they do not own or redefine Identity authorization tables. Framework cache/queue tables are Platform Infrastructure. The retired `media_library_settings` table is migration history only; the active settings tables are the separate Site/User tables listed above.
 
