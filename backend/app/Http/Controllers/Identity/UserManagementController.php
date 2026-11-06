@@ -13,10 +13,13 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
 use Modules\Identity\Application\Account\CurrentAccount;
+use Modules\Identity\Application\Person\PersistPerson;
+use Modules\Identity\Application\Person\RegisterPersonEmailIdentity;
 use Modules\Identity\Application\User\SidGenerator;
 use Modules\Identity\Domain\Authorization\GroupCode;
 use Modules\Identity\Domain\Authorization\OwnerOnlyPermission;
 use Modules\Identity\Domain\Person\Person;
+use Modules\Identity\Domain\Person\PersonIdentityStatus;
 use Modules\Settings\Domain\Site\SiteCountryCode;
 
 final class UserManagementController extends Controller
@@ -86,7 +89,7 @@ final class UserManagementController extends Controller
         return response()->json(['status' => 'revoked']);
     }
 
-    public function acceptInvitation(Request $request, SidGenerator $sidGenerator): JsonResponse
+    public function acceptInvitation(Request $request, SidGenerator $sidGenerator, PersistPerson $persistPerson, RegisterPersonEmailIdentity $registerEmailIdentity): JsonResponse
     {
         $validated = $request->validate([
             'token' => ['required', 'string', 'size:64'],
@@ -94,7 +97,7 @@ final class UserManagementController extends Controller
             'password' => ['required', 'string', 'min:8', 'confirmed'],
         ]);
         $tokenHash = hash('sha256', $validated['token']);
-        $acceptedUser = DB::transaction(function () use ($validated, $tokenHash, $sidGenerator): User {
+        $acceptedUser = DB::transaction(function () use ($validated, $tokenHash, $sidGenerator, $persistPerson, $registerEmailIdentity): User {
             $invitation = DB::table('identity_invitations')->where('token_hash', $tokenHash)->lockForUpdate()->first();
             abort_if($invitation === null, 404, 'Invitation not found.');
             abort_if($invitation->status !== 'pending', 409, 'Invitation is no longer pending.');
@@ -109,6 +112,28 @@ final class UserManagementController extends Controller
                 abort_unless(Hash::check($validated['password'], (string) $existing->getAuthPassword()), 422, 'The existing account password is invalid.');
                 abort_if(DB::table('identity_memberships')->where('user_id', $existing->id)->exists(), 409, 'This identity already belongs to an account.');
                 $user = $existing;
+                $personId = $user->getAttribute('person_id');
+                $personRow = is_string($personId) && $personId !== ''
+                    ? DB::table('persons')->where('id', $personId)->first()
+                    : null;
+                if ($personRow !== null) {
+                    $personCountry = SiteCountryCode::tryFrom((string) $personRow->country_code);
+                    abort_if($personCountry === null, 409, 'Existing person country configuration is invalid.');
+                    $person = new Person((string) $personRow->id, $personCountry);
+                } else {
+                    $tenantSettings = DB::table('tenant_settings')->where('tenant_id', (string) $invitation->tenant_id)->first();
+                    abort_if($tenantSettings === null, 409, 'Account identity settings are unavailable.');
+                    $personCountry = SiteCountryCode::tryFrom((string) $tenantSettings->country_code);
+                    abort_if($personCountry === null, 409, 'Account country configuration is invalid.');
+                    $person = is_string($personId) && $personId !== ''
+                        ? new Person($personId, $personCountry)
+                        : Person::create($personCountry);
+                    $persistPerson->execute($person);
+                    if ($personId === null || $personId === '') {
+                        $user->forceFill(['person_id' => $person->id])->save();
+                    }
+                }
+                $registerEmailIdentity->execute($person, $email, PersonIdentityStatus::VERIFIED);
                 if ($user->email_verified_at === null) {
                     $user->forceFill(['email_verified_at' => now()])->save();
                 }
@@ -121,6 +146,7 @@ final class UserManagementController extends Controller
                 abort_if($countryCode === null, 409, 'Account country configuration is invalid.');
 
                 $person = Person::create($countryCode);
+                $persistPerson->execute($person);
                 $usernameBase = mb_strtolower(preg_replace('/[^A-Za-z0-9]/', '', Str::ascii(strstr($email, '@', true) ?: $name)) ?? '');
                 $usernameBase = $usernameBase !== '' ? substr($usernameBase, 0, 56) : 'user';
                 $username = $usernameBase;
@@ -136,6 +162,7 @@ final class UserManagementController extends Controller
                     'status' => 'active',
                     'username' => $username,
                 ]);
+                $registerEmailIdentity->execute($person, $email, PersonIdentityStatus::VERIFIED);
                 $user->forceFill([
                     'email_verified_at' => now(),
                     'group_code' => GroupCode::SITE_MEMBER->value,
