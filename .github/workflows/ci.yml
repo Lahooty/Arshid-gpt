@@ -38,6 +38,9 @@ jobs:
         image: redis:7-alpine
         ports:
           - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s --health-timeout 3s --health-retries 10
     steps:
       - uses: actions/checkout@v5
       - uses: shivammathur/setup-php@v2
@@ -53,6 +56,17 @@ jobs:
         run: |
           cp .env.example .env
           php artisan key:generate
+      - name: Verify Redis connectivity and cache operations
+        working-directory: backend
+        env:
+          REDIS_HOST: 127.0.0.1
+          REDIS_PORT: 6379
+        run: >-
+          php artisan tinker --execute="Illuminate\\Support\\Facades\\Redis::connection()->ping();
+          Illuminate\\Support\\Facades\\Cache::store('redis')->put('phase-zero:redis-smoke', 'ok', 10);
+          if (Illuminate\\Support\\Facades\\Cache::store('redis')->get('phase-zero:redis-smoke') !== 'ok') {
+          throw new RuntimeException('Redis cache smoke test failed');
+          }"
       - name: Run migrations
         working-directory: backend
         env:
