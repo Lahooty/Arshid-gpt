@@ -132,6 +132,30 @@ final class MediaLibrarySettingsIsolationTest extends TestCase
         ])->assertCreated();
     }
 
+    public function test_media_replacement_cannot_exceed_its_own_library_quota(): void
+    {
+        [$owner, $tenantId] = $this->owner('media-settings-replacement-quota@example.com');
+
+        $first = $this->actingAs($owner)->postJson('/api/v1/media/site/assets', [
+            'file' => UploadedFile::fake()->image('quota-replace-first.png', 64, 64)->mimeType('image/png'),
+        ])->assertCreated();
+        $second = $this->postJson('/api/v1/media/site/assets', [
+            'file' => UploadedFile::fake()->image('quota-replace-second.png', 64, 64)->mimeType('image/png'),
+        ])->assertCreated();
+
+        DB::table('site_media_assets')
+            ->where('tenant_id', $tenantId)
+            ->where('id', (int) $second->json('asset.id'))
+            ->update(['byte_size' => 1048576]);
+
+        $this->patchJson('/api/v1/media/site/settings', ['storage_quota_bytes' => 1048576])->assertOk();
+
+        $this->postJson('/api/v1/media/site/assets/'.(int) $first->json('asset.id').'/versions', [
+            'file' => UploadedFile::fake()->image('quota-replace-new.png', 64, 64)->mimeType('image/png'),
+        ])->assertStatus(413)
+            ->assertJsonPath('error.code', 'STORAGE_QUOTA_EXCEEDED');
+    }
+
     public function test_rollback_refuses_to_drop_owner_specific_settings(): void
     {
         [$owner, $tenantId] = $this->owner('media-settings-rollback@example.com');
