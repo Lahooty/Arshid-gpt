@@ -42,7 +42,6 @@ The following is the authoritative logical owner register for current business t
 | `identity_site_type_migrations` | Experience | Site-type capability migration/reconciliation state |
 | `persons` | Identity | Identity person record |
 | `person_login_identities` | Identity | Login identity binding |
-| `person_login_identities` | Identity | Login identity binding |
 | `person_identity_documents` | Identity | Identity verification documents |
 | `person_identity_audits` | Identity | Identity audit trail |
 | `user_localization_settings` | Identity | Per-user locale/time display preference |
