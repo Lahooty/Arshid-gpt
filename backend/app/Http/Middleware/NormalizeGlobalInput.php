@@ -83,7 +83,7 @@ final class NormalizeGlobalInput
         foreach ($values as $key => $value) {
             $field = $prefix === '' ? (string) $key : $prefix.'.'.$key;
 
-            if ($this->isPasswordField((string) $key) && is_string($value) && preg_match('/^[\x21-\x7E]+$/D', $value) !== 1) {
+            if ($this->isPasswordField((string) $key) && (! is_string($value) || preg_match('/^[\x21-\x7E]+$/D', $value) !== 1)) {
                 throw ValidationException::withMessages([
                     $field => ['رمز عبور فقط باید با حروف، اعداد و نشانه‌های انگلیسی وارد شود.'],
                 ]);
