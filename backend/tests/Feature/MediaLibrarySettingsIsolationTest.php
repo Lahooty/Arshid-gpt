@@ -333,7 +333,7 @@ final class MediaLibrarySettingsIsolationTest extends TestCase
     {
         return [
             ['max_file_bytes', 2097152],
-            ['max_avatar_bytes', 2097152],
+            ['max_avatar_bytes', 1048576],
             ['max_image_width', 1024],
             ['max_image_height', 1024],
             ['webp_quality', 60],
@@ -347,7 +347,7 @@ final class MediaLibrarySettingsIsolationTest extends TestCase
             ['max_image_ppi', 500],
             ['max_gif_frames', 10],
             ['trash_retention_days', 10],
-            ['use_date_path', true],
+            ['use_date_path', false],
             ['allowed_mimes', json_encode(['application/pdf'], JSON_THROW_ON_ERROR)],
         ];
     }
