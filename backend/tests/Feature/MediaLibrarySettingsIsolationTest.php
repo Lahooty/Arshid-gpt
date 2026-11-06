@@ -23,6 +23,7 @@ final class MediaLibrarySettingsIsolationTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
+        $this->withoutMiddleware(\Illuminate\Routing\Middleware\ThrottleRequests::class);
         Storage::fake('media_private');
     }
 
@@ -302,9 +303,9 @@ final class MediaLibrarySettingsIsolationTest extends TestCase
         $mutations = $this->settingsMutationCases();
 
         foreach (['site', 'user'] as $library) {
-            foreach ($mutations as [$field, $value]) {
+            foreach ($mutations as $mutationIndex => [$field, $value]) {
                 $upload = $this->actingAs($owner)->postJson('/api/v1/media/'.$library.'/assets', [
-                    'file' => UploadedFile::fake()->image('before-'.$library.'-'.$field.'.png', 64, 64)->mimeType('image/png'),
+                    'file' => UploadedFile::fake()->image('before-'.$library.'-'.$field.'.png', 64 + $mutationIndex, 64 + $mutationIndex)->mimeType('image/png'),
                 ])->assertCreated();
                 $assetId = (int) $upload->json('asset.id');
                 $table = $library.'_media_assets';
@@ -314,7 +315,7 @@ final class MediaLibrarySettingsIsolationTest extends TestCase
 
                 $this->mutateSettingsAfterSnapshot($library, (int) $owner->id, $field, $value);
                 $this->postJson('/api/v1/media/'.$library.'/assets/'.$assetId.'/versions', [
-                    'file' => UploadedFile::fake()->image('after-'.$library.'-'.$field.'.png', 80, 80)->mimeType('image/png'),
+                    'file' => UploadedFile::fake()->image('after-'.$library.'-'.$field.'.png', 96 + $mutationIndex, 96 + $mutationIndex)->mimeType('image/png'),
                 ])->assertStatus(409)->assertJsonPath('error.code', 'MEDIA_SETTINGS_CHANGED');
 
                 $after = DB::table($table)->where('id', $assetId)->first();
