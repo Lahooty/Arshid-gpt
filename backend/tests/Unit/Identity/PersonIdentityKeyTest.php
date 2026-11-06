@@ -27,6 +27,20 @@ final class PersonIdentityKeyTest extends TestCase
         );
     }
 
+    public function test_normalizes_persian_and_arabic_phone_digits_before_hashing(): void
+    {
+        $expected = PersonIdentityKey::from(PersonIdentityType::PHONE, '+989121234567')->value;
+
+        $this->assertSame(
+            $expected,
+            PersonIdentityKey::from(PersonIdentityType::PHONE, '+۹۸ ۹۱۲-۱۲۳-۴۵۶۷')->value,
+        );
+        $this->assertSame(
+            $expected,
+            PersonIdentityKey::from(PersonIdentityType::PHONE, '+٩٨ ٩١٢-١٢٣-٤٥٦٧')->value,
+        );
+    }
+
     public function test_requires_a_provider_for_external_identities(): void
     {
         $this->expectException(InvalidArgumentException::class);
