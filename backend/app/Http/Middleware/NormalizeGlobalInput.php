@@ -23,8 +23,8 @@ final class NormalizeGlobalInput
         0x1A90, 0x1B50, 0x1BB0, 0x1C40, 0x1C50, 0xA620, 0xA8D0, 0xA900,
         0xA9D0, 0xA9F0, 0xAA50, 0xABF0, 0xFF10, 0x104A0, 0x10D30, 0x11066,
         0x110F0, 0x11136, 0x111D0, 0x112F0, 0x11450, 0x114D0, 0x11650, 0x116C0,
-        0x11730, 0x118E0, 0x11950, 0x11C50, 0x11D50, 0x11DA0, 0x16A60, 0x16AC0,
-        0x16B50, 0x1D7CE, 0x1E140, 0x1E2F0, 0x1E4F0, 0x1E950, 0x1FBF0,
+        0x11730, 0x118E0, 0x11950, 0x11C50, 0x11D50, 0x11DA0, 0x11F50, 0x16A60, 0x16AC0,
+        0x16B50, 0x1D7CE, 0x1D7D8, 0x1D7E2, 0x1D7EC, 0x1D7F6, 0x1E140, 0x1E2F0, 0x1E4F0, 0x1E950, 0x1FBF0,
     ];
 
     public function handle(Request $request, Closure $next): Response
@@ -59,6 +59,12 @@ final class NormalizeGlobalInput
 
         foreach ($values as $key => $value) {
             $normalizedKey = is_string($key) ? $this->normalizeDigits($key) : $key;
+            if (array_key_exists($normalizedKey, $normalized)) {
+                throw ValidationException::withMessages([
+                    'input' => ['دو یا چند نام فیلد پس از یکسان‌سازی ارقام به یک کلید تبدیل می‌شوند.'],
+                ]);
+            }
+
             $normalized[$normalizedKey] = match (true) {
                 is_string($value) => $this->isPasswordField((string) $key) ? $value : $this->normalizeDigits($value),
                 is_array($value) => $this->normalizeArray($value),
