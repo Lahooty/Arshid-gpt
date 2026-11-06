@@ -211,7 +211,7 @@ final class MediaImageOperationsController extends Controller
                     $draw->clear();
                 }
                 $frame->setImageFormat('webp');
-                $frame->setImageCompressionQuality(84);
+                $frame->setImageCompressionQuality((int) $settings->webp_quality);
             }
 
             $output = $frames->getImagesBlob();
