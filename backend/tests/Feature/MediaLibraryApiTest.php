@@ -695,39 +695,65 @@ final class MediaLibraryApiTest extends TestCase
         self::assertSame(0, DB::table('site_media_usages')->where('tenant_id', $firstTenant)->where('asset_id', $assetId)->count());
     }
 
-    public function test_user_media_only_accepts_jpeg_png_and_enforces_200_kilobyte_limit(): void
+    public function test_user_media_upload_obeys_owner_scoped_format_size_and_ppi_settings(): void
     {
         [$owner] = $this->owner('media-user-policy@example.com');
 
+        $this->actingAs($owner)->patchJson('/api/v1/media/user/settings', [
+            'allowed_mimes' => ['application/pdf'],
+            'max_file_bytes' => 10485760,
+            'max_document_bytes' => 10485760,
+            'max_image_bytes' => 10485760,
+            'min_image_ppi' => 1,
+            'max_image_ppi' => 600,
+        ])->assertOk()
+            ->assertJsonPath('settings.allowed_mimes.0', 'application/pdf');
+
         $pdf = implode(PHP_EOL, ['%PDF-1.4', '1 0 obj', '<<>>', 'endobj', '%%EOF']);
-        $this->actingAs($owner)->postJson('/api/v1/media/user/assets', [
-            'file' => UploadedFile::fake()->createWithContent('notes.pdf', $pdf),
-        ])->assertStatus(415)->assertJsonPath('error.code', 'USER_MEDIA_FORMAT_NOT_ALLOWED');
-
         $this->postJson('/api/v1/media/user/assets', [
-            'file' => UploadedFile::fake()->image('oversized.png', 64, 64)->size(201),
-        ])->assertStatus(413)->assertJsonPath('error.code', 'USER_MEDIA_SIZE_EXCEEDED');
+            'file' => UploadedFile::fake()->createWithContent('notes.pdf', $pdf),
+        ])->assertCreated()->assertJsonPath('asset.mime_type', 'application/pdf');
 
-        self::assertTrue(class_exists(\Imagick::class), 'Imagick is required for image PPI validation.');
+        $this->patchJson('/api/v1/media/user/settings', [
+            'max_file_bytes' => 1024,
+            'max_document_bytes' => 10485760,
+        ])->assertOk();
+        $largePdf = '%PDF-1.4'.PHP_EOL.str_repeat('x', 2048).PHP_EOL.'%%EOF';
+        $this->postJson('/api/v1/media/user/assets', [
+            'file' => UploadedFile::fake()->createWithContent('large-notes.pdf', $largePdf),
+        ])->assertStatus(413)->assertJsonPath('error.code', 'FILE_TOO_LARGE');
+
+        $this->patchJson('/api/v1/media/user/settings', [
+            'allowed_mimes' => ['image/jpeg'],
+            'max_file_bytes' => 10485760,
+            'max_image_bytes' => 10485760,
+        ])->assertOk();
+        $this->postJson('/api/v1/media/user/assets', [
+            'file' => UploadedFile::fake()->image('blocked.png', 64, 64)->mimeType('image/png'),
+        ])->assertStatus(415)->assertJsonPath('error.code', 'FILE_TYPE_NOT_ALLOWED');
+
+        self::assertTrue(class_exists(\\Imagick::class), 'Imagick is required for image PPI validation.');
         $jpegPath = tempnam(sys_get_temp_dir(), 'arshida-ppi-');
         self::assertNotFalse($jpegPath);
-        $jpeg = new \Imagick;
-        $jpeg->newImage(16, 16, new \ImagickPixel('white'));
+        $jpeg = new \\Imagick;
+        $jpeg->newImage(16, 16, new \\ImagickPixel('white'));
         $jpeg->setImageFormat('jpeg');
         $jpeg->setImageResolution(300, 300);
-        $jpeg->setImageUnits(\Imagick::RESOLUTION_PIXELSPERINCH);
+        $jpeg->setImageUnits(\\Imagick::RESOLUTION_PIXELSPERINCH);
         $jpeg->writeImage($jpegPath);
         $jpeg->clear();
         $jpeg->destroy();
         $jpegBytes = file_get_contents($jpegPath);
         unlink($jpegPath);
         self::assertIsString($jpegBytes);
+
+        $this->patchJson('/api/v1/media/user/settings', [
+            'allowed_mimes' => ['image/jpeg'],
+            'min_image_ppi' => 250,
+            'max_image_ppi' => 600,
+        ])->assertOk();
         $this->postJson('/api/v1/media/user/assets', [
             'file' => UploadedFile::fake()->createWithContent('high-ppi.jpg', $jpegBytes),
-        ])->assertStatus(422)->assertJsonPath('error.code', 'IMAGE_PPI_INVALID');
-
-        $this->postJson('/api/v1/media/user/assets', [
-            'file' => UploadedFile::fake()->image('profile.png', 64, 64)->mimeType('image/png'),
         ])->assertCreated()->assertJsonPath('asset.mime_type', 'image/webp');
     }
 
