@@ -63,4 +63,42 @@ final class UserProfileSecurityTest extends TestCase
         ]);
         self::assertSame($owner->id, DB::table('accounts')->where('tenant_id', $tenantId)->value('owner_user_id'));
     }
+
+    public function test_profile_avatar_must_be_a_ready_image_owned_by_the_same_user_in_user_media_library(): void
+    {
+        $owner = app(BootstrapOwner::class)->execute('Avatar Owner', 'avatar-owner@example.test', 'password', SiteCountryCode::AZ);
+        $tenantId = (string) DB::table('accounts')->where('owner_user_id', $owner->id)->value('tenant_id');
+        $member = User::factory()->create(['name' => 'Avatar Member']);
+        DB::table('identity_memberships')->insert([
+            'tenant_id' => $tenantId, 'user_id' => $member->id, 'status' => 'active',
+            'created_at' => now(), 'updated_at' => now(),
+        ]);
+
+        $upload = $this->actingAs($member)->postJson('/api/v1/media/user/assets', [
+            'file' => \Illuminate\Http\UploadedFile::fake()->image('avatar.png', 96, 96)->mimeType('image/png'),
+            'avatar' => true,
+        ])->assertCreated();
+        $assetId = (int) $upload->json('asset.id');
+
+        $this->patchJson('/api/v1/user', ['name' => 'Avatar Member', 'avatar_asset_id' => $assetId])
+            ->assertOk()
+            ->assertJsonPath('avatar.id', $assetId)
+            ->assertJsonPath('avatar.mime_type', 'image/webp');
+
+        $this->getJson('/api/v1/user')->assertOk()->assertJsonPath('avatar.id', $assetId);
+        self::assertSame($assetId, (int) DB::table('users')->where('id', $member->id)->value('avatar_asset_id'));
+
+        $other = User::factory()->create(['name' => 'Other Member']);
+        DB::table('identity_memberships')->insert([
+            'tenant_id' => $tenantId, 'user_id' => $other->id, 'status' => 'active',
+            'created_at' => now(), 'updated_at' => now(),
+        ]);
+        $this->actingAs($other)->patchJson('/api/v1/user', ['name' => 'Other Member', 'avatar_asset_id' => $assetId])
+            ->assertUnprocessable();
+
+        $this->actingAs($member)->patchJson('/api/v1/user', ['name' => 'Avatar Member', 'avatar_asset_id' => null])
+            ->assertOk()->assertJsonPath('avatar', null);
+        self::assertNull(DB::table('users')->where('id', $member->id)->value('avatar_asset_id'));
+    }
+
 }
