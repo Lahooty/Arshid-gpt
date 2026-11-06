@@ -113,248 +113,270 @@ The existing `Modules/Url` root is therefore a transitional code location for We
 
 ## 4. The 22 Context charters
 
-Each charter records purpose, owned data, invariants, public operations, events, dependencies, authorization boundary, implementation evidence and exclusions. “Not implemented” is an explicit status, not a gap filled with invented design.
+Each charter records purpose, owned data, invariants, commands/queries, events, dependencies, authorization boundary, implementation evidence, test evidence and exclusions. “Not implemented” is an explicit status, not a gap filled with invented design.
 
 ### 1. Identity
 - **Purpose:** authenticate a person and govern account membership, identity lifecycle and authorization.
 - **Owns:** users, accounts, memberships, credentials, roles, groups, permission catalog/assignments, invitations, responsibility assignments, identity documents and identity audit.
 - **Invariants:** one account membership per identity under the current product rule; immutable account Owner; client input never establishes tenant or authority; pending assignments never authorize.
-- **Operations:** authenticate/logout; resolve current account; manage member profile, group, role, responsibility, invitation and permission.
+- **Commands / Queries:** authenticate/logout; resolve current account; manage member profile, group, role, responsibility, invitation and permission.
 - **Events:** identity/member lifecycle events are to be versioned before publication; no unverified event names are declared here.
 - **Dependencies:** other Contexts consume Identity authorization contracts; Identity does not read their domain tables.
 - **Authorization:** Sanctum actor + server-derived account + Identity policy/permission registry.
 - **Evidence:** implemented foundation in `Modules/Identity`; route and security review is tracked separately in `docs/api-route-status.md`.
+- **Tests:** Identity feature/unit tests exist; complete security acceptance remains separately tracked.
 - **Excludes:** business/customer records, content, media and subscription entitlements.
 
 ### 2. Content
 - **Purpose:** manage editorial information and its publication lifecycle.
 - **Owns:** pages/posts, categories, editorial versions, publication state and editorial SEO metadata.
 - **Invariants:** tenant-scoped identity; valid structured content; publication transitions are explicit; consumers receive immutable facts.
-- **Operations:** create/read/update/delete pages and publish/unpublish.
+- **Commands / Queries:** create/read/update/delete pages and publish/unpublish.
 - **Events:** implemented page published, unpublished and deleted contracts; URL consumer handles URL lifecycle.
 - **Dependencies:** Identity for authorization; Asset by identity/usage contract; URL via events; Website Builder only through explicit structured-content contracts.
 - **Authorization:** Content permissions enforced server-side; tenant derived from authenticated account.
 - **Evidence:** real page CRUD and Content → URL event slice with tests.
+- **Tests:** Page CRUD, lifecycle, tenant isolation and Content-to-URL consumer tests exist; this is not full CMS acceptance.
 - **Excludes:** page layout composition, themes, arbitrary HTML as source of truth, URL redirect persistence.
 
 ### 3. Website Builder
 - **Purpose:** compose and present site pages using structured blocks and reusable design assets.
 - **Owns:** page composition, sections/blocks/components, reusable components, themes/templates, builder preview and presentation state.
 - **Invariants:** structured schema is canonical; renderer output is not the source of truth; Content editorial lifecycle remains separately owned.
-- **Operations:** builder document read/write, component/template management, preview and publish handoff; exact API contract is future slice work.
+- **Commands / Queries:** builder document read/write, component/template management, preview and publish handoff; exact API contract is future slice work.
 - **Events:** none currently evidenced.
 - **Dependencies:** Content for editorial references; Asset for media references; URL for canonical routing.
 - **Authorization:** builder-specific permissions under Identity.
 - **Evidence:** architecture boundary documented by ADR 0007; independent executable module is not yet evidenced.
+- **Tests:** No builder-specific executable acceptance suite is evidenced.
 - **Excludes:** editorial page lifecycle, media binary storage, URL redirect ownership.
 
 ### 4. Experience
 - **Purpose:** configure the customer-facing site/business experience and its capability profile.
 - **Owns:** site-type selection, enabled experience profile and experience-specific configuration.
 - **Invariants:** one site profile per account; capability combinations validated; site-type changes use explicit migration/reconciliation workflow.
-- **Operations:** select/read site type and capability profile; orchestrate approved site-type migration.
+- **Commands / Queries:** select/read site type and capability profile; orchestrate approved site-type migration.
 - **Events:** site-type change events require versioned contract before publication.
 - **Dependencies:** Subscription for entitlement checks; Identity for Owner approval; Scheduling for availability; Website Builder for presentation.
 - **Authorization:** sensitive site-type changes are Owner-controlled and tenant-scoped.
 - **Evidence:** site-type/capability profile and migration foundations exist under Settings transitional code.
+- **Tests:** Site-type profile and migration tests exist; full downgrade/reconciliation acceptance is not claimed.
 - **Excludes:** subscription billing/entitlement source of truth and website composition.
 
 ### 5. Commerce
 - **Purpose:** sell goods/services and coordinate checkout.
 - **Owns:** carts, orders, order lines, pricing application and checkout orchestration.
 - **Invariants:** confirmed orders are immutable except explicit correction/refund flows; totals are derived from lines and applied pricing.
-- **Operations:** cart, quote/price, checkout, order lifecycle; not yet implemented.
+- **Commands / Queries:** cart, quote/price, checkout, order lifecycle; not yet implemented.
 - **Events:** order lifecycle contracts to be defined with first vertical slice.
 - **Dependencies:** CRM customer identity, Inventory availability, Payment authorization, Logistics fulfillment, Subscription capabilities.
 - **Authorization:** buyer/merchant policies through Identity; server-side account isolation.
 - **Evidence:** no complete Commerce module or vertical slice evidenced.
+- **Tests:** No Commerce-specific automated acceptance suite is evidenced.
 - **Excludes:** inventory stock ledger, payment settlement ledger, shipment execution.
 
 ### 6. CRM
 - **Purpose:** maintain customer and business-party relationships.
 - **Owns:** parties, organizations, contacts, leads, customer records, segments and relationship history.
 - **Invariants:** party identity is stable; relationship roles are explicit; consent and data access are audited.
-- **Operations:** party/contact/lead lifecycle and segmentation; not yet implemented.
+- **Commands / Queries:** party/contact/lead lifecycle and segmentation; not yet implemented.
 - **Events:** party/customer lifecycle contracts to be defined.
 - **Dependencies:** Identity for actor authorization; Commerce for order references; Messaging for communications.
 - **Authorization:** tenant-scoped CRM permissions.
 - **Evidence:** business profile persistence currently resides in Settings transitional code and is logically assigned to CRM; full CRM not implemented.
+- **Tests:** No CRM-specific automated acceptance suite is evidenced.
 - **Excludes:** login identity, order ledger and message delivery.
 
 ### 7. Inventory
 - **Purpose:** control stock and product availability.
 - **Owns:** stock items, stock locations, balances, reservations, adjustments and measurement-unit profiles.
 - **Invariants:** reservations cannot make available stock negative; every stock change is traceable; unit conversions are explicit.
-- **Operations:** receive, adjust, reserve, release and query availability; not yet implemented.
+- **Commands / Queries:** receive, adjust, reserve, release and query availability; not yet implemented.
 - **Events:** stock reserved/released/adjusted contracts to be defined.
 - **Dependencies:** Commerce for demand; Logistics for fulfillment movements; Scheduling only for time-window constraints.
 - **Authorization:** inventory-specific permissions through Identity.
 - **Evidence:** measurement-unit profile currently exists in Settings transitional code; stock ledger not evidenced.
+- **Tests:** No Inventory stock-ledger acceptance suite is evidenced; measurement-unit primitives have focused tests.
 - **Excludes:** order ownership and shipment status.
 
 ### 8. Logistics
 - **Purpose:** fulfill and deliver orders.
 - **Owns:** shipments, fulfillment tasks, dispatch, carrier handoff and delivery status.
 - **Invariants:** fulfillment references an order by ID; shipment state transitions are validated; delivery evidence is auditable.
-- **Operations:** create/dispatch/track/cancel shipment; not yet implemented.
+- **Commands / Queries:** create/dispatch/track/cancel shipment; not yet implemented.
 - **Events:** shipment dispatched/delivered/failed contracts to be defined.
 - **Dependencies:** Commerce order identity, Inventory reservation/stock contracts, Integration carrier adapters.
 - **Authorization:** logistics operator permissions through Identity.
 - **Evidence:** no Logistics module/vertical slice evidenced.
+- **Tests:** No Logistics-specific automated acceptance suite is evidenced.
 - **Excludes:** stock source of truth, order pricing and carrier credentials.
 
 ### 9. Business Rules
 - **Purpose:** evaluate declarative business rules through explicit contracts.
 - **Owns:** rule definitions, versions, conditions, evaluation metadata and rule audit.
 - **Invariants:** deterministic evaluation for a given version/input; no arbitrary code execution; rule changes are versioned.
-- **Operations:** validate, publish, evaluate and retire rules; not yet implemented.
+- **Commands / Queries:** validate, publish, evaluate and retire rules; not yet implemented.
 - **Events:** rule published/retired contracts to be defined.
 - **Dependencies:** consumers invoke rules through contracts; no direct cross-context table access.
 - **Authorization:** rule authoring/evaluation permissions through Identity.
 - **Evidence:** no dedicated module evidenced.
+- **Tests:** No Business Rules-specific automated acceptance suite is evidenced.
 - **Excludes:** workflow orchestration and automation scheduling.
 
 ### 10. Workflow
 - **Purpose:** model and execute explicit business processes and state machines.
 - **Owns:** workflow definitions, versions, executions, tasks and state transitions.
 - **Invariants:** transitions follow a versioned graph; each transition is idempotent; execution history is append-only.
-- **Operations:** design, start, advance, suspend, resume and cancel workflow.
+- **Commands / Queries:** design, start, advance, suspend, resume and cancel workflow.
 - **Events:** workflow lifecycle contracts to be defined.
 - **Dependencies:** Business Rules for decisions; Automation for triggers; other Contexts only through contracts.
 - **Authorization:** workflow design and execution permissions through Identity.
 - **Evidence:** no complete Workflow module evidenced.
+- **Tests:** No Workflow-specific automated acceptance suite is evidenced.
 - **Excludes:** owning the business records a workflow coordinates.
 
 ### 11. Automation
 - **Purpose:** run trigger-based cross-context actions under explicit policies.
 - **Owns:** triggers, flow definitions, run state, retry policy and automation audit.
 - **Invariants:** actions are permission-gated and idempotent; no arbitrary SQL; each step has bounded retry/error semantics.
-- **Operations:** configure trigger/flow, execute, retry, pause and inspect run.
+- **Commands / Queries:** configure trigger/flow, execute, retry, pause and inspect run.
 - **Events:** consumes versioned events; emits automation execution facts once implemented.
 - **Dependencies:** Integration/Event Bus, Workflow and contracts of target Contexts.
 - **Authorization:** automation runs with explicit delegated permissions, never unrestricted Owner impersonation.
 - **Evidence:** no Automation domain module evidenced.
+- **Tests:** No Automation-specific automated acceptance suite is evidenced.
 - **Excludes:** source records and generic queue transport.
 
 ### 12. Payment
 - **Purpose:** authorize, capture, refund and reconcile financial transactions.
 - **Owns:** payment intents, provider references, transaction records, refunds and reconciliation.
 - **Invariants:** financial entries are immutable; idempotency key required; amount/currency validated; secrets never exposed.
-- **Operations:** initiate, confirm, capture, refund and reconcile.
+- **Commands / Queries:** initiate, confirm, capture, refund and reconcile.
 - **Events:** payment authorized/captured/failed/refunded contracts to be defined.
 - **Dependencies:** Commerce order identity; Integration provider adapters; Subscription billing references.
 - **Authorization:** finance permissions through Identity; strict audit.
 - **Evidence:** no Payment module/vertical slice evidenced.
+- **Tests:** No Payment-specific automated acceptance suite is evidenced.
 - **Excludes:** order pricing and subscription plan definitions.
 
 ### 13. Document
 - **Purpose:** generate and manage business documents.
 - **Owns:** document templates, generated document records, rendering metadata and document lifecycle.
 - **Invariants:** template versions are immutable once used; generated artifacts have provenance and access policy.
-- **Operations:** template CRUD, generate, render, retrieve and archive.
+- **Commands / Queries:** template CRUD, generate, render, retrieve and archive.
 - **Events:** document generated/failed contracts to be defined.
 - **Dependencies:** CRM, Commerce, Identity and Asset via contracts.
 - **Authorization:** document-type and record-level permissions through Identity.
 - **Evidence:** no Document module evidenced.
+- **Tests:** No Document-specific automated acceptance suite is evidenced.
 - **Excludes:** media library ownership and source business records.
 
 ### 14. Notification
 - **Purpose:** deliver system notifications according to user/account preferences.
 - **Owns:** notification templates, preferences, delivery policy, channel dispatch and delivery history.
 - **Invariants:** recipient/tenant validated; retries are idempotent; delivery outcome is recorded; secrets are protected.
-- **Operations:** manage templates/preferences and dispatch notifications.
+- **Commands / Queries:** manage templates/preferences and dispatch notifications.
 - **Events:** consumes domain facts; notification-specific events to be versioned.
 - **Dependencies:** Integration for provider adapters; Identity for recipients/preferences; Messaging only where a conversation is created.
 - **Authorization:** template/policy management through Identity; user preference ownership is enforced.
 - **Evidence:** notification delivery policy persistence exists; full template lifecycle and channel dispatcher not evidenced.
+- **Tests:** Delivery-policy infrastructure tests do not establish full notification-template/channel acceptance.
 - **Excludes:** conversation/message history and generic Outbox transport.
 
 ### 15. Messaging
 - **Purpose:** manage human/business conversations and messages.
 - **Owns:** conversations, messages, participants, channel identities and message status.
 - **Invariants:** message order is stable per conversation; sender/participant permissions enforced; delivery state is separate from message content.
-- **Operations:** open conversation, send, receive, assign, archive and search.
+- **Commands / Queries:** open conversation, send, receive, assign, archive and search.
 - **Events:** message sent/received contracts to be defined.
 - **Dependencies:** CRM, Identity, Notification and Integration.
 - **Authorization:** participant and operator access through Identity.
 - **Evidence:** no Messaging module evidenced.
+- **Tests:** No Messaging-specific automated acceptance suite is evidenced.
 - **Excludes:** notification template dispatch and provider credentials.
 
 ### 16. Asset
 - **Purpose:** manage binary media and file assets for the site and its users.
 - **Owns:** site/user libraries, folders, assets, versions, derivatives, usage, watermarks, retention and media audit.
 - **Invariants:** Site and User libraries are isolated; ownership/tenant checks precede mutation; originals and versions are preserved per policy; active usage blocks prohibited moves/deletes.
-- **Operations:** upload, replace, crop, watermark, derive, transfer, restore, purge and inspect usage.
+- **Commands / Queries:** upload, replace, crop, watermark, derive, transfer, restore, purge and inspect usage.
 - **Events:** media lifecycle contracts must be versioned before cross-context publication.
 - **Dependencies:** Identity for actors/permissions; Content and Website Builder through asset IDs/usage contracts; Platform storage runtime.
 - **Authorization:** separate Site/User permission scopes and ownership checks.
 - **Evidence:** substantial backend implementation and tests exist; frontend gallery and operational storage migration are outside Phase 1.
+- **Tests:** Asset feature/unit tests cover library separation, ownership, versions, transfer, usage and media operations; frontend and operational storage migration are excluded.
 - **Excludes:** editorial content and user identity records.
 
 ### 17. Search
 - **Purpose:** index and query published/read-model data.
 - **Owns:** search indexes, indexing cursors, query configuration and search telemetry.
 - **Invariants:** indexes are rebuildable projections; source Context remains authoritative; only permitted/public data is indexed.
-- **Operations:** index, update, delete, rebuild and query.
+- **Commands / Queries:** index, update, delete, rebuild and query.
 - **Events:** consumes publish/update/delete facts from source Contexts.
 - **Dependencies:** Content, Commerce, CRM where authorized, Integration/search engine adapter.
 - **Authorization:** public/private index scopes are enforced; private queries require Identity authorization.
 - **Evidence:** no dedicated Search module evidenced.
+- **Tests:** No Search-specific automated acceptance suite is evidenced.
 - **Excludes:** source content/order/customer data.
 
 ### 18. Analytics
 - **Purpose:** collect product/business events and produce metrics/reporting read models.
 - **Owns:** tracking events, metric definitions, aggregation jobs and report projections.
 - **Invariants:** event provenance/time is retained; aggregates are reproducible; sensitive data is minimized.
-- **Operations:** ingest, aggregate, query and export analytics.
+- **Commands / Queries:** ingest, aggregate, query and export analytics.
 - **Events:** consumes permitted domain events; emits no source-of-truth business events.
 - **Dependencies:** all participating Contexts through event contracts; Platform queue/storage.
 - **Authorization:** report scope and export permissions through Identity.
 - **Evidence:** no Analytics module evidenced.
+- **Tests:** No Analytics-specific automated acceptance suite is evidenced.
 - **Excludes:** source transactions and audit authority.
 
 ### 19. AI Operations
 - **Purpose:** execute AI-assisted operations as a permission-controlled actor.
 - **Owns:** agent runtime sessions, prompts/configuration, tool grants, execution traces and AI audit trail.
 - **Invariants:** no unrestricted database access or arbitrary SQL; every tool action is permission-checked and auditable; human approval required for protected operations.
-- **Operations:** plan, invoke approved tools, request approval, execute and record outcomes.
+- **Commands / Queries:** plan, invoke approved tools, request approval, execute and record outcomes.
 - **Events:** AI action requested/approved/completed contracts to be defined.
 - **Dependencies:** Identity authorization and public application contracts of target Contexts.
 - **Authorization:** explicit delegated actor and capability scope; never bypasses Owner/permission rules.
 - **Evidence:** product/architecture intent exists; dedicated runtime not evidenced.
+- **Tests:** No AI Operations-specific automated acceptance suite is evidenced.
 - **Excludes:** direct ownership of data operated on by an agent.
 
 ### 20. Scheduling
 - **Purpose:** manage calendars, availability, appointments, bookings and operating time.
 - **Owns:** calendars, availability windows, appointments, bookings, operating hours, holidays, site timezone/calendar settings and service locations.
 - **Invariants:** time is stored/interpreted with explicit timezone; overlapping capacity rules are enforced; booking transitions are auditable.
-- **Operations:** configure availability, book, reschedule, cancel and query slots.
+- **Commands / Queries:** configure availability, book, reschedule, cancel and query slots.
 - **Events:** appointment booked/rescheduled/cancelled contracts to be defined.
 - **Dependencies:** Experience for service configuration; CRM for party identity; Payment when booking requires payment; Logistics may reference location IDs.
 - **Authorization:** calendar/booking permissions through Identity.
 - **Evidence:** supporting location/hour/holiday/time primitives currently live under Settings; complete booking lifecycle is not evidenced.
+- **Tests:** Time/location/settings primitives have focused tests; no booking lifecycle acceptance suite is evidenced.
 - **Excludes:** stock and shipment state.
 
 ### 21. Integration
 - **Purpose:** connect Arshida to external providers and manage inbound/outbound integration lifecycle.
 - **Owns:** provider connectors, webhook registrations, credentials references, external API clients, domain verification integration state, consumer receipts and delivery adapters.
 - **Invariants:** credentials are secret-managed; inbound events are authenticated; consumers are idempotent; retries and failures are observable.
-- **Operations:** connect/disconnect provider, receive webhook, dispatch outbound request and reconcile delivery.
+- **Commands / Queries:** connect/disconnect provider, receive webhook, dispatch outbound request and reconcile delivery.
 - **Events:** consumes/publishes versioned integration facts; Event Bus transport itself is Platform Infrastructure.
 - **Dependencies:** Platform Event Bus/Outbox; provider-specific domain Contexts.
 - **Authorization:** integration management is restricted through Identity; secrets are never serialized to clients.
 - **Evidence:** integration delivery/consumer infrastructure and Content → URL consumer exist; broad third-party connector lifecycle is not evidenced.
+- **Tests:** Outbox, delivery, consumer receipt, ordering and Content-to-URL integration tests exist; broad provider-connector acceptance is not evidenced.
 - **Excludes:** source domain records and generic Event Bus runtime.
 
 ### 22. Subscription
 - **Purpose:** manage commercial plans, account subscriptions and feature entitlements.
 - **Owns:** plans, subscriptions, subscription lifecycle, entitlement grants and billing linkage.
 - **Invariants:** entitlement evaluation is server-side; billing state changes are auditable; downgrades cannot silently destroy protected data.
-- **Operations:** plan selection, subscription renewal/cancel, entitlement evaluation and downgrade orchestration.
+- **Commands / Queries:** plan selection, subscription renewal/cancel, entitlement evaluation and downgrade orchestration.
 - **Events:** subscription activated/changed/expired contracts to be defined.
 - **Dependencies:** Payment for billing transactions; Experience and other Contexts for capability enforcement; Identity for account owner.
 - **Authorization:** Owner-controlled subscription changes; feature checks enforced server-side.
 - **Evidence:** no Subscription domain module evidenced; capability profiles in Experience must not be mistaken for paid entitlement source of truth.
+- **Tests:** No Subscription-specific automated acceptance suite is evidenced.
 - **Excludes:** payment ledger and site experience configuration.
 
 ## 5. API/controller ownership map
