@@ -29,7 +29,7 @@ final class NormalizeGlobalInputTest extends TestCase
         );
 
         self::assertSame(
-            ['input' => ['name' => 'کد 123', 'nested' => ['amount' => '0987']], 'query' => ['filter' => '123']],
+            ['input' => ['name' => 'کد 123', 'nested' => ['amount' => '0987'], 'filter' => '123'], 'query' => ['filter' => '123']],
             json_decode((string) $response->getContent(), true, flags: JSON_THROW_ON_ERROR),
         );
     }
