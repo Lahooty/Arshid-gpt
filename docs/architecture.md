@@ -34,6 +34,10 @@ Arshida is an AI-native business operating system built with Domain-Driven Desig
                       └──────────┘  └──────────┘
 ```
 
+## 1.1 Canonical bounded-context inventory
+
+Arshida has exactly **22 bounded contexts**, in the canonical order maintained in `MASTER_CONTEXT.md` §4 and governed by ADR 0011. Website Builder is an independent context, separate from Content. **Platform Infrastructure is not a bounded context**; it supplies cross-cutting technical capabilities without owning domain data or business rules. Settings and URL remain unresolved supporting modules until their data and responsibility ownership is audited.
+
 ## 2. Modular monolith (V1)
 
 One deployable, many modules. Each bounded context is a module with:
