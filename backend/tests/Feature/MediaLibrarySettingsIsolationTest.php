@@ -30,7 +30,6 @@ final class MediaLibrarySettingsIsolationTest extends TestCase
             'max_image_height' => 4000,
             'webp_quality' => 70,
             'storage_quota_bytes' => 2097152,
-            'allowed_mimes' => ['image/jpeg', 'image/png'],
             'max_image_bytes' => 3145728,
             'max_video_bytes' => 41943040,
             'max_audio_bytes' => 15728640,
@@ -41,6 +40,7 @@ final class MediaLibrarySettingsIsolationTest extends TestCase
             'max_gif_frames' => 80,
             'trash_retention_days' => 15,
             'use_date_path' => false,
+            'allowed_mimes' => ['image/jpeg', 'image/png'],
         ];
         $userSettings = [
             'max_file_bytes' => 31457280,
@@ -49,7 +49,6 @@ final class MediaLibrarySettingsIsolationTest extends TestCase
             'max_image_height' => 2500,
             'webp_quality' => 91,
             'storage_quota_bytes' => 4194304,
-            'allowed_mimes' => ['image/webp', 'application/pdf'],
             'max_image_bytes' => 4194304,
             'max_video_bytes' => 47185920,
             'max_audio_bytes' => 17825792,
@@ -60,6 +59,7 @@ final class MediaLibrarySettingsIsolationTest extends TestCase
             'max_gif_frames' => 120,
             'trash_retention_days' => 45,
             'use_date_path' => true,
+            'allowed_mimes' => ['image/webp', 'application/pdf'],
         ];
 
         $this->actingAs($owner)
