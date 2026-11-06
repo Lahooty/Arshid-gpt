@@ -6,15 +6,37 @@ namespace Tests\Feature\Identity;
 
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Modules\Identity\Application\User\BootstrapOwner;
+use Modules\Identity\Domain\Person\PersonIdentityKey;
+use Modules\Identity\Domain\Person\PersonIdentityType;
 use Modules\Settings\Domain\Site\SiteCountryCode;
 use Tests\TestCase;
 
 final class UserManagementApiTest extends TestCase
 {
     use RefreshDatabase;
+
+    public function test_bootstrap_owner_persists_person_and_encrypted_unverified_email_identity(): void
+    {
+        $owner = app(BootstrapOwner::class)->execute('Person Owner', 'person-owner@example.test', 'password', SiteCountryCode::AZ);
+        $personId = (string) $owner->getAttribute('person_id');
+
+        $this->assertDatabaseHas('persons', ['id' => $personId, 'country_code' => 'AZ']);
+        $identity = DB::table('person_login_identities')->where('person_id', $personId)->where('identity_type', 'email')->first();
+
+        self::assertNotNull($identity);
+        self::assertSame('unverified', $identity->status);
+        self::assertSame(PersonIdentityKey::from(PersonIdentityType::EMAIL, 'person-owner@example.test')->value, $identity->identity_key);
+        self::assertSame('person-owner@example.test', Crypt::decryptString((string) $identity->identifier_ciphertext));
+        self::assertDatabaseHas('person_identity_audits', [
+            'person_id' => $personId,
+            'subject_id' => $identity->id,
+            'action' => 'identity_created',
+        ]);
+    }
 
     public function test_owner_can_create_list_and_revoke_tenant_scoped_invitations(): void
     {
@@ -62,6 +84,17 @@ final class UserManagementApiTest extends TestCase
             'tenant_id' => $tenantId,
             'user_id' => $memberId,
             'status' => 'active',
+        ]);
+        $personId = (string) DB::table('users')->where('id', $memberId)->value('person_id');
+        $this->assertDatabaseHas('persons', ['id' => $personId, 'country_code' => 'AZ']);
+        $emailIdentity = DB::table('person_login_identities')->where('person_id', $personId)->where('identity_type', 'email')->first();
+        self::assertNotNull($emailIdentity);
+        self::assertSame('verified', $emailIdentity->status);
+        self::assertSame('accepted-member@example.test', Crypt::decryptString((string) $emailIdentity->identifier_ciphertext));
+        $this->assertDatabaseHas('person_identity_audits', [
+            'person_id' => $personId,
+            'subject_id' => $emailIdentity->id,
+            'action' => 'identity_verified',
         ]);
         $this->assertDatabaseHas('users', [
             'id' => $memberId,
