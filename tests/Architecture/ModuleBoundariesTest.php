@@ -237,9 +237,12 @@ final class ModuleBoundariesTest extends TestCase
         $jobsDirectory = $root.DIRECTORY_SEPARATOR.'backend'.DIRECTORY_SEPARATOR.'app'.DIRECTORY_SEPARATOR.'Jobs';
         $jobFiles = glob($jobsDirectory.DIRECTORY_SEPARATOR.'*.php') ?: [];
         $jobOwners = [];
-        preg_match_all("/^- `([^`]+)` → ([A-Za-z ]+)[.;]/m", $ownership, $matches, PREG_SET_ORDER);
+        preg_match_all('/^- (.+?) → ([A-Za-z ]+)[.;]/m', $ownership, $matches, PREG_SET_ORDER);
         foreach ($matches as $match) {
-            $jobOwners[$match[1]] = trim($match[2]);
+            preg_match_all('/`([A-Za-z0-9_]+)`/', $match[1], $names);
+            foreach ($names[1] as $name) {
+                $jobOwners[$name] = trim($match[2]);
+            }
         }
 
         $missing = [];
