@@ -11,12 +11,12 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rules\Password;
-use Symfony\Component\HttpFoundation\StreamedResponse;
 use Modules\Asset\Application\Services\ResolveUserAvatar;
 use Modules\Identity\Application\Account\CurrentAccount;
 use Modules\Identity\Application\User\ChangeUserGroup;
 use Modules\Identity\Application\User\UpdateUserProfile;
 use Modules\Identity\Domain\Authorization\GroupCode;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 final class UserController extends Controller
 {
