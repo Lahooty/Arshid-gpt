@@ -87,12 +87,11 @@ final class UserManagementController extends Controller
         $tenantId = $this->tenantId($request, $accounts);
         $actorId = (int) $request->user()->getAuthIdentifier();
 
-        abort_if($actorId === $userId, 422, 'You cannot change your own membership status.');
-
         $result = DB::transaction(function () use ($tenantId, $userId, $actorId, $validated): array {
             $account = DB::table('accounts')->where('tenant_id', $tenantId)->lockForUpdate()->first();
             abort_if($account === null, 404, 'Account not found.');
             abort_if((int) $account->owner_user_id === $userId, 403, 'The account owner cannot be suspended or restored through member management.');
+            abort_if($actorId === $userId, 422, 'You cannot change your own membership status.');
 
             $membership = DB::table('identity_memberships')->where('tenant_id', $tenantId)
                 ->where('user_id', $userId)->lockForUpdate()->first();
