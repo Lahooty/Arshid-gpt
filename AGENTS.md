@@ -16,6 +16,11 @@ Before changing anything, read in this order:
 
 ## 2. Hard rules (violations are regressions)
 
+### Canonical domain boundaries
+
+- The project has exactly 22 bounded contexts. The sole canonical numbered inventory is `MASTER_CONTEXT.md` §4 (ADR 0011); do not create a competing list or change context membership/count without an explicit Owner decision and ADR.
+- Website Builder is independent from Content. Platform Infrastructure is cross-cutting infrastructure, not a bounded context. Settings and URL ownership remains unresolved until audited; do not scaffold or reclassify them by assumption.
+
 ### Architecture
 
 1. **Fat Domain, Thin Controller.** Business logic goes in domain services, entities, and value objects. Controllers validate, authorize, dispatch to the application layer, and return responses. 
