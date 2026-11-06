@@ -81,6 +81,7 @@ final class NormalizeGlobalInputTest extends TestCase
             },
         );
     }
+
     public function test_normalizes_multipart_text_fields_without_mutating_uploaded_files(): void
     {
         $file = UploadedFile::fake()->create('document.txt', 2, 'text/plain');
@@ -141,5 +142,4 @@ final class NormalizeGlobalInputTest extends TestCase
             self::assertArrayHasKey('input', $exception->errors());
         }
     }
-
 }
