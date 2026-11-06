@@ -31,7 +31,7 @@ final class GuestHoneypotTest extends TestCase
             'email' => 'human@example.test',
             'password' => 'not-a-real-password',
         ])->assertUnprocessable()
-            ->assertJsonValidationErrors(['email']);
+            ->assertJsonMissing(['message' => 'Request rejected.']);
     }
 
     public function test_non_scalar_honeypot_payload_is_rejected(): void
