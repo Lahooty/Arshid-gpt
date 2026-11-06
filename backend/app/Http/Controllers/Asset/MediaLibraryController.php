@@ -653,7 +653,11 @@ final class MediaLibraryController extends Controller
             'fonts' => (int) $settings->max_font_bytes,
             default => (int) $settings->max_file_bytes,
         };
-        $maxBytes = min((int) $settings->max_file_bytes, $categoryLimit);
+        $isAvatar = ($metadata['is_avatar'] ?? false) === true;
+        $libraryFileLimit = $isAvatar
+            ? (int) $settings->max_avatar_bytes
+            : (int) $settings->max_file_bytes;
+        $maxBytes = min($libraryFileLimit, $categoryLimit);
         if ($file->getSize() > $maxBytes) {
             return $this->failure('FILE_TOO_LARGE', 'حجم فایل از حداکثر مجاز بیشتر است.', 413);
         }
