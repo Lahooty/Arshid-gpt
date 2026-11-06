@@ -94,4 +94,86 @@ final class ModuleBoundariesTest extends TestCase
     {
         return ltrim(str_replace(dirname(__DIR__, 2), '', $path), DIRECTORY_SEPARATOR);
     }
+
+
+    #[Test]
+    public function canonical_context_inventory_and_charters_are_complete(): void
+    {
+        $root = dirname(__DIR__, 2);
+        $master = file_get_contents($root.DIRECTORY_SEPARATOR.'MASTER_CONTEXT.md');
+        $ownership = file_get_contents($root.DIRECTORY_SEPARATOR.'docs'.DIRECTORY_SEPARATOR.'context-ownership-and-charters.md');
+
+        self::assertNotFalse($master);
+        self::assertNotFalse($ownership);
+
+        preg_match_all('/^\d+\. \*\*(.+?)\*\* —/m', $master, $matches);
+        $expected = [
+            'Identity', 'Content', 'Website Builder', 'Experience', 'Commerce', 'CRM',
+            'Inventory', 'Logistics', 'Business Rules', 'Workflow', 'Automation',
+            'Payment', 'Document', 'Notification', 'Messaging', 'Asset', 'Search',
+            'Analytics', 'AI Operations', 'Scheduling', 'Integration', 'Subscription',
+        ];
+
+        self::assertSame($expected, $matches[1]);
+        self::assertCount(22, $matches[1]);
+
+        foreach ($expected as $index => $context) {
+            self::assertStringContainsString('### '.($index + 1).'. '.$context, $ownership);
+        }
+    }
+
+    #[Test]
+    public function migration_tables_have_one_registered_owner(): void
+    {
+        $root = dirname(__DIR__, 2);
+        $ownership = file_get_contents($root.DIRECTORY_SEPARATOR.'docs'.DIRECTORY_SEPARATOR.'context-ownership-and-charters.md');
+        self::assertNotFalse($ownership);
+
+        $section = strstr($ownership, '## 2. Current persistence ownership register');
+        self::assertNotFalse($section);
+        $section = strstr($section, '## 3. Settings and URL resolution', true);
+        self::assertNotFalse($section);
+
+        $registered = [];
+        $tick = chr(96);
+        preg_match_all('/^\\| (.+?) \\| (Identity|Content|Website Builder|Experience|Commerce|CRM|Inventory|Logistics|Business Rules|Workflow|Automation|Payment|Document|Notification|Messaging|Asset|Search|Analytics|AI Operations|Scheduling|Integration|Subscription|Platform Infrastructure) \\|/m', $section, $rows, PREG_SET_ORDER);
+        foreach ($rows as $row) {
+            preg_match_all('/'.$tick.'([^'.$tick.']+)'.$tick.'/', $row[1], $tables);
+            foreach ($tables[1] as $table) {
+                self::assertArrayNotHasKey($table, $registered, 'Duplicate table owner: '.$table);
+                $registered[$table] = $row[2];
+            }
+        }
+
+        $directory = $root.DIRECTORY_SEPARATOR.'backend'.DIRECTORY_SEPARATOR.'database'.DIRECTORY_SEPARATOR.'migrations';
+        $missing = [];
+        foreach (glob($directory.DIRECTORY_SEPARATOR.'*.php') ?: [] as $migration) {
+            $source = file_get_contents($migration);
+            self::assertNotFalse($source);
+            preg_match_all('/Schema::(?:create|table)\\(\\s*["\\']([a-zA-Z0-9_]+)["\\']/', $source, $matches);
+            foreach ($matches[1] as $table) {
+                if (! isset($registered[$table])) {
+                    $missing[] = basename($migration).': '.$table;
+                }
+            }
+        }
+
+        self::assertSame([], $missing, 'Tables missing from ownership register: '.implode(', ', $missing));
+    }
+
+    #[Test]
+    public function every_api_controller_is_listed_in_the_ownership_audit(): void
+    {
+        $root = dirname(__DIR__, 2);
+        $routes = file_get_contents($root.DIRECTORY_SEPARATOR.'backend'.DIRECTORY_SEPARATOR.'routes'.DIRECTORY_SEPARATOR.'api.php');
+        $ownership = file_get_contents($root.DIRECTORY_SEPARATOR.'docs'.DIRECTORY_SEPARATOR.'context-ownership-and-charters.md');
+        self::assertNotFalse($routes);
+        self::assertNotFalse($ownership);
+
+        preg_match_all('/^use App\\\\Http\\\\Controllers\\\\[^;]*\\\\([A-Za-z0-9_]+);/m', $routes, $imports);
+        foreach (array_unique($imports[1]) as $controller) {
+            self::assertStringContainsString($controller, $ownership, 'Controller missing from ownership audit: '.$controller);
+        }
+    }
+
 }
