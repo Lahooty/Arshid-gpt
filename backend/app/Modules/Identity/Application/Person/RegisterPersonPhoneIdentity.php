@@ -98,8 +98,8 @@ final class RegisterPersonPhoneIdentity
             'subject_type' => 'login_identity',
             'subject_id' => $identityId,
             'action' => $action,
-            'actor_type' => 'person',
-            'actor_id' => $person->id,
+            'actor_type' => null,
+            'actor_id' => null,
             'metadata' => json_encode([
                 'identity_type' => PersonIdentityType::PHONE->value,
                 'status' => PersonIdentityStatus::UNVERIFIED->value,

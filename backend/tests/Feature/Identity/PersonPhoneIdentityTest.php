@@ -35,11 +35,19 @@ final class PersonPhoneIdentityTest extends TestCase
         self::assertNull($identity->revoked_at);
         self::assertSame('+989121234567', Crypt::decryptString($identity->identifier_ciphertext));
         self::assertNotSame('+989121234567', $identity->identifier_ciphertext);
-        $this->assertDatabaseHas('person_identity_audits', [
-            'person_id' => $person->id,
-            'subject_id' => $identity->id,
-            'action' => 'identity_created',
-        ]);
+        $audit = DB::table('person_identity_audits')
+            ->where('person_id', $person->id)
+            ->where('subject_id', $identity->id)
+            ->where('action', 'identity_created')
+            ->first();
+        self::assertNotNull($audit);
+        self::assertNull($audit->actor_type);
+        self::assertNull($audit->actor_id);
+        $metadata = json_decode($audit->metadata, true, flags: JSON_THROW_ON_ERROR);
+        self::assertSame('phone', $metadata['identity_type']);
+        self::assertSame('unverified', $metadata['status']);
+        self::assertArrayNotHasKey('phone', $metadata);
+        self::assertArrayNotHasKey('identifier', $metadata);
     }
 
     public function test_same_phone_cannot_be_owned_by_a_different_person(): void
