@@ -2,14 +2,14 @@
 
 declare(strict_types=1);
 
-namespace Tests\\Feature\\Identity;
+namespace Tests\Feature\Identity;
 
-use Illuminate\\Foundation\\Testing\\RefreshDatabase;
-use Illuminate\\Support\\Facades\\Crypt;
-use Illuminate\\Support\\Facades\\DB;
-use Modules\\Identity\\Application\\User\\BootstrapOwner;
-use Modules\\Settings\\Domain\\Site\\SiteCountryCode;
-use Tests\\TestCase;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Crypt;
+use Illuminate\Support\Facades\DB;
+use Modules\Identity\Application\User\BootstrapOwner;
+use Modules\Settings\Domain\Site\SiteCountryCode;
+use Tests\TestCase;
 
 final class OtpGatewaySettingsTest extends TestCase
 {
@@ -64,7 +64,7 @@ final class OtpGatewaySettingsTest extends TestCase
         $this->actingAs($otherOwner)->getJson('/api/v1/identity/otp-gateways')->assertOk()->assertJsonCount(0, 'gateways');
     }
 
-    public function test_gateway_rejects_configuration_without_any_delivery_channel(): void
+    public function test_gateway_requires_at_least_one_enabled_delivery_channel(): void
     {
         $owner = app(BootstrapOwner::class)->execute('No Channel Owner', 'gateway-no-channel@example.test', 'password', SiteCountryCode::AZ);
 
@@ -75,6 +75,6 @@ final class OtpGatewaySettingsTest extends TestCase
             'supported_country_codes' => ['IR'],
             'sms_enabled' => false,
             'voice_enabled' => false,
-        ])->assertCreated();
+        ])->assertUnprocessable()->assertJsonValidationErrors('channels');
     }
 }

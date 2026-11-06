@@ -2,15 +2,16 @@
 
 declare(strict_types=1);
 
-namespace App\\Http\\Controllers\\Identity;
+namespace App\Http\Controllers\Identity;
 
-use App\\Http\\Controllers\\Controller;
-use Illuminate\\Http\\JsonResponse;
-use Illuminate\\Http\\Request;
-use Illuminate\\Support\\Facades\\Crypt;
-use Illuminate\\Support\\Facades\\DB;
-use Illuminate\\Support\\Str;
-use Modules\\Identity\\Application\\Account\\CurrentAccount;
+use App\Http\Controllers\Controller;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Crypt;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
+use Modules\Identity\Application\Account\CurrentAccount;
 
 final class OtpGatewayController extends Controller
 {
@@ -22,12 +23,15 @@ final class OtpGatewayController extends Controller
             ->orderBy('created_at')
             ->get();
 
-        return response()->json(['gateways' => $gateways->map(fn (object $gateway): array => $this->present($gateway))]);
+        return response()->json([
+            'gateways' => $gateways->map(fn (object $gateway): array => $this->present($gateway)),
+        ]);
     }
 
     public function store(Request $request, CurrentAccount $accounts): JsonResponse
     {
         $validated = $this->validateGateway($request, true);
+        $this->assertChannelEnabled((bool) $validated['sms_enabled'], (bool) $validated['voice_enabled']);
         $tenantId = $this->tenantId($request, $accounts);
         $id = (string) Str::uuid();
         $now = now();
@@ -55,15 +59,24 @@ final class OtpGatewayController extends Controller
 
         $this->audit($tenantId, $request, 'identity.otp_gateway.created', $id);
 
-        return response()->json(['gateway' => $this->present(DB::table('identity_otp_gateways')->where('id', $id)->first())], 201);
+        return response()->json([
+            'gateway' => $this->present(DB::table('identity_otp_gateways')->where('id', $id)->first()),
+        ], 201);
     }
 
     public function update(Request $request, string $gatewayId, CurrentAccount $accounts): JsonResponse
     {
         $validated = $this->validateGateway($request, false);
         $tenantId = $this->tenantId($request, $accounts);
-        $gateway = DB::table('identity_otp_gateways')->where('tenant_id', $tenantId)->where('id', $gatewayId)->first();
+        $gateway = DB::table('identity_otp_gateways')
+            ->where('tenant_id', $tenantId)
+            ->where('id', $gatewayId)
+            ->first();
         abort_if($gateway === null, 404);
+
+        $smsEnabled = (bool) ($validated['sms_enabled'] ?? $gateway->sms_enabled);
+        $voiceEnabled = (bool) ($validated['voice_enabled'] ?? $gateway->voice_enabled);
+        $this->assertChannelEnabled($smsEnabled, $voiceEnabled);
 
         $updates = [
             'name' => $validated['name'] ?? $gateway->name,
@@ -76,8 +89,8 @@ final class OtpGatewayController extends Controller
             'supported_country_codes' => isset($validated['supported_country_codes'])
                 ? json_encode(array_values(array_unique($validated['supported_country_codes'])), JSON_THROW_ON_ERROR)
                 : $gateway->supported_country_codes,
-            'sms_enabled' => $validated['sms_enabled'] ?? (bool) $gateway->sms_enabled,
-            'voice_enabled' => $validated['voice_enabled'] ?? (bool) $gateway->voice_enabled,
+            'sms_enabled' => $smsEnabled,
+            'voice_enabled' => $voiceEnabled,
             'sms_template' => $validated['sms_template'] ?? $gateway->sms_template,
             'voice_template' => $validated['voice_template'] ?? $gateway->voice_template,
             'status' => 'draft',
@@ -91,13 +104,16 @@ final class OtpGatewayController extends Controller
         DB::table('identity_otp_gateways')->where('id', $gatewayId)->update($updates);
         $this->audit($tenantId, $request, 'identity.otp_gateway.updated', $gatewayId);
 
-        return response()->json(['gateway' => $this->present(DB::table('identity_otp_gateways')->where('id', $gatewayId)->first())]);
+        return response()->json([
+            'gateway' => $this->present(DB::table('identity_otp_gateways')->where('id', $gatewayId)->first()),
+        ]);
     }
 
     /** @return array<string, mixed> */
     private function validateGateway(Request $request, bool $required): array
     {
         $presence = $required ? 'required' : 'sometimes';
+
         return $request->validate([
             'name' => [$presence, 'string', 'min:2', 'max:120'],
             'driver_key' => [$presence, 'string', 'regex:/^[a-z][a-z0-9_.-]{1,79}$/'],
@@ -115,6 +131,15 @@ final class OtpGatewayController extends Controller
             'sms_template' => ['sometimes', 'nullable', 'string', 'max:160'],
             'voice_template' => ['sometimes', 'nullable', 'string', 'max:160'],
         ]);
+    }
+
+    private function assertChannelEnabled(bool $smsEnabled, bool $voiceEnabled): void
+    {
+        if (! $smsEnabled && ! $voiceEnabled) {
+            throw ValidationException::withMessages([
+                'channels' => ['At least one OTP delivery channel must be enabled.'],
+            ]);
+        }
     }
 
     /** @param array<string, string|null>|null $credentials */
