@@ -176,4 +176,49 @@ final class ModuleBoundariesTest extends TestCase
         }
     }
 
+
+
+    #[Test]
+    public function modules_do_not_import_another_contexts_persistence_internals(): void
+    {
+        $violations = [];
+        foreach ($this->modulePhpFiles() as $path) {
+            $source = file_get_contents($path);
+            self::assertNotFalse($source);
+
+            if (! preg_match('/^namespace Modules\\\\([A-Za-z0-9_]+);/m', $source, $ownerMatch)) {
+                continue;
+            }
+
+            $owner = $ownerMatch[1];
+            preg_match_all('/^use Modules\\\\([A-Za-z0-9_]+)\\\\Infrastructure\\\\Persistence\\\\/m', $source, $imports);
+            foreach (array_unique($imports[1]) as $dependency) {
+                if ($dependency !== $owner) {
+                    $violations[] = $this->relativePath($path).' imports persistence internals from '.$dependency;
+                }
+            }
+        }
+
+        self::assertSame([], $violations, 'Cross-context persistence imports are forbidden: '.implode('; ', $violations));
+    }
+
+    #[Test]
+    public function every_application_job_and_event_bus_command_has_an_owner_entry(): void
+    {
+        $root = dirname(__DIR__, 2);
+        $ownership = file_get_contents($root.DIRECTORY_SEPARATOR.'docs'.DIRECTORY_SEPARATOR.'context-ownership-and-charters.md');
+        self::assertNotFalse($ownership);
+
+        $jobsDirectory = $root.DIRECTORY_SEPARATOR.'backend'.DIRECTORY_SEPARATOR.'app'.DIRECTORY_SEPARATOR.'Jobs';
+        foreach (glob($jobsDirectory.DIRECTORY_SEPARATOR.'*.php') ?: [] as $job) {
+            self::assertStringContainsString(basename($job, '.php'), $ownership, 'Job missing from ownership audit: '.basename($job));
+        }
+
+        $consoleRoutes = file_get_contents($root.DIRECTORY_SEPARATOR.'backend'.DIRECTORY_SEPARATOR.'routes'.DIRECTORY_SEPARATOR.'console.php');
+        self::assertNotFalse($consoleRoutes);
+        self::assertStringContainsString('event-bus:relay', $consoleRoutes);
+        self::assertStringContainsString('event-bus:relay', $ownership);
+        self::assertStringContainsString('OutboxRelay', $ownership);
+    }
+
 }
