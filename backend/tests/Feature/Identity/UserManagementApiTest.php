@@ -33,6 +33,50 @@ final class UserManagementApiTest extends TestCase
             ->assertJsonPath('status', 'revoked');
     }
 
+    public function test_invitation_acceptance_registers_member_verifies_email_and_establishes_session(): void
+    {
+        $owner = app(BootstrapOwner::class)->execute('Acceptance Owner', 'acceptance-owner@example.test', 'password', SiteCountryCode::AZ);
+        $invitation = $this->actingAs($owner)->postJson('/api/v1/identity/invitations', [
+            'email' => 'accepted-member@example.test',
+        ])->assertCreated();
+        $token = (string) $invitation->json('token');
+        $invitationId = (int) $invitation->json('invitation.id');
+
+        auth()->logout();
+        $response = $this->postJson('/api/v1/identity/invitations/accept', [
+            'token' => $token,
+            'name' => 'Accepted Member',
+            'password' => 'MemberPass9!',
+            'password_confirmation' => 'MemberPass9!',
+        ])->assertOk()->assertJsonPath('status', 'accepted')
+            ->assertJsonPath('user.email', 'accepted-member@example.test');
+
+        $memberId = (int) $response->json('user.id');
+        $tenantId = (string) DB::table('accounts')->where('owner_user_id', $owner->id)->value('tenant_id');
+
+        $this->assertDatabaseHas('identity_invitations', [
+            'id' => $invitationId,
+            'status' => 'accepted',
+        ]);
+        $this->assertDatabaseHas('identity_memberships', [
+            'tenant_id' => $tenantId,
+            'user_id' => $memberId,
+            'status' => 'active',
+        ]);
+        $this->assertDatabaseHas('users', [
+            'id' => $memberId,
+            'email_verified_at' => now()->toDateTimeString(),
+            'group_code' => '1300',
+        ]);
+        $this->assertDatabaseHas('identity_activity_logs', [
+            'tenant_id' => $tenantId,
+            'actor_user_id' => $memberId,
+            'target_user_id' => $memberId,
+            'event_key' => 'identity.invitation.accepted',
+        ]);
+        $this->getJson('/api/v1/account')->assertOk();
+    }
+
     public function test_user_management_settings_are_persisted_per_account(): void
     {
         $owner = app(BootstrapOwner::class)->execute('Settings Owner', 'user-settings-owner@example.test', 'password', SiteCountryCode::AZ);
