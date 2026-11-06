@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Console\Commands\DispatchDueAutomationCampaignRuns;
 use App\Http\Middleware\AssignRequestId;
 use App\Http\Middleware\BlockSiteDuringTypeMigration;
 use App\Http\Middleware\EnsureMediaLibraryPermission;
@@ -30,6 +31,7 @@ return Application::configure(basePath: dirname(__DIR__))
         commands: __DIR__.'/../routes/console.php',
         health: '/up',
     )
+    ->withCommands([DispatchDueAutomationCampaignRuns::class])
     ->withMiddleware(function (Middleware $middleware): void {
         $middleware->append(AssignRequestId::class);
         $middleware->append(NormalizeGlobalInput::class);

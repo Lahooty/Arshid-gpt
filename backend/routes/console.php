@@ -16,8 +16,6 @@ Artisan::command('event-bus:relay {--limit=100}', function (OutboxRelay $relay) 
     $this->info("Published {$published} outbox deliveries.");
 })->purpose('Publish due transactional outbox deliveries');
 
-Artisan::resolveCommands([DispatchDueAutomationCampaignRuns::class]);
-
 Schedule::command('event-bus:relay --limit=100')
     ->everyTenSeconds()
     ->withoutOverlapping();
