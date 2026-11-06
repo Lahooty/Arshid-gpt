@@ -201,8 +201,10 @@ final class MediaLibraryController extends Controller
             return $this->failure('FILE_TYPE_NOT_ALLOWED', 'فرمت این فایل پشتیبانی نمی‌شود.', 415);
         }
 
-        $allowedMimes = json_decode((string) $settings->allowed_mimes, true);
-        if (! is_array($allowedMimes) || $allowedMimes === []) {
+        $allowedMimes = $settings->allowed_mimes === null
+            ? $this->defaultAllowedMimes()
+            : json_decode((string) $settings->allowed_mimes, true);
+        if (! is_array($allowedMimes)) {
             $allowedMimes = $this->defaultAllowedMimes();
         }
         if (! in_array($sourceMime, $allowedMimes, true)) {
@@ -637,8 +639,10 @@ final class MediaLibraryController extends Controller
         }
 
         $settings = $this->getOrCreateSettings($tenantId, $library, $userId);
-        $allowedMimes = json_decode((string) $settings->allowed_mimes, true);
-        if (! is_array($allowedMimes) || $allowedMimes === []) {
+        $allowedMimes = $settings->allowed_mimes === null
+            ? $this->defaultAllowedMimes()
+            : json_decode((string) $settings->allowed_mimes, true);
+        if (! is_array($allowedMimes)) {
             $allowedMimes = $this->defaultAllowedMimes();
         }
         if (! in_array($sourceMime, $allowedMimes, true)) {
