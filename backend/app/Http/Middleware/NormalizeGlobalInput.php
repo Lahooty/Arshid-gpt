@@ -153,7 +153,7 @@ final class NormalizeGlobalInput
     private function normalizeDigits(string $value): string
     {
         return preg_replace_callback(
-            '/\p{Nd}/u',
+            '/[\p{Nd}\x{10D40}-\x{10D49}\x{11DE0}-\x{11DE9}\x{16DA0}-\x{16DA9}]/u',
             static function (array $matches): string {
                 $codePoint = mb_ord($matches[0], 'UTF-8');
 
