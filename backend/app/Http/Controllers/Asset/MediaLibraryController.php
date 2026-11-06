@@ -1809,7 +1809,7 @@ final class MediaLibraryController extends Controller
             'max_gif_frames' => (int) $settings->max_gif_frames,
             'trash_retention_days' => (int) ($settings->trash_retention_days ?? 30),
             'use_date_path' => (bool) $settings->use_date_path,
-            'allowed_mimes' => is_array($allowedMimes) ? $allowedMimes : [],
+            'allowed_mimes' => $allowedMimes,
         ];
     }
 
