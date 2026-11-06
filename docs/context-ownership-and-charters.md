@@ -55,12 +55,12 @@ The following is the authoritative logical owner register for current business t
 | `locations` | Scheduling | Business/service locations and timezone; Logistics may reference location IDs but owns fulfillment/shipment data |
 | `business_hours` | Scheduling | Weekly operating availability |
 | `holidays` | Scheduling | Date-based closure/holiday rules |
-| `tenant_url_settings` | URL | Canonical URL patterns and slug policies |
-| `url_identities` | URL | Canonical path identity for published resources |
-| `url_redirects` | URL | Redirect history and resolution |
-| `short_links` | URL | Short-link codes and targets |
-| `url_content_tombstones` | URL | Deleted-content URL lifecycle marker |
-| `tenant_site_sitemaps` | URL | Sitemap inclusion/output policy |
+| `tenant_url_settings` | Website Builder | Canonical URL patterns and slug policies |
+| `url_identities` | Website Builder | Canonical path identity for published resources |
+| `url_redirects` | Website Builder | Redirect history and resolution |
+| `short_links` | Website Builder | Short-link codes and targets |
+| `url_content_tombstones` | Website Builder | Deleted-content URL lifecycle marker |
+| `tenant_site_sitemaps` | Website Builder | Sitemap inclusion/output policy |
 | `tenant_site_domains` | Integration | Domain verification and external DNS/HTTPS integration state |
 | `integration_consumer_receipts` | Integration | Idempotent event-consumer receipts |
 | `replication_policies` | Integration | Internal replication delivery policy |
@@ -96,16 +96,16 @@ The following is the authoritative logical owner register for current business t
 | Site name, tagline, logo, favicon and presentation identity | Website Builder | Site presentation metadata |
 | Site domain, verification and HTTPS configuration | Integration | External domain/DNS verification boundary |
 | Site SEO defaults | Content | Editorial defaults; individual content metadata belongs to its content aggregate |
-| Sitemap policy and canonical URL patterns | URL | URL identity, canonical paths, redirects and sitemap output |
+| Sitemap policy and canonical URL patterns | Website Builder | URL identity, canonical paths, redirects and sitemap output |
 | Generic technical runtime configuration | Platform Infrastructure | Only non-domain technical configuration; never business data |
 
 The mixed `tenant_settings` row is assigned to Scheduling because its principal invariant is timezone/calendar interpretation. Its `default_shipping_location_id` is a reference only; Logistics must validate/use that identity through a contract and must not gain write access to the Scheduling table.
 
 ### URL
 
-`Url` is a supporting implementation root whose domain responsibilities are assigned to the existing **URL capability owned by Content and its consumers?** No additional bounded context is created. In this architecture, canonical URL identity, slug policy, redirects, short links, tombstones, and sitemap policy are owned by the **Content Context** only for Content resources; URL resolution and redirect/short-link infrastructure is classified under **Integration** only when it represents external routing. To avoid a split ownership of one aggregate, the current URL persistence aggregate is assigned to **Content** for content-bound URL identity and to **URL capability of Content** for redirects/tombstones. Sitemap policy remains Content-owned; sitemap projection is generated from URL identities. This distinction is contractual, not a new Context.
+There is no twenty-third URL Context. The canonical URL/routing capability is assigned to **Website Builder**, because it owns the site's presentation/routing contract across published resource types. Website Builder owns URL identities, canonical paths, slug/pattern policy, redirects, short links, tombstones and sitemap policy/output. Content and future resource Contexts provide resource identity and lifecycle facts; they do not write URL tables directly. The existing Content → URL event consumer is retained as the current integration adapter and must be migrated to the Website Builder public contract when that Context's vertical slice is implemented.
 
-**Implementation decision required before any code move:** preserve the current `Modules/Url` root as a transitional adapter until a dedicated ADR maps its aggregates into Content or another existing Context. No direct move or table rename is part of Phase 1.
+The existing `Modules/Url` root is therefore a transitional code location for Website Builder-owned capability, not a new Context. This is a logical ownership decision only; no code move, table rename or schema migration is part of Phase 1.
 
 ## 4. The 22 Context charters
 
