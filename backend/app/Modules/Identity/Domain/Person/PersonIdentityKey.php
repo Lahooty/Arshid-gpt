@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Modules\Identity\Domain\Person;
+namespace Modules\\Identity\\Domain\\Person;
 
 final readonly class PersonIdentityKey
 {
@@ -13,22 +13,22 @@ final readonly class PersonIdentityKey
         string $identifier,
         ?string $provider = null,
     ): self {
-        $normalized = self::normalize($type, $identifier);
+        $normalized = self::normalizeIdentifier($type, $identifier);
         $providerKey = strtolower(trim((string) $provider));
 
         if (($type === PersonIdentityType::GOOGLE || $type === PersonIdentityType::APPLE) && $providerKey === '') {
-            throw new \InvalidArgumentException('Provider is required for external identities.');
+            throw new \\InvalidArgumentException('Provider is required for external identities.');
         }
 
         return new self(hash('sha256', implode('|', [$type->value, $providerKey, $normalized])));
     }
 
-    private static function normalize(PersonIdentityType $type, string $identifier): string
+    public static function normalizeIdentifier(PersonIdentityType $type, string $identifier): string
     {
         $value = trim($identifier);
 
         if ($value === '') {
-            throw new \InvalidArgumentException('Identity identifier cannot be empty.');
+            throw new \\InvalidArgumentException('Identity identifier cannot be empty.');
         }
 
         return match ($type) {
@@ -41,10 +41,16 @@ final readonly class PersonIdentityKey
 
     private static function normalizePhone(string $value): string
     {
-        $normalized = preg_replace('/[\\s().-]+/', '', $value);
+        $value = strtr($value, [
+            '۰' => '0', '۱' => '1', '۲' => '2', '۳' => '3', '۴' => '4',
+            '۵' => '5', '۶' => '6', '۷' => '7', '۸' => '8', '۹' => '9',
+            '٠' => '0', '١' => '1', '٢' => '2', '٣' => '3', '٤' => '4',
+            '٥' => '5', '٦' => '6', '٧' => '7', '٨' => '8', '٩' => '9',
+        ]);
+        $normalized = preg_replace('/[\\\\s().-]+/', '', $value);
 
-        if ($normalized === null || preg_match('/^\\+[1-9]\\d{7,14}$/', $normalized) !== 1) {
-            throw new \InvalidArgumentException('Phone identity must use E.164 format.');
+        if ($normalized === null || preg_match('/^\\\\+[1-9]\\\\d{7,14}$/', $normalized) !== 1) {
+            throw new \\InvalidArgumentException('Phone identity must use E.164 format.');
         }
 
         return $normalized;
