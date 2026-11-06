@@ -6,7 +6,7 @@
 
 ## Context
 
-Arshida is a multi-tenant business operating system with 23 bounded contexts (22 original + Website Builder). V1 must be a modular monolith (rule 20) with strict module boundaries: no cross-context database access, no cross-context joins, and integration only through public application contracts and domain events (rules 3–5).
+Arshida is a business operating system with exactly 22 bounded contexts. The canonical inventory is maintained in `MASTER_CONTEXT.md` §4 (ADR 0011); Website Builder is one of those 22 contexts, independent from Content. Platform Infrastructure is cross-cutting infrastructure, not a bounded context. V1 must be a modular monolith (rule 20) with strict module boundaries: no cross-context database access, no cross-context joins, and integration only through public application contracts and domain events (rules 3–5).
 
 We needed to choose a mechanism for physically structuring modules inside the Laravel application: a third-party module package (`nwidart/laravel-modules`) or a custom convention enforced by the project itself.
 
