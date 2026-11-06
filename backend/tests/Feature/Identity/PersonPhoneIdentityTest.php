@@ -7,6 +7,7 @@ namespace Tests\Feature\Identity;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Modules\Identity\Application\Person\RegisterPersonPhoneIdentity;
 use Modules\Identity\Domain\Person\Person;
@@ -142,7 +143,7 @@ final class PersonPhoneIdentityTest extends TestCase
 
     private function insertIdentity(Person $person, string $phone, string $status, mixed $revokedAt = null): string
     {
-        $id = (string) \Illuminate\Support\Str::uuid();
+        $id = (string) Str::uuid();
         $now = now();
 
         DB::table('person_login_identities')->insert([
