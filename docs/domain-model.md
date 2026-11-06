@@ -35,7 +35,7 @@ Each context exclusively owns its tables, invariants, and public contracts. The 
 
 **Platform Infrastructure is not a bounded context.** It provides cross-cutting technical capabilities and does not own domain data or business rules (ADR 0011).
 
-**Settings and URL** remain unresolved supporting modules/capabilities pending a code-and-data ownership audit. Do not assign them automatically to a context or to Platform Infrastructure.
+**Settings and URL are not bounded contexts.** Their current code roots are transitional implementation locations. Their domain data and operations are assigned to the existing 22 contexts in `docs/context-ownership-and-charters.md` §2–§3. In particular, URL/routing capability is owned by Website Builder; site configuration concerns are distributed by domain responsibility. No twenty-third Context or generic Settings owner is introduced.
 
 ## 2. Modeling conventions
 
