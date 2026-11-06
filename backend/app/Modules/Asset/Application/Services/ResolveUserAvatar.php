@@ -32,7 +32,16 @@ final class ResolveUserAvatar
             return null;
         }
 
-        $asset = $this->assertUsable($assetId, $tenantId, $ownerUserId);
+        $asset = UserMediaAsset::query()
+            ->where('tenant_id', $tenantId)
+            ->where('owner_user_id', $ownerUserId)
+            ->where('mime_type', 'like', 'image/%')
+            ->where('processing_status', 'ready')
+            ->find($assetId);
+
+        if ($asset === null) {
+            return null;
+        }
 
         return [
             'id' => (int) $asset->id,

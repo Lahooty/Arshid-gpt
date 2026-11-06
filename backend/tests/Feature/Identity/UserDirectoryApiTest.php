@@ -46,6 +46,13 @@ final class UserDirectoryApiTest extends TestCase
             SiteCountryCode::AZ,
         );
 
+        $avatarUpload = $this->actingAs($member)->postJson('/api/v1/media/user/assets', [
+            'file' => \\Illuminate\\Http\\UploadedFile::fake()->image('directory-avatar.png', 96, 96)->mimeType('image/png'),
+            'avatar' => true,
+        ])->assertCreated();
+        $avatarId = (int) $avatarUpload->json('asset.id');
+        $this->patchJson('/api/v1/user', ['name' => 'Directory Member', 'avatar_asset_id' => $avatarId])->assertOk();
+
         $response = $this->actingAs($owner)->getJson('/api/v1/identity/users?per_page=10')->assertOk();
 
         $response->assertJsonPath('per_page', 10);
@@ -56,9 +63,17 @@ final class UserDirectoryApiTest extends TestCase
             'username' => 'directory-member',
             'group_code' => '1300',
             'membership_status' => 'inactive',
+            'avatar' => [
+                'id' => $avatarId,
+                'mime_type' => 'image/webp',
+                'width' => 96,
+                'height' => 96,
+                'url' => route('media.assets.download', ['library' => 'user', 'assetId' => $avatarId]),
+            ],
         ]);
         $response->assertJsonMissing(['email' => 'directory-other-owner@example.test']);
         $response->assertJsonMissingPath('data.0.password');
+        $response->assertJsonMissingPath('data.0.avatar_asset_id');
         self::assertStringNotContainsString('"sid"', $response->getContent());
     }
 

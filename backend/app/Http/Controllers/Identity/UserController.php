@@ -18,7 +18,7 @@ use Modules\Identity\Domain\Authorization\GroupCode;
 
 final class UserController extends Controller
 {
-    public function index(Request $request, CurrentAccount $accounts): JsonResponse
+    public function index(Request $request, CurrentAccount $accounts, ResolveUserAvatar $avatars): JsonResponse
     {
         $validated = $request->validate([
             'per_page' => ['sometimes', 'integer', 'min:1', 'max:100'],
@@ -45,6 +45,7 @@ final class UserController extends Controller
                 'u.username',
                 'u.group_code',
                 'u.status as identity_status',
+                'u.avatar_asset_id',
                 'm.status as membership_status',
                 'm.created_at as joined_at',
             ]);
@@ -89,7 +90,16 @@ final class UserController extends Controller
 
         $members->orderBy($sortColumn, $validated['direction'] ?? 'asc')->orderBy('u.id');
 
-        return response()->json($members->paginate((int) ($validated['per_page'] ?? 25))->withQueryString());
+        $results = $members->paginate((int) ($validated['per_page'] ?? 25))->withQueryString();
+        $results->through(function (object $member) use ($avatars, $account): array {
+            $avatarAssetId = $member->avatar_asset_id === null ? null : (int) $member->avatar_asset_id;
+            unset($member->avatar_asset_id);
+            $member->avatar = $avatars->payload($avatarAssetId, (string) $account->tenant_id, (int) $member->id);
+
+            return (array) $member;
+        });
+
+        return response()->json($results);
     }
 
     public function show(Request $request, CurrentAccount $accounts, ResolveUserAvatar $avatars): JsonResponse
