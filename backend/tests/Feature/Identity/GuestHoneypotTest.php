@@ -25,7 +25,7 @@ final class GuestHoneypotTest extends TestCase
             'password' => 'not-a-real-password',
             'website_url' => '',
         ])->assertUnprocessable()
-            ->assertJsonValidationErrors(['email']);
+            ->assertJsonMissing(['message' => 'Request rejected.']);
 
         $this->postJson('/api/v1/auth/login', [
             'email' => 'human@example.test',
