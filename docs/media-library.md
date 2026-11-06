@@ -108,8 +108,8 @@ All media-specific failures should use one response envelope with a stable machi
 | Code / case | Persian message |
 |---|---|
 | UPLOAD_INVALID | فایل بارگذاری‌شده معتبر نیست. |
-| FILE_TOO_LARGE / USER_MEDIA_SIZE_EXCEEDED | حجم فایل از حداکثر مجاز بیشتر است. |
-| FILE_TYPE_NOT_ALLOWED / USER_MEDIA_FORMAT_NOT_ALLOWED | فرمت این فایل پشتیبانی نمی‌شود. |
+| FILE_TOO_LARGE | حجم فایل از حداکثر مجاز بیشتر است. |
+| FILE_TYPE_NOT_ALLOWED | فرمت این فایل پشتیبانی نمی‌شود یا در تنظیمات کتابخانه مجاز نیست. |
 | FILE_REJECTED_SECURITY | این فایل به دلایل امنیتی پذیرفته نشد. |
 | FILE_CORRUPTED | فایل قابل شناسایی یا پردازش نیست. |
 | FILE_PROCESSING_FAILED | پردازش فایل انجام نشد؛ لطفاً دوباره تلاش کنید. |
@@ -163,7 +163,7 @@ Bulk operations:
 
 Version history and restore:
 - `GET /api/v1/media/{library}/assets/{assetId}/versions` returns the current revision plus historical revisions; history is tenant scoped and User Media is additionally owner scoped.
-- `POST /api/v1/media/{library}/assets/{assetId}/versions` replaces an asset with a validated file of the same detected MIME type. The previous canonical file is copied and checksum-verified before the asset pointer changes. User Media replacement remains capped at 200 KB.
+- `POST /api/v1/media/{library}/assets/{assetId}/versions` replaces an asset with a validated file of the same detected MIME type. The previous canonical file is copied and checksum-verified before the asset pointer changes. User Media replacement enforces the owner-scoped overall and per-category size settings, including the processed output size.
 - `POST /api/v1/media/{library}/assets/{assetId}/versions/{versionId}/restore` verifies the stored version checksum, snapshots the current file, then restores into a new current storage path. Restoring never deletes the selected historical version.
 - Replacement and restore invalidate stale derivative records and remove their physical files after the database transaction. Both operations write dedicated audit events and use the existing update permission.
 - If storage or database work fails, newly written files are cleaned up and the active asset record is not changed. A version file that is missing or fails checksum verification cannot be restored.
