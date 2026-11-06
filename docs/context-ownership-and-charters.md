@@ -1,6 +1,6 @@
 # Arshida — Context Ownership Audit and Charters
 
-**Status:** Phase 1 ownership baseline — reviewed against branch `backend` at `0b9c08a430ff9f9bf3d574fe896dfcb1600f5c6c`  
+**Status:** Phase 1 ownership baseline — audited against branch `backend` at `726f6110ad74a580c8c22a12c2d3a302c74718d4` on 2026-11-06. The audit inspected all 62 migration files and all 96 API route declarations at that revision.  
 **Decision scope:** architecture classification and ownership documentation only. No runtime code, schema, data, or deployment changes are authorized by this document.
 
 ## 1. Binding decisions
@@ -78,10 +78,9 @@ The following is the authoritative logical owner register for current business t
 | `user_media_derivatives`, `user_media_watermark_presets` | Asset | User media derivatives and watermark |
 | `user_media_audit_events` | Asset | User media audit |
 | `site_media_library_settings`, `user_media_library_settings`, `media_upload_idempotencies` | Asset | Independent Site/User media settings and upload idempotency |
-| `media_library_settings` | Asset | Legacy table created and later retired by the media-settings split migration |
-| `media_library_settings` | Asset | Legacy media settings table retained in migration history; dropped by the split migration |
+| `media_library_settings` | Asset | Single legacy table created by the media policy migration and retired by the Site/User settings split migration; historical only |
 
-**Migration note:** `identity_permissions` is owned by Identity even where Content, Asset, or Integration migrations insert permission catalog rows. Such migrations are allowed to register keys through the approved Identity registry; they do not own or redefine Identity authorization tables. Framework cache/queue tables are Platform Infrastructure. The retired `media_library_settings` table is migration history only; the active settings tables are the separate Site/User tables listed above.
+**Migration note:** The 62 migration files at the audited commit were inspected, including schema create/alter/drop operations and the dynamic `createSettingsTable` helper that creates the two active library-settings tables. `identity_permissions` is owned by Identity even where Content, Asset, or Integration migrations insert permission catalog rows. Such migrations are allowed to register keys through the approved Identity registry; they do not own or redefine Identity authorization tables. Framework cache/queue tables are Platform Infrastructure. The retired `media_library_settings` table is migration history only; the active settings tables are the separate Site/User tables listed above.
 
 ## 3. Settings and URL resolution
 
