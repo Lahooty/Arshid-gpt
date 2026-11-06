@@ -54,7 +54,7 @@ final class OtpChallengeIdentityBindingTest extends TestCase
 
     public function test_challenge_cannot_reference_a_nonexistent_identity(): void
     {
-        $this->expectException(\Illuminate\Database\QueryException::class);
+        $this->expectException(QueryException::class);
 
         DB::table('identity_otp_challenges')->insert([
             'id' => (string) Str::uuid(),
