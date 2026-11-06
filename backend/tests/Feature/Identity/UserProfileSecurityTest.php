@@ -96,6 +96,10 @@ final class UserProfileSecurityTest extends TestCase
         self::assertSame($assetId, $avatarMetadata['avatar_asset_id_after']);
         $this->deleteJson('/api/v1/media/user/assets/'.$assetId)
             ->assertStatus(409)->assertJsonPath('error.code', 'AVATAR_IN_USE');
+        $this->postJson('/api/v1/media/user/assets/bulk-delete', ['asset_ids' => [$assetId]])
+            ->assertStatus(207)
+            ->assertJsonPath('results.0.code', 'AVATAR_IN_USE');
+        self::assertNull(DB::table('user_media_assets')->where('id', $assetId)->value('deleted_at'));
 
         $other = User::factory()->create(['name' => 'Other Member']);
         DB::table('identity_memberships')->insert([

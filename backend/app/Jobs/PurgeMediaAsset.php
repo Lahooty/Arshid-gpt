@@ -40,6 +40,10 @@ final class PurgeMediaAsset implements ShouldQueue
         }
 
         $result = DB::transaction(function (): array {
+            if ($this->library === 'user') {
+                DB::table('users')->where('id', $this->ownerUserId)->lockForUpdate()->first();
+            }
+
             $query = $this->library === 'site'
                 ? SiteMediaAsset::query()->where('tenant_id', $this->tenantId)
                 : UserMediaAsset::query()->where('tenant_id', $this->tenantId)->where('owner_user_id', $this->ownerUserId);
@@ -176,11 +180,15 @@ final class PurgeMediaAsset implements ShouldQueue
                     ->exists();
         }
 
-        return DB::table('user_media_watermark_presets')
-            ->where('tenant_id', $this->tenantId)
-            ->where('owner_user_id', $this->ownerUserId)
-            ->where('logo_asset_id', $this->assetId)
-            ->exists();
+        return DB::table('users')
+            ->where('id', $this->ownerUserId)
+            ->where('avatar_asset_id', $this->assetId)
+            ->exists()
+            || DB::table('user_media_watermark_presets')
+                ->where('tenant_id', $this->tenantId)
+                ->where('owner_user_id', $this->ownerUserId)
+                ->where('logo_asset_id', $this->assetId)
+                ->exists();
     }
 
     public function failed(Throwable $exception): void

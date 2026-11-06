@@ -9,14 +9,17 @@ use Modules\Asset\Infrastructure\Persistence\Models\UserMediaAsset;
 
 final class ResolveUserAvatar
 {
-    public function assertUsable(int $assetId, string $tenantId, int $ownerUserId): UserMediaAsset
+    public function assertUsable(int $assetId, string $tenantId, int $ownerUserId, bool $lockForUpdate = false): UserMediaAsset
     {
-        $asset = UserMediaAsset::query()
+        $query = UserMediaAsset::query()
             ->where('tenant_id', $tenantId)
             ->where('owner_user_id', $ownerUserId)
             ->where('mime_type', 'like', 'image/%')
-            ->where('processing_status', 'ready')
-            ->find($assetId);
+            ->where('processing_status', 'ready');
+        if ($lockForUpdate) {
+            $query->lockForUpdate();
+        }
+        $asset = $query->find($assetId);
 
         if ($asset === null) {
             throw ValidationException::withMessages(['avatar_asset_id' => 'آواتار باید یک تصویر آماده و متعلق به کتابخانه رسانه شخصی همین کاربر باشد.']);

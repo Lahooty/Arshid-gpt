@@ -1156,6 +1156,38 @@ final class MediaLibraryApiTest extends TestCase
         self::assertSame($assetId, $metadata['purged_asset_id']);
     }
 
+
+    public function test_user_media_purge_job_preserves_an_avatar_referenced_by_the_profile(): void
+    {
+        [$owner, $tenantId] = $this->owner('media-user-purge-avatar-reference@example.com');
+        $upload = $this->actingAs($owner)->postJson('/api/v1/media/user/assets', [
+            'file' => UploadedFile::fake()->image('protected-avatar.png', 96, 96)->mimeType('image/png'),
+            'avatar' => true,
+        ])->assertCreated();
+        $assetId = (int) $upload->json('asset.id');
+        $this->patchJson('/api/v1/user', ['name' => 'Media Owner', 'avatar_asset_id' => $assetId])->assertOk();
+
+        $asset = DB::table('user_media_assets')->where('tenant_id', $tenantId)->where('owner_user_id', $owner->id)->where('id', $assetId)->first();
+        self::assertNotNull($asset);
+        DB::table('user_media_assets')->where('id', $assetId)->update(['deleted_at' => now()->subDays(31)]);
+
+        (new PurgeMediaAsset('user', $tenantId, (int) $owner->id, $assetId, 'avatar-reference-purge-test'))->handle();
+
+        self::assertDatabaseHas('user_media_assets', [
+            'tenant_id' => $tenantId,
+            'owner_user_id' => $owner->id,
+            'id' => $assetId,
+        ]);
+        self::assertSame($assetId, (int) DB::table('users')->where('id', $owner->id)->value('avatar_asset_id'));
+        Storage::disk('media_private')->assertExists((string) $asset->original_path);
+        self::assertDatabaseMissing('user_media_audit_events', [
+            'tenant_id' => $tenantId,
+            'owner_user_id' => $owner->id,
+            'asset_id' => $assetId,
+            'action' => 'asset.purged',
+        ]);
+    }
+
     public function test_purge_job_retries_idempotently_after_a_partial_physical_delete(): void
     {
         [$owner, $tenantId] = $this->owner('media-purge-partial-failure@example.com');

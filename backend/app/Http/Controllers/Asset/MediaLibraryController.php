@@ -1507,6 +1507,9 @@ final class MediaLibraryController extends Controller
             $assetId = (int) $rawId;
             try {
                 $result = DB::transaction(function () use ($library, $tenantId, $userId, $assetId, $operation, $folderId, $request): array {
+                    if ($operation === 'delete' && $library === 'user') {
+                        DB::table('users')->where('id', $userId)->lockForUpdate()->first();
+                    }
                     $query = $this->assets($library, $tenantId, $userId);
                     if ($operation === 'restore') {
                         $query->withTrashed();
@@ -1587,6 +1590,40 @@ final class MediaLibraryController extends Controller
         $assetId = (int) $assetId;
         [$tenantId, $userId] = $this->identity($request, $accounts);
         $library = $this->library($library);
+
+        if ($library === 'user') {
+            $result = DB::transaction(function () use ($tenantId, $userId, $assetId, $request): ?string {
+                DB::table('users')->where('id', $userId)->lockForUpdate()->first();
+                $asset = $this->assets('user', $tenantId, $userId)->lockForUpdate()->find($assetId);
+                if ($asset === null) {
+                    return 'ASSET_NOT_FOUND';
+                }
+                if (($asset->metadata['is_system'] ?? false) === true) {
+                    return 'ASSET_SYSTEM_PROTECTED';
+                }
+                if (DB::table('users')->where('id', $userId)->where('avatar_asset_id', $assetId)->exists()) {
+                    return 'AVATAR_IN_USE';
+                }
+
+                $asset->delete();
+                $this->recordAudit('user', $tenantId, $userId, $assetId, null, 'asset.deleted', $request);
+
+                return null;
+            });
+
+            if ($result === 'ASSET_NOT_FOUND') {
+                return $this->failure('ASSET_NOT_FOUND', 'فایل موردنظر پیدا نشد یا قبلاً حذف شده است.', 404);
+            }
+            if ($result === 'ASSET_SYSTEM_PROTECTED') {
+                return $this->failure('ASSET_SYSTEM_PROTECTED', 'امکان حذف این فایل وجود ندارد؛ فایل موردنیاز سیستم است.', 409);
+            }
+            if ($result === 'AVATAR_IN_USE') {
+                return $this->failure('AVATAR_IN_USE', 'ابتدا این تصویر را از پروفایل خود بردارید؛ سپس می‌توانید آن را حذف کنید.', 409);
+            }
+
+            return response()->json(['message' => 'فایل با موفقیت حذف شد.']);
+        }
+
         $asset = $this->assets($library, $tenantId, $userId)->find($assetId);
         if ($asset === null) {
             return $this->failure('ASSET_NOT_FOUND', 'فایل موردنظر پیدا نشد یا قبلاً حذف شده است.', 404);
@@ -1594,10 +1631,7 @@ final class MediaLibraryController extends Controller
         if (($asset->metadata['is_system'] ?? false) === true) {
             return $this->failure('ASSET_SYSTEM_PROTECTED', 'امکان حذف این فایل وجود ندارد؛ فایل موردنیاز سیستم است.', 409);
         }
-        if ($library === 'user' && DB::table('users')->where('id', $userId)->where('avatar_asset_id', $assetId)->exists()) {
-            return $this->failure('AVATAR_IN_USE', 'ابتدا این تصویر را از پروفایل خود بردارید؛ سپس می‌توانید آن را حذف کنید.', 409);
-        }
-        if ($library === 'site' && SiteMediaUsage::query()->where('tenant_id', $tenantId)->where('asset_id', $assetId)->exists()) {
+        if (SiteMediaUsage::query()->where('tenant_id', $tenantId)->where('asset_id', $assetId)->exists()) {
             $history = app(MediaUsageAltService::class)->history($tenantId, $assetId);
 
             return $this->failure(
