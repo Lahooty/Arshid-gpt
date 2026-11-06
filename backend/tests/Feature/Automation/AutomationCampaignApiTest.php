@@ -41,7 +41,7 @@ final class AutomationCampaignApiTest extends TestCase
         $this->actingAs($second)->getJson('/api/v1/automation/campaigns')->assertOk()->assertJsonCount(0, 'campaigns');
     }
 
-    public function test_regular_member_cannot_manage_campaigns_even_with_a_broad_role(): void
+    public function test_regular_member_cannot_manage_campaigns(): void
     {
         $owner = app(BootstrapOwner::class)->execute('Security Owner', 'automation-security@example.test', 'password', SiteCountryCode::AZ);
         $tenantId = (string) DB::table('accounts')->where('owner_user_id', $owner->id)->value('tenant_id');

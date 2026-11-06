@@ -31,6 +31,21 @@ return new class extends Migration
             $table->index(['tenant_id', 'trigger_type'], 'automation_campaign_trigger_idx');
         });
 
+        Schema::create('automation_campaign_audit_events', function (Blueprint $table): void {
+            $table->id();
+            $table->string('tenant_id', 100);
+            $table->uuid('campaign_id');
+            $table->foreignId('actor_user_id')->nullable()->constrained('users')->nullOnDelete();
+            $table->string('event_key', 100);
+            $table->json('metadata')->nullable();
+            $table->string('ip_address', 45)->nullable();
+            $table->string('user_agent', 512)->nullable();
+            $table->timestamp('occurred_at');
+            $table->timestamp('created_at')->useCurrent();
+            $table->index(['tenant_id', 'occurred_at'], 'automation_campaign_audit_time_idx');
+            $table->index(['tenant_id', 'campaign_id'], 'automation_campaign_audit_campaign_idx');
+        });
+
         Schema::create('automation_campaign_runs', function (Blueprint $table): void {
             $table->uuid('id')->primary();
             $table->string('tenant_id', 100);
@@ -53,6 +68,7 @@ return new class extends Migration
     public function down(): void
     {
         Schema::dropIfExists('automation_campaign_runs');
+        Schema::dropIfExists('automation_campaign_audit_events');
         Schema::dropIfExists('automation_campaigns');
     }
 };

@@ -40,7 +40,7 @@ The following is the authoritative logical owner register for current business t
 | `identity_activity_logs` | Identity | Member/account activity |
 | `identity_otp_gateways`, `identity_otp_challenges` | Identity | OTP provider configuration, encrypted credentials and challenge lifecycle |
 | `identity_settings` | Identity | Identity-specific settings only |
-| `automation_campaigns`, `automation_campaign_runs` | Automation | Campaign definitions, trigger/audience/channel configuration, versioned message snapshots and idempotent scheduled-run records |
+| `automation_campaigns`, `automation_campaign_runs`, `automation_campaign_audit_events` | Automation | Campaign definitions, trigger/audience/channel configuration, versioned message snapshots, idempotent scheduled-run records and campaign audit |
 | `identity_site_type_migrations` | Experience | Site-type capability migration/reconciliation state |
 | `persons` | Identity | Identity person record |
 | `person_login_identities` | Identity | Login identity binding |

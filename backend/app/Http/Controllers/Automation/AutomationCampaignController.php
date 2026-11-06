@@ -121,6 +121,7 @@ final class AutomationCampaignController extends Controller
         DB::table('automation_campaigns')->where('id', $campaignId)->update(['status' => $status, 'updated_at' => now()]);
 
         $this->audit($tenantId, $request, 'automation.campaign.'.$status, $campaignId);
+
         return response()->json(['campaign' => $this->present(DB::table('automation_campaigns')->where('id', $campaignId)->first())]);
     }
 
@@ -151,10 +152,10 @@ final class AutomationCampaignController extends Controller
 
     private function audit(string $tenantId, Request $request, string $event, string $campaignId): void
     {
-        DB::table('identity_activity_logs')->insert([
-            'tenant_id' => $tenantId, 'actor_user_id' => (int) $request->user()->getAuthIdentifier(), 'target_user_id' => null,
+        DB::table('automation_campaign_audit_events')->insert([
+            'tenant_id' => $tenantId, 'actor_user_id' => (int) $request->user()->getAuthIdentifier(), 'campaign_id' => $campaignId,
             'event_key' => $event, 'metadata' => json_encode(['campaign_id' => $campaignId], JSON_THROW_ON_ERROR),
-            'ip_address' => $request->ip(), 'user_agent' => mb_substr((string) $request->userAgent(), 0, 512), 'created_at' => now(),
+            'ip_address' => $request->ip(), 'user_agent' => mb_substr((string) $request->userAgent(), 0, 512), 'occurred_at' => now(),
         ]);
     }
 }
