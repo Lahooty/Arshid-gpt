@@ -2,14 +2,14 @@
 
 declare(strict_types=1);
 
-namespace Tests\Feature\Identity;
+namespace Tests\\Feature\\Identity;
 
-use Illuminate\Foundation\Testing\RefreshDatabase;
-use Illuminate\Support\Facades\Crypt;
-use Illuminate\Support\Facades\DB;
-use Modules\Identity\Application\User\BootstrapOwner;
-use Modules\Settings\Domain\Site\SiteCountryCode;
-use Tests\TestCase;
+use Illuminate\\Foundation\\Testing\\RefreshDatabase;
+use Illuminate\\Support\\Facades\\Crypt;
+use Illuminate\\Support\\Facades\\DB;
+use Modules\\Identity\\Application\\User\\BootstrapOwner;
+use Modules\\Settings\\Domain\\Site\\SiteCountryCode;
+use Tests\\TestCase;
 
 final class OtpGatewaySettingsTest extends TestCase
 {
@@ -75,6 +75,7 @@ final class OtpGatewaySettingsTest extends TestCase
             'supported_country_codes' => ['IR'],
             'sms_enabled' => false,
             'voice_enabled' => false,
-        ])->assertUnprocessable()->assertJsonValidationErrors('channels');
+        ])->assertUnprocessable()
+            ->assertJsonPath('error.details.fields.channels.0', 'At least one OTP delivery channel must be enabled.');
     }
 }
