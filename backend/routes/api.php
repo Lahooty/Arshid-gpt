@@ -30,6 +30,7 @@ use Illuminate\Support\Facades\Route;
 
 Route::prefix('v1')->middleware('web')->group(function (): void {
     Route::post('/auth/login', [AuthenticationController::class, 'login'])->middleware('guest')->name('auth.login');
+    Route::post('/identity/invitations/accept', [UserManagementController::class, 'acceptInvitation'])->middleware('guest')->name('identity.invitations.accept');
 
     Route::middleware('auth')->group(function (): void {
         Route::get('/settings/site-type-migration', [SiteTypeMigrationController::class, 'show'])->name('settings.site-type-migration.show');
