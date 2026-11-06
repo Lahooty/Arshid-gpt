@@ -86,7 +86,7 @@ Route::prefix('v1')->middleware('web')->group(function (): void {
             ->whereNumber('invitationId')->middleware('permission:identity.invitations.manage')->name('identity.invitations.destroy');
         Route::get('/identity/activity', [UserManagementController::class, 'activity'])
             ->middleware('permission:identity.activity.view')->name('identity.activity.index');
-        Route::get('/identity/settings', [UserManagementController::class, 'settings'])
+        Route::get('/identity/otp-gateways', [OtpGatewayController::class, 'index'])\n            ->middleware('permission:identity.settings.view')->name('identity.otp-gateways.index');\n        Route::post('/identity/otp-gateways', [OtpGatewayController::class, 'store'])\n            ->middleware('permission:identity.settings.manage')->name('identity.otp-gateways.store');\n        Route::patch('/identity/otp-gateways/{gatewayId}', [OtpGatewayController::class, 'update'])\n            ->whereUuid('gatewayId')->middleware('permission:identity.settings.manage')->name('identity.otp-gateways.update');\n\n        Route::get('/identity/settings', [UserManagementController::class, 'settings'])
             ->middleware('permission:identity.settings.view')->name('identity.settings.index');
         Route::patch('/identity/settings', [UserManagementController::class, 'updateSettings'])
             ->middleware('permission:identity.settings.manage')->name('identity.settings.update');
