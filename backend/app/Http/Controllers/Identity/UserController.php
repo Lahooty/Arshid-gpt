@@ -205,7 +205,7 @@ final class UserController extends Controller
             $validated['name'],
             $avatarProvided ? ($validated['avatar_asset_id'] === null ? null : (int) $validated['avatar_asset_id']) : null,
             $avatarProvided,
-            (string) ($account?->tenant_id ?? ''),
+            (string) ($account->tenant_id ?? ''),
             $avatars,
         );
 
