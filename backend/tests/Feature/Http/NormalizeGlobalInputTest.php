@@ -7,8 +7,8 @@ namespace Tests\Feature\Http;
 use App\Http\Middleware\NormalizeGlobalInput;
 use Illuminate\Http\Request;
 use Illuminate\Validation\ValidationException;
-use Tests\TestCase;
 use Symfony\Component\HttpFoundation\Response;
+use Tests\TestCase;
 
 final class NormalizeGlobalInputTest extends TestCase
 {
