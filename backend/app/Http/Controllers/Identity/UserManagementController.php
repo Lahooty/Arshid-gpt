@@ -5,19 +5,19 @@ declare(strict_types=1);
 namespace App\Http\Controllers\Identity;
 
 use App\Http\Controllers\Controller;
+use App\Models\User;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
-use App\Models\User;
 use Modules\Identity\Application\Account\CurrentAccount;
 use Modules\Identity\Application\User\SidGenerator;
 use Modules\Identity\Domain\Authorization\GroupCode;
+use Modules\Identity\Domain\Authorization\OwnerOnlyPermission;
 use Modules\Identity\Domain\Person\Person;
 use Modules\Settings\Domain\Site\SiteCountryCode;
-use Modules\Identity\Domain\Authorization\OwnerOnlyPermission;
 
 final class UserManagementController extends Controller
 {
