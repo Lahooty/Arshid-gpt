@@ -2,12 +2,12 @@
 
 declare(strict_types=1);
 
-namespace App\\Http\\Middleware;
+namespace App\Http\Middleware;
 
 use Closure;
-use Illuminate\\Http\\Request;
-use Illuminate\\Validation\\ValidationException;
-use Symfony\\Component\\HttpFoundation\\Response;
+use Illuminate\Http\Request;
+use Illuminate\Validation\ValidationException;
+use Symfony\Component\HttpFoundation\Response;
 
 final class NormalizeGlobalInput
 {
@@ -78,7 +78,7 @@ final class NormalizeGlobalInput
         foreach ($values as $key => $value) {
             $field = $prefix === '' ? (string) $key : $prefix.'.'.$key;
 
-            if ($this->isPasswordField((string) $key) && is_string($value) && preg_match('/^[\\x21-\\x7E]+$/D', $value) !== 1) {
+            if ($this->isPasswordField((string) $key) && is_string($value) && preg_match('/^[\x21-\x7E]+$/D', $value) !== 1) {
                 throw ValidationException::withMessages([
                     $field => ['رمز عبور فقط باید با حروف، اعداد و نشانه‌های انگلیسی وارد شود.'],
                 ]);
@@ -98,7 +98,7 @@ final class NormalizeGlobalInput
     private function normalizeDigits(string $value): string
     {
         return preg_replace_callback(
-            '/\\p{Nd}/u',
+            '/\p{Nd}/u',
             static function (array $matches): string {
                 $codePoint = mb_ord($matches[0], 'UTF-8');
 
