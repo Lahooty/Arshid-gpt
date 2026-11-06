@@ -79,6 +79,90 @@ final class UserManagementController extends Controller
         return response()->json(['status' => 'revoked']);
     }
 
+    public function acceptInvitation(Request $request, SidGenerator $sidGenerator): JsonResponse
+    {
+        $validated = $request->validate([
+            'token' => ['required', 'string', 'size:64'],
+            'name' => ['nullable', 'string', 'max:160'],
+            'password' => ['required', 'string', 'min:8', 'confirmed'],
+        ]);
+        $tokenHash = hash('sha256', $validated['token']);
+        $acceptedUser = DB::transaction(function () use ($validated, $tokenHash, $sidGenerator): User {
+            $invitation = DB::table('identity_invitations')->where('token_hash', $tokenHash)->lockForUpdate()->first();
+            abort_if($invitation === null, 404, 'Invitation not found.');
+            abort_if($invitation->status !== 'pending', 409, 'Invitation is no longer pending.');
+            abort_if(now()->greaterThanOrEqualTo($invitation->expires_at), 410, 'Invitation has expired.');
+
+            $email = mb_strtolower(trim((string) $invitation->email));
+            $existing = User::query()->whereRaw('LOWER(email) = ?', [$email])->lockForUpdate()->first();
+            if ($existing !== null) {
+                abort_if($existing->status !== 'active', 403, 'This identity is not active.');
+                abort_if(DB::table('identity_memberships')->where('user_id', $existing->id)->exists(), 409, 'This identity already belongs to an account.');
+                $user = $existing;
+                if ($user->email_verified_at === null) {
+                    $user->forceFill(['email_verified_at' => now()])->save();
+                }
+            } else {
+                $name = trim((string) ($validated['name'] ?? ''));
+                abort_if($name === '', 422, 'Name is required for a new identity.');
+                $tenantSettings = DB::table('tenant_settings')->where('tenant_id', (string) $invitation->tenant_id)->first();
+                abort_if($tenantSettings === null, 409, 'Account identity settings are unavailable.');
+                $countryCode = SiteCountryCode::tryFrom((string) $tenantSettings->country_code);
+                abort_if($countryCode === null, 409, 'Account country configuration is invalid.');
+
+                $person = Person::create($countryCode);
+                $usernameBase = mb_strtolower(preg_replace('/[^A-Za-z0-9]/', '', \Illuminate\Support\Str::ascii(strstr($email, '@', true) ?: $name)) ?? '');
+                $usernameBase = $usernameBase !== '' ? substr($usernameBase, 0, 56) : 'user';
+                $username = $usernameBase;
+                while (User::query()->where('username', $username)->exists()) {
+                    $username = substr($usernameBase, 0, 56).mb_strtolower(\Illuminate\Support\Str::random(6));
+                }
+
+                $user = User::query()->create([
+                    'name' => $name,
+                    'email' => $email,
+                    'password' => $validated['password'],
+                    'person_id' => $person->id,
+                    'status' => 'active',
+                    'username' => $username,
+                    'email_verified_at' => now(),
+                ]);
+                $user->forceFill([
+                    'group_code' => GroupCode::SITE_MEMBER->value,
+                    'sid' => $sidGenerator->generateUnique($username, GroupCode::SITE_MEMBER, $user->created_at),
+                ])->save();
+            }
+
+            DB::table('identity_memberships')->insert([
+                'tenant_id' => (string) $invitation->tenant_id,
+                'user_id' => (int) $user->getAuthIdentifier(),
+                'status' => 'active',
+                'created_at' => now(),
+                'updated_at' => now(),
+            ]);
+            DB::table('identity_invitations')->where('id', $invitation->id)->update([
+                'status' => 'accepted',
+                'accepted_at' => now(),
+                'updated_at' => now(),
+            ]);
+            DB::table('identity_activity_logs')->insert([
+                'tenant_id' => (string) $invitation->tenant_id,
+                'actor_user_id' => (int) $user->getAuthIdentifier(),
+                'target_user_id' => (int) $user->getAuthIdentifier(),
+                'event_key' => 'identity.invitation.accepted',
+                'metadata' => json_encode(['invitation_id' => (int) $invitation->id], JSON_THROW_ON_ERROR),
+                'created_at' => now(),
+            ]);
+
+            return $user->refresh();
+        });
+
+        Auth::login($acceptedUser);
+        $request->session()->regenerate();
+
+        return response()->json(['status' => 'accepted', 'user' => $acceptedUser]);
+    }
+
     public function changeMemberStatus(Request $request, int $userId, CurrentAccount $accounts): JsonResponse
     {
         $validated = $request->validate([
