@@ -8,7 +8,9 @@ use App\Jobs\PrepareAutomationCampaignRun;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Queue;
+use Illuminate\Support\Str;
 use Modules\Identity\Application\User\BootstrapOwner;
 use Modules\Settings\Domain\Site\SiteCountryCode;
 use Tests\TestCase;
@@ -71,7 +73,7 @@ final class AutomationCampaignQueueTest extends TestCase
 
     private function createActiveCampaign(int $ownerId, string $tenantId): string
     {
-        $id = (string) \Illuminate\Support\Str::uuid();
+        $id = (string) Str::uuid();
         DB::table('automation_campaigns')->insert([
             'id' => $id,
             'tenant_id' => $tenantId,
@@ -97,7 +99,7 @@ final class AutomationCampaignQueueTest extends TestCase
         string $campaignId,
         int $version,
         string $key,
-        \Illuminate\Support\Carbon $scheduledFor,
+        Carbon $scheduledFor,
         string $status = 'pending',
     ): string {
         $id = (string) \Illuminate\Support\Str::uuid();
