@@ -152,6 +152,15 @@ final class MediaWatermarkPresetController extends Controller
         $asset = $assetQuery->first();
         abort_if($asset === null || ! str_starts_with((string) $asset->mime_type, 'image/'), 404, 'تصویر پیدا نشد.');
 
+        $settingsQuery = DB::table($library === 'site' ? 'site_media_library_settings' : 'user_media_library_settings')
+            ->where('tenant_id', $tenantId);
+        if ($library === 'user') {
+            $settingsQuery->where('owner_user_id', $userId);
+        }
+        $librarySettings = $settingsQuery->first();
+        abort_if($librarySettings === null, 409, 'تنظیمات کتابخانه رسانه در دسترس نیست.');
+        $webpQuality = (int) $librarySettings->webp_quality;
+
         $config = $data['config'] ?? [];
         $defaults = match ($data['level']) {
             'hard' => ['opacity' => 0.82, 'scale' => 0.32],
@@ -219,7 +228,7 @@ final class MediaWatermarkPresetController extends Controller
                     $mark->clear();
                 }
                 $frame->setImageFormat('webp');
-                $frame->setImageCompressionQuality(84);
+                $frame->setImageCompressionQuality($webpQuality);
             }
 
             $output = $frames->getImagesBlob();
