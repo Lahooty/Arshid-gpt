@@ -6,6 +6,7 @@ namespace Tests\Feature\Identity;
 
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Modules\Identity\Application\User\BootstrapOwner;
 use Modules\Settings\Domain\Site\SiteCountryCode;
@@ -49,6 +50,44 @@ final class AuthenticationSecurityTest extends TestCase
         ])->assertOk()->assertJsonPath('user.id', $owner->id);
 
         $this->getJson('/api/v1/account')->assertOk();
+    }
+
+    public function test_suspended_identity_cannot_establish_an_authenticated_session(): void
+    {
+        $owner = app(BootstrapOwner::class)->execute(
+            'Suspended Owner',
+            'suspended-login@example.test',
+            'correct-password',
+            SiteCountryCode::AZ,
+        );
+        $owner->forceFill(['status' => 'suspended'])->save();
+
+        $this->postJson('/api/v1/auth/login', [
+            'email' => 'suspended-login@example.test',
+            'password' => 'correct-password',
+        ])->assertUnprocessable();
+
+        $this->getJson('/api/v1/account')->assertUnauthorized();
+    }
+
+    public function test_identity_with_suspended_membership_cannot_establish_a_session(): void
+    {
+        $owner = app(BootstrapOwner::class)->execute(
+            'Suspended Membership Owner',
+            'suspended-membership@example.test',
+            'correct-password',
+            SiteCountryCode::AZ,
+        );
+        $tenantId = (string) DB::table('accounts')->where('owner_user_id', $owner->id)->value('tenant_id');
+        DB::table('identity_memberships')->where('tenant_id', $tenantId)->where('user_id', $owner->id)
+            ->update(['status' => 'suspended']);
+
+        $this->postJson('/api/v1/auth/login', [
+            'email' => 'suspended-membership@example.test',
+            'password' => 'correct-password',
+        ])->assertUnprocessable();
+
+        $this->getJson('/api/v1/account')->assertUnauthorized();
     }
 
     public function test_logout_clears_authenticated_session(): void
