@@ -7,6 +7,37 @@ services:
       - postgres
       - redis
 
+  event-scheduler:
+    build: ./backend
+    working_dir: /var/www/html
+    command: ["php", "artisan", "schedule:work"]
+    restart: unless-stopped
+    volumes:
+      - ./backend:/var/www/html
+    depends_on:
+      - postgres
+      - redis
+
+  queue-worker:
+    build: ./backend
+    working_dir: /var/www/html
+    command:
+      - php
+      - artisan
+      - queue:work
+      - redis
+      - --queue=default
+      - --sleep=1
+      - --tries=3
+      - --timeout=900
+      - --max-time=3600
+    restart: unless-stopped
+    volumes:
+      - ./backend:/var/www/html
+    depends_on:
+      - postgres
+      - redis
+
   nginx:
     image: nginx:1.27-alpine
     ports:
