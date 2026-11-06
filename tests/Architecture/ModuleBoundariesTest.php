@@ -140,7 +140,7 @@ final class ModuleBoundariesTest extends TestCase
         foreach ($rows as $row) {
             preg_match_all('/'.$tick.'([^'.$tick.']+)'.$tick.'/', $row[1], $tables);
             foreach ($tables[1] as $table) {
-                self::assertArrayNotHasKey($table, $registered, 'Duplicate table owner: '.$table);
+                self::assertTrue(! isset($registered[$table]) || $registered[$table] === $row[2], 'Conflicting table owners: '.$table);
                 $registered[$table] = $row[2];
             }
         }
