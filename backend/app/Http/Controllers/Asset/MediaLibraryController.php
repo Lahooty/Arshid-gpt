@@ -343,10 +343,13 @@ final class MediaLibraryController extends Controller
                 $request,
                 &$storedPaths,
             ): array {
-                DB::table($this->settingsTable($library))
+                $lockedSettings = DB::table($this->settingsTable($library))
                     ->where($this->settingsScope($library, $tenantId, $userId))
                     ->lockForUpdate()
                     ->first();
+                if ($lockedSettings === null) {
+                    throw new \RuntimeException('Media library settings could not be locked.');
+                }
 
                 $ownerScope = $library === 'user' ? $userId : 0;
                 if ($requestKey !== '') {
@@ -414,7 +417,7 @@ final class MediaLibraryController extends Controller
                         ->where('tenant_id', $tenantId)
                         ->where('owner_user_id', $userId)
                         ->sum('byte_size');
-                if ($usedBytes + strlen($finalContents) > (int) $settings->storage_quota_bytes) {
+                if ($usedBytes + strlen($finalContents) > (int) $lockedSettings->storage_quota_bytes) {
                     return [
                         'asset' => null,
                         'duplicate' => false,
@@ -770,10 +773,13 @@ final class MediaLibraryController extends Controller
                     }
                 }
 
-                DB::table($this->settingsTable($library))
+                $lockedSettings = DB::table($this->settingsTable($library))
                     ->where($this->settingsScope($library, $tenantId, $userId))
                     ->lockForUpdate()
                     ->first();
+                if ($lockedSettings === null) {
+                    throw new \RuntimeException('Media library settings could not be locked.');
+                }
 
                 $usedBytes = $library === 'site'
                     ? (int) DB::table('site_media_assets')->where('tenant_id', $tenantId)->sum('byte_size')
@@ -782,7 +788,7 @@ final class MediaLibraryController extends Controller
                         ->where('owner_user_id', $userId)
                         ->sum('byte_size');
                 $usedBytes = max(0, $usedBytes - (int) $locked->byte_size);
-                if ($usedBytes + strlen($finalContents) > (int) $settings->storage_quota_bytes) {
+                if ($usedBytes + strlen($finalContents) > (int) $lockedSettings->storage_quota_bytes) {
                     return ['quota_exceeded' => true];
                 }
 
