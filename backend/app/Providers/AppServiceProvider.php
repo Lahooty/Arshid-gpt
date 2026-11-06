@@ -7,6 +7,7 @@ namespace App\Providers;
 use App\Infrastructure\EventBus\DatabaseEventBus;
 use App\Infrastructure\EventBus\EventBus;
 use App\Infrastructure\EventBus\IntegrationEventPublished;
+use App\Modules\Automation\Infrastructure\Consumers\CaptureCampaignTrigger;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\ServiceProvider;
 use Modules\Content\Application\Page\ContentPageRepository;
@@ -49,6 +50,7 @@ class AppServiceProvider extends ServiceProvider
     public function boot(): void
     {
         Event::listen(IntegrationEventPublished::class, [SyncPublishedContentUrlIdentity::class, 'handle']);
+        Event::listen(IntegrationEventPublished::class, [CaptureCampaignTrigger::class, 'handle']);
     }
 
     public function register(): void

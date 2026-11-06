@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Feature\Automation;
 
 use App\Models\User;
+use App\Infrastructure\EventBus\IntegrationEventPublished;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Modules\Identity\Application\User\BootstrapOwner;
@@ -64,6 +65,79 @@ final class AutomationCampaignApiTest extends TestCase
         $this->actingAs($owner)->patchJson('/api/v1/automation/campaigns/'.$campaignId, ['name' => 'Changed'])->assertStatus(409);
         $this->actingAs($owner)->postJson('/api/v1/automation/campaigns/'.$campaignId.'/pause')->assertOk()->assertJsonPath('campaign.status', 'paused');
         $this->actingAs($owner)->patchJson('/api/v1/automation/campaigns/'.$campaignId, ['name' => 'Changed'])->assertOk()->assertJsonPath('campaign.version', 2);
+    }
+
+    public function test_matching_integration_event_creates_one_idempotent_campaign_run(): void
+    {
+        $owner = app(BootstrapOwner::class)->execute('Event Owner', 'automation-event@example.test', 'password', SiteCountryCode::AZ);
+        $tenantId = (string) DB::table('accounts')->where('owner_user_id', $owner->id)->value('tenant_id');
+
+        $response = $this->actingAs($owner)->postJson('/api/v1/automation/campaigns', [
+            'name' => 'Order follow-up',
+            'trigger_type' => 'event',
+            'trigger_config' => ['event_type' => 'order.confirmed'],
+            'audience_config' => ['segment' => 'event_subject'],
+            'channels' => ['email'],
+            'template_snapshot' => ['subject' => 'Order confirmed', 'body' => 'Your order is confirmed.'],
+            'timezone' => 'Asia/Tehran',
+        ])->assertCreated();
+
+        $campaignId = (string) $response->json('campaign.id');
+        $this->actingAs($owner)->postJson('/api/v1/automation/campaigns/'.$campaignId.'/activate')->assertOk();
+
+        $event = new IntegrationEventPublished(
+            deliveryId: 'delivery-1',
+            messageId: 'message-1',
+            tenantId: $tenantId,
+            channel: 'notification',
+            eventType: 'order.confirmed',
+            schemaVersion: 1,
+            payload: ['order_id' => 'order-123'],
+        );
+
+        app(\App\Modules\Automation\Infrastructure\Consumers\CaptureCampaignTrigger::class)->handle($event);
+        app(\App\Modules\Automation\Infrastructure\Consumers\CaptureCampaignTrigger::class)->handle($event);
+
+        $this->assertDatabaseCount('automation_campaign_runs', 1);
+        $run = DB::table('automation_campaign_runs')->first();
+        self::assertSame($campaignId, $run->campaign_id);
+        self::assertSame('pending', $run->status);
+        self::assertStringContainsString('message-1', $run->idempotency_key);
+        self::assertStringNotContainsString('order-123', $run->execution_snapshot);
+    }
+
+    public function test_integration_event_does_not_create_runs_for_unmatched_or_inactive_campaigns(): void
+    {
+        $owner = app(BootstrapOwner::class)->execute('No Match Owner', 'automation-no-match@example.test', 'password', SiteCountryCode::AZ);
+        $tenantId = (string) DB::table('accounts')->where('owner_user_id', $owner->id)->value('tenant_id');
+
+        $response = $this->actingAs($owner)->postJson('/api/v1/automation/campaigns', [
+            'name' => 'Birthday reminder',
+            'trigger_type' => 'event',
+            'trigger_config' => ['event_type' => 'customer.birthday'],
+            'audience_config' => ['segment' => 'birthday_customers'],
+            'channels' => ['sms'],
+            'template_snapshot' => ['body' => 'Happy birthday'],
+            'timezone' => 'Asia/Tehran',
+        ])->assertCreated();
+
+        $event = new IntegrationEventPublished(
+            deliveryId: 'delivery-2',
+            messageId: 'message-2',
+            tenantId: $tenantId,
+            channel: 'notification',
+            eventType: 'order.confirmed',
+            schemaVersion: 1,
+            payload: [],
+        );
+
+        app(\App\Modules\Automation\Infrastructure\Consumers\CaptureCampaignTrigger::class)->handle($event);
+        self::assertSame(0, DB::table('automation_campaign_runs')->count());
+
+        $this->assertDatabaseHas('automation_campaigns', [
+            'id' => (string) $response->json('campaign.id'),
+            'status' => 'draft',
+        ]);
     }
 
     /** @return array<string, mixed> */
