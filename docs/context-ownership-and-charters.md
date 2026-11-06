@@ -381,7 +381,7 @@ Each charter records purpose, owned data, invariants, commands/queries, events, 
 
 ## 5. API/controller ownership map
 
-The API route file contains 96 declared routes at the audited revision. Ownership is assigned by handler responsibility, not URL prefix alone.
+The API route file contains 101 declared routes at the audited revision. Ownership is assigned by handler responsibility, not URL prefix alone.
 
 | Controller | Owner | Route family |
 |---|---|---|
