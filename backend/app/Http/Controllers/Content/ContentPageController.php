@@ -41,7 +41,7 @@ final class ContentPageController extends Controller
     {
         $tenantId = $this->tenantId($request, $accounts);
         $this->ensurePagesEnabled($tenantId, $siteTypes);
-        $page = $savePage->execute($tenantId, $this->validatedAttributes($request, $tenantId));
+        $page = $savePage->execute($tenantId, $this->validatedAttributes($request, $tenantId), (int) $request->user()->getAuthIdentifier());
         abort_if($page === null, 500, 'Page creation failed.');
 
         return response()->json(['page' => $page->toArray()], 201);
@@ -52,7 +52,7 @@ final class ContentPageController extends Controller
         $tenantId = $this->tenantId($request, $accounts);
         $this->ensurePagesEnabled($tenantId, $siteTypes);
         abort_if($pages->findForTenant($tenantId, $pageId) === null, 404, 'Page not found.');
-        $page = $savePage->execute($tenantId, $this->validatedAttributes($request, $tenantId, $pageId), $pageId);
+        $page = $savePage->execute($tenantId, $this->validatedAttributes($request, $tenantId, $pageId), (int) $request->user()->getAuthIdentifier(), $pageId);
         abort_if($page === null, 404, 'Page not found.');
 
         return response()->json(['page' => $page->toArray()]);
