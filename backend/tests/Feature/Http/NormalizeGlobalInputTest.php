@@ -6,6 +6,7 @@ namespace Tests\Feature\Http;
 
 use App\Http\Middleware\NormalizeGlobalInput;
 use Illuminate\Http\Request;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Validation\ValidationException;
 use Symfony\Component\HttpFoundation\Response;
 use Tests\TestCase;
@@ -100,6 +101,18 @@ final class NormalizeGlobalInputTest extends TestCase
                 return new Response;
             },
         );
+    }
+
+    public function test_rejects_non_string_password_payloads(): void
+    {
+        $request = Request::create('/test', 'POST', ['password' => ['Pass123!']]);
+
+        try {
+            app(NormalizeGlobalInput::class)->handle($request, static fn (): Response => new Response);
+            self::fail('A non-string password must be rejected.');
+        } catch (ValidationException $exception) {
+            self::assertArrayHasKey('password', $exception->errors());
+        }
     }
 
     public function test_rejects_non_ascii_password_in_query_string(): void
