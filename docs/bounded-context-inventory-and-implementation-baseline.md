@@ -39,26 +39,15 @@ A dedicated module directory is strong evidence of an explicit module boundary, 
 | 21 | Integration | Shared Event Bus/Outbox, delivery policies, consumer receipts, one Content-to-URL consumer, and integration administration endpoints exist. No dedicated `Modules/Integration` domain module or broad connector/webhook/API-client lifecycle is evidenced. | **Cross-context integration foundation exists; domain context partial/not established.** |
 | 22 | Subscription | No dedicated module root or plans/entitlements/subscription-billing slice evidenced in the audited tree. | **Not evidenced / planned.** |
 
-## Supporting modules requiring ownership decisions
+## Supporting modules ownership resolution — completed
 
-These are actual module roots but are deliberately not counted among the 22 contexts until their domain ownership is audited.
+The code/data ownership audit is recorded in ADR 0012 and the authoritative register is `docs/context-ownership-and-charters.md`.
 
-### Settings
-
-A substantial `backend/app/Modules/Settings` module exists. Its current code includes business profile, tenant localization/settings, measurement units, site type/capabilities, site identity, country/region, domain, SEO, sitemap, and tenant URL settings.
-
-This module appears to combine several concerns. It must not automatically become a bounded context or be moved wholesale into Platform Infrastructure. The next ownership audit must inspect, for each concern:
-- persisted tables and aggregate/invariant ownership;
-- application services and API/controller entry points;
-- consumers and dependencies;
-- whether the behavior is domain policy, account/site configuration, or technical runtime configuration;
-- the appropriate owner among the 22 contexts.
-
-### URL
-
-A separate `backend/app/Modules/Url` module exists. It contains URL identity, slug/pattern, redirect, short-link, sitemap services/controllers, persistence, and the Content lifecycle consumer.
-
-The audit must decide whether URL identity/redirect/short-link behavior is a distinct domain capability, belongs to Content/Website Builder or another owner, or should be split by responsibility. The existence of a module alone does not settle the bounded-context question.
+- `Settings` is not a Context and is not a permanent owner. Its current implementation concerns have been assigned to Experience, Scheduling, Identity, Inventory, CRM, Website Builder, Integration and Content according to their domain invariants.
+- `Url` is not a Context. URL identity, canonical routing, slug/pattern policy, redirects, short links, tombstones and sitemap policy are assigned to Website Builder.
+- Both `Modules/Settings` and `Modules/Url` remain transitional code locations. This classification does not authorize code moves, table renames, schema changes or data migration.
+- The migration/table register identifies one logical owner per current table. Identity remains the owner of the permission registry even when feature migrations register permission keys.
+- Platform Infrastructure owns cache, queue, session and Outbox transport plumbing only; it does not own business configuration.
 
 ## Cross-cutting infrastructure
 
@@ -85,13 +74,17 @@ Therefore, only three canonical contexts have direct dedicated module-root match
 
 This is a structural count only. It is **not** a project-completion percentage and must not be presented as “3 of 22 complete.”
 
-## Findings and required next audits
+## Phase 1 ownership audit results
 
-1. **Settings ownership audit:** map every Settings aggregate/table/service/controller to one of the 22 contexts or Platform Infrastructure; identify mixed ownership and proposed boundaries. No code movement in this audit.
-2. **URL ownership audit:** trace URL identity, redirect, short-link, sitemap, and Content consumer contracts; decide ownership and split boundaries with explicit evidence.
-3. **Application/API ownership map:** map all registered controllers/routes, jobs, console commands, migrations, and persistence tables to their owning context. Identify unowned or cross-context access.
-4. **Context charters:** for all 22 contexts record purpose, owned data, invariants, commands/queries, events published/consumed, dependencies, authorization boundary, current implementation evidence, tests, and explicit exclusions.
-5. **Architecture enforcement:** define tests for forbidden direct cross-context persistence access and allowed versioned contracts. Do not introduce new module scaffolding until the ownership map and charters are approved.
+The previously listed ownership audits are now completed as documentation and architecture-classification outputs:
+
+1. Settings ownership is assigned by domain responsibility; no catch-all Settings Context is created.
+2. URL/routing ownership is assigned to Website Builder; no twenty-third Context is created.
+3. API/controller ownership is mapped for the 96 routes in the audited `backend/routes/api.php`; jobs and the Event Bus relay command are mapped in the ownership register.
+4. All 22 Context charters record purpose, data, invariants, operations, events, dependencies, authorization boundary, implementation evidence and exclusions. Unimplemented capabilities are explicitly marked as not implemented.
+5. Architecture tests verify the canonical 22, charter coverage, unique table ownership, migration table registration, API controller inventory, job/command ownership, and absence of direct imports of another Context's persistence internals. Existing domain-layer and HTTP-controller boundary tests remain in place.
+
+The audit assigns logical ownership; it does not claim that all 22 Contexts have been implemented. Moving transitional code, renaming tables, changing schemas or implementing missing vertical slices is outside Phase 1 and requires separate approval.
 
 ## Acceptance rule
 
