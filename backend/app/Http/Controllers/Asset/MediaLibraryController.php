@@ -352,6 +352,9 @@ final class MediaLibraryController extends Controller
                 if ($lockedSettings === null) {
                     throw new \RuntimeException('Media library settings could not be locked.');
                 }
+                if ($this->settingsPayload($settings) !== $this->settingsPayload($lockedSettings)) {
+                    return ['asset' => null, 'duplicate' => false, 'idempotency_conflict' => false, 'asset_missing' => false, 'quota_exceeded' => false, 'settings_changed' => true];
+                }
 
                 $ownerScope = $library === 'user' ? $userId : 0;
                 if ($requestKey !== '') {
@@ -530,6 +533,9 @@ final class MediaLibraryController extends Controller
 
         if ($result['idempotency_conflict']) {
             return $this->failure('IDEMPOTENCY_KEY_REUSED', 'این کلید قبلاً برای محتوای فایل دیگری استفاده شده است.', 409);
+        }
+        if (($result['settings_changed'] ?? false) === true) {
+            return $this->failure('MEDIA_SETTINGS_CHANGED', 'تنظیمات کتابخانه هنگام پردازش تغییر کرد؛ فایل ذخیره نشد. درخواست را دوباره ارسال کنید.', 409);
         }
         if ($result['quota_exceeded']) {
             return $this->failure('STORAGE_QUOTA_EXCEEDED', 'سهمیه فضای ذخیره‌سازی حساب کافی نیست.', 413);
@@ -788,6 +794,9 @@ final class MediaLibraryController extends Controller
                 if ($lockedSettings === null) {
                     throw new \RuntimeException('Media library settings could not be locked.');
                 }
+                if ($this->settingsPayload($settings) !== $this->settingsPayload($lockedSettings)) {
+                    return ['settings_changed' => true];
+                }
 
                 $usedBytes = $library === 'site'
                     ? (int) DB::table('site_media_assets')->where('tenant_id', $tenantId)->sum('byte_size')
@@ -905,6 +914,9 @@ final class MediaLibraryController extends Controller
             return $this->failure('VERSION_REPLACE_FAILED', 'جایگزینی فایل انجام نشد و نسخه قبلی حفظ شد.', 409);
         }
 
+        if (($result['settings_changed'] ?? false) === true) {
+            return $this->failure('MEDIA_SETTINGS_CHANGED', 'تنظیمات کتابخانه هنگام پردازش تغییر کرد؛ نسخه فعلی دست‌نخورده ماند. درخواست را دوباره ارسال کنید.', 409);
+        }
         if (($result['quota_exceeded'] ?? false) === true) {
             return $this->failure('STORAGE_QUOTA_EXCEEDED', 'سهمیه فضای ذخیره‌سازی کتابخانه کافی نیست.', 413);
         }
