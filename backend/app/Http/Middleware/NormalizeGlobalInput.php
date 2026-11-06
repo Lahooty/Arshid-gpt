@@ -51,7 +51,6 @@ final class NormalizeGlobalInput
         return $next($request);
     }
 
-
     private function normalizePath(Request $request): void
     {
         $requestUri = (string) $request->server->get('REQUEST_URI', '/');
