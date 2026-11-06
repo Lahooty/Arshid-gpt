@@ -5,6 +5,7 @@ declare(strict_types=1);
 use App\Http\Controllers\Asset\MediaImageOperationsController;
 use App\Http\Controllers\Asset\MediaLibraryController;
 use App\Http\Controllers\Asset\MediaWatermarkPresetController;
+use App\Http\Controllers\Automation\AutomationCampaignController;
 use App\Http\Controllers\Business\BusinessProfileController;
 use App\Http\Controllers\Content\ContentPageController;
 use App\Http\Controllers\Identity\AccountController;
@@ -94,6 +95,13 @@ Route::prefix('v1')->middleware('web')->group(function (): void {
             ->middleware('permission:identity.settings.manage')->name('identity.otp-gateways.store');
         Route::patch('/identity/otp-gateways/{gatewayId}', [OtpGatewayController::class, 'update'])
             ->whereUuid('gatewayId')->middleware('permission:identity.settings.manage')->name('identity.otp-gateways.update');
+
+        Route::get('/automation/campaigns', [AutomationCampaignController::class, 'index'])->name('automation.campaigns.index');
+        Route::post('/automation/campaigns', [AutomationCampaignController::class, 'store'])->name('automation.campaigns.store');
+        Route::patch('/automation/campaigns/{campaignId}', [AutomationCampaignController::class, 'update'])->whereUuid('campaignId')->name('automation.campaigns.update');
+        Route::post('/automation/campaigns/{campaignId}/activate', [AutomationCampaignController::class, 'activate'])->whereUuid('campaignId')->name('automation.campaigns.activate');
+        Route::post('/automation/campaigns/{campaignId}/pause', [AutomationCampaignController::class, 'pause'])->whereUuid('campaignId')->name('automation.campaigns.pause');
+        Route::post('/automation/campaigns/{campaignId}/archive', [AutomationCampaignController::class, 'archive'])->whereUuid('campaignId')->name('automation.campaigns.archive');
 
         Route::get('/identity/settings', [UserManagementController::class, 'settings'])
             ->middleware('permission:identity.settings.view')->name('identity.settings.index');

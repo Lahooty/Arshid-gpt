@@ -40,6 +40,7 @@ The following is the authoritative logical owner register for current business t
 | `identity_activity_logs` | Identity | Member/account activity |
 | `identity_otp_gateways`, `identity_otp_challenges` | Identity | OTP provider configuration, encrypted credentials and challenge lifecycle |
 | `identity_settings` | Identity | Identity-specific settings only |
+| `automation_campaigns`, `automation_campaign_runs` | Automation | Campaign definitions, trigger/audience/channel configuration, versioned message snapshots and idempotent scheduled-run records |
 | `identity_site_type_migrations` | Experience | Site-type capability migration/reconciliation state |
 | `persons` | Identity | Identity person record |
 | `person_login_identities` | Identity | Login identity binding |
@@ -81,7 +82,7 @@ The following is the authoritative logical owner register for current business t
 | `site_media_library_settings`, `user_media_library_settings`, `media_upload_idempotencies` | Asset | Independent Site/User media settings and upload idempotency |
 | `media_library_settings` | Asset | Single legacy table created by the media policy migration and retired by the Site/User settings split migration; historical only |
 
-**Migration note:** The 68 migration files at the current backend baseline were inspected, including schema create/alter/drop operations and the dynamic `createSettingsTable` helper that creates the two active library-settings tables. The OTP challenge identity-binding and email-delivery configuration migrations are included; `identity_otp_gateways` and `identity_otp_challenges` remain Identity-owned. Email delivery configuration extends the Identity-owned gateway record and does not create a separate persistence owner. `identity_permissions` is owned by Identity even where Content, Asset, or Integration migrations insert permission catalog rows. Such migrations are allowed to register keys through the approved Identity registry; they do not own or redefine Identity authorization tables. Framework cache/queue tables are Platform Infrastructure. The retired `media_library_settings` table is migration history only; the active settings tables are the separate Site/User tables listed above.
+**Migration note:** The 69 migration files at the current backend baseline were inspected, including schema create/alter/drop operations and the dynamic `createSettingsTable` helper that creates the two active library-settings tables. The OTP challenge identity-binding and email-delivery configuration migrations are included; `identity_otp_gateways` and `identity_otp_challenges` remain Identity-owned. Email delivery configuration extends the Identity-owned gateway record and does not create a separate persistence owner. `identity_permissions` is owned by Identity even where Content, Asset, or Integration migrations insert permission catalog rows. Such migrations are allowed to register keys through the approved Identity registry; they do not own or redefine Identity authorization tables. Framework cache/queue tables are Platform Infrastructure. The retired `media_library_settings` table is migration history only; the active settings tables are the separate Site/User tables listed above.
 
 ## 3. Settings and URL resolution
 
@@ -243,8 +244,8 @@ Each charter records purpose, owned data, invariants, commands/queries, events, 
 - **Events:** consumes versioned events; emits automation execution facts once implemented.
 - **Dependencies:** Integration/Event Bus, Workflow and contracts of target Contexts.
 - **Authorization:** automation runs with explicit delegated permissions, never unrestricted Owner impersonation.
-- **Evidence:** no Automation domain module evidenced.
-- **Tests:** No Automation-specific automated acceptance suite is evidenced.
+- **Evidence:** tenant-scoped campaign definition and lifecycle API; trigger, audience, channel and message snapshots; versioned edits and idempotent scheduled-run persistence are established. Trigger evaluation, audience resolution, dispatch and retry workers remain subsequent implementation slices.
+- **Tests:** Campaign API tests cover Owner/Super Admin boundary, tenant isolation, activation/pause lifecycle and version increments. End-to-end scheduled delivery is not yet evidenced.
 - **Excludes:** source records and generic queue transport.
 
 ### 12. Payment
@@ -387,6 +388,7 @@ The API route file contains 101 declared routes at the audited revision. Ownersh
 |---|---|---|
 | AuthenticationController, AccountController, UserController, UserManagementController, ResponsibilityController, SuperAdminController, OwnerPermissionController, PermissionCatalogController | Identity | `/auth/*`, `/user*`, `/account`, `/identity/*` |
 | OtpGatewayController | Identity | `/identity/otp-gateways*` |
+| AutomationCampaignController | Automation | `/automation/campaigns*` |
 | ContentPageController | Content | `/content/pages*` |
 | MediaLibraryController, MediaImageOperationsController, MediaWatermarkPresetController | Asset | `/media/*`, crop, watermark, usage, version, folder and library settings |
 | BusinessProfileController | CRM | `/business/profile` |

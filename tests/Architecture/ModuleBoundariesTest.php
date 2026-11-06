@@ -147,7 +147,7 @@ final class ModuleBoundariesTest extends TestCase
 
         $directory = $root.DIRECTORY_SEPARATOR.'backend'.DIRECTORY_SEPARATOR.'database'.DIRECTORY_SEPARATOR.'migrations';
         $migrations = glob($directory.DIRECTORY_SEPARATOR.'*.php') ?: [];
-        self::assertCount(68, $migrations, 'Migration inventory changed; refresh the ownership audit.');
+        self::assertCount(69, $migrations, 'Migration inventory changed; refresh the ownership audit.');
         $missing = [];
         foreach ($migrations as $migration) {
             $source = file_get_contents($migration);
@@ -200,7 +200,7 @@ final class ModuleBoundariesTest extends TestCase
         }
 
         self::assertSame([], $missing, 'API controllers without an explicit Context owner: '.implode(', ', $missing));
-        self::assertSame(101, preg_match_all('/Route::(?:get|post|put|patch|delete|any|match)\\s*\\(/', $routes), 'API route inventory changed; refresh the architecture audit.');
+        self::assertSame(107, preg_match_all('/Route::(?:get|post|put|patch|delete|any|match)\\s*\\(/', $routes), 'API route inventory changed; refresh the architecture audit.');
     }
 
     #[Test]
