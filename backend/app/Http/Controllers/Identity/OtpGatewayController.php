@@ -31,7 +31,11 @@ final class OtpGatewayController extends Controller
     public function store(Request $request, CurrentAccount $accounts): JsonResponse
     {
         $validated = $this->validateGateway($request, true);
-        $this->assertChannelEnabled((bool) $validated['sms_enabled'], (bool) $validated['voice_enabled']);
+        $this->assertChannelEnabled(
+            (bool) $validated['sms_enabled'],
+            (bool) $validated['voice_enabled'],
+            (bool) $validated['email_enabled'],
+        );
         $tenantId = $this->tenantId($request, $accounts);
         $id = (string) Str::uuid();
         $now = now();
@@ -52,6 +56,17 @@ final class OtpGatewayController extends Controller
             'voice_enabled' => $validated['voice_enabled'],
             'sms_template' => $validated['sms_template'] ?? null,
             'voice_template' => $validated['voice_template'] ?? null,
+            'email_enabled' => $validated['email_enabled'],
+            'email_driver' => $validated['email_driver'] ?? null,
+            'email_host' => $validated['email_host'] ?? null,
+            'email_port' => $validated['email_port'] ?? null,
+            'email_username' => $validated['email_username'] ?? null,
+            'email_credentials_ciphertext' => $this->encryptCredentials($validated['email_credentials'] ?? null),
+            'email_encryption' => $validated['email_encryption'] ?? null,
+            'email_from_address' => $validated['email_from_address'] ?? null,
+            'email_from_name' => $validated['email_from_name'] ?? null,
+            'email_subject' => $validated['email_subject'] ?? null,
+            'email_template' => $validated['email_template'] ?? null,
             'status' => 'draft',
             'created_at' => $now,
             'updated_at' => $now,
@@ -76,7 +91,8 @@ final class OtpGatewayController extends Controller
 
         $smsEnabled = (bool) ($validated['sms_enabled'] ?? $gateway->sms_enabled);
         $voiceEnabled = (bool) ($validated['voice_enabled'] ?? $gateway->voice_enabled);
-        $this->assertChannelEnabled($smsEnabled, $voiceEnabled);
+        $emailEnabled = (bool) ($validated['email_enabled'] ?? $gateway->email_enabled);
+        $this->assertChannelEnabled($smsEnabled, $voiceEnabled, $emailEnabled);
 
         $updates = [
             'name' => $validated['name'] ?? $gateway->name,
@@ -93,12 +109,25 @@ final class OtpGatewayController extends Controller
             'voice_enabled' => $voiceEnabled,
             'sms_template' => $validated['sms_template'] ?? $gateway->sms_template,
             'voice_template' => $validated['voice_template'] ?? $gateway->voice_template,
+            'email_enabled' => $emailEnabled,
+            'email_driver' => $validated['email_driver'] ?? $gateway->email_driver,
+            'email_host' => $validated['email_host'] ?? $gateway->email_host,
+            'email_port' => $validated['email_port'] ?? $gateway->email_port,
+            'email_username' => $validated['email_username'] ?? $gateway->email_username,
+            'email_encryption' => $validated['email_encryption'] ?? $gateway->email_encryption,
+            'email_from_address' => $validated['email_from_address'] ?? $gateway->email_from_address,
+            'email_from_name' => $validated['email_from_name'] ?? $gateway->email_from_name,
+            'email_subject' => $validated['email_subject'] ?? $gateway->email_subject,
+            'email_template' => $validated['email_template'] ?? $gateway->email_template,
             'status' => 'draft',
             'last_tested_at' => null,
             'updated_at' => now(),
         ];
         if (array_key_exists('credentials', $validated)) {
             $updates['credentials_ciphertext'] = $this->encryptCredentials($validated['credentials']);
+        }
+        if (array_key_exists('email_credentials', $validated)) {
+            $updates['email_credentials_ciphertext'] = $this->encryptCredentials($validated['email_credentials']);
         }
 
         DB::table('identity_otp_gateways')->where('id', $gatewayId)->update($updates);
@@ -130,12 +159,24 @@ final class OtpGatewayController extends Controller
             'voice_enabled' => [$presence, 'boolean'],
             'sms_template' => ['sometimes', 'nullable', 'string', 'max:160'],
             'voice_template' => ['sometimes', 'nullable', 'string', 'max:160'],
+            'email_enabled' => [$presence, 'boolean'],
+            'email_driver' => ['sometimes', 'nullable', 'in:smtp'],
+            'email_host' => ['sometimes', 'nullable', 'string', 'max:255'],
+            'email_port' => ['sometimes', 'nullable', 'integer', 'between:1,65535'],
+            'email_username' => ['sometimes', 'nullable', 'string', 'max:190'],
+            'email_credentials' => ['sometimes', 'array', 'max:10'],
+            'email_credentials.*' => ['nullable', 'string', 'max:4096'],
+            'email_encryption' => ['sometimes', 'nullable', 'in:tls,ssl,starttls'],
+            'email_from_address' => ['sometimes', 'nullable', 'email:rfc', 'max:190'],
+            'email_from_name' => ['sometimes', 'nullable', 'string', 'max:190'],
+            'email_subject' => ['sometimes', 'nullable', 'string', 'max:190'],
+            'email_template' => ['sometimes', 'nullable', 'string', 'max:10000'],
         ]);
     }
 
-    private function assertChannelEnabled(bool $smsEnabled, bool $voiceEnabled): void
+    private function assertChannelEnabled(bool $smsEnabled, bool $voiceEnabled, bool $emailEnabled): void
     {
-        if (! $smsEnabled && ! $voiceEnabled) {
+        if (! $smsEnabled && ! $voiceEnabled && ! $emailEnabled) {
             throw ValidationException::withMessages([
                 'channels' => ['At least one OTP delivery channel must be enabled.'],
             ]);
@@ -166,9 +207,25 @@ final class OtpGatewayController extends Controller
             'credentials_configured' => $gateway->credentials_ciphertext !== null,
             'sender_id' => $gateway->sender_id,
             'supported_country_codes' => json_decode((string) $gateway->supported_country_codes, true),
-            'channels' => ['sms' => (bool) $gateway->sms_enabled, 'voice' => (bool) $gateway->voice_enabled],
+            'channels' => [
+                'sms' => (bool) $gateway->sms_enabled,
+                'voice' => (bool) $gateway->voice_enabled,
+                'email' => (bool) $gateway->email_enabled,
+            ],
             'sms_template' => $gateway->sms_template,
             'voice_template' => $gateway->voice_template,
+            'email' => [
+                'driver' => $gateway->email_driver,
+                'host' => $gateway->email_host,
+                'port' => $gateway->email_port,
+                'username' => $gateway->email_username,
+                'credentials_configured' => $gateway->email_credentials_ciphertext !== null,
+                'encryption' => $gateway->email_encryption,
+                'from_address' => $gateway->email_from_address,
+                'from_name' => $gateway->email_from_name,
+                'subject' => $gateway->email_subject,
+                'template' => $gateway->email_template,
+            ],
             'status' => $gateway->status,
             'last_tested_at' => $gateway->last_tested_at,
         ];
