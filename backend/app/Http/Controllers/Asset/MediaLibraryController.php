@@ -170,7 +170,7 @@ final class MediaLibraryController extends Controller
             : (int) $settings->max_file_bytes;
         if ($file->getSize() > $maxBytes) {
             return $this->failure(
-                $library === 'user' ? 'USER_MEDIA_SIZE_EXCEEDED' : 'FILE_TOO_LARGE',
+                'FILE_TOO_LARGE',
                 'حجم فایل از حداکثر مجاز بیشتر است.',
                 413,
             );
@@ -645,7 +645,7 @@ final class MediaLibraryController extends Controller
         };
         $maxBytes = min((int) $settings->max_file_bytes, $categoryLimit);
         if ($file->getSize() > $maxBytes) {
-            return $this->failure($library === 'user' ? 'USER_MEDIA_SIZE_EXCEEDED' : 'FILE_TOO_LARGE', 'حجم فایل از حداکثر مجاز بیشتر است.', 413);
+            return $this->failure('FILE_TOO_LARGE', 'حجم فایل از حداکثر مجاز بیشتر است.', 413);
         }
 
         $contents = file_get_contents($sourcePath);
