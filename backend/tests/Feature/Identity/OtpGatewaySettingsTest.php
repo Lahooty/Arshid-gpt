@@ -2,14 +2,14 @@
 
 declare(strict_types=1);
 
-namespace Tests\\Feature\\Identity;
+namespace Tests\Feature\Identity;
 
-use Illuminate\\Foundation\\Testing\\RefreshDatabase;
-use Illuminate\\Support\\Facades\\Crypt;
-use Illuminate\\Support\\Facades\\DB;
-use Modules\\Identity\\Application\\User\\BootstrapOwner;
-use Modules\\Settings\\Domain\\Site\\SiteCountryCode;
-use Tests\\TestCase;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Crypt;
+use Illuminate\Support\Facades\DB;
+use Modules\Identity\Application\User\BootstrapOwner;
+use Modules\Settings\Domain\Site\SiteCountryCode;
+use Tests\TestCase;
 
 final class OtpGatewaySettingsTest extends TestCase
 {
