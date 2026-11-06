@@ -93,7 +93,6 @@ final class MediaLibraryApiTest extends TestCase
             ->assertJsonStructure(['versions', 'derivatives', 'audit_events']);
     }
 
-
     public function test_upload_cleans_partial_canonical_writes_for_both_libraries(): void
     {
         [$owner] = $this->owner('media-partial-canonical-write@example.com');
