@@ -1773,7 +1773,7 @@ final class MediaLibraryController extends Controller
      */
     private function restorableAssetError(
         string $library,
-        int $tenantId,
+        string $tenantId,
         int $userId,
         SiteMediaAsset|UserMediaAsset $asset,
     ): ?string {
