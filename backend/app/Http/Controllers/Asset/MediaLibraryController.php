@@ -165,9 +165,9 @@ final class MediaLibraryController extends Controller
         if ($isAvatar && $library !== 'user') {
             return $this->failure('AVATAR_LIBRARY_INVALID', 'تصویر پروفایل باید در کتابخانه رسانه کاربر بارگذاری شود.', 422);
         }
-        $maxBytes = $library === 'user'
-            ? min(204800, $isAvatar ? (int) $settings->max_avatar_bytes : 204800)
-            : ($isAvatar ? (int) $settings->max_avatar_bytes : (int) $settings->max_file_bytes);
+        $maxBytes = $isAvatar
+            ? (int) $settings->max_avatar_bytes
+            : (int) $settings->max_file_bytes;
         if ($file->getSize() > $maxBytes) {
             return $this->failure(
                 $library === 'user' ? 'USER_MEDIA_SIZE_EXCEEDED' : 'FILE_TOO_LARGE',
@@ -201,27 +201,21 @@ final class MediaLibraryController extends Controller
             return $this->failure('FILE_TYPE_NOT_ALLOWED', 'فرمت این فایل پشتیبانی نمی‌شود.', 415);
         }
 
-        if ($library === 'user' && ! in_array($sourceMime, ['image/jpeg', 'image/png'], true)) {
-            return $this->failure('USER_MEDIA_FORMAT_NOT_ALLOWED', 'کتابخانه رسانه کاربر فقط فرمت JPG و PNG را می‌پذیرد.', 415);
+        $allowedMimes = json_decode((string) $settings->allowed_mimes, true);
+        if (is_array($allowedMimes) && $allowedMimes !== [] && ! in_array($sourceMime, $allowedMimes, true)) {
+            return $this->failure('FILE_TYPE_NOT_ALLOWED', 'فرمت این فایل در تنظیمات کتابخانه مجاز نیست.', 415);
         }
 
-        if ($library === 'site') {
-            $allowedMimes = json_decode((string) $settings->allowed_mimes, true);
-            if (is_array($allowedMimes) && $allowedMimes !== [] && ! in_array($sourceMime, $allowedMimes, true)) {
-                return $this->failure('FILE_TYPE_NOT_ALLOWED', 'فرمت این فایل در تنظیمات کتابخانه مجاز نیست.', 415);
-            }
-
-            $categoryLimit = match ($this->mediaCategory($sourceMime)) {
+        $categoryLimit = match ($this->mediaCategory($sourceMime)) {
                 'images' => (int) $settings->max_image_bytes,
                 'videos' => (int) $settings->max_video_bytes,
                 'audios' => (int) $settings->max_audio_bytes,
                 'documents' => (int) $settings->max_document_bytes,
                 'fonts' => (int) $settings->max_font_bytes,
-                default => (int) $settings->max_file_bytes,
-            };
-            if ($file->getSize() > $categoryLimit) {
-                return $this->failure('FILE_TOO_LARGE', 'حجم فایل از حداکثر مجاز برای این دسته بیشتر است.', 413);
-            }
+            default => (int) $settings->max_file_bytes,
+        };
+        if ($file->getSize() > $categoryLimit) {
+            return $this->failure('FILE_TOO_LARGE', 'حجم فایل از حداکثر مجاز برای این دسته بیشتر است.', 413);
         }
 
         $isImage = in_array($sourceMime, self::IMAGE_MIMES, true);
@@ -256,8 +250,8 @@ final class MediaLibraryController extends Controller
 
                 [$ppiX, $ppiY] = $this->imagePpi($sourcePath, $sourceMime);
                 $imagePpi = ['x' => $ppiX, 'y' => $ppiY];
-                $minPpi = $library === 'user' ? 72 : (int) $settings->min_image_ppi;
-                $maxPpi = $library === 'user' ? 150 : (int) $settings->max_image_ppi;
+                $minPpi = (int) $settings->min_image_ppi;
+                $maxPpi = (int) $settings->max_image_ppi;
                 if ($ppiX < $minPpi || $ppiY < $minPpi || $ppiX > $maxPpi || $ppiY > $maxPpi) {
                     return $this->failure('IMAGE_PPI_INVALID', 'وضوح چاپ تصویر باید در محدوده مجاز تنظیمات باشد.', 422);
                 }
@@ -304,9 +298,6 @@ final class MediaLibraryController extends Controller
 
         $sourceChecksum = hash('sha256', $sourceContents);
         $finalContents = $webpContents ?? $sourceContents;
-        if ($library === 'user' && strlen($finalContents) > 204800) {
-            return $this->failure('USER_MEDIA_SIZE_EXCEEDED', 'حجم فایل نهایی از حداکثر ۲۰۰ کیلوبایت بیشتر است.', 413);
-        }
         $finalChecksum = hash('sha256', $finalContents);
         $basePath = $isAvatar
             ? "user-media/{$tenantId}/{$userId}/avatars"
@@ -632,14 +623,21 @@ final class MediaLibraryController extends Controller
             }
         }
 
-        if ($library === 'user' && ! in_array($sourceMime, ['image/jpeg', 'image/png'], true)) {
-            return $this->failure('USER_MEDIA_FORMAT_NOT_ALLOWED', 'کتابخانه رسانه کاربر فقط فرمت JPG و PNG را می‌پذیرد.', 415);
+        $settings = $this->getOrCreateSettings($tenantId, $library, $userId);
+        $allowedMimes = json_decode((string) $settings->allowed_mimes, true);
+        if (is_array($allowedMimes) && $allowedMimes !== [] && ! in_array($sourceMime, $allowedMimes, true)) {
+            return $this->failure('FILE_TYPE_NOT_ALLOWED', 'فرمت این فایل در تنظیمات کتابخانه مجاز نیست.', 415);
         }
 
-        $settings = $this->getOrCreateSettings($tenantId, $library, $userId);
-        $maxBytes = $library === 'user'
-            ? 204800
-            : ($isImage ? (int) $settings->max_image_bytes : (int) $settings->max_file_bytes);
+        $categoryLimit = match ($this->mediaCategory($sourceMime)) {
+            'images' => (int) $settings->max_image_bytes,
+            'videos' => (int) $settings->max_video_bytes,
+            'audios' => (int) $settings->max_audio_bytes,
+            'documents' => (int) $settings->max_document_bytes,
+            'fonts' => (int) $settings->max_font_bytes,
+            default => (int) $settings->max_file_bytes,
+        };
+        $maxBytes = min((int) $settings->max_file_bytes, $categoryLimit);
         if ($file->getSize() > $maxBytes) {
             return $this->failure($library === 'user' ? 'USER_MEDIA_SIZE_EXCEEDED' : 'FILE_TOO_LARGE', 'حجم فایل از حداکثر مجاز بیشتر است.', 413);
         }
@@ -680,8 +678,8 @@ final class MediaLibraryController extends Controller
 
                 [$ppiX, $ppiY] = $this->imagePpi($sourcePath, $sourceMime);
                 $imagePpi = ['x' => $ppiX, 'y' => $ppiY];
-                $minPpi = $library === 'user' ? 72 : (int) $settings->min_image_ppi;
-                $maxPpi = $library === 'user' ? 150 : (int) $settings->max_image_ppi;
+                $minPpi = (int) $settings->min_image_ppi;
+                $maxPpi = (int) $settings->max_image_ppi;
                 if ($ppiX < $minPpi || $ppiY < $minPpi || $ppiX > $maxPpi || $ppiY > $maxPpi) {
                     return $this->failure('IMAGE_PPI_INVALID', 'وضوح چاپ تصویر باید در محدوده مجاز تنظیمات باشد.', 422);
                 }
@@ -730,9 +728,6 @@ final class MediaLibraryController extends Controller
         }
 
         $finalContents = $webpContents ?? $contents;
-        if ($library === 'user' && strlen($finalContents) > 204800) {
-            return $this->failure('USER_MEDIA_SIZE_EXCEEDED', 'حجم فایل نهایی از حداکثر ۲۰۰ کیلوبایت بیشتر است.', 413);
-        }
         $checksum = hash('sha256', $finalContents);
 
         $diskName = (string) $asset->storage_disk;
