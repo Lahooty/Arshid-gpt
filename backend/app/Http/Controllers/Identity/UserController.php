@@ -13,6 +13,7 @@ use Illuminate\Validation\Rules\Password;
 use Modules\Identity\Application\Account\CurrentAccount;
 use Modules\Identity\Application\User\ChangeUserGroup;
 use Modules\Identity\Application\User\UpdateUserProfile;
+use Modules\Asset\Application\Services\ResolveUserAvatar;
 use Modules\Identity\Domain\Authorization\GroupCode;
 
 final class UserController extends Controller
@@ -91,13 +92,16 @@ final class UserController extends Controller
         return response()->json($members->paginate((int) ($validated['per_page'] ?? 25))->withQueryString());
     }
 
-    public function show(Request $request): JsonResponse
+    public function show(Request $request, CurrentAccount $accounts, ResolveUserAvatar $avatars): JsonResponse
     {
         $user = $request->user();
+        $account = $accounts->forUser((int) $user->getAuthIdentifier());
+        abort_if($account === null, 403, 'Account access denied.');
         $group = GroupCode::tryFrom((string) $user->getAttribute('group_code'));
 
         return response()->json([
-            'user' => $user,
+            'user' => $user->makeHidden('avatar_asset_id'),
+            'avatar' => $avatars->payload($user->avatar_asset_id === null ? null : (int) $user->avatar_asset_id, (string) $account->tenant_id, (int) $user->getAuthIdentifier()),
             'workspace' => $group === null ? null : [
                 'key' => $group->workspaceKey(),
                 'group_code' => $group->value,
@@ -187,14 +191,28 @@ final class UserController extends Controller
         ]);
     }
 
-    public function update(Request $request, UpdateUserProfile $profile): JsonResponse
+    public function update(Request $request, UpdateUserProfile $profile, CurrentAccount $accounts, ResolveUserAvatar $avatars): JsonResponse
     {
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:160'],
+            'avatar_asset_id' => ['sometimes', 'nullable', 'integer', 'min:1'],
         ]);
+        $user = $request->user();
+        $account = $accounts->forUser((int) $user->getAuthIdentifier());
+        abort_if($account === null, 403, 'Account access denied.');
+        $avatarProvided = array_key_exists('avatar_asset_id', $validated);
+        $updated = $profile->execute(
+            $user,
+            $validated['name'],
+            $avatarProvided ? ($validated['avatar_asset_id'] === null ? null : (int) $validated['avatar_asset_id']) : null,
+            $avatarProvided,
+            (string) $account->tenant_id,
+            $avatars,
+        );
 
         return response()->json([
-            'user' => $profile->execute($request->user(), $validated['name']),
+            'user' => $updated->makeHidden('avatar_asset_id'),
+            'avatar' => $avatars->payload($updated->avatar_asset_id === null ? null : (int) $updated->avatar_asset_id, (string) $account->tenant_id, (int) $updated->getAuthIdentifier()),
         ]);
     }
 }
