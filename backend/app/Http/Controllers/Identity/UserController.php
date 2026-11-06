@@ -12,8 +12,8 @@ use Illuminate\Support\Facades\Hash;
 use Illuminate\Validation\Rules\Password;
 use Modules\Identity\Application\Account\CurrentAccount;
 use Modules\Identity\Application\User\ChangeUserGroup;
-use Modules\Identity\Application\User\UpdateUserProfile;
 use Modules\Asset\Application\Services\ResolveUserAvatar;
+use Modules\Identity\Application\User\UpdateUserProfile;
 use Modules\Identity\Domain\Authorization\GroupCode;
 
 final class UserController extends Controller
