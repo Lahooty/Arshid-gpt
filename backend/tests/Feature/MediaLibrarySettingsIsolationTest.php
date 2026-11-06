@@ -8,6 +8,7 @@ use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
+use Illuminate\Http\UploadedFile;
 use Modules\Identity\Application\Account\CurrentAccount;
 use Modules\Identity\Application\User\BootstrapOwner;
 use Modules\Settings\Domain\Site\SiteCountryCode;
@@ -92,6 +93,43 @@ final class MediaLibrarySettingsIsolationTest extends TestCase
             'owner_user_id' => $member->id,
             'webp_quality' => 82,
         ]);
+    }
+
+    public function test_storage_quotas_ignore_assets_from_the_other_library(): void
+    {
+        [$owner, $tenantId] = $this->owner('media-settings-quota-user-to-site@example.com');
+
+        $userUpload = $this->actingAs($owner)->postJson('/api/v1/media/user/assets', [
+            'file' => UploadedFile::fake()->image('quota-user.png', 64, 64)->mimeType('image/png'),
+        ])->assertCreated();
+        DB::table('user_media_assets')
+            ->where('tenant_id', $tenantId)
+            ->where('owner_user_id', $owner->id)
+            ->where('id', (int) $userUpload->json('asset.id'))
+            ->update(['byte_size' => 1048576]);
+
+        $this->patchJson('/api/v1/media/site/settings', ['storage_quota_bytes' => 1048576])->assertOk();
+        $this->postJson('/api/v1/media/site/assets', [
+            'file' => UploadedFile::fake()->image('quota-site.png', 64, 64)->mimeType('image/png'),
+        ])->assertCreated();
+
+        [$secondOwner] = $this->owner('media-settings-quota-site-to-user@example.com');
+        $secondAccount = app(CurrentAccount::class)->forUser((int) $secondOwner->getAuthIdentifier());
+        self::assertNotNull($secondAccount);
+        $secondTenantId = (string) $secondAccount->tenant_id;
+
+        $siteUpload = $this->actingAs($secondOwner)->postJson('/api/v1/media/site/assets', [
+            'file' => UploadedFile::fake()->image('quota-site-source.png', 64, 64)->mimeType('image/png'),
+        ])->assertCreated();
+        DB::table('site_media_assets')
+            ->where('tenant_id', $secondTenantId)
+            ->where('id', (int) $siteUpload->json('asset.id'))
+            ->update(['byte_size' => 1048576]);
+
+        $this->patchJson('/api/v1/media/user/settings', ['storage_quota_bytes' => 1048576])->assertOk();
+        $this->postJson('/api/v1/media/user/assets', [
+            'file' => UploadedFile::fake()->image('quota-user-target.png', 64, 64)->mimeType('image/png'),
+        ])->assertCreated();
     }
 
     public function test_rollback_refuses_to_drop_owner_specific_settings(): void
