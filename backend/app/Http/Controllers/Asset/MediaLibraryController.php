@@ -517,6 +517,7 @@ final class MediaLibraryController extends Controller
                     'idempotency_conflict' => false,
                     'asset_missing' => false,
                     'quota_exceeded' => false,
+                    'settings_changed' => false,
                 ];
             });
         } catch (Throwable $exception) {
