@@ -318,7 +318,7 @@ final class MediaLibraryController extends Controller
         $storedPaths = [];
 
         try {
-            /** @var array{asset: SiteMediaAsset|UserMediaAsset|null, duplicate: bool, idempotency_conflict: bool, asset_missing: bool, quota_exceeded: bool} $result */
+            /** @var array{asset: SiteMediaAsset|UserMediaAsset|null, duplicate: bool, idempotency_conflict: bool, asset_missing: bool, quota_exceeded: bool, settings_changed: bool} $result */
             $result = DB::transaction(function () use (
                 $library,
                 $tenantId,
@@ -368,7 +368,7 @@ final class MediaLibraryController extends Controller
 
                     if ($idempotency !== null) {
                         if (! hash_equals((string) $idempotency->source_checksum_sha256, $sourceChecksum)) {
-                            return ['asset' => null, 'duplicate' => false, 'idempotency_conflict' => true, 'asset_missing' => false, 'quota_exceeded' => false];
+                            return ['asset' => null, 'duplicate' => false, 'idempotency_conflict' => true, 'asset_missing' => false, 'quota_exceeded' => false, 'settings_changed' => false];
                         }
 
                         $existing = $this->assets($library, $tenantId, $userId)->find((int) $idempotency->asset_id);
@@ -379,6 +379,7 @@ final class MediaLibraryController extends Controller
                             'idempotency_conflict' => false,
                             'asset_missing' => $existing === null,
                             'quota_exceeded' => false,
+                            'settings_changed' => false,
                         ];
                     }
                 }
@@ -413,6 +414,7 @@ final class MediaLibraryController extends Controller
                         'idempotency_conflict' => false,
                         'asset_missing' => false,
                         'quota_exceeded' => false,
+                        'settings_changed' => false,
                     ];
                 }
 
@@ -429,6 +431,7 @@ final class MediaLibraryController extends Controller
                         'idempotency_conflict' => false,
                         'asset_missing' => false,
                         'quota_exceeded' => true,
+                        'settings_changed' => false,
                     ];
                 }
 
