@@ -35,7 +35,7 @@ final class UserDirectoryApiTest extends TestCase
         DB::table('identity_memberships')->insert([
             'tenant_id' => $tenantId,
             'user_id' => $member->id,
-            'status' => 'inactive',
+            'status' => 'active',
             'created_at' => now(),
             'updated_at' => now(),
         ]);
@@ -53,6 +53,7 @@ final class UserDirectoryApiTest extends TestCase
         ])->assertCreated();
         $avatarId = (int) $avatarUpload->json('asset.id');
         $this->patchJson('/api/v1/user', ['name' => 'Directory Member', 'avatar_asset_id' => $avatarId])->assertOk();
+        DB::table('identity_memberships')->where('tenant_id', $tenantId)->where('user_id', $member->id)->update(['status' => 'inactive', 'updated_at' => now()]);
 
         $response = $this->actingAs($owner)->getJson('/api/v1/identity/users?per_page=10')->assertOk();
 
