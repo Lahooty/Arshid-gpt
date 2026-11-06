@@ -30,8 +30,8 @@ use App\Http\Middleware\MediaErrorEnvelope;
 use Illuminate\Support\Facades\Route;
 
 Route::prefix('v1')->middleware('web')->group(function (): void {
-    Route::post('/auth/login', [AuthenticationController::class, 'login'])->middleware('guest')->name('auth.login');
-    Route::post('/identity/invitations/accept', [UserManagementController::class, 'acceptInvitation'])->middleware('guest')->name('identity.invitations.accept');
+    Route::post('/auth/login', [AuthenticationController::class, 'login'])->middleware(['guest', \\App\\Http\\Middleware\\RejectFilledHoneypot::class])->name('auth.login');
+    Route::post('/identity/invitations/accept', [UserManagementController::class, 'acceptInvitation'])->middleware(['guest', \\App\\Http\\Middleware\\RejectFilledHoneypot::class])->name('identity.invitations.accept');
 
     Route::middleware('auth')->group(function (): void {
         Route::get('/settings/site-type-migration', [SiteTypeMigrationController::class, 'show'])->name('settings.site-type-migration.show');
