@@ -45,6 +45,35 @@ final class ContentPagesApiTest extends TestCase
         $this->getJson('/api/v1/content/pages/'.$id)->assertNotFound();
     }
 
+    public function test_authenticated_identity_is_recorded_as_page_author_with_assignment_history(): void
+    {
+        $owner = app(BootstrapOwner::class)->execute('Author Owner', 'author-owner@example.test', 'password', SiteCountryCode::AZ);
+        $account = app(CurrentAccount::class)->forUser((int) $owner->getAuthIdentifier());
+        self::assertNotNull($account);
+        $tenantId = (string) $account->tenant_id;
+        app(SelectSiteType::class)->execute($tenantId, SiteType::PERSONAL);
+
+        $response = $this->actingAs($owner)->postJson('/api/v1/content/pages', $this->payload())->assertCreated()
+            ->assertJsonPath('page.author_user_id', $owner->id);
+        $pageId = (int) $response->json('page.id');
+
+        $this->assertDatabaseHas('content_pages', [
+            'id' => $pageId,
+            'tenant_id' => $tenantId,
+            'author_user_id' => $owner->id,
+        ]);
+        $this->assertDatabaseHas('content_page_author_history', [
+            'tenant_id' => $tenantId,
+            'content_page_id' => $pageId,
+            'author_user_id' => $owner->id,
+            'assigned_by_user_id' => $owner->id,
+        ]);
+
+        $this->actingAs($owner)->patchJson('/api/v1/content/pages/'.$pageId, $this->payload('Updated title', 'updated-title'))
+            ->assertOk()->assertJsonPath('page.author_user_id', $owner->id);
+        self::assertSame(1, DB::table('content_page_author_history')->where('content_page_id', $pageId)->count());
+    }
+
     public function test_member_without_permission_is_denied(): void
     {
         $owner = app(BootstrapOwner::class)->execute('Site Owner', 'pages-denied@example.com', 'password', SiteCountryCode::AZ);
