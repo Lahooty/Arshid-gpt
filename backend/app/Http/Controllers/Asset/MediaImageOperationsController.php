@@ -24,12 +24,24 @@ final class MediaImageOperationsController extends Controller
         $validated = $request->validate([
             'x' => ['required', 'integer', 'min:0'],
             'y' => ['required', 'integer', 'min:0'],
-            'width' => ['required', 'integer', 'min:1', 'max:12000'],
-            'height' => ['required', 'integer', 'min:1', 'max:12000'],
+            'width' => ['required', 'integer', 'min:1'],
+            'height' => ['required', 'integer', 'min:1'],
             'operation' => ['required', 'in:save,save_and_copy'],
         ]);
 
-        return $this->operate($request, $library, $assetId, $accounts, function (object $asset, string $contents) use ($validated): array {
+        return $this->operate($request, $library, $assetId, $accounts, function (object $asset, string $contents) use ($validated, $library): array {
+            $settingsQuery = DB::table($library === 'site' ? 'site_media_library_settings' : 'user_media_library_settings')
+                ->where('tenant_id', (string) $asset->tenant_id);
+            if ($library === 'user') {
+                $settingsQuery->where('owner_user_id', (int) $asset->owner_user_id);
+            }
+            $settings = $settingsQuery->first();
+            if ($settings === null) {
+                throw new RuntimeException('تنظیمات کتابخانه رسانه در دسترس نیست.');
+            }
+            if ($validated['width'] > (int) $settings->max_image_width || $validated['height'] > (int) $settings->max_image_height) {
+                throw new RuntimeException('ابعاد برش از سقف تنظیم‌شده برای این کتابخانه بیشتر است.');
+            }
             $image = new Imagick;
             if (! $image->readImageBlob($contents)) {
                 throw new RuntimeException('تصویر قابل خواندن نیست.');
@@ -47,7 +59,7 @@ final class MediaImageOperationsController extends Controller
                 $frame->cropImage($validated['width'], $validated['height'], $validated['x'], $validated['y']);
                 $frame->setImagePage($validated['width'], $validated['height'], 0, 0);
                 $frame->setImageFormat('webp');
-                $frame->setImageCompressionQuality(84);
+                $frame->setImageCompressionQuality((int) $settings->webp_quality);
             }
 
             $output = $frames->getImagesBlob();
@@ -68,6 +80,15 @@ final class MediaImageOperationsController extends Controller
 
         return $this->operate($request, $library, $assetId, $accounts, function (object $asset, string $contents) use ($validated, $library): array {
             $tenantId = (string) $asset->tenant_id;
+            $settingsQuery = DB::table($library === 'site' ? 'site_media_library_settings' : 'user_media_library_settings')
+                ->where('tenant_id', $tenantId);
+            if ($library === 'user') {
+                $settingsQuery->where('owner_user_id', (int) $asset->owner_user_id);
+            }
+            $settings = $settingsQuery->first();
+            if ($settings === null) {
+                throw new RuntimeException('تنظیمات کتابخانه رسانه در دسترس نیست.');
+            }
             $presetTable = $library === 'site' ? 'site_media_watermark_presets' : 'user_media_watermark_presets';
             $presetQuery = DB::table($presetTable)->where('id', $validated['preset_id'])->where('tenant_id', $tenantId);
             if ($library === 'user') {
