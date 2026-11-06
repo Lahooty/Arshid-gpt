@@ -79,6 +79,60 @@ final class UserManagementController extends Controller
         return response()->json(['status' => 'revoked']);
     }
 
+    public function changeMemberStatus(Request $request, int $userId, CurrentAccount $accounts): JsonResponse
+    {
+        $validated = $request->validate([
+            'status' => ['required', 'in:active,suspended'],
+        ]);
+        $tenantId = $this->tenantId($request, $accounts);
+        $actorId = (int) $request->user()->getAuthIdentifier();
+
+        abort_if($actorId === $userId, 422, 'You cannot change your own membership status.');
+
+        $result = DB::transaction(function () use ($tenantId, $userId, $actorId, $validated): array {
+            $account = DB::table('accounts')->where('tenant_id', $tenantId)->lockForUpdate()->first();
+            abort_if($account === null, 404, 'Account not found.');
+            abort_if((int) $account->owner_user_id === $userId, 403, 'The account owner cannot be suspended or restored through member management.');
+
+            $membership = DB::table('identity_memberships')->where('tenant_id', $tenantId)
+                ->where('user_id', $userId)->lockForUpdate()->first();
+            abort_if($membership === null, 404, 'Membership not found in this account.');
+
+            $user = DB::table('users')->where('id', $userId)->lockForUpdate()->first();
+            abort_if($user === null, 404, 'Identity not found.');
+
+            if ($validated['status'] === 'suspended') {
+                abort_if($membership->status !== 'active' || $user->status !== 'active', 409, 'Only an active member can be suspended.');
+            } else {
+                abort_if($membership->status !== 'suspended' || $user->status !== 'suspended', 409, 'Only a consistently suspended member can be restored.');
+            }
+
+            DB::table('identity_memberships')->where('id', $membership->id)->update([
+                'status' => $validated['status'], 'updated_at' => now(),
+            ]);
+            DB::table('users')->where('id', $userId)->update([
+                'status' => $validated['status'], 'updated_at' => now(),
+            ]);
+
+            DB::table('identity_activity_logs')->insert([
+                'tenant_id' => $tenantId,
+                'actor_user_id' => $actorId,
+                'target_user_id' => $userId,
+                'event_key' => $validated['status'] === 'suspended' ? 'identity.member.suspended' : 'identity.member.restored',
+                'metadata' => json_encode([
+                    'previous_identity_status' => $user->status,
+                    'previous_membership_status' => $membership->status,
+                    'new_status' => $validated['status'],
+                ], JSON_THROW_ON_ERROR),
+                'created_at' => now(),
+            ]);
+
+            return ['user_id' => $userId, 'identity_status' => $validated['status'], 'membership_status' => $validated['status']];
+        });
+
+        return response()->json(['member' => $result]);
+    }
+
     public function roles(Request $request, CurrentAccount $accounts): JsonResponse
     {
         $tenantId = $this->tenantId($request, $accounts);
