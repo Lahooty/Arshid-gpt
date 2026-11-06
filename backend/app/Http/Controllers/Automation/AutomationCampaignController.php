@@ -112,6 +112,7 @@ final class AutomationCampaignController extends Controller
         ]);
     }
 
+    /** @param list<string> $allowed */
     private function changeStatus(Request $request, string $campaignId, CurrentAccount $accounts, array $allowed, string $status): JsonResponse
     {
         $tenantId = $this->authorizedTenantId($request, $accounts);
