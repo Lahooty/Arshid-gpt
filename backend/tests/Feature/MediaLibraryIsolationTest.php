@@ -145,10 +145,9 @@ final class MediaLibraryIsolationTest extends TestCase
         self::assertArrayNotHasKey('alt', $metadata);
         self::assertSame('preserved', $metadata['custom']);
         self::assertSame('noindex, nofollow, noarchive', $metadata['robots']);
-        self::assertDatabaseHas('site_media_assets', ['id' => $siteAssetId, 'deleted_at' => null]);
+        self::assertDatabaseMissing('site_media_assets', ['id' => $siteAssetId]);
         self::assertDatabaseHas('site_media_audit_events', [
             'tenant_id' => $tenantId,
-            'asset_id' => $siteAssetId,
             'action' => 'asset.transferred_to_user_media',
         ]);
         self::assertDatabaseHas('user_media_audit_events', [
@@ -171,7 +170,7 @@ final class MediaLibraryIsolationTest extends TestCase
             'operation' => 'move',
         ])->assertOk()->assertJsonPath('operation', 'move')->assertJsonPath('usage_count', 0);
 
-        self::assertNotNull(DB::table('site_media_assets')->where('id', $siteAssetId)->value('deleted_at'));
+        self::assertDatabaseMissing('site_media_assets', ['id' => $siteAssetId]);
         self::assertDatabaseHas('user_media_assets', [
             'tenant_id' => $tenantId,
             'original_name' => 'site-move-source.txt',
@@ -345,7 +344,7 @@ final class MediaLibraryIsolationTest extends TestCase
             'operation' => 'move',
         ])->assertOk()->assertJsonPath('operation', 'move')->assertJsonPath('usage_count', 0);
 
-        self::assertNotNull(DB::table('user_media_assets')->where('id', $userAssetId)->value('deleted_at'));
+        self::assertDatabaseMissing('user_media_assets', ['id' => $userAssetId]);
         self::assertDatabaseHas('site_media_assets', [
             'tenant_id' => $tenantId,
             'original_name' => 'user-move-source.txt',
