@@ -228,6 +228,87 @@ final class MediaLibraryIsolationTest extends TestCase
         self::assertDatabaseHas('site_media_assets', ['id' => $assetId, 'deleted_at' => null]);
     }
 
+    public function test_user_media_copy_to_site_library_preserves_file_integrity_and_audits_both_libraries(): void
+    {
+        [$owner, $tenantId] = $this->owner('media-user-to-site-copy@example.com');
+        $upload = $this->actingAs($owner)->postJson('/api/v1/media/user/assets', [
+            'file' => UploadedFile::fake()->createWithContent('user-transfer-source.txt', 'user transfer bytes'),
+        ])->assertCreated();
+        $userAssetId = (int) $upload->json('asset.id');
+        $source = DB::table('user_media_assets')->where('id', $userAssetId)->first();
+        self::assertNotNull($source);
+        $sourceBytes = Storage::disk('media_private')->get((string) $source->original_path);
+
+        $transfer = $this->postJson('/api/v1/media/user/assets/'.$userAssetId.'/transfer-to-site', [
+            'operation' => 'copy',
+        ])->assertOk()->assertJsonPath('operation', 'copy')->assertJsonPath('usage_count', 0);
+
+        $siteAssetId = (int) $transfer->json('asset.id');
+        $destination = DB::table('site_media_assets')
+            ->where('tenant_id', $tenantId)
+            ->where('id', $siteAssetId)
+            ->first();
+
+        self::assertNotNull($destination);
+        self::assertSame((int) $owner->id, (int) $destination->uploaded_by_user_id);
+        self::assertStringStartsWith('site-media/'.$tenantId.'/', (string) $destination->original_path);
+        self::assertSame($sourceBytes, Storage::disk('media_private')->get((string) $destination->original_path));
+        self::assertSame(hash('sha256', $sourceBytes), $destination->checksum_sha256);
+        self::assertDatabaseHas('user_media_assets', ['id' => $userAssetId, 'deleted_at' => null]);
+        self::assertDatabaseHas('user_media_audit_events', [
+            'tenant_id' => $tenantId,
+            'asset_id' => $userAssetId,
+            'owner_user_id' => (int) $owner->id,
+            'action' => 'asset.transferred_to_site_media',
+        ]);
+        self::assertDatabaseHas('site_media_audit_events', [
+            'tenant_id' => $tenantId,
+            'asset_id' => $siteAssetId,
+            'action' => 'asset.received_from_user_media',
+        ]);
+    }
+
+    public function test_unused_user_media_can_be_moved_to_site_library(): void
+    {
+        [$owner, $tenantId] = $this->owner('media-user-to-site-move@example.com');
+        $upload = $this->actingAs($owner)->postJson('/api/v1/media/user/assets', [
+            'file' => UploadedFile::fake()->createWithContent('user-move-source.txt', 'move these bytes'),
+        ])->assertCreated();
+        $userAssetId = (int) $upload->json('asset.id');
+
+        $this->postJson('/api/v1/media/user/assets/'.$userAssetId.'/transfer-to-site', [
+            'operation' => 'move',
+        ])->assertOk()->assertJsonPath('operation', 'move')->assertJsonPath('usage_count', 0);
+
+        self::assertNotNull(DB::table('user_media_assets')->where('id', $userAssetId)->value('deleted_at'));
+        self::assertDatabaseHas('site_media_assets', [
+            'tenant_id' => $tenantId,
+            'original_name' => 'user-move-source.txt',
+            'deleted_at' => null,
+        ]);
+    }
+
+    public function test_user_media_move_is_rejected_while_referenced_by_profile_avatar(): void
+    {
+        [$owner, $tenantId] = $this->owner('media-user-to-site-used@example.com');
+        $upload = $this->actingAs($owner)->postJson('/api/v1/media/user/assets', [
+            'file' => UploadedFile::fake()->createWithContent('referenced-user-file.txt', 'keep this file'),
+        ])->assertCreated();
+        $userAssetId = (int) $upload->json('asset.id');
+
+        DB::table('users')->where('id', $owner->id)->update(['avatar_asset_id' => $userAssetId]);
+
+        $this->postJson('/api/v1/media/user/assets/'.$userAssetId.'/transfer-to-site', [
+            'operation' => 'move',
+        ])->assertStatus(409)->assertJsonPath('error.code', 'MEDIA_TRANSFER_NOT_ALLOWED');
+
+        self::assertDatabaseHas('user_media_assets', ['id' => $userAssetId, 'deleted_at' => null]);
+        self::assertDatabaseMissing('site_media_assets', [
+            'tenant_id' => $tenantId,
+            'original_name' => 'referenced-user-file.txt',
+        ]);
+    }
+
     /** @return array{0: User, 1: string} */
     private function owner(string $email): array
     {
