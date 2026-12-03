@@ -197,6 +197,59 @@ final class MediaLibraryApiTest extends TestCase
         }
     }
 
+    public function test_bulk_user_media_transfer_preserves_original_owner_and_distinguishes_copy_from_move(): void
+    {
+        [$owner, $tenantId] = $this->owner('media-bulk-transfer-owner@example.com');
+
+        $copyUpload = $this->actingAs($owner)->postJson('/api/v1/media/user/assets', [
+            'file' => UploadedFile::fake()->createWithContent('owner-copy.txt', 'copy payload'),
+        ])->assertCreated();
+        $moveUpload = $this->postJson('/api/v1/media/user/assets', [
+            'file' => UploadedFile::fake()->createWithContent('owner-move.txt', 'move payload'),
+        ])->assertCreated();
+
+        $copyId = (int) $copyUpload->json('asset.id');
+        $moveId = (int) $moveUpload->json('asset.id');
+        $ownerId = (int) $owner->id;
+
+        $this->postJson('/api/v1/media/user/assets/bulk-transfer-to-site', [
+            'asset_ids' => [$copyId],
+            'source_owner_user_id' => $ownerId,
+            'operation' => 'copy',
+            'folder_id' => null,
+        ])->assertOk()->assertJsonPath('summary.succeeded', 1)
+            ->assertJsonPath('results.0.status', 'success');
+
+        self::assertDatabaseHas('user_media_assets', ['id' => $copyId, 'owner_user_id' => $ownerId]);
+        $copied = DB::table('site_media_assets')->where('tenant_id', $tenantId)
+            ->where('uploaded_by_user_id', $ownerId)->where('original_name', 'owner-copy.txt')->first();
+        self::assertNotNull($copied);
+        $copiedMetadata = json_decode((string) $copied->metadata, true);
+        self::assertSame($ownerId, $copiedMetadata['transferred_from']['original_owner_user_id'] ?? null);
+        self::assertSame($ownerId, $copiedMetadata['transferred_from']['operation_actor_user_id'] ?? null);
+
+        $this->postJson('/api/v1/media/user/assets/bulk-transfer-to-site', [
+            'asset_ids' => [$moveId],
+            'source_owner_user_id' => $ownerId,
+            'operation' => 'move',
+            'folder_id' => null,
+        ])->assertOk()->assertJsonPath('summary.succeeded', 1)
+            ->assertJsonPath('results.0.status', 'success');
+
+        self::assertDatabaseMissing('user_media_assets', ['id' => $moveId]);
+        self::assertDatabaseHas('user_media_audit_events', [
+            'tenant_id' => $tenantId,
+            'owner_user_id' => $ownerId,
+            'asset_id' => $moveId,
+            'action' => 'asset.transferred_to_site_media',
+        ]);
+        $moved = DB::table('site_media_assets')->where('tenant_id', $tenantId)
+            ->where('uploaded_by_user_id', $ownerId)->where('original_name', 'owner-move.txt')->first();
+        self::assertNotNull($moved);
+        $movedMetadata = json_decode((string) $moved->metadata, true);
+        self::assertSame($ownerId, $movedMetadata['transferred_from']['original_owner_user_id'] ?? null);
+    }
+
     /** @return array{0: User, 1: string} */
     private function owner(string $email): array
     {
