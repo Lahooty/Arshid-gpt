@@ -633,20 +633,25 @@ final class MediaLibraryApiTest extends TestCase
         $this->getJson('/api/v1/media/site/assets')->assertJsonCount(1, 'assets.data');
     }
 
-    public function test_folder_creation_and_non_empty_folder_delete_protection(): void
+    public function test_user_media_gallery_does_not_expose_folder_management_or_folder_assignment(): void
     {
         [$owner] = $this->owner('media-folder@example.com');
-        $folder = $this->actingAs($owner)->postJson('/api/v1/media/user/folders', [
+
+        $this->actingAs($owner)->getJson('/api/v1/media/user/folders')->assertNotFound();
+        $this->postJson('/api/v1/media/user/folders', [
             'name' => 'کلاس ریاضی',
             'context_type' => 'class',
             'context_id' => 'class-01',
-        ])->assertCreated();
-        $folderId = (int) $folder->json('folder.id');
+        ])->assertNotFound();
+
         $this->postJson('/api/v1/media/user/assets', [
             'file' => UploadedFile::fake()->image('class-image.png', 64, 48)->mimeType('image/png'),
-            'folder_id' => $folderId,
-        ])->assertCreated();
-        $this->deleteJson('/api/v1/media/user/folders/'.$folderId)->assertStatus(409)->assertJsonPath('error.code', 'FOLDER_NOT_EMPTY');
+            'folder_id' => 1,
+        ])->assertStatus(422)->assertJsonPath('error.code', 'USER_MEDIA_FOLDERS_DISABLED');
+
+        $this->getJson('/api/v1/media/user/assets?folder_id=1')
+            ->assertStatus(422)
+            ->assertJsonPath('error.code', 'USER_MEDIA_FOLDERS_DISABLED');
     }
 
     public function test_media_routes_enforce_library_specific_permissions_and_separate_read_from_write(): void

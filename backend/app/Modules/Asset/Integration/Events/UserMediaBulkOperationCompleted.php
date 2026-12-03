@@ -43,6 +43,7 @@ final readonly class UserMediaBulkOperationCompleted implements MandatoryIntegra
             'summary' => $this->summary,
             'results' => $this->results,
             'request_id' => $this->requestId,
+            'occurred_at' => $this->occurredAt->format(DATE_ATOM),
         ];
     }
 

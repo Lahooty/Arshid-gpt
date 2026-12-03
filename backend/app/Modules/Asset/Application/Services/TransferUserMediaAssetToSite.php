@@ -58,6 +58,34 @@ final class TransferUserMediaAssetToSite
                     throw new DomainException('Source user media asset was not found.');
                 }
 
+                DB::table('users')->where('id', $sourceOwnerId)->lockForUpdate()->first();
+                if (! DB::table('identity_memberships')->where('tenant_id', $tenantId)->where('user_id', $sourceOwnerId)->where('status', 'active')->exists()) {
+                    throw new DomainException('Source media owner is not an active member of this tenant.');
+                }
+
+                $sourceMetadata = is_array($source->metadata) ? $source->metadata : [];
+                $lineageId = is_string($sourceMetadata['transfer_lineage_id'] ?? null)
+                    && preg_match('/^[a-f0-9]{64}$/D', $sourceMetadata['transfer_lineage_id']) === 1
+                    ? $sourceMetadata['transfer_lineage_id']
+                    : hash('sha256', $tenantId.'|user|'.$source->id);
+                
+                if (($sourceMetadata['transferred_from']['library'] ?? null) === 'site'
+                    && ! isset($sourceMetadata['transferred_from']['original_owner_user_id'])
+                    && ! isset($sourceMetadata['transferred_from']['owner_user_id'])) {
+                    throw new DomainException('The original owner of this Site-origin User asset cannot be verified; transfer is blocked.');
+                }
+
+                if (isset($sourceMetadata['transferred_from']['library'], $sourceMetadata['transferred_from']['asset_id'])
+                    && $sourceMetadata['transferred_from']['library'] === 'site') {
+                    $originalSiteAsset = SiteMediaAsset::query()
+                        ->where('tenant_id', $tenantId)
+                        ->lockForUpdate()
+                        ->find((int) $sourceMetadata['transferred_from']['asset_id']);
+                    if ($originalSiteAsset !== null) {
+                        throw new DomainException('The original Site Media asset still exists; transferring this returned copy would create a duplicate.');
+                    }
+                }
+
                 if ($destinationFolderId !== null) {
                     $folder = SiteMediaFolder::query()
                         ->where('tenant_id', $tenantId)
@@ -75,11 +103,39 @@ final class TransferUserMediaAssetToSite
                     ->count();
 
                 if (DB::getSchemaBuilder()->hasTable('user_media_watermark_presets')) {
-                    $usageCount += (int) DB::table('user_media_watermark_presets')
+                    $usageCount += DB::table('user_media_watermark_presets')
                         ->where('tenant_id', $tenantId)
                         ->where('owner_user_id', $sourceOwnerId)
                         ->where('logo_asset_id', $assetId)
+                        ->lockForUpdate()
+                        ->get(['id'])
                         ->count();
+                }
+
+                $existingLineage = DB::table('media_asset_transfer_lineages')
+                    ->where('tenant_id', $tenantId)
+                    ->where('lineage_id', $lineageId)
+                    ->where('destination_library', 'site')
+                    ->lockForUpdate()
+                    ->first();
+
+                if ($existingLineage !== null) {
+                    if ($existingLineage->source_library === 'user'
+                        && (int) $existingLineage->source_asset_id === $assetId
+                        && $existingLineage->operation === $requestedOperation) {
+                        $existingDestination = SiteMediaAsset::query()
+                            ->where('tenant_id', $tenantId)
+                            ->find((int) $existingLineage->destination_asset_id);
+                        if ($existingDestination !== null) {
+                            return [
+                                'asset' => $existingDestination,
+                                'operation' => $requestedOperation,
+                                'usage_count' => $usageCount,
+                            ];
+                        }
+                    }
+
+                    throw new DomainException('This media lineage already exists in Site Media Library.');
                 }
 
                 if ($requestedOperation === 'move') {
@@ -98,12 +154,14 @@ final class TransferUserMediaAssetToSite
                 $destinationPath = $this->copyToPrivateStorage($destinationDisk, $contents, $tenantId, $storedPaths);
                 $metadata = is_array($source->metadata) ? $source->metadata : [];
                 unset($metadata['robots'], $metadata['transferred_from']);
+                $metadata['transfer_lineage_id'] = $lineageId;
                 $metadata['transferred_from'] = [
                     'library' => 'user',
                     'asset_id' => (int) $source->id,
                     'owner_user_id' => $sourceOwnerId,
-                    'original_owner_user_id' => $sourceOwnerId,
+                    'original_owner_user_id' => $sourceMetadata['transferred_from']['original_owner_user_id'] ?? $sourceOwnerId,
                     'operation_actor_user_id' => $actorId,
+                    'operation' => $requestedOperation,
                 ];
 
                 $destination = SiteMediaAsset::query()->create([
@@ -121,6 +179,23 @@ final class TransferUserMediaAssetToSite
                     'original_path' => $destinationPath,
                     'processing_status' => $source->processing_status,
                     'metadata' => $metadata,
+                ]);
+
+                DB::table('media_asset_transfer_lineages')->insert([
+                    'tenant_id' => $tenantId,
+                    'lineage_id' => $lineageId,
+                    'source_library' => 'user',
+                    'source_asset_id' => $assetId,
+                    'source_owner_user_id' => $sourceOwnerId,
+                    'destination_library' => 'site',
+                    'destination_asset_id' => (int) $destination->id,
+                    'destination_owner_user_id' => null,
+                    'original_owner_user_id' => (int) ($sourceMetadata['transferred_from']['original_owner_user_id'] ?? $sourceOwnerId),
+                    'operation_actor_user_id' => $actorId,
+                    'operation' => $requestedOperation,
+                    'request_id' => $requestId,
+                    'created_at' => now(),
+                    'updated_at' => now(),
                 ]);
 
                 $this->copyVersionsAndDerivatives(

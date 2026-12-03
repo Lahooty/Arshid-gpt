@@ -66,7 +66,7 @@ final readonly class NotifyUserMediaAssetTransferredToSite
                 ->exists();
 
             if (! $ownerExists) {
-                throw new RuntimeException('Original media owner is no longer an active tenant member.');
+                return;
             }
 
             $message = $operation === 'move'
@@ -88,6 +88,9 @@ final readonly class NotifyUserMediaAssetTransferredToSite
                     'original_owner_user_id' => $ownerId,
                     'operation_actor_user_id' => $actorId,
                     'request_id' => $event->payload['request_id'] ?? null,
+                    'batch_id' => $event->messageId,
+                    'occurred_at' => $event->payload['occurred_at'] ?? null,
+                    'operation_actor_name' => DB::table('users')->where('id', $actorId)->value('name'),
                 ], JSON_THROW_ON_ERROR),
                 'read_at' => null,
                 'created_at' => now(),
@@ -125,7 +128,7 @@ final readonly class NotifyUserMediaAssetTransferredToSite
             }
 
             if (! DB::table('identity_memberships')->where('tenant_id', $event->tenantId)->where('user_id', $ownerId)->where('status', 'active')->exists()) {
-                throw new RuntimeException('Original media owner is no longer an active tenant member.');
+                return;
             }
 
             DB::table('notifications')->insert([
@@ -143,6 +146,9 @@ final readonly class NotifyUserMediaAssetTransferredToSite
                     'original_owner_user_id' => $ownerId,
                     'operation_actor_user_id' => $actorId,
                     'request_id' => $event->payload['request_id'] ?? null,
+                    'batch_id' => $event->messageId,
+                    'occurred_at' => $event->payload['occurred_at'] ?? null,
+                    'operation_actor_name' => DB::table('users')->where('id', $actorId)->value('name'),
                 ], JSON_THROW_ON_ERROR),
                 'read_at' => null,
                 'created_at' => now(),

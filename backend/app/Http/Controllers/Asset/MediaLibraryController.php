@@ -86,6 +86,9 @@ final class MediaLibraryController extends Controller
             'with_deleted' => ['sometimes', 'boolean'],
         ]);
 
+        if ($library === 'user' && ($filters['folder_id'] ?? null) !== null) {
+            return $this->failure('USER_MEDIA_FOLDERS_DISABLED', 'کتابخانه شخصی پوشه‌بندی ندارد.', 422);
+        }
         if (($filters['with_deleted'] ?? false) === true) {
             $query->withTrashed();
         }
@@ -106,7 +109,14 @@ final class MediaLibraryController extends Controller
                 'image' => ['image/%'],
                 'video' => ['video/%'],
                 'audio' => ['audio/%'],
-                'document' => ['application/pdf', 'text/plain', 'text/csv', 'application/msword'],
+                'document' => [
+                    'application/pdf', 'text/plain', 'text/csv', 'application/msword',
+                    'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+                    'application/vnd.ms-excel',
+                    'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+                    'application/vnd.ms-powerpoint',
+                    'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+                ],
                 'font' => ['font/%', 'application/x-font-%'],
                 default => [],
             };
@@ -180,6 +190,9 @@ final class MediaLibraryController extends Controller
         }
 
         $folderId = $validated['folder_id'] ?? null;
+        if ($library === 'user' && $folderId !== null) {
+            return $this->failure('USER_MEDIA_FOLDERS_DISABLED', 'کتابخانه شخصی پوشه‌بندی ندارد.', 422);
+        }
         if ($folderId !== null && ! $this->folder($library, $tenantId, $userId, (int) $folderId)) {
             return $this->failure('FOLDER_NOT_FOUND', 'پوشه موردنظر پیدا نشد.', 404);
         }
@@ -1267,6 +1280,8 @@ final class MediaLibraryController extends Controller
                     'application/pdf', 'text/plain', 'text/csv', 'application/msword',
                     'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
                     'application/vnd.ms-excel', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+                    'application/vnd.ms-powerpoint',
+                    'application/vnd.openxmlformats-officedocument.presentationml.presentation',
                 ]);
             } else {
                 $query->whereNot(function (EloquentBuilder $builder): void {
@@ -1368,21 +1383,50 @@ final class MediaLibraryController extends Controller
         [$tenantId, $userId] = $this->identity($request, $accounts);
         abort_unless($this->library($library) === 'site', 404);
         $authorizationContext = $request->attributes->get('authorization_context', []);
-        if (! is_array($authorizationContext) || ! $authorization->allowsForContext($tenantId, $userId, 'user_media.assets.manage', $authorizationContext)) {
+        if (! is_array($authorizationContext)
+            || ! $authorization->allowsForContext($tenantId, $userId, 'user_media.assets.manage', $authorizationContext)) {
             return $this->failure('MEDIA_PERMISSION_DENIED', 'برای کتابخانه مقصد مجوز مدیریت رسانه ندارید.', 403);
         }
 
         $data = $request->validate([
             'operation' => ['required', 'in:copy,move'],
             'folder_id' => ['sometimes', 'nullable', 'integer', 'min:1'],
+            'destination_owner_user_id' => ['sometimes', 'integer', 'min:1'],
         ]);
+        if (($data['folder_id'] ?? null) !== null) {
+            return $this->failure('USER_MEDIA_FOLDERS_DISABLED', 'کتابخانه شخصی پوشه‌بندی ندارد.', 422);
+        }
+
+        $source = SiteMediaAsset::query()->where('tenant_id', $tenantId)->find((int) $assetId);
+        if ($source === null) {
+            return $this->failure('ASSET_NOT_FOUND', 'فایل موردنظر پیدا نشد.', 404);
+        }
+
+        $destinationOwnerId = (int) ($data['destination_owner_user_id'] ?? $userId);
+        if ($destinationOwnerId !== $userId) {
+            $canRestoreOriginal = $authorization->allowsForContext(
+                $tenantId,
+                $userId,
+                'user_media.assets.restore_original_owner',
+                $authorizationContext,
+            ) && $authorization->allowsForContext(
+                $tenantId,
+                $userId,
+                'user_media.assets.view_all',
+                $authorizationContext,
+            );
+            if (! $canRestoreOriginal) {
+                return $this->failure('MEDIA_PERMISSION_DENIED', 'برای بازگرداندن فایل به گالری مالک اولیه مجوز مستقل ندارید.', 403);
+            }
+        }
 
         try {
             $result = $transfer->execute(
                 $tenantId,
                 $userId,
+                $destinationOwnerId,
                 (int) $assetId,
-                isset($data['folder_id']) ? (int) $data['folder_id'] : null,
+                null,
                 (string) $data['operation'],
                 $request->attributes->get('request_id'),
             );
@@ -1394,6 +1438,7 @@ final class MediaLibraryController extends Controller
             'message' => 'فایل با موفقیت به کتابخانه شخصی منتقل شد.',
             'operation' => $result['operation'],
             'usage_count' => $result['usage_count'],
+            'destination_owner_user_id' => $destinationOwnerId,
             'asset' => $this->assetPayload($result['asset'], 'user'),
         ]);
     }
@@ -1409,7 +1454,8 @@ final class MediaLibraryController extends Controller
         [$tenantId, $userId] = $this->identity($request, $accounts);
         abort_unless($this->library($library) === 'user', 404);
         $authorizationContext = $request->attributes->get('authorization_context', []);
-        if (! is_array($authorizationContext) || ! $authorization->allowsForContext($tenantId, $userId, 'site_media.assets.manage', $authorizationContext)) {
+        if (! is_array($authorizationContext)
+            || ! $authorization->allowsForContext($tenantId, $userId, 'site_media.assets.manage', $authorizationContext)) {
             return $this->failure('MEDIA_PERMISSION_DENIED', 'برای کتابخانه مقصد مجوز مدیریت رسانه ندارید.', 403);
         }
 
@@ -1418,8 +1464,16 @@ final class MediaLibraryController extends Controller
             'folder_id' => ['sometimes', 'nullable', 'integer', 'min:1'],
             'source_owner_user_id' => ['sometimes', 'integer', 'min:1'],
         ]);
-        $sourceOwnerId = (int) ($data['source_owner_user_id'] ?? $userId);
-        if ($sourceOwnerId !== $userId && ! $authorization->allowsForContext($tenantId, $userId, 'user_media.assets.view_all', $authorizationContext)) {
+        $source = UserMediaAsset::query()->where('tenant_id', $tenantId)->find((int) $assetId);
+        if ($source === null) {
+            return $this->failure('ASSET_NOT_FOUND', 'فایل موردنظر پیدا نشد.', 404);
+        }
+        $sourceOwnerId = (int) $source->owner_user_id;
+        if (isset($data['source_owner_user_id']) && (int) $data['source_owner_user_id'] !== $sourceOwnerId) {
+            return $this->failure('SOURCE_OWNER_MISMATCH', 'مالک فایل با مالک اعلام‌شده مطابقت ندارد.', 422);
+        }
+        if ($sourceOwnerId !== $userId
+            && ! $authorization->allowsForContext($tenantId, $userId, 'user_media.assets.view_all', $authorizationContext)) {
             return $this->failure('MEDIA_PERMISSION_DENIED', 'برای مشاهده گالری این کاربر مجوز ندارید.', 403);
         }
 
@@ -1441,6 +1495,7 @@ final class MediaLibraryController extends Controller
             'message' => 'فایل با موفقیت به کتابخانه سایت منتقل شد.',
             'operation' => $result['operation'],
             'usage_count' => $result['usage_count'],
+            'source_owner_user_id' => $sourceOwnerId,
             'asset' => $this->assetPayload($result['asset'], 'site'),
         ]);
     }
@@ -1456,7 +1511,8 @@ final class MediaLibraryController extends Controller
         abort_unless($this->library($library) === 'user', 404);
 
         $authorizationContext = $request->attributes->get('authorization_context', []);
-        if (! is_array($authorizationContext) || ! $authorization->allowsForContext($tenantId, $userId, 'site_media.assets.manage', $authorizationContext)) {
+        if (! is_array($authorizationContext)
+            || ! $authorization->allowsForContext($tenantId, $userId, 'site_media.assets.manage', $authorizationContext)) {
             return $this->failure('MEDIA_PERMISSION_DENIED', 'برای کتابخانه مقصد مجوز مدیریت رسانه ندارید.', 403);
         }
 
@@ -1467,19 +1523,56 @@ final class MediaLibraryController extends Controller
             'folder_id' => ['present', 'nullable', 'integer', 'min:1'],
             'source_owner_user_id' => ['sometimes', 'integer', 'min:1'],
         ]);
-
-        $sourceOwnerId = (int) ($data['source_owner_user_id'] ?? $userId);
-        if ($sourceOwnerId !== $userId && ! $authorization->allowsForContext($tenantId, $userId, 'user_media.assets.view_all', $authorizationContext)) {
-            return $this->failure('MEDIA_PERMISSION_DENIED', 'برای مشاهده گالری این کاربر مجوز ندارید.', 403);
-        }
         $folderId = $data['folder_id'] === null ? null : (int) $data['folder_id'];
         if ($folderId !== null && ! $this->folder('site', $tenantId, $userId, $folderId)) {
             return $this->failure('FOLDER_NOT_FOUND', 'پوشه مقصد پیدا نشد.', 404);
         }
 
         $results = [];
+        $reportableByOwner = [];
         foreach ($data['asset_ids'] as $rawId) {
             $assetId = (int) $rawId;
+            $source = UserMediaAsset::query()->where('tenant_id', $tenantId)->find($assetId);
+            if ($source === null) {
+                $results[] = [
+                    'asset_id' => $assetId,
+                    'source_owner_user_id' => null,
+                    'status' => 'failed',
+                    'operation' => (string) $data['operation'],
+                    'code' => 'ASSET_NOT_FOUND',
+                ];
+                continue;
+            }
+
+            $sourceOwnerId = (int) $source->owner_user_id;
+            if (! DB::table('identity_memberships')
+                ->where('tenant_id', $tenantId)
+                ->where('user_id', $sourceOwnerId)
+                ->where('status', 'active')
+                ->exists()) {
+                $item = [
+                    'asset_id' => $assetId,
+                    'source_owner_user_id' => null,
+                    'status' => 'failed',
+                    'operation' => (string) $data['operation'],
+                    'code' => 'OWNER_NOT_IN_TENANT',
+                ];
+                $results[] = $item;
+                continue;
+            }
+
+            if ($sourceOwnerId !== $userId
+                && ! $authorization->allowsForContext($tenantId, $userId, 'user_media.assets.view_all', $authorizationContext)) {
+                $results[] = [
+                    'asset_id' => $assetId,
+                    'source_owner_user_id' => null,
+                    'status' => 'failed',
+                    'operation' => (string) $data['operation'],
+                    'code' => 'MEDIA_PERMISSION_DENIED',
+                ];
+                continue;
+            }
+
             try {
                 $result = $transfer->execute(
                     $tenantId,
@@ -1490,16 +1583,17 @@ final class MediaLibraryController extends Controller
                     (string) $data['operation'],
                     (string) $request->attributes->get('request_id', ''),
                 );
-                $results[] = [
+                $item = [
                     'asset_id' => $assetId,
                     'destination_asset_id' => (int) $result['asset']->id,
+                    'destination_folder_id' => $folderId,
                     'source_owner_user_id' => $sourceOwnerId,
                     'status' => 'success',
                     'operation' => $result['operation'],
                     'code' => null,
                 ];
             } catch (DomainException $exception) {
-                $results[] = [
+                $item = [
                     'asset_id' => $assetId,
                     'source_owner_user_id' => $sourceOwnerId,
                     'status' => 'failed',
@@ -1514,7 +1608,7 @@ final class MediaLibraryController extends Controller
                     'asset_id' => $assetId,
                     'exception' => $exception::class,
                 ]);
-                $results[] = [
+                $item = [
                     'asset_id' => $assetId,
                     'source_owner_user_id' => $sourceOwnerId,
                     'status' => 'failed',
@@ -1522,13 +1616,22 @@ final class MediaLibraryController extends Controller
                     'code' => 'MEDIA_OPERATION_FAILED',
                 ];
             }
+            $results[] = $item;
+            $reportableByOwner[$sourceOwnerId][] = $item;
+        }
+
+        foreach ($reportableByOwner as $ownerId => $ownerResults) {
+            $succeeded = count(array_filter($ownerResults, static fn (array $item): bool => $item['status'] === 'success'));
+            $failed = count($ownerResults) - $succeeded;
+            $this->recordUserMediaBulkReport($tenantId, (int) $ownerId, $userId, 'transfer_to_site_'.$data['operation'], $ownerResults, [
+                'requested' => count($ownerResults),
+                'succeeded' => $succeeded,
+                'failed' => $failed,
+            ], $request);
         }
 
         $succeeded = count(array_filter($results, static fn (array $item): bool => $item['status'] === 'success'));
         $failed = count($results) - $succeeded;
-        $this->recordUserMediaBulkReport($tenantId, $sourceOwnerId, $userId, 'transfer_to_site_'.$data['operation'], $results, [
-            'requested' => count($results), 'succeeded' => $succeeded, 'failed' => $failed,
-        ], $request);
 
         return response()->json([
             'operation' => 'transfer_to_site',
@@ -1597,6 +1700,9 @@ final class MediaLibraryController extends Controller
         if ($asset === null) {
             return $this->failure('ASSET_NOT_FOUND', 'فایل موردنظر پیدا نشد یا قبلاً حذف شده است.', 404);
         }
+        if ($library === 'user' && ($validated['folder_id'] ?? null) !== null) {
+            return $this->failure('USER_MEDIA_FOLDERS_DISABLED', 'کتابخانه شخصی پوشه‌بندی ندارد.', 422);
+        }
         if (array_key_exists('folder_id', $validated) && $validated['folder_id'] !== null
             && ! $this->folder($library, $tenantId, $userId, (int) $validated['folder_id'])) {
             return $this->failure('FOLDER_NOT_FOUND', 'پوشه موردنظر پیدا نشد.', 404);
@@ -1634,52 +1740,70 @@ final class MediaLibraryController extends Controller
             'asset_ids.*' => ['required', 'integer', 'min:1', 'distinct'],
             'source_owner_user_id' => ['sometimes', 'integer', 'min:1'],
         ]);
-
-        $ownerId = $library === 'user' ? (int) ($data['source_owner_user_id'] ?? $userId) : $userId;
         $authorizationContext = $request->attributes->get('authorization_context', []);
-        if ($library === 'user' && $ownerId !== $userId
-            && (! is_array($authorizationContext)
-                || ! $authorization->allowsForContext($tenantId, $userId, 'user_media.assets.view_all', $authorizationContext))) {
-            return $this->failure('MEDIA_PERMISSION_DENIED', 'برای حذف دائمی فایل‌های این کاربر مجوز ندارید.', 403);
-        }
-
         $results = [];
+        $reportableByOwner = [];
+
         foreach ($data['asset_ids'] as $rawId) {
             $assetId = (int) $rawId;
             try {
-                $result = DB::transaction(function () use ($library, $tenantId, $userId, $ownerId, $assetId, $request): array {
+                $result = DB::transaction(function () use ($library, $tenantId, $userId, $assetId, $request, $authorization, $authorizationContext): array {
                     if ($library === 'user') {
-                        DB::table('users')->where('id', $ownerId)->lockForUpdate()->first();
-                        if (! DB::table('identity_memberships')->where('tenant_id', $tenantId)->where('user_id', $ownerId)->where('status', 'active')->exists()) {
-                            return ['asset_id' => $assetId, 'status' => 'failed', 'code' => 'OWNER_NOT_IN_TENANT'];
+                        $asset = UserMediaAsset::query()
+                            ->where('tenant_id', $tenantId)
+                            ->withTrashed()
+                            ->lockForUpdate()
+                            ->find($assetId);
+                        if ($asset === null) {
+                            return ['asset_id' => $assetId, 'source_owner_user_id' => null, 'status' => 'failed', 'code' => 'ASSET_NOT_FOUND'];
                         }
-                        $query = UserMediaAsset::query()->where('tenant_id', $tenantId)->where('owner_user_id', $ownerId);
+                        $ownerId = (int) $asset->owner_user_id;
+                        if (! DB::table('identity_memberships')->where('tenant_id', $tenantId)->where('user_id', $ownerId)->where('status', 'active')->exists()) {
+                            return ['asset_id' => $assetId, 'source_owner_user_id' => null, 'status' => 'failed', 'code' => 'OWNER_NOT_IN_TENANT'];
+                        }
+                        if ($ownerId !== $userId
+                            && (! is_array($authorizationContext)
+                                || ! $authorization->allowsForContext($tenantId, $userId, 'user_media.assets.view_all', $authorizationContext))) {
+                            return ['asset_id' => $assetId, 'source_owner_user_id' => null, 'status' => 'failed', 'code' => 'MEDIA_PERMISSION_DENIED'];
+                        }
+                        DB::table('users')->where('id', $ownerId)->lockForUpdate()->first();
                     } else {
-                        $query = SiteMediaAsset::query()->where('tenant_id', $tenantId);
+                        $ownerId = $userId;
+                        $asset = SiteMediaAsset::query()
+                            ->where('tenant_id', $tenantId)
+                            ->withTrashed()
+                            ->lockForUpdate()
+                            ->find($assetId);
+                        if ($asset === null) {
+                            return ['asset_id' => $assetId, 'status' => 'failed', 'code' => 'ASSET_NOT_FOUND'];
+                        }
                     }
 
-                    $asset = $query->withTrashed()->lockForUpdate()->find($assetId);
-                    if ($asset === null) {
-                        return ['asset_id' => $assetId, 'status' => 'failed', 'code' => 'ASSET_NOT_FOUND'];
-                    }
                     if (($asset->metadata['is_system'] ?? false) === true) {
-                        return ['asset_id' => $assetId, 'status' => 'failed', 'code' => 'ASSET_SYSTEM_PROTECTED'];
+                        return ['asset_id' => $assetId, 'source_owner_user_id' => $library === 'user' ? $ownerId : null, 'status' => 'failed', 'code' => 'ASSET_SYSTEM_PROTECTED'];
                     }
 
                     $hasReferences = $library === 'user'
                         ? DB::table('users')->where('id', $ownerId)->where('avatar_asset_id', $assetId)->exists()
-                            || DB::table('user_media_watermark_presets')->where('tenant_id', $tenantId)->where('owner_user_id', $ownerId)->where('logo_asset_id', $assetId)->exists()
-                        : SiteMediaUsage::query()->where('tenant_id', $tenantId)->where('asset_id', $assetId)->exists()
-                            || DB::table('site_media_watermark_presets')->where('tenant_id', $tenantId)->where('logo_asset_id', $assetId)->exists();
+                            || DB::table('user_media_watermark_presets')->where('tenant_id', $tenantId)->where('owner_user_id', $ownerId)->where('logo_asset_id', $assetId)->lockForUpdate()->exists()
+                        : SiteMediaUsage::query()->where('tenant_id', $tenantId)->where('asset_id', $assetId)->lockForUpdate()->exists()
+                            || DB::table('site_media_watermark_presets')->where('tenant_id', $tenantId)->where('logo_asset_id', $assetId)->lockForUpdate()->exists();
 
                     if ($hasReferences) {
-                        return ['asset_id' => $assetId, 'status' => 'failed', 'code' => 'ASSET_PURGE_BLOCKED'];
+                        return ['asset_id' => $assetId, 'source_owner_user_id' => $library === 'user' ? $ownerId : null, 'status' => 'failed', 'code' => 'ASSET_PURGE_BLOCKED'];
                     }
 
                     if (! $asset->trashed()) {
                         $asset->delete();
                     }
 
+                    $metadata = [
+                        'source_asset_id' => $assetId,
+                        'original_owner_user_id' => $library === 'user' ? $ownerId : null,
+                        'operation_actor_user_id' => $userId,
+                        'bypass_retention' => true,
+                        'batch' => true,
+                    ];
                     if ($library === 'user') {
                         DB::table('user_media_audit_events')->insert([
                             'tenant_id' => $tenantId,
@@ -1688,22 +1812,11 @@ final class MediaLibraryController extends Controller
                             'asset_id' => $assetId,
                             'action' => 'asset.purge_requested',
                             'request_id' => $request->attributes->get('request_id'),
-                            'metadata' => json_encode([
-                                'source_asset_id' => $assetId,
-                                'original_owner_user_id' => $ownerId,
-                                'operation_actor_user_id' => $userId,
-                                'bypass_retention' => true,
-                                'batch' => true,
-                            ], JSON_THROW_ON_ERROR),
+                            'metadata' => json_encode($metadata, JSON_THROW_ON_ERROR),
                             'created_at' => now(),
                         ]);
                     } else {
-                        $this->recordAudit('site', $tenantId, $userId, $assetId, null, 'asset.purge_requested', $request, [
-                            'source_asset_id' => $assetId,
-                            'operation_actor_user_id' => $userId,
-                            'bypass_retention' => true,
-                            'batch' => true,
-                        ]);
+                        $this->recordAudit('site', $tenantId, $userId, $assetId, null, 'asset.purge_requested', $request, $metadata);
                     }
 
                     DB::afterCommit(static function () use ($library, $tenantId, $ownerId, $assetId, $request, $userId): void {
@@ -1718,7 +1831,12 @@ final class MediaLibraryController extends Controller
                         );
                     });
 
-                    return ['asset_id' => $assetId, 'status' => 'queued', 'code' => null];
+                    return [
+                        'asset_id' => $assetId,
+                        'source_owner_user_id' => $library === 'user' ? $ownerId : null,
+                        'status' => 'queued',
+                        'code' => null,
+                    ];
                 });
             } catch (Throwable $exception) {
                 Log::warning('Bulk permanent media deletion failed.', [
@@ -1728,37 +1846,25 @@ final class MediaLibraryController extends Controller
                     'actor_user_id' => $userId,
                     'exception' => $exception::class,
                 ]);
-                $result = ['asset_id' => $assetId, 'status' => 'failed', 'code' => 'MEDIA_PURGE_FAILED'];
+                $result = ['asset_id' => $assetId, 'source_owner_user_id' => null, 'status' => 'failed', 'code' => 'MEDIA_PURGE_FAILED'];
             }
+
             $results[] = $result;
+            if ($library === 'user'
+                && is_int($result['source_owner_user_id'] ?? null)
+                && ! in_array($result['code'] ?? null, ['OWNER_NOT_IN_TENANT', 'MEDIA_PERMISSION_DENIED'], true)) {
+                $reportableByOwner[$result['source_owner_user_id']][] = $result;
+            }
         }
 
         $queued = count(array_filter($results, static fn (array $item): bool => $item['status'] === 'queued'));
         $failed = count($results) - $queued;
-
-        if ($library === 'user') {
-            DB::table('user_media_audit_events')->insert([
-                'tenant_id' => $tenantId,
-                'actor_user_id' => $userId,
-                'owner_user_id' => $ownerId,
-                'asset_id' => null,
-                'action' => 'asset.bulk_purge_requested',
-                'request_id' => $request->attributes->get('request_id'),
-                'metadata' => json_encode([
-                    'original_owner_user_id' => $ownerId,
-                    'operation_actor_user_id' => $userId,
-                    'requested' => count($results),
-                    'queued' => $queued,
-                    'failed' => $failed,
-                    'results' => $results,
-                ], JSON_THROW_ON_ERROR),
-                'created_at' => now(),
-            ]);
-        }
-
-        if ($library === 'user') {
-            $this->recordUserMediaBulkReport($tenantId, $ownerId, $userId, 'hard_delete', $results, [
-                'requested' => count($results), 'queued' => $queued, 'failed' => $failed,
+        foreach ($reportableByOwner as $ownerId => $ownerResults) {
+            $ownerQueued = count(array_filter($ownerResults, static fn (array $item): bool => $item['status'] === 'queued'));
+            $this->recordUserMediaBulkReport($tenantId, (int) $ownerId, $userId, 'hard_delete', $ownerResults, [
+                'requested' => count($ownerResults),
+                'queued' => $ownerQueued,
+                'failed' => count($ownerResults) - $ownerQueued,
             ], $request);
         }
 
@@ -1769,24 +1875,35 @@ final class MediaLibraryController extends Controller
         ], $failed > 0 ? 207 : 202);
     }
 
-    public function bulkDelete(Request $request, string $library, CurrentAccount $accounts): JsonResponse
-    {
-        return $this->bulkOperation($request, $library, $accounts, 'delete');
+    public function bulkDelete(
+        Request $request,
+        string $library,
+        CurrentAccount $accounts,
+        AuthorizationService $authorization,
+    ): JsonResponse {
+        return $this->bulkOperation($request, $library, $accounts, $authorization, 'delete');
     }
 
-    public function bulkRestore(Request $request, string $library, CurrentAccount $accounts): JsonResponse
-    {
-        return $this->bulkOperation($request, $library, $accounts, 'restore');
+    public function bulkRestore(
+        Request $request,
+        string $library,
+        CurrentAccount $accounts,
+        AuthorizationService $authorization,
+    ): JsonResponse {
+        return $this->bulkOperation($request, $library, $accounts, $authorization, 'restore');
     }
 
-    public function bulkMove(Request $request, string $library, CurrentAccount $accounts): JsonResponse
-    {
-        return $this->bulkOperation($request, $library, $accounts, 'move');
+    public function bulkMove(
+        Request $request,
+        string $library,
+        CurrentAccount $accounts,
+        AuthorizationService $authorization,
+    ): JsonResponse {
+        return $this->bulkOperation($request, $library, $accounts, $authorization, 'move');
     }
 
     /**
      * @param array<int, array<string, mixed>> $results
-     * @param array<string, int> $summary
      */
     private function recordUserMediaBulkReport(
         string $tenantId,
@@ -1803,6 +1920,7 @@ final class MediaLibraryController extends Controller
                 'original_owner_user_id' => $ownerId,
                 'operation_actor_user_id' => $actorId,
                 'operation' => $operation,
+                'batch_id' => $requestId,
                 'summary' => $summary,
                 'results' => $results,
             ];
@@ -1830,94 +1948,197 @@ final class MediaLibraryController extends Controller
         });
     }
 
-    private function bulkOperation(Request $request, string $library, CurrentAccount $accounts, string $operation): JsonResponse
-    {
+    private function bulkOperation(
+        Request $request,
+        string $library,
+        CurrentAccount $accounts,
+        AuthorizationService $authorization,
+        string $operation,
+    ): JsonResponse {
         [$tenantId, $userId] = $this->identity($request, $accounts);
         $library = $this->library($library);
-        $rules = ['asset_ids' => ['required', 'array', 'min:1', 'max:100'], 'asset_ids.*' => ['required', 'integer', 'min:1', 'distinct']];
+        if ($library === 'user' && $operation === 'move') {
+            return $this->failure('USER_MEDIA_FOLDERS_DISABLED', 'کتابخانه شخصی پوشه‌بندی ندارد.', 422);
+        }
+
+        $rules = [
+            'asset_ids' => ['required', 'array', 'min:1', 'max:100'],
+            'asset_ids.*' => ['required', 'integer', 'min:1', 'distinct'],
+        ];
         if ($operation === 'move') {
             $rules['folder_id'] = ['present', 'nullable', 'integer', 'min:1'];
         }
         $data = $request->validate($rules);
         $folderId = $data['folder_id'] ?? null;
-        if ($operation === 'move' && $folderId !== null && ! $this->folder($library, $tenantId, $userId, (int) $folderId)) {
+        if ($operation === 'move' && $folderId !== null && ! $this->folder('site', $tenantId, $userId, (int) $folderId)) {
             return $this->failure('FOLDER_NOT_FOUND', 'پوشه مقصد پیدا نشد.', 404);
         }
 
+        $authorizationContext = $request->attributes->get('authorization_context', []);
         $results = [];
         foreach ($data['asset_ids'] as $rawId) {
             $assetId = (int) $rawId;
             try {
-                $result = DB::transaction(function () use ($library, $tenantId, $userId, $assetId, $operation, $folderId, $request): array {
-                    if ($library === 'user' && in_array($operation, ['delete', 'restore'], true)) {
-                        DB::table('users')->where('id', $userId)->lockForUpdate()->first();
+                $result = DB::transaction(function () use (
+                    $library,
+                    $tenantId,
+                    $userId,
+                    $assetId,
+                    $operation,
+                    $folderId,
+                    $request,
+                    $authorization,
+                    $authorizationContext,
+                ): array {
+                    if ($library === 'user') {
+                        $query = UserMediaAsset::query()->where('tenant_id', $tenantId);
+                        if (in_array($operation, ['delete', 'restore'], true)) {
+                            $query->withTrashed();
+                        }
+                        $asset = $query->lockForUpdate()->find($assetId);
+                        if ($asset === null) {
+                            return ['asset_id' => $assetId, 'source_owner_user_id' => null, 'status' => 'failed', 'code' => 'ASSET_NOT_FOUND'];
+                        }
+
+                        $ownerId = (int) $asset->owner_user_id;
+                        if ($ownerId !== $userId
+                            && (! is_array($authorizationContext)
+                                || ! $authorization->allowsForContext($tenantId, $userId, 'user_media.assets.view_all', $authorizationContext))) {
+                            return ['asset_id' => $assetId, 'source_owner_user_id' => null, 'status' => 'failed', 'code' => 'MEDIA_PERMISSION_DENIED'];
+                        }
+                        if (! DB::table('identity_memberships')->where('tenant_id', $tenantId)->where('user_id', $ownerId)->where('status', 'active')->exists()) {
+                            return ['asset_id' => $assetId, 'source_owner_user_id' => null, 'status' => 'failed', 'code' => 'OWNER_NOT_IN_TENANT'];
+                        }
+                        DB::table('users')->where('id', $ownerId)->lockForUpdate()->first();
+                    } else {
+                        $ownerId = $userId;
+                        $query = SiteMediaAsset::query()->where('tenant_id', $tenantId);
+                        if (in_array($operation, ['delete', 'restore'], true)) {
+                            $query->withTrashed();
+                        }
+                        $asset = $query->lockForUpdate()->find($assetId);
+                        if ($asset === null) {
+                            return ['asset_id' => $assetId, 'source_owner_user_id' => null, 'status' => 'failed', 'code' => 'ASSET_NOT_FOUND'];
+                        }
                     }
-                    $query = $this->assets($library, $tenantId, $userId);
-                    if ($operation === 'restore') {
-                        $query->withTrashed();
-                    }
-                    $asset = $query->lockForUpdate()->find($assetId);
-                    if ($asset === null) {
-                        return ['asset_id' => $assetId, 'status' => 'failed', 'code' => 'ASSET_NOT_FOUND'];
-                    }
+
+                    $ownerResultId = $library === 'user' ? $ownerId : null;
                     if (($asset->metadata['is_system'] ?? false) === true) {
-                        return ['asset_id' => $assetId, 'status' => 'failed', 'code' => 'ASSET_SYSTEM_PROTECTED'];
+                        return ['asset_id' => $assetId, 'source_owner_user_id' => $ownerResultId, 'status' => 'failed', 'code' => 'ASSET_SYSTEM_PROTECTED'];
                     }
+
                     if ($operation === 'delete') {
                         if ($asset->trashed()) {
-                            return ['asset_id' => $assetId, 'status' => 'skipped', 'code' => 'ASSET_ALREADY_DELETED'];
+                            return ['asset_id' => $assetId, 'source_owner_user_id' => $ownerResultId, 'status' => 'skipped', 'code' => 'ASSET_ALREADY_DELETED'];
                         }
-                        if ($library === 'user' && DB::table('users')->where('id', $userId)->where('avatar_asset_id', $assetId)->exists()) {
-                            return ['asset_id' => $assetId, 'status' => 'failed', 'code' => 'AVATAR_IN_USE'];
+
+                        $hasReferences = $library === 'user'
+                            ? DB::table('users')->where('id', $ownerId)->where('avatar_asset_id', $assetId)->exists()
+                                || DB::table('user_media_watermark_presets')->where('tenant_id', $tenantId)->where('owner_user_id', $ownerId)->where('logo_asset_id', $assetId)->lockForUpdate()->exists()
+                            : SiteMediaUsage::query()->where('tenant_id', $tenantId)->where('asset_id', $assetId)->lockForUpdate()->exists()
+                                || DB::table('site_media_watermark_presets')->where('tenant_id', $tenantId)->where('logo_asset_id', $assetId)->lockForUpdate()->exists();
+
+                        if ($hasReferences) {
+                            return ['asset_id' => $assetId, 'source_owner_user_id' => $ownerResultId, 'status' => 'failed', 'code' => 'ASSET_IN_USE'];
                         }
-                        if ($library === 'site' && SiteMediaUsage::query()->where('tenant_id', $tenantId)->where('asset_id', $assetId)->exists()) {
-                            return ['asset_id' => $assetId, 'status' => 'failed', 'code' => 'ASSET_IN_USE'];
-                        }
+
                         $asset->delete();
-                        $this->recordAudit($library, $tenantId, $userId, $assetId, null, 'asset.deleted', $request, ['source' => 'bulk']);
+                        $settings = $this->getOrCreateSettings($tenantId, $library, $ownerId);
+                        $retentionDays = max(1, (int) ($settings->trash_retention_days ?? 30));
+                        $purgeAt = $asset->deleted_at?->copy()->addDays($retentionDays) ?? now()->addDays($retentionDays);
+                        DB::afterCommit(static function () use ($library, $tenantId, $ownerId, $assetId, $request, $userId, $purgeAt): void {
+                            PurgeMediaAsset::dispatch(
+                                $library,
+                                $tenantId,
+                                $ownerId,
+                                $assetId,
+                                $request->attributes->get('request_id'),
+                                $userId,
+                            )->delay($purgeAt);
+                        });
+
+                        $this->recordAudit($library, $tenantId, $userId, $assetId, null, 'asset.deleted', $request, [
+                            'source' => 'bulk',
+                            'retention_days' => $retentionDays,
+                            'purge_scheduled_at' => $purgeAt->toISOString(),
+                        ], $library === 'user' ? $ownerId : null);
                     } elseif ($operation === 'restore') {
                         if (! $asset->trashed()) {
-                            return ['asset_id' => $assetId, 'status' => 'skipped', 'code' => 'ASSET_NOT_DELETED'];
+                            return ['asset_id' => $assetId, 'source_owner_user_id' => $ownerResultId, 'status' => 'skipped', 'code' => 'ASSET_NOT_DELETED'];
                         }
 
-                        $restoreError = $this->restorableAssetError($library, $tenantId, $userId, $asset);
+                        $restoreError = $this->restorableAssetError($library, $tenantId, $ownerId, $asset);
                         if ($restoreError !== null) {
-                            return ['asset_id' => $assetId, 'status' => 'failed', 'code' => $restoreError];
+                            return ['asset_id' => $assetId, 'source_owner_user_id' => $ownerResultId, 'status' => 'failed', 'code' => $restoreError];
                         }
                         if (! $asset->restore()) {
-                            return ['asset_id' => $assetId, 'status' => 'failed', 'code' => 'ASSET_RESTORE_FAILED'];
+                            return ['asset_id' => $assetId, 'source_owner_user_id' => $ownerResultId, 'status' => 'failed', 'code' => 'ASSET_RESTORE_FAILED'];
                         }
 
-                        $this->recordAudit($library, $tenantId, $userId, $assetId, null, 'asset.restored', $request, ['source' => 'bulk']);
+                        $this->recordAudit($library, $tenantId, $userId, $assetId, null, 'asset.restored', $request, ['source' => 'bulk'], $library === 'user' ? $ownerId : null);
                     } else {
                         if ($asset->trashed()) {
-                            return ['asset_id' => $assetId, 'status' => 'failed', 'code' => 'ASSET_NOT_ACTIVE'];
+                            return ['asset_id' => $assetId, 'source_owner_user_id' => null, 'status' => 'failed', 'code' => 'ASSET_NOT_ACTIVE'];
                         }
                         $asset->folder_id = $folderId;
                         $asset->save();
-                        $this->recordAudit($library, $tenantId, $userId, $assetId, $folderId === null ? null : (int) $folderId, 'asset.moved', $request, ['source' => 'bulk', 'folder_id' => $folderId]);
+                        $this->recordAudit('site', $tenantId, $userId, $assetId, $folderId === null ? null : (int) $folderId, 'asset.moved', $request, [
+                            'source' => 'bulk',
+                            'folder_id' => $folderId,
+                        ]);
                     }
 
-                    return ['asset_id' => $assetId, 'status' => 'success', 'code' => null];
+                    return [
+                        'asset_id' => $assetId,
+                        'source_owner_user_id' => $ownerResultId,
+                        'status' => 'success',
+                        'code' => null,
+                    ];
                 });
             } catch (Throwable $exception) {
-                Log::warning('Bulk media operation failed.', ['request_id' => $request->attributes->get('request_id'), 'library' => $library, 'operation' => $operation, 'asset_id' => $assetId, 'exception' => $exception::class]);
-                $result = ['asset_id' => $assetId, 'status' => 'failed', 'code' => 'MEDIA_OPERATION_FAILED'];
+                Log::warning('Bulk media operation failed.', [
+                    'request_id' => $request->attributes->get('request_id'),
+                    'library' => $library,
+                    'operation' => $operation,
+                    'asset_id' => $assetId,
+                    'exception' => $exception::class,
+                ]);
+                $result = ['asset_id' => $assetId, 'source_owner_user_id' => null, 'status' => 'failed', 'code' => 'MEDIA_OPERATION_FAILED'];
             }
             $results[] = $result;
         }
-        $succeeded = count(array_filter($results, static fn (array $item): bool => $item['status'] === 'success'));
-        $failed = count(array_filter($results, static fn (array $item): bool => $item['status'] === 'failed'));
+
         if ($library === 'user' && in_array($operation, ['delete', 'restore'], true)) {
-            $this->recordUserMediaBulkReport($tenantId, $userId, $userId, $operation, $results, [
-                'requested' => count($results), 'succeeded' => $succeeded, 'failed' => $failed,
-                'skipped' => count($results) - $succeeded - $failed,
-            ], $request);
+            $reportableByOwner = [];
+            foreach ($results as $item) {
+                $ownerId = $item['source_owner_user_id'] ?? null;
+                if (is_int($ownerId) && ! in_array($item['code'] ?? null, ['MEDIA_PERMISSION_DENIED', 'OWNER_NOT_IN_TENANT'], true)) {
+                    $reportableByOwner[$ownerId][] = $item;
+                }
+            }
+
+            foreach ($reportableByOwner as $ownerId => $ownerResults) {
+                $succeeded = count(array_filter($ownerResults, static fn (array $item): bool => $item['status'] === 'success'));
+                $failed = count(array_filter($ownerResults, static fn (array $item): bool => $item['status'] === 'failed'));
+                $this->recordUserMediaBulkReport($tenantId, (int) $ownerId, $userId, $operation, $ownerResults, [
+                    'requested' => count($ownerResults),
+                    'succeeded' => $succeeded,
+                    'failed' => $failed,
+                    'skipped' => count($ownerResults) - $succeeded - $failed,
+                ], $request);
+            }
         }
 
+        $succeeded = count(array_filter($results, static fn (array $item): bool => $item['status'] === 'success'));
+        $failed = count(array_filter($results, static fn (array $item): bool => $item['status'] === 'failed'));
         return response()->json([
             'operation' => $operation,
-            'summary' => ['requested' => count($results), 'succeeded' => $succeeded, 'failed' => $failed, 'skipped' => count($results) - $succeeded - $failed],
+            'summary' => [
+                'requested' => count($results),
+                'succeeded' => $succeeded,
+                'failed' => $failed,
+                'skipped' => count($results) - $succeeded - $failed,
+            ],
             'results' => $results,
         ], $failed > 0 ? 207 : 200);
     }
@@ -2100,6 +2321,7 @@ final class MediaLibraryController extends Controller
                 'ASSET_NOT_FOUND' => $this->failure('ASSET_NOT_FOUND', 'فایل حذف‌شده پیدا نشد.', 404),
                 'ASSET_FILE_MISSING' => $this->failure('ASSET_FILE_MISSING', 'فایل ذخیره‌شده در دسترس نیست و بازیابی انجام نشد.', 409),
                 'ASSET_DERIVATIVE_MISSING' => $this->failure('ASSET_DERIVATIVE_MISSING', 'نسخه WebP تصویر در دسترس نیست و بازیابی انجام نشد.', 409),
+                'ASSET_RETENTION_EXPIRED' => $this->failure('ASSET_RETENTION_EXPIRED', 'مهلت ۳۰ روزه بازیابی این فایل به پایان رسیده است.', 410),
                 'ASSET_RESTORE_FAILED' => $this->failure('ASSET_RESTORE_FAILED', 'بازیابی فایل در پایگاه داده انجام نشد.', 409),
                 default => $this->failure('MEDIA_RESTORE_FAILED', 'بازیابی فایل انجام نشد.', 500),
             };
@@ -2125,6 +2347,13 @@ final class MediaLibraryController extends Controller
         int $userId,
         SiteMediaAsset|UserMediaAsset $asset,
     ): ?string {
+        $settings = $this->getOrCreateSettings($tenantId, $library, $userId);
+        $retentionDays = max(1, (int) ($settings->trash_retention_days ?? 30));
+        $restoreDeadline = $asset->deleted_at?->copy()->addDays($retentionDays);
+        if ($restoreDeadline !== null && now()->greaterThanOrEqualTo($restoreDeadline)) {
+            return 'ASSET_RETENTION_EXPIRED';
+        }
+
         if (! Storage::disk('media_private')->exists($asset->original_path)) {
             return 'ASSET_FILE_MISSING';
         }
@@ -2161,11 +2390,14 @@ final class MediaLibraryController extends Controller
 
     public function folders(Request $request, CurrentAccount $accounts): JsonResponse
     {
-        [$tenantId, $userId] = $this->identity($request, $accounts);
-        $library = $this->library($request);
-        $folders = $library === 'site'
-            ? SiteMediaFolder::query()->where('tenant_id', $tenantId)->orderBy('sort_order')->orderBy('name')->get()
-            : UserMediaFolder::query()->where('tenant_id', $tenantId)->where('owner_user_id', $userId)->orderBy('sort_order')->orderBy('name')->get();
+        [$tenantId] = $this->identity($request, $accounts);
+        abort_unless($this->library($request) === 'site', 404);
+        $folders = SiteMediaFolder::query()
+            ->where('tenant_id', $tenantId)
+            ->orderBy('parent_id')
+            ->orderBy('sort_order')
+            ->orderBy('name')
+            ->get(['id', 'parent_id', 'name', 'slug', 'sort_order']);
 
         return response()->json(['folders' => $folders]);
     }
@@ -2174,6 +2406,7 @@ final class MediaLibraryController extends Controller
     {
         [$tenantId, $userId] = $this->identity($request, $accounts);
         $library = $this->library($request);
+        abort_unless($library === 'site', 404);
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:160'],
             'parent_id' => ['sometimes', 'nullable', 'integer', 'min:1'],
@@ -2212,6 +2445,7 @@ final class MediaLibraryController extends Controller
         $folderId = (int) $folderId;
         [$tenantId, $userId] = $this->identity($request, $accounts);
         $library = $this->library($library);
+        abort_unless($library === 'site', 404);
         $folder = $this->folder($library, $tenantId, $userId, $folderId);
         if ($folder === null) {
             return $this->failure('FOLDER_NOT_FOUND', 'پوشه موردنظر پیدا نشد.', 404);
@@ -2825,7 +3059,7 @@ final class MediaLibraryController extends Controller
             'size' => $asset->byte_size,
             'width' => $asset->width,
             'height' => $asset->height,
-            'folder_id' => $asset->folder_id,
+            'folder_id' => $library === 'site' ? $asset->folder_id : null,
             'alt' => $asset->metadata['alt'] ?? '',
             'status' => $asset->processing_status,
             'created_at' => $asset->created_at,
@@ -2844,6 +3078,7 @@ final class MediaLibraryController extends Controller
         string $action,
         Request $request,
         array $metadata = [],
+        ?int $ownerId = null,
     ): void {
         $event = [
             'tenant_id' => $tenantId,
@@ -2862,7 +3097,7 @@ final class MediaLibraryController extends Controller
             return;
         }
 
-        $event['owner_user_id'] = $userId;
+        $event['owner_user_id'] = $ownerId ?? $userId;
         DB::table('user_media_audit_events')->insert($event);
     }
 

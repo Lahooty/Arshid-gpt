@@ -1,6 +1,6 @@
 # Arshida — Context Ownership Audit and Charters
 
-**Status:** Phase 1 ownership baseline — refreshed against branch `backend` at `1fc705a59538226a83b7d8052ddb8510dcfd1952` on 2026-11-06. The refresh includes the Automation campaign queue metadata migration and its execution-preparation job.  
+**Status:** Phase 1 ownership baseline — refreshed against branch `backend`; media transfer lineage ownership added on 2026-12-03. The refresh includes the Automation campaign queue metadata migration and its execution-preparation job.  
 **Decision scope:** architecture classification and ownership documentation only. No runtime code, schema, data, or deployment changes are authorized by this document.
 
 ## 1. Binding decisions
@@ -80,9 +80,10 @@ The following is the authoritative logical owner register for current business t
 | `user_media_derivatives`, `user_media_watermark_presets` | Asset | User media derivatives and watermark |
 | `user_media_audit_events` | Asset | User media audit |
 | `site_media_library_settings`, `user_media_library_settings`, `media_upload_idempotencies` | Asset | Independent Site/User media settings and upload idempotency |
+| `media_asset_transfer_lineages` | Asset | Durable cross-library transfer lineage, original-owner attribution, and destination deduplication |
 | `media_library_settings` | Asset | Single legacy table created by the media policy migration and retired by the Site/User settings split migration; historical only |
 
-**Migration note:** The 72 migration files at the refreshed backend baseline were inspected, including schema create/alter/drop operations and the dynamic `createSettingsTable` helper that creates the two active library-settings tables. The OTP challenge identity-binding and email-delivery configuration migrations are included; `identity_otp_gateways` and `identity_otp_challenges` remain Identity-owned. Email delivery configuration extends the Identity-owned gateway record and does not create a separate persistence owner. `identity_permissions` is owned by Identity even where Content, Asset, or Integration migrations insert permission catalog rows. Such migrations are allowed to register keys through the approved Identity registry; they do not own or redefine Identity authorization tables. Framework cache/queue tables are Platform Infrastructure. The retired `media_library_settings` table is migration history only; the active settings tables are the separate Site/User tables listed above.
+**Migration note:** The migration files at the refreshed backend baseline were inspected, including schema create/alter/drop operations and the dynamic `createSettingsTable` helper that creates the two active library-settings tables. The OTP challenge identity-binding and email-delivery configuration migrations are included; `identity_otp_gateways` and `identity_otp_challenges` remain Identity-owned. Email delivery configuration extends the Identity-owned gateway record and does not create a separate persistence owner. `identity_permissions` is owned by Identity even where Content, Asset, or Integration migrations insert permission catalog rows. Such migrations are allowed to register keys through the approved Identity registry; they do not own or redefine Identity authorization tables. Framework cache/queue tables are Platform Infrastructure. The retired `media_library_settings` table is migration history only; the active settings tables are the separate Site/User tables listed above.
 
 ## 3. Settings and URL resolution
 

@@ -12,7 +12,6 @@ use Illuminate\Support\Str;
 use Modules\Asset\Infrastructure\Persistence\Models\SiteMediaAsset;
 use Modules\Asset\Infrastructure\Persistence\Models\SiteMediaUsage;
 use Modules\Asset\Infrastructure\Persistence\Models\UserMediaAsset;
-use Modules\Asset\Infrastructure\Persistence\Models\UserMediaFolder;
 use RuntimeException;
 use Throwable;
 
@@ -24,6 +23,7 @@ final class TransferSiteMediaAssetToUser
     public function execute(
         string $tenantId,
         int $actorId,
+        int $destinationOwnerId,
         int $assetId,
         ?int $destinationFolderId,
         string $requestedOperation,
@@ -39,6 +39,7 @@ final class TransferSiteMediaAssetToUser
             return DB::transaction(function () use (
                 $tenantId,
                 $actorId,
+                $destinationOwnerId,
                 $assetId,
                 $destinationFolderId,
                 $requestedOperation,
@@ -54,29 +55,93 @@ final class TransferSiteMediaAssetToUser
                     throw new DomainException('Source site media asset was not found.');
                 }
 
-                if ($destinationFolderId !== null) {
-                    $folder = UserMediaFolder::query()
-                        ->where('tenant_id', $tenantId)
-                        ->where('owner_user_id', $actorId)
-                        ->lockForUpdate()
-                        ->find($destinationFolderId);
+                DB::table('users')->where('id', $destinationOwnerId)->lockForUpdate()->first();
+                if (! DB::table('identity_memberships')->where('tenant_id', $tenantId)->where('user_id', $destinationOwnerId)->where('status', 'active')->exists()) {
+                    throw new DomainException('Destination media owner is not an active member of this tenant.');
+                }
 
-                    if ($folder === null) {
-                        throw new DomainException('Destination user media folder was not found.');
+                if ($destinationFolderId !== null) {
+                    throw new DomainException('User Media Library does not support folders.');
+                }
+
+                $sourceMetadata = is_array($source->metadata) ? $source->metadata : [];
+                $transferredFrom = is_array($sourceMetadata['transferred_from'] ?? null)
+                    ? $sourceMetadata['transferred_from']
+                    : [];
+                $originalOwnerId = isset($transferredFrom['original_owner_user_id'])
+                    ? (int) $transferredFrom['original_owner_user_id']
+                    : (isset($transferredFrom['owner_user_id']) ? (int) $transferredFrom['owner_user_id'] : null);
+
+                if (($transferredFrom['library'] ?? null) === 'user' && $originalOwnerId === null) {
+                    throw new DomainException('The original owner of this transferred asset cannot be verified; restoration is blocked.');
+                }
+                if ($originalOwnerId !== null && $destinationOwnerId !== $originalOwnerId) {
+                    throw new DomainException('A transferred user asset can only be restored to its original owner.');
+                }
+                if ($originalOwnerId === null && $destinationOwnerId !== $actorId) {
+                    throw new DomainException('A Site Media asset without a known original owner can only be transferred to the operation actor.');
+                }
+
+                if (($transferredFrom['library'] ?? null) === 'user' && isset($transferredFrom['asset_id'])) {
+                    $originalUserAsset = UserMediaAsset::withTrashed()
+                        ->where('tenant_id', $tenantId)
+                        ->where('owner_user_id', $originalOwnerId)
+                        ->lockForUpdate()
+                        ->find((int) $transferredFrom['asset_id']);
+                    if ($originalUserAsset !== null) {
+                        throw new DomainException('The original User Media asset still exists; restoring it would create a duplicate.');
                     }
                 }
 
-                $usageCount = SiteMediaUsage::query()
+                $lineageId = is_string($sourceMetadata['transfer_lineage_id'] ?? null)
+                    && preg_match('/^[a-f0-9]{64}$/D', $sourceMetadata['transfer_lineage_id']) === 1
+                    ? $sourceMetadata['transfer_lineage_id']
+                    : (($transferredFrom['library'] ?? null) === 'user' && isset($transferredFrom['asset_id'])
+                        ? hash('sha256', $tenantId.'|user|'.(int) $transferredFrom['asset_id'])
+                        : hash('sha256', $tenantId.'|site|'.$source->id));
+
+                $usageRows = SiteMediaUsage::query()
                     ->where('tenant_id', $tenantId)
                     ->where('asset_id', $assetId)
-                    ->count();
+                    ->lockForUpdate()
+                    ->get(['id']);
+                $usageCount = $usageRows->count();
 
-                $watermarkReferenceCount = DB::table('site_media_watermark_presets')
+                $watermarkRows = DB::table('site_media_watermark_presets')
                     ->where('tenant_id', $tenantId)
                     ->where('logo_asset_id', $assetId)
-                    ->count();
+                    ->lockForUpdate()
+                    ->get(['id']);
+                $usageCount += $watermarkRows->count();
 
-                $usageCount += $watermarkReferenceCount;
+                $existingLineage = DB::table('media_asset_transfer_lineages')
+                    ->where('tenant_id', $tenantId)
+                    ->where('lineage_id', $lineageId)
+                    ->where('destination_library', 'user')
+                    ->lockForUpdate()
+                    ->first();
+
+                if ($existingLineage !== null) {
+                    if ($existingLineage->source_library === 'site'
+                        && (int) $existingLineage->source_asset_id === $assetId
+                        && (int) $existingLineage->destination_asset_id > 0
+                        && $existingLineage->operation === $requestedOperation
+                        && (int) ($existingLineage->destination_owner_user_id ?? $destinationOwnerId) === $destinationOwnerId) {
+                        $existingDestination = UserMediaAsset::query()
+                            ->where('tenant_id', $tenantId)
+                            ->where('owner_user_id', $destinationOwnerId)
+                            ->find((int) $existingLineage->destination_asset_id);
+                        if ($existingDestination !== null) {
+                            return [
+                                'asset' => $existingDestination,
+                                'operation' => $requestedOperation,
+                                'usage_count' => $usageCount,
+                            ];
+                        }
+                    }
+
+                    throw new DomainException('This media lineage already exists in User Media Library.');
+                }
 
                 if ($requestedOperation === 'move') {
                     app(MediaAssetTransferPolicy::class)->assertMoveAllowed($usageCount);
@@ -94,22 +159,26 @@ final class TransferSiteMediaAssetToUser
                     $disk,
                     $contents,
                     $tenantId,
-                    $actorId,
+                    $destinationOwnerId,
                     $storedPaths,
                 );
 
                 $metadata = is_array($source->metadata) ? $source->metadata : [];
                 unset($metadata['alt'], $metadata['alt_text']);
                 $metadata['robots'] = 'noindex, nofollow, noarchive';
+                $metadata['transfer_lineage_id'] = $lineageId;
                 $metadata['transferred_from'] = [
                     'library' => 'site',
                     'asset_id' => (int) $source->id,
+                    'original_owner_user_id' => $originalOwnerId ?? $destinationOwnerId,
+                    'operation_actor_user_id' => $actorId,
+                    'operation' => $requestedOperation,
                 ];
 
                 $destination = UserMediaAsset::query()->create([
                     'tenant_id' => $tenantId,
-                    'owner_user_id' => $actorId,
-                    'folder_id' => $destinationFolderId,
+                    'owner_user_id' => $destinationOwnerId,
+                    'folder_id' => null,
                     'original_name' => $source->original_name,
                     'mime_type' => $source->mime_type,
                     'extension' => $source->extension,
@@ -123,9 +192,26 @@ final class TransferSiteMediaAssetToUser
                     'metadata' => $metadata,
                 ]);
 
+                DB::table('media_asset_transfer_lineages')->insert([
+                    'tenant_id' => $tenantId,
+                    'lineage_id' => $lineageId,
+                    'source_library' => 'site',
+                    'source_asset_id' => $assetId,
+                    'source_owner_user_id' => $originalOwnerId,
+                    'destination_library' => 'user',
+                    'destination_asset_id' => (int) $destination->id,
+                    'destination_owner_user_id' => $destinationOwnerId,
+                    'original_owner_user_id' => $originalOwnerId ?? $destinationOwnerId,
+                    'operation_actor_user_id' => $actorId,
+                    'operation' => $requestedOperation,
+                    'request_id' => $requestId,
+                    'created_at' => now(),
+                    'updated_at' => now(),
+                ]);
+
                 $this->copyVersionsAndDerivatives(
                     $tenantId,
-                    $actorId,
+                    $destinationOwnerId,
                     (int) $source->id,
                     (int) $destination->id,
                     $disk,
@@ -141,8 +227,10 @@ final class TransferSiteMediaAssetToUser
                     'metadata' => json_encode([
                         'operation' => $requestedOperation,
                         'destination_asset_id' => (int) $destination->id,
-                        'destination_owner_user_id' => $actorId,
+                        'destination_owner_user_id' => $destinationOwnerId,
                         'source_asset_id' => $assetId,
+                        'original_owner_user_id' => $originalOwnerId ?? $destinationOwnerId,
+                        'operation_actor_user_id' => $actorId,
                         'usage_count' => $usageCount,
                         'checksum_sha256' => $sourceChecksum,
                     ], JSON_THROW_ON_ERROR),
@@ -152,7 +240,7 @@ final class TransferSiteMediaAssetToUser
                 DB::table('user_media_audit_events')->insert([
                     'tenant_id' => $tenantId,
                     'actor_user_id' => $actorId,
-                    'owner_user_id' => $actorId,
+                    'owner_user_id' => $destinationOwnerId,
                     'asset_id' => (int) $destination->id,
                     'action' => 'asset.received_from_site_media',
                     'request_id' => $requestId,
@@ -160,6 +248,8 @@ final class TransferSiteMediaAssetToUser
                         'operation' => $requestedOperation,
                         'source_asset_id' => $assetId,
                         'source_library' => 'site',
+                        'original_owner_user_id' => $originalOwnerId ?? $destinationOwnerId,
+                        'operation_actor_user_id' => $actorId,
                         'checksum_sha256' => $sourceChecksum,
                     ], JSON_THROW_ON_ERROR),
                     'created_at' => now(),

@@ -1,0 +1,268 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Tests\Feature;
+
+use App\Models\User;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
+use Modules\Identity\Application\Account\CurrentAccount;
+use Modules\Identity\Application\User\BootstrapOwner;
+use Modules\Settings\Domain\Site\SiteCountryCode;
+use Tests\TestCase;
+
+final class MediaLibraryTransferSecurityTest extends TestCase
+{
+    use RefreshDatabase;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        Storage::fake('media_private');
+    }
+
+    public function test_bulk_transfer_uses_each_assets_real_owner_and_is_idempotent_by_lineage(): void
+    {
+        [$owner, $tenantId] = $this->owner('media-lineage-owner@example.com');
+        $secondOwner = $this->member($tenantId, 'Second Media Owner');
+        $actor = $this->member($tenantId, 'Media Admin');
+        $this->grant($tenantId, (int) $actor->id, [
+            'user_media.assets.manage',
+            'user_media.assets.view_all',
+            'site_media.assets.manage',
+        ]);
+
+        $firstAssetId = $this->uploadUserAsset($owner, 'first-owner.txt', 'first owner bytes');
+        $secondAssetId = $this->uploadUserAsset($secondOwner, 'second-owner.txt', 'second owner bytes');
+
+        $response = $this->actingAs($actor)->postJson('/api/v1/media/user/assets/bulk-transfer-to-site', [
+            'asset_ids' => [$firstAssetId, $secondAssetId],
+            'source_owner_user_id' => (int) $actor->id,
+            'operation' => 'copy',
+            'folder_id' => null,
+        ])->assertOk()
+            ->assertJsonPath('summary.succeeded', 2)
+            ->assertJsonPath('results.0.source_owner_user_id', (int) $owner->id)
+            ->assertJsonPath('results.1.source_owner_user_id', (int) $secondOwner->id);
+
+        self::assertDatabaseHas('user_media_assets', ['id' => $firstAssetId, 'owner_user_id' => (int) $owner->id]);
+        self::assertDatabaseHas('user_media_assets', ['id' => $secondAssetId, 'owner_user_id' => (int) $secondOwner->id]);
+        self::assertDatabaseCount('media_asset_transfer_lineages', 2);
+
+        $firstDestinationId = (int) $response->json('results.0.destination_asset_id');
+        $this->actingAs($actor)->postJson('/api/v1/media/user/assets/bulk-transfer-to-site', [
+            'asset_ids' => [$firstAssetId],
+            'operation' => 'copy',
+            'folder_id' => null,
+        ])->assertOk()->assertJsonPath('results.0.destination_asset_id', $firstDestinationId);
+
+        self::assertDatabaseCount('site_media_assets', 2);
+        $metadata = json_decode(
+            (string) DB::table('site_media_assets')->where('id', $firstDestinationId)->value('metadata'),
+            true,
+            512,
+            JSON_THROW_ON_ERROR,
+        );
+        self::assertSame((int) $owner->id, $metadata['transferred_from']['original_owner_user_id'] ?? null);
+        self::assertSame((int) $actor->id, $metadata['transferred_from']['operation_actor_user_id'] ?? null);
+    }
+
+    public function test_site_to_user_transfer_cannot_return_another_users_asset_to_the_actor(): void
+    {
+        [$owner, $tenantId] = $this->owner('media-reverse-owner@example.com');
+        $actor = $this->member($tenantId, 'Media Admin');
+        $this->grant($tenantId, (int) $actor->id, [
+            'user_media.assets.manage',
+            'user_media.assets.view_all',
+            'user_media.assets.restore_original_owner',
+            'site_media.assets.manage',
+        ]);
+
+        $sourceAssetId = $this->uploadUserAsset($owner, 'original-owner.txt', 'original owner bytes');
+        $transfer = $this->actingAs($actor)->postJson('/api/v1/media/user/assets/'.$sourceAssetId.'/transfer-to-site', [
+            'operation' => 'move',
+            'folder_id' => null,
+        ])->assertOk();
+
+        self::assertDatabaseMissing('user_media_assets', ['id' => $sourceAssetId]);
+        $siteAssetId = (int) $transfer->json('asset.id');
+
+        $this->actingAs($actor)->postJson('/api/v1/media/site/assets/'.$siteAssetId.'/transfer-to-user', [
+            'operation' => 'move',
+        ])->assertStatus(409)->assertJsonPath('error.code', 'MEDIA_TRANSFER_NOT_ALLOWED');
+
+        $restored = $this->actingAs($actor)->postJson('/api/v1/media/site/assets/'.$siteAssetId.'/transfer-to-user', [
+            'operation' => 'move',
+            'destination_owner_user_id' => (int) $owner->id,
+        ])->assertOk()->assertJsonPath('destination_owner_user_id', (int) $owner->id);
+
+        $restoredAssetId = (int) $restored->json('asset.id');
+        self::assertDatabaseHas('user_media_assets', [
+            'id' => $restoredAssetId,
+            'tenant_id' => $tenantId,
+            'owner_user_id' => (int) $owner->id,
+        ]);
+        self::assertDatabaseMissing('site_media_assets', ['id' => $siteAssetId]);
+        self::assertDatabaseCount('media_asset_transfer_lineages', 2);
+    }
+
+    public function test_bulk_hard_delete_uses_each_assets_owner_and_records_separate_owner_reports(): void
+    {
+        [$owner, $tenantId] = $this->owner('media-purge-owner-one@example.com');
+        $secondOwner = $this->member($tenantId, 'Second Purge Owner');
+        $actor = $this->member($tenantId, 'Purge Admin');
+        $this->grant($tenantId, (int) $actor->id, [
+            'user_media.assets.purge',
+            'user_media.assets.view_all',
+        ]);
+
+        $firstAssetId = $this->uploadUserAsset($owner, 'purge-one.txt', 'purge one');
+        $secondAssetId = $this->uploadUserAsset($secondOwner, 'purge-two.txt', 'purge two');
+        DB::table('user_media_assets')->whereIn('id', [$firstAssetId, $secondAssetId])->update(['deleted_at' => now()]);
+
+        $this->actingAs($actor)->postJson('/api/v1/media/user/assets/bulk-purge', [
+            'asset_ids' => [$firstAssetId, $secondAssetId],
+        ])->assertAccepted()
+            ->assertJsonPath('summary.queued', 2)
+            ->assertJsonPath('results.0.source_owner_user_id', (int) $owner->id)
+            ->assertJsonPath('results.1.source_owner_user_id', (int) $secondOwner->id);
+
+        self::assertDatabaseHas('user_media_audit_events', [
+            'tenant_id' => $tenantId,
+            'owner_user_id' => (int) $owner->id,
+            'action' => 'asset.bulk_operation_completed',
+        ]);
+        self::assertDatabaseHas('user_media_audit_events', [
+            'tenant_id' => $tenantId,
+            'owner_user_id' => (int) $secondOwner->id,
+            'action' => 'asset.bulk_operation_completed',
+        ]);
+    }
+
+    public function test_user_media_gallery_rejects_folder_filters_and_keeps_search_and_sort_filters_available(): void
+    {
+        [$owner] = $this->owner('media-gallery-filters@example.com');
+        $this->uploadUserAsset($owner, 'zeta-document.txt', 'zeta document');
+        $this->uploadUserAsset($owner, 'alpha-document.txt', 'alpha document');
+
+        $this->actingAs($owner)->getJson('/api/v1/media/user/assets?folder_id=1')
+            ->assertStatus(422)
+            ->assertJsonPath('error.code', 'USER_MEDIA_FOLDERS_DISABLED');
+
+        $this->actingAs($owner)->getJson('/api/v1/media/user/assets?q=document&type=document&sort=name&direction=asc')
+            ->assertOk()
+            ->assertJsonPath('assets.total', 2)
+            ->assertJsonPath('assets.data.0.name', 'alpha-document.txt')
+            ->assertJsonPath('assets.data.1.name', 'zeta-document.txt');
+
+        $this->actingAs($owner)->getJson('/api/v1/media/user/folders')->assertNotFound();
+    }
+
+    /** @return array{0: User, 1: string} */
+    private function owner(string $email): array
+    {
+        $owner = app(BootstrapOwner::class)->execute('Media Owner', $email, 'password', SiteCountryCode::AZ);
+        $account = app(CurrentAccount::class)->forUser((int) $owner->id);
+        self::assertNotNull($account);
+
+        return [$owner, (string) $account->tenant_id];
+    }
+
+    private function member(string $tenantId, string $name): User
+    {
+        $member = User::factory()->create(['name' => $name]);
+        DB::table('identity_memberships')->insert([
+            'tenant_id' => $tenantId,
+            'user_id' => $member->id,
+            'status' => 'active',
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        return $member;
+    }
+
+    /** @param list<string> $keys */
+    private function grant(string $tenantId, int $userId, array $keys): void
+    {
+        foreach ($keys as $key) {
+            $permissionId = DB::table('identity_permissions')->where('key', $key)->value('id');
+            self::assertNotNull($permissionId, 'Missing permission '.$key);
+            DB::table('identity_user_permission_overrides')->insert([
+                'tenant_id' => $tenantId,
+                'user_id' => $userId,
+                'permission_id' => $permissionId,
+                'effect' => 'allow',
+                'created_at' => now(),
+                'updated_at' => now(),
+            ]);
+        }
+    }
+
+    private function uploadUserAsset(User $owner, string $name, string $contents): int
+    {
+        $response = $this->actingAs($owner)->postJson('/api/v1/media/user/assets', [
+            'file' => UploadedFile::fake()->createWithContent($name, $contents),
+        ])->assertCreated();
+
+        return (int) $response->json('asset.id');
+    }
+
+    public function test_admin_bulk_delete_and_restore_process_each_original_owner_and_schedule_retention(): void
+    {
+        [$owner, $tenantId] = $this->owner('media-bulk-delete-owner@example.com');
+        $secondOwner = $this->member($tenantId, 'Second Delete Owner');
+        $actor = $this->member($tenantId, 'Delete Admin');
+        $this->grant($tenantId, (int) $actor->id, [
+            'user_media.assets.delete',
+            'user_media.assets.restore',
+            'user_media.assets.view_all',
+        ]);
+
+        $firstAssetId = $this->uploadUserAsset($owner, 'delete-one.txt', 'delete one');
+        $secondAssetId = $this->uploadUserAsset($secondOwner, 'delete-two.txt', 'delete two');
+
+        $this->actingAs($actor)->postJson('/api/v1/media/user/assets/bulk-delete', [
+            'asset_ids' => [$firstAssetId, $secondAssetId],
+        ])->assertOk()
+            ->assertJsonPath('summary.succeeded', 2)
+            ->assertJsonPath('results.0.source_owner_user_id', (int) $owner->id)
+            ->assertJsonPath('results.1.source_owner_user_id', (int) $secondOwner->id);
+
+        self::assertNotNull(DB::table('user_media_assets')->where('id', $firstAssetId)->value('deleted_at'));
+        self::assertNotNull(DB::table('user_media_assets')->where('id', $secondAssetId)->value('deleted_at'));
+        self::assertDatabaseHas('user_media_audit_events', [
+            'owner_user_id' => (int) $owner->id,
+            'action' => 'asset.bulk_operation_completed',
+        ]);
+        self::assertDatabaseHas('user_media_audit_events', [
+            'owner_user_id' => (int) $secondOwner->id,
+            'action' => 'asset.bulk_operation_completed',
+        ]);
+
+        $this->actingAs($actor)->postJson('/api/v1/media/user/assets/bulk-restore', [
+            'asset_ids' => [$firstAssetId, $secondAssetId],
+        ])->assertOk()->assertJsonPath('summary.succeeded', 2);
+
+        self::assertNull(DB::table('user_media_assets')->where('id', $firstAssetId)->value('deleted_at'));
+        self::assertNull(DB::table('user_media_assets')->where('id', $secondAssetId)->value('deleted_at'));
+    }
+
+
+    public function test_user_media_restore_is_rejected_after_the_configured_retention_window(): void
+    {
+        [$owner] = $this->owner('media-retention-expired@example.com');
+        $assetId = $this->uploadUserAsset($owner, 'expired-trash.txt', 'expired trash');
+        DB::table('user_media_assets')->where('id', $assetId)->update([
+            'deleted_at' => now()->subDays(31),
+        ]);
+
+        $this->actingAs($owner)->postJson('/api/v1/media/user/assets/'.$assetId.'/restore')
+            ->assertStatus(410)
+            ->assertJsonPath('error.code', 'ASSET_RETENTION_EXPIRED');
+    }
+
+}

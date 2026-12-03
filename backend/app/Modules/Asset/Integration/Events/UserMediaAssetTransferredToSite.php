@@ -39,6 +39,7 @@ final readonly class UserMediaAssetTransferredToSite implements MandatoryIntegra
             'operation_actor_user_id' => $this->operationActorUserId,
             'operation' => $this->operation,
             'request_id' => $this->requestId,
+            'occurred_at' => $this->occurredAt->format(DATE_ATOM),
         ];
     }
 

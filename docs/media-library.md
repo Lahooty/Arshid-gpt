@@ -24,7 +24,7 @@ Never create a single table containing both libraries with a `library_type` disc
 - `site_media_audit_events`: id, tenant_id, actor_user_id nullable, asset_id nullable, folder_id nullable, action, request_id nullable, metadata JSONB, created_at.
 
 ### User library tables
-- `user_media_folders`: id, tenant_id, owner_user_id, parent_id nullable, name, slug, sort_order, timestamps, soft-delete fields.
+- `user_media_folders`: legacy schema retained for compatibility only; User Media Library has no folder-management API or folder assignment.
 - `user_media_assets`: id, tenant_id, owner_user_id, folder_id nullable, original_name, mime_type, extension, byte_size, checksum_sha256, width/height nullable, storage_disk, original_path, processing_status, metadata JSONB, timestamps, soft-delete fields.
 - `user_media_asset_versions`: id, tenant_id, owner_user_id, asset_id, version_number, original_path, checksum_sha256, byte_size, created_at.
 - `user_media_derivatives`: id, tenant_id, owner_user_id, asset_id, version_id, variant, mime_type, width/height, storage_disk, storage_path, checksum_sha256, watermark_preset_id nullable, status, created_at.
@@ -86,7 +86,7 @@ Preset config is validated and versioned. Fields include opacity (0–1), scale 
 - `POST /api/v1/site-media/assets/bulk`, `POST /api/v1/site-media/assets/{id}/restore`, `POST /api/v1/site-media/assets/{id}/versions`, `GET /api/v1/site-media/assets/{id}/versions`
 - `GET/POST/PATCH/DELETE /api/v1/site-media/folders[/{id}]`, `POST /api/v1/site-media/folders/reorder`
 - `GET/POST/PATCH /api/v1/site-media/watermark-presets[/{id}]`, `POST /api/v1/site-media/watermark-preview`, `POST /api/v1/site-media/watermark-presets/{id}/regenerate`
-- Same relevant asset/folder/version endpoints under `/api/v1/user-media`, always owner scoped; user watermark presets do not expose site-level settings.
+- Same relevant asset/version endpoints under `/api/v1/user-media`, always owner scoped; User Media folder management is intentionally disabled and user watermark presets do not expose site-level settings.
 - `GET /api/v1/site-media/openapi.json` and `GET /api/v1/user-media/openapi.json` (or one combined OpenAPI document with distinct tags and security schemes).
 - Cursor pagination for large libraries; server-side filtering by query, mime category, folder, dimensions, uploader/owner, date, processing state, and deleted state.
 - All API keys and fields use snake_case as required by ADR 0004.
@@ -210,3 +210,19 @@ php artisan media:storage-migrate --library=all --batch=100 --apply
 Use \`--library=site\` or \`--library=user\` to isolate a library, \`--after-id=N\` to resume after an asset ID, and \`--target-disk=media_private\` to select the destination disk. Each source file is checked for existence and SHA-256; a copied destination is re-hashed before the database pointer and disk are changed in a transaction. Existing canonical paths are skipped on reruns. Every changed reference is audited. The source file is retained and this command never performs source cleanup.
 
 A dry run validates the source records and reports the number of eligible file references; it does not copy files, write audit rows, or change database pointers. Apply only after reviewing the dry-run report. Production execution requires the application environment to have access to both the configured source disks and the destination disk.
+
+
+## Backend transfer, bulk-operation and ownership hardening
+
+The current implemented route family is `/api/v1/media/{library}`, where `library` is `site` or `user`. The older route outline above is a target contract, not the current route map.
+
+- User Media Library is folderless at the API boundary. User folder listing/creation/deletion, folder filtering, and folder moves are rejected; the legacy user-folder schema remains for compatibility and is not exposed as a feature.
+- Site Media Library exposes `GET /api/v1/media/site/folders`. The response is a tenant-scoped flat folder list with `id`, `parent_id`, `name`, `slug`, and `sort_order`, which is sufficient to construct the destination folder tree. Transfer endpoints validate the destination folder again inside the transfer service.
+- Ordinary bulk delete is a soft delete, schedules physical purge after the configured retention window (30 days by default), and restore endpoints reject requests after that deadline even if a queue worker has not run yet. Hard delete is separately permissioned through `user_media.assets.purge` / `site_media.assets.purge`, distinct from ordinary soft-delete permission. Bulk hard delete queues physical purge with retention bypass only after per-asset reference and authorization checks.
+- User-to-Site transfer derives the source owner from the persisted asset row, never from the client-supplied owner ID. Bulk transfer repeats owner, tenant-membership, and permission checks independently for each asset and groups reports by each original owner.
+- Site-to-User transfer records the operation actor separately from the destination owner. A Site asset whose lineage identifies a User Media original can only be restored to that original owner. Restoring to another user's library requires `user_media.assets.restore_original_owner` and `user_media.assets.view_all`; the service independently enforces the original-owner invariant.
+- `media_asset_transfer_lineages` records source/destination library and asset identities, original owner, actor, operation, and request ID without foreign keys to source assets. The migration backfills lineage records from existing transfer metadata before enabling the unique constraint. A stable SHA-256 lineage key and a unique tenant/lineage/destination-library constraint prevent duplicate destination copies under retries and concurrent requests. Repeating the same source/operation returns the existing destination; a conflicting lineage operation is rejected.
+- Bulk delete, restore, hard delete, and User-to-Site transfer produce per-file results and aggregate counts. User-owned batch operations also write an owner-scoped batch audit record and a mandatory notification event. Notifications carry the batch/message ID, event timestamp, actor ID/name, operation, summary, and per-file outcomes; inactive former members are not retried indefinitely by the notification consumer.
+- User Media list filtering supports `q`, `type`, `from`, `to`, `sort`, `direction`, `per_page`, and `with_deleted`. Name/size/date sorting is server-side; document MIME filtering includes common Office formats as well as PDF/text/CSV.
+
+Permission assignments remain external to the migration: registering `user_media.assets.restore_original_owner` does not automatically grant it to any role or user.
