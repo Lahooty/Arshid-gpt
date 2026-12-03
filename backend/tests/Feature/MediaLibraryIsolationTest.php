@@ -238,6 +238,42 @@ final class MediaLibraryIsolationTest extends TestCase
         $source = DB::table('user_media_assets')->where('id', $userAssetId)->first();
         self::assertNotNull($source);
         $sourceBytes = Storage::disk('media_private')->get((string) $source->original_path);
+        DB::table('user_media_assets')->where('id', $userAssetId)->update([
+            'metadata' => json_encode(['alt' => 'User alt text', 'custom' => 'keep'], JSON_THROW_ON_ERROR),
+        ]);
+        $versionBytes = 'historical user media bytes';
+        $versionPath = 'user-media/'.$tenantId.'/versions/user-to-site-v2.webp';
+        Storage::disk('media_private')->put($versionPath, $versionBytes);
+        DB::table('user_media_asset_versions')->insert([
+            'tenant_id' => $tenantId,
+            'owner_user_id' => (int) $owner->id,
+            'asset_id' => $userAssetId,
+            'version_number' => 2,
+            'storage_disk' => 'media_private',
+            'original_path' => $versionPath,
+            'checksum_sha256' => hash('sha256', $versionBytes),
+            'byte_size' => strlen($versionBytes),
+            'created_at' => now(),
+        ]);
+        $derivativeBytes = 'user derivative bytes';
+        $derivativePath = 'user-media/'.$tenantId.'/derivatives/user-to-site-thumbnail.webp';
+        Storage::disk('media_private')->put($derivativePath, $derivativeBytes);
+        DB::table('user_media_derivatives')->insert([
+            'tenant_id' => $tenantId,
+            'owner_user_id' => (int) $owner->id,
+            'asset_id' => $userAssetId,
+            'version_id' => null,
+            'variant' => 'thumbnail',
+            'mime_type' => 'image/webp',
+            'width' => 32,
+            'height' => 24,
+            'storage_disk' => 'media_private',
+            'storage_path' => $derivativePath,
+            'checksum_sha256' => hash('sha256', $derivativeBytes),
+            'watermark_preset_key' => null,
+            'status' => 'ready',
+            'created_at' => now(),
+        ]);
 
         $transfer = $this->postJson('/api/v1/media/user/assets/'.$userAssetId.'/transfer-to-site', [
             'operation' => 'copy',
@@ -254,6 +290,15 @@ final class MediaLibraryIsolationTest extends TestCase
         self::assertStringStartsWith('site-media/'.$tenantId.'/', (string) $destination->original_path);
         self::assertSame($sourceBytes, Storage::disk('media_private')->get((string) $destination->original_path));
         self::assertSame(hash('sha256', $sourceBytes), $destination->checksum_sha256);
+        $destinationMetadata = json_decode((string) $destination->metadata, true, 512, JSON_THROW_ON_ERROR);
+        self::assertSame('User alt text', $destinationMetadata['alt']);
+        self::assertSame('keep', $destinationMetadata['custom']);
+        $copiedVersion = DB::table('site_media_asset_versions')->where('asset_id', $siteAssetId)->where('version_number', 2)->first();
+        self::assertNotNull($copiedVersion);
+        self::assertSame($versionBytes, Storage::disk('media_private')->get((string) $copiedVersion->original_path));
+        $copiedDerivative = DB::table('site_media_derivatives')->where('asset_id', $siteAssetId)->where('variant', 'thumbnail')->first();
+        self::assertNotNull($copiedDerivative);
+        self::assertSame($derivativeBytes, Storage::disk('media_private')->get((string) $copiedDerivative->storage_path));
         self::assertDatabaseHas('user_media_assets', ['id' => $userAssetId, 'deleted_at' => null]);
         self::assertDatabaseHas('user_media_audit_events', [
             'tenant_id' => $tenantId,
