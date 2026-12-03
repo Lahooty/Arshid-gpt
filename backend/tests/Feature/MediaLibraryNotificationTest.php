@@ -136,4 +136,3 @@ final class MediaLibraryNotificationTest extends TestCase
         self::assertCount(2, $payload['results']);
     }
 }
-
