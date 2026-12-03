@@ -110,7 +110,6 @@ final class TransferUserMediaAssetToSite
                         ->lockForUpdate()
                         ->get(['id']);
 
-                    // @phpstan-ignore larastan.noUnnecessaryCollectionCall
                     $usageCount += $lockedWatermarkPresets->count();
                 }
 
