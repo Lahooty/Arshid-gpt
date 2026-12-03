@@ -166,12 +166,14 @@ final class MediaLibraryIsolationTest extends TestCase
             'file' => UploadedFile::fake()->createWithContent('site-move-source.txt', 'move site bytes'),
         ])->assertCreated();
         $siteAssetId = (int) $upload->json('asset.id');
+        $sourcePath = (string) DB::table('site_media_assets')->where('id', $siteAssetId)->value('original_path');
 
         $this->postJson('/api/v1/media/site/assets/'.$siteAssetId.'/transfer-to-user', [
             'operation' => 'move',
         ])->assertOk()->assertJsonPath('operation', 'move')->assertJsonPath('usage_count', 0);
 
         self::assertDatabaseMissing('site_media_assets', ['id' => $siteAssetId]);
+        self::assertFalse(Storage::disk('media_private')->exists($sourcePath));
         self::assertDatabaseHas('user_media_assets', [
             'tenant_id' => $tenantId,
             'original_name' => 'site-move-source.txt',
@@ -340,12 +342,14 @@ final class MediaLibraryIsolationTest extends TestCase
             'file' => UploadedFile::fake()->createWithContent('user-move-source.txt', 'move these bytes'),
         ])->assertCreated();
         $userAssetId = (int) $upload->json('asset.id');
+        $sourcePath = (string) DB::table('user_media_assets')->where('id', $userAssetId)->value('original_path');
 
         $this->postJson('/api/v1/media/user/assets/'.$userAssetId.'/transfer-to-site', [
             'operation' => 'move',
         ])->assertOk()->assertJsonPath('operation', 'move')->assertJsonPath('usage_count', 0);
 
         self::assertDatabaseMissing('user_media_assets', ['id' => $userAssetId]);
+        self::assertFalse(Storage::disk('media_private')->exists($sourcePath));
         self::assertDatabaseHas('site_media_assets', [
             'tenant_id' => $tenantId,
             'original_name' => 'user-move-source.txt',
