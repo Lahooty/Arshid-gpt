@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Http\Controllers\Asset;
 
 use App\Http\Controllers\Controller;
+use App\Infrastructure\EventBus\EventBus;
 use App\Jobs\PurgeMediaAsset;
 use DomainException;
 use Illuminate\Database\Eloquent\Builder as EloquentBuilder;
@@ -21,6 +22,7 @@ use Modules\Asset\Application\Services\GenerateMediaDerivatives;
 use Modules\Asset\Application\Services\MediaUsageAltService;
 use Modules\Asset\Application\Services\TransferSiteMediaAssetToUser;
 use Modules\Asset\Application\Services\TransferUserMediaAssetToSite;
+use Modules\Asset\Integration\Events\UserMediaBulkOperationCompleted;
 use Modules\Asset\Infrastructure\Persistence\Models\SiteMediaAsset;
 use Modules\Asset\Infrastructure\Persistence\Models\SiteMediaFolder;
 use Modules\Asset\Infrastructure\Persistence\Models\SiteMediaUsage;
@@ -1525,6 +1527,9 @@ final class MediaLibraryController extends Controller
 
         $succeeded = count(array_filter($results, static fn (array $item): bool => $item['status'] === 'success'));
         $failed = count($results) - $succeeded;
+        $this->recordUserMediaBulkReport($tenantId, $sourceOwnerId, $userId, 'transfer_to_site_'.$data['operation'], $results, [
+            'requested' => count($results), 'succeeded' => $succeeded, 'failed' => $failed,
+        ], $request);
 
         return response()->json([
             'operation' => 'transfer_to_site',
@@ -1752,6 +1757,12 @@ final class MediaLibraryController extends Controller
             ]);
         }
 
+        if ($library === 'user') {
+            $this->recordUserMediaBulkReport($tenantId, $ownerId, $userId, 'hard_delete', $results, [
+                'requested' => count($results), 'queued' => $queued, 'failed' => $failed,
+            ], $request);
+        }
+
         return response()->json([
             'operation' => 'hard_delete',
             'summary' => ['requested' => count($results), 'queued' => $queued, 'failed' => $failed],
@@ -1772,6 +1783,52 @@ final class MediaLibraryController extends Controller
     public function bulkMove(Request $request, string $library, CurrentAccount $accounts): JsonResponse
     {
         return $this->bulkOperation($request, $library, $accounts, 'move');
+    }
+
+    /**
+     * @param array<int, array<string, mixed>> $results
+     * @param array<string, int> $summary
+     */
+    private function recordUserMediaBulkReport(
+        string $tenantId,
+        int $ownerId,
+        int $actorId,
+        string $operation,
+        array $results,
+        array $summary,
+        Request $request,
+    ): void {
+        DB::transaction(function () use ($tenantId, $ownerId, $actorId, $operation, $results, $summary, $request): void {
+            $requestId = $request->attributes->get('request_id');
+            $metadata = [
+                'original_owner_user_id' => $ownerId,
+                'operation_actor_user_id' => $actorId,
+                'operation' => $operation,
+                'summary' => $summary,
+                'results' => $results,
+            ];
+
+            DB::table('user_media_audit_events')->insert([
+                'tenant_id' => $tenantId,
+                'actor_user_id' => $actorId,
+                'owner_user_id' => $ownerId,
+                'asset_id' => null,
+                'action' => 'asset.bulk_operation_completed',
+                'request_id' => $requestId,
+                'metadata' => json_encode($metadata, JSON_THROW_ON_ERROR),
+                'created_at' => now(),
+            ]);
+
+            app(EventBus::class)->publish(new UserMediaBulkOperationCompleted(
+                originalOwnerUserId: $ownerId,
+                operationActorUserId: $actorId,
+                operation: $operation,
+                summary: $summary,
+                results: $results,
+                requestId: is_string($requestId) ? $requestId : null,
+                occurredAt: now()->toDateTimeImmutable(),
+            ), $tenantId);
+        });
     }
 
     private function bulkOperation(Request $request, string $library, CurrentAccount $accounts, string $operation): JsonResponse
@@ -1852,6 +1909,12 @@ final class MediaLibraryController extends Controller
         }
         $succeeded = count(array_filter($results, static fn (array $item): bool => $item['status'] === 'success'));
         $failed = count(array_filter($results, static fn (array $item): bool => $item['status'] === 'failed'));
+        if ($library === 'user' && in_array($operation, ['delete', 'restore'], true)) {
+            $this->recordUserMediaBulkReport($tenantId, $userId, $userId, $operation, $results, [
+                'requested' => count($results), 'succeeded' => $succeeded, 'failed' => $failed,
+                'skipped' => count($results) - $succeeded - $failed,
+            ], $request);
+        }
 
         return response()->json([
             'operation' => $operation,
