@@ -193,6 +193,7 @@ Route::prefix('v1')->middleware('web')->group(function (): void {
                     ->middleware(['media_permission:assets.create', 'throttle:30,1'])->name('media.assets.store');
                 Route::post('/assets/bulk-delete', [MediaLibraryController::class, 'bulkDelete'])->middleware('media_permission:assets.delete')->name('media.assets.bulk-delete');
                 Route::post('/assets/bulk-restore', [MediaLibraryController::class, 'bulkRestore'])->middleware('media_permission:assets.restore')->name('media.assets.bulk-restore');
+                Route::post('/assets/bulk-purge', [MediaLibraryController::class, 'bulkPurge'])->middleware('media_permission:assets.purge')->name('media.assets.bulk-purge');
                 Route::post('/assets/bulk-move', [MediaLibraryController::class, 'bulkMove'])->middleware('media_permission:assets.update')->name('media.assets.bulk-move');
                 Route::post('/assets/bulk-transfer-to-site', [MediaLibraryController::class, 'bulkTransferToSite'])->middleware('media_permission:assets.manage')->name('media.assets.bulk-transfer-to-site');
                 Route::get('/assets/{assetId}/versions', [MediaLibraryController::class, 'versionHistory'])

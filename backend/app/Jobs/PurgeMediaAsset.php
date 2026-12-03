@@ -31,6 +31,8 @@ final class PurgeMediaAsset implements ShouldQueue
         public readonly int $ownerUserId,
         public readonly int $assetId,
         public readonly ?string $requestId = null,
+        public readonly ?int $actorUserId = null,
+        public readonly bool $bypassRetention = false,
     ) {}
 
     public function handle(): void
@@ -65,7 +67,7 @@ final class PurgeMediaAsset implements ShouldQueue
             $settings = $settingsQuery->first();
             $retentionDays = max(1, (int) ($settings->trash_retention_days ?? 30));
             $eligibleAt = $asset->deleted_at?->copy()->addDays($retentionDays);
-            if ($eligibleAt->isFuture()) {
+            if (! $this->bypassRetention && $eligibleAt->isFuture()) {
                 return ['status' => 'retention', 'eligible_at' => $eligibleAt];
             }
 
@@ -109,11 +111,13 @@ final class PurgeMediaAsset implements ShouldQueue
                 'purged_asset_id' => $this->assetId,
                 'deleted_file_count' => count($paths),
                 'retention_days' => $retentionDays,
+                'bypass_retention' => $this->bypassRetention,
+                'operation_actor_user_id' => $this->actorUserId ?? $this->ownerUserId,
             ], JSON_THROW_ON_ERROR);
 
             $event = [
                 'tenant_id' => $this->tenantId,
-                'actor_user_id' => $this->ownerUserId,
+                'actor_user_id' => $this->actorUserId ?? $this->ownerUserId,
                 'asset_id' => $this->assetId,
                 'action' => 'asset.purged',
                 'request_id' => $this->requestId,
@@ -141,6 +145,8 @@ final class PurgeMediaAsset implements ShouldQueue
                 $this->ownerUserId,
                 $this->assetId,
                 $this->requestId,
+                $this->actorUserId,
+                $this->bypassRetention,
             )->delay($result['eligible_at']);
 
             return;

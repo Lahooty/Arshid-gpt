@@ -1617,6 +1617,148 @@ final class MediaLibraryController extends Controller
         return response()->json(['message' => 'تغییرات فایل با موفقیت ذخیره شد.', 'asset' => $this->assetPayload($asset, $library)]);
     }
 
+    public function bulkPurge(
+        Request $request,
+        string $library,
+        CurrentAccount $accounts,
+        AuthorizationService $authorization,
+    ): JsonResponse {
+        [$tenantId, $userId] = $this->identity($request, $accounts);
+        $library = $this->library($library);
+        $data = $request->validate([
+            'asset_ids' => ['required', 'array', 'min:1', 'max:100'],
+            'asset_ids.*' => ['required', 'integer', 'min:1', 'distinct'],
+            'source_owner_user_id' => ['sometimes', 'integer', 'min:1'],
+        ]);
+
+        $ownerId = $library === 'user' ? (int) ($data['source_owner_user_id'] ?? $userId) : $userId;
+        $authorizationContext = $request->attributes->get('authorization_context', []);
+        if ($library === 'user' && $ownerId !== $userId
+            && (! is_array($authorizationContext)
+                || ! $authorization->allowsForContext($tenantId, $userId, 'user_media.assets.view_all', $authorizationContext))) {
+            return $this->failure('MEDIA_PERMISSION_DENIED', 'برای حذف دائمی فایل‌های این کاربر مجوز ندارید.', 403);
+        }
+
+        $results = [];
+        foreach ($data['asset_ids'] as $rawId) {
+            $assetId = (int) $rawId;
+            try {
+                $result = DB::transaction(function () use ($library, $tenantId, $userId, $ownerId, $assetId, $request): array {
+                    if ($library === 'user') {
+                        DB::table('users')->where('id', $ownerId)->lockForUpdate()->first();
+                        if (! DB::table('identity_memberships')->where('tenant_id', $tenantId)->where('user_id', $ownerId)->where('status', 'active')->exists()) {
+                            return ['asset_id' => $assetId, 'status' => 'failed', 'code' => 'OWNER_NOT_IN_TENANT'];
+                        }
+                        $query = UserMediaAsset::query()->where('tenant_id', $tenantId)->where('owner_user_id', $ownerId);
+                    } else {
+                        $query = SiteMediaAsset::query()->where('tenant_id', $tenantId);
+                    }
+
+                    $asset = $query->withTrashed()->lockForUpdate()->find($assetId);
+                    if ($asset === null) {
+                        return ['asset_id' => $assetId, 'status' => 'failed', 'code' => 'ASSET_NOT_FOUND'];
+                    }
+                    if (($asset->metadata['is_system'] ?? false) === true) {
+                        return ['asset_id' => $assetId, 'status' => 'failed', 'code' => 'ASSET_SYSTEM_PROTECTED'];
+                    }
+
+                    $hasReferences = $library === 'user'
+                        ? DB::table('users')->where('id', $ownerId)->where('avatar_asset_id', $assetId)->exists()
+                            || DB::table('user_media_watermark_presets')->where('tenant_id', $tenantId)->where('owner_user_id', $ownerId)->where('logo_asset_id', $assetId)->exists()
+                        : SiteMediaUsage::query()->where('tenant_id', $tenantId)->where('asset_id', $assetId)->exists()
+                            || DB::table('site_media_watermark_presets')->where('tenant_id', $tenantId)->where('logo_asset_id', $assetId)->exists();
+
+                    if ($hasReferences) {
+                        return ['asset_id' => $assetId, 'status' => 'failed', 'code' => 'ASSET_PURGE_BLOCKED'];
+                    }
+
+                    if (! $asset->trashed()) {
+                        $asset->delete();
+                    }
+
+                    if ($library === 'user') {
+                        DB::table('user_media_audit_events')->insert([
+                            'tenant_id' => $tenantId,
+                            'actor_user_id' => $userId,
+                            'owner_user_id' => $ownerId,
+                            'asset_id' => $assetId,
+                            'action' => 'asset.purge_requested',
+                            'request_id' => $request->attributes->get('request_id'),
+                            'metadata' => json_encode([
+                                'source_asset_id' => $assetId,
+                                'original_owner_user_id' => $ownerId,
+                                'operation_actor_user_id' => $userId,
+                                'bypass_retention' => true,
+                                'batch' => true,
+                            ], JSON_THROW_ON_ERROR),
+                            'created_at' => now(),
+                        ]);
+                    } else {
+                        $this->recordAudit('site', $tenantId, $userId, $assetId, null, 'asset.purge_requested', $request, [
+                            'source_asset_id' => $assetId,
+                            'operation_actor_user_id' => $userId,
+                            'bypass_retention' => true,
+                            'batch' => true,
+                        ]);
+                    }
+
+                    DB::afterCommit(static function () use ($library, $tenantId, $ownerId, $assetId, $request, $userId): void {
+                        PurgeMediaAsset::dispatch(
+                            $library,
+                            $tenantId,
+                            $ownerId,
+                            $assetId,
+                            $request->attributes->get('request_id'),
+                            $userId,
+                            true,
+                        );
+                    });
+
+                    return ['asset_id' => $assetId, 'status' => 'queued', 'code' => null];
+                });
+            } catch (Throwable $exception) {
+                Log::warning('Bulk permanent media deletion failed.', [
+                    'request_id' => $request->attributes->get('request_id'),
+                    'library' => $library,
+                    'asset_id' => $assetId,
+                    'actor_user_id' => $userId,
+                    'exception' => $exception::class,
+                ]);
+                $result = ['asset_id' => $assetId, 'status' => 'failed', 'code' => 'MEDIA_PURGE_FAILED'];
+            }
+            $results[] = $result;
+        }
+
+        $queued = count(array_filter($results, static fn (array $item): bool => $item['status'] === 'queued'));
+        $failed = count($results) - $queued;
+
+        if ($library === 'user') {
+            DB::table('user_media_audit_events')->insert([
+                'tenant_id' => $tenantId,
+                'actor_user_id' => $userId,
+                'owner_user_id' => $ownerId,
+                'asset_id' => null,
+                'action' => 'asset.bulk_purge_requested',
+                'request_id' => $request->attributes->get('request_id'),
+                'metadata' => json_encode([
+                    'original_owner_user_id' => $ownerId,
+                    'operation_actor_user_id' => $userId,
+                    'requested' => count($results),
+                    'queued' => $queued,
+                    'failed' => $failed,
+                    'results' => $results,
+                ], JSON_THROW_ON_ERROR),
+                'created_at' => now(),
+            ]);
+        }
+
+        return response()->json([
+            'operation' => 'hard_delete',
+            'summary' => ['requested' => count($results), 'queued' => $queued, 'failed' => $failed],
+            'results' => $results,
+        ], $failed > 0 ? 207 : 202);
+    }
+
     public function bulkDelete(Request $request, string $library, CurrentAccount $accounts): JsonResponse
     {
         return $this->bulkOperation($request, $library, $accounts, 'delete');
