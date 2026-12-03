@@ -68,7 +68,7 @@ final class TransferUserMediaAssetToSite
                 }
 
                 $usageCount = (int) DB::table('users')
-                    ->where('id', $actorId)
+                    ->where('id', $sourceOwnerId)
                     ->where('avatar_asset_id', $assetId)
                     ->count();
 
@@ -141,6 +141,9 @@ final class TransferUserMediaAssetToSite
                         'operation' => $requestedOperation,
                         'destination_asset_id' => (int) $destination->id,
                         'source_asset_id' => $assetId,
+                        'source_owner_user_id' => $sourceOwnerId,
+                        'original_owner_user_id' => $sourceOwnerId,
+                        'operation_actor_user_id' => $actorId,
                         'usage_count' => $usageCount,
                         'checksum_sha256' => $sourceChecksum,
                     ], JSON_THROW_ON_ERROR),
