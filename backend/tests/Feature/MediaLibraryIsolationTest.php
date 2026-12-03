@@ -159,6 +159,26 @@ final class MediaLibraryIsolationTest extends TestCase
         ]);
     }
 
+    public function test_unused_site_media_can_be_moved_to_user_library(): void
+    {
+        [$owner, $tenantId] = $this->owner('media-site-to-user-move@example.com');
+        $upload = $this->actingAs($owner)->postJson('/api/v1/media/site/assets', [
+            'file' => UploadedFile::fake()->createWithContent('site-move-source.txt', 'move site bytes'),
+        ])->assertCreated();
+        $siteAssetId = (int) $upload->json('asset.id');
+
+        $this->postJson('/api/v1/media/site/assets/'.$siteAssetId.'/transfer-to-user', [
+            'operation' => 'move',
+        ])->assertOk()->assertJsonPath('operation', 'move')->assertJsonPath('usage_count', 0);
+
+        self::assertNotNull(DB::table('site_media_assets')->where('id', $siteAssetId)->value('deleted_at'));
+        self::assertDatabaseHas('user_media_assets', [
+            'tenant_id' => $tenantId,
+            'original_name' => 'site-move-source.txt',
+            'deleted_at' => null,
+        ]);
+    }
+
     public function test_site_media_move_is_rejected_while_active_usage_exists(): void
     {
         [$owner, $tenantId] = $this->owner('media-transfer-used@example.com');
