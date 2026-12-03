@@ -264,5 +264,4 @@ final class MediaLibraryTransferSecurityTest extends TestCase
             ->assertStatus(410)
             ->assertJsonPath('error.code', 'ASSET_RETENTION_EXPIRED');
     }
-
 }

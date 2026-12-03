@@ -135,5 +135,4 @@ final class MediaLibraryNotificationTest extends TestCase
         self::assertSame(2, $payload['summary']['requested']);
         self::assertCount(2, $payload['results']);
     }
-
 }

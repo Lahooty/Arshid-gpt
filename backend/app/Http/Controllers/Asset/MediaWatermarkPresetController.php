@@ -32,6 +32,13 @@ final class MediaWatermarkPresetController extends Controller
         $table = $this->table($library);
 
         $id = DB::transaction(function () use ($data, $table, $library, $tenantId, $userId, $request): int {
+            $this->lockLogoAsset(
+                $library,
+                $tenantId,
+                $userId,
+                isset($data['logo_asset_id']) ? (int) $data['logo_asset_id'] : null,
+            );
+
             if ($data['is_default'] ?? false) {
                 $defaults = DB::table($table)->where('tenant_id', $tenantId);
                 if ($library === 'user') {
@@ -94,6 +101,16 @@ final class MediaWatermarkPresetController extends Controller
             abort(422, 'انتخاب لوگوی واترمارک الزامی است.');
         }
         DB::transaction(function () use ($data, $table, $library, $tenantId, $userId, $presetId, $request, $existing): void {
+            $effectiveLogoId = array_key_exists('logo_asset_id', $data)
+                ? $data['logo_asset_id']
+                : $existing->logo_asset_id;
+            $this->lockLogoAsset(
+                $library,
+                $tenantId,
+                $userId,
+                $effectiveLogoId === null ? null : (int) $effectiveLogoId,
+            );
+
             if (($data['is_default'] ?? false) === true) {
                 $defaults = DB::table($table)->where('tenant_id', $tenantId)->where('id', '<>', $presetId);
                 if ($library === 'user') {
@@ -373,4 +390,23 @@ final class MediaWatermarkPresetController extends Controller
             default => [$width - $markWidth - $margin, $height - $markHeight - $margin],
         };
     }
+    private function lockLogoAsset(string $library, string $tenantId, int $userId, ?int $assetId): void
+    {
+        if ($assetId === null) {
+            return;
+        }
+
+        $query = DB::table($library === 'site' ? 'site_media_assets' : 'user_media_assets')
+            ->where('tenant_id', $tenantId)
+            ->where('id', $assetId)
+            ->whereNull('deleted_at');
+
+        if ($library === 'user') {
+            $query->where('owner_user_id', $userId);
+        }
+
+        $asset = $query->lockForUpdate()->first();
+        abort_if($asset === null || ! str_starts_with((string) $asset->mime_type, 'image/'), 422, 'تصویر لوگوی واترمارک در همین کتابخانه پیدا نشد.');
+    }
+
 }

@@ -7,8 +7,7 @@ use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
-return new class extends Migration
-{
+return new class extends Migration {
     private const NEW_PERMISSION = 'user_media.assets.restore_original_owner';
 
     private const REGISTRY_KEYS = [
@@ -94,6 +93,7 @@ return new class extends Migration
 
         Schema::dropIfExists('media_asset_transfer_lineages');
     }
+
     private function backfillExistingLineages(): void
     {
         DB::table('site_media_assets')->orderBy('id')->chunkById(500, function ($assets): void {
@@ -244,5 +244,4 @@ return new class extends Migration
 
         return is_array($decoded) ? $decoded : [];
     }
-
 };

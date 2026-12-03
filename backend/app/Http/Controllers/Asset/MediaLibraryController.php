@@ -87,23 +87,30 @@ final class MediaLibraryController extends Controller
         ]);
 
         if ($library === 'user' && ($filters['folder_id'] ?? null) !== null) {
+
             return $this->failure('USER_MEDIA_FOLDERS_DISABLED', 'کتابخانه شخصی پوشه‌بندی ندارد.', 422);
         }
+
         if (($filters['with_deleted'] ?? false) === true) {
             $query->withTrashed();
         }
+
         if (isset($filters['q']) && trim($filters['q']) !== '') {
             $query->where('original_name', 'like', '%'.addcslashes(trim($filters['q']), '%_\\').'%');
         }
+
         if (isset($filters['folder_id'])) {
             $query->where('folder_id', $filters['folder_id']);
         }
+
         if (isset($filters['from'])) {
             $query->whereDate('created_at', '>=', $filters['from']);
         }
+
         if (isset($filters['to'])) {
             $query->whereDate('created_at', '<=', $filters['to']);
         }
+
         if (isset($filters['type'])) {
             $mimes = match ($filters['type']) {
                 'image' => ['image/%'],
@@ -120,14 +127,17 @@ final class MediaLibraryController extends Controller
                 'font' => ['font/%', 'application/x-font-%'],
                 default => [],
             };
+
             if ($filters['type'] === 'other') {
                 $query->whereNot(function (EloquentBuilder $builder): void {
+
                     foreach (['image/%', 'video/%', 'audio/%', 'font/%'] as $pattern) {
                         $builder->orWhere('mime_type', 'like', $pattern);
                     }
                 });
             } else {
                 $query->where(function (EloquentBuilder $builder) use ($mimes): void {
+
                     foreach ($mimes as $mime) {
                         str_contains($mime, '%')
                             ? $builder->orWhere('mime_type', 'like', $mime)
@@ -164,24 +174,32 @@ final class MediaLibraryController extends Controller
         ]);
 
         $file = $request->file('file');
+
         if ($file === null || ! $file->isValid()) {
+
             return $this->failure('UPLOAD_INVALID', 'فایل بارگذاری‌شده معتبر نیست.', 422);
         }
 
         $requestKey = trim((string) $request->header('Idempotency-Key'));
+
         if ($requestKey !== '' && ! preg_match('/^[A-Za-z0-9._:-]{8,80}$/', $requestKey)) {
+
             return $this->failure('IDEMPOTENCY_KEY_INVALID', 'درخواست بارگذاری معتبر نیست.', 422);
         }
 
         $settings = $this->getOrCreateSettings($tenantId, $library, $userId);
         $isAvatar = ($validated['avatar'] ?? false) === true;
+
         if ($isAvatar && $library !== 'user') {
+
             return $this->failure('AVATAR_LIBRARY_INVALID', 'تصویر پروفایل باید در کتابخانه رسانه کاربر بارگذاری شود.', 422);
         }
         $maxBytes = $isAvatar
             ? (int) $settings->max_avatar_bytes
             : (int) $settings->max_file_bytes;
+
         if ($file->getSize() > $maxBytes) {
+
             return $this->failure(
                 'FILE_TOO_LARGE',
                 'حجم فایل از حداکثر مجاز بیشتر است.',
@@ -190,40 +208,54 @@ final class MediaLibraryController extends Controller
         }
 
         $folderId = $validated['folder_id'] ?? null;
+
         if ($library === 'user' && $folderId !== null) {
+
             return $this->failure('USER_MEDIA_FOLDERS_DISABLED', 'کتابخانه شخصی پوشه‌بندی ندارد.', 422);
         }
+
         if ($folderId !== null && ! $this->folder($library, $tenantId, $userId, (int) $folderId)) {
+
             return $this->failure('FOLDER_NOT_FOUND', 'پوشه موردنظر پیدا نشد.', 404);
         }
 
         $sourcePath = $file->getRealPath();
+
         if (! is_string($sourcePath) || ! is_file($sourcePath)) {
+
             return $this->failure('UPLOAD_INVALID', 'فایل بارگذاری‌شده معتبر نیست.', 422);
         }
 
         $finfo = new \finfo(FILEINFO_MIME_TYPE);
         $sourceMime = $finfo->file($sourcePath);
+
         if (! is_string($sourceMime) || $sourceMime === '' || $sourceMime === 'application/octet-stream') {
+
             return $this->failure('FILE_TYPE_NOT_ALLOWED', 'فرمت این فایل پشتیبانی نمی‌شود.', 415);
         }
 
         if ($sourceMime === 'image/svg+xml' || str_contains($sourceMime, 'javascript') || str_contains($sourceMime, 'x-php')) {
+
             return $this->failure('FILE_REJECTED_SECURITY', 'این فایل به دلایل امنیتی پذیرفته نشد.', 415);
         }
 
         $mappedExtension = self::MIME_EXTENSIONS[$sourceMime] ?? null;
+
         if ($mappedExtension === null) {
+
             return $this->failure('FILE_TYPE_NOT_ALLOWED', 'فرمت این فایل پشتیبانی نمی‌شود.', 415);
         }
 
         $allowedMimes = $settings->allowed_mimes === null
             ? $this->defaultAllowedMimes()
             : json_decode((string) $settings->allowed_mimes, true);
+
         if (! is_array($allowedMimes)) {
             $allowedMimes = $this->defaultAllowedMimes();
         }
+
         if (! in_array($sourceMime, $allowedMimes, true)) {
+
             return $this->failure('FILE_TYPE_NOT_ALLOWED', 'فرمت این فایل در تنظیمات کتابخانه مجاز نیست.', 415);
         }
 
@@ -235,14 +267,18 @@ final class MediaLibraryController extends Controller
             'fonts' => (int) $settings->max_font_bytes,
             default => (int) $settings->max_file_bytes,
         };
+
         if ($file->getSize() > $categoryLimit) {
+
             return $this->failure('FILE_TOO_LARGE', 'حجم فایل از حداکثر مجاز برای این دسته بیشتر است.', 413);
         }
 
         $isImage = in_array($sourceMime, self::IMAGE_MIMES, true);
         $sourceExtension = strtolower($file->guessExtension() ?: $mappedExtension);
         $sourceContents = file_get_contents($sourcePath);
+
         if (! is_string($sourceContents)) {
+
             return $this->failure('FILE_PROCESSING_FAILED', 'خواندن فایل انجام نشد؛ لطفاً دوباره تلاش کنید.', 422);
         }
 
@@ -259,13 +295,17 @@ final class MediaLibraryController extends Controller
 
             if ($isImage) {
                 $dimensions = @getimagesize($sourcePath);
+
                 if ($dimensions === false) {
+
                     return $this->failure('FILE_CORRUPTED', 'فایل قابل پردازش نیست.', 422);
                 }
 
                 $width = (int) $dimensions[0];
                 $height = (int) $dimensions[1];
+
                 if ($width < 1 || $height < 1 || $width > (int) $settings->max_image_width || $height > (int) $settings->max_image_height) {
+
                     return $this->failure('IMAGE_DIMENSIONS_EXCEEDED', 'ابعاد تصویر از حداکثر مجاز بیشتر است.', 422);
                 }
 
@@ -273,7 +313,9 @@ final class MediaLibraryController extends Controller
                 $imagePpi = ['x' => $ppiX, 'y' => $ppiY];
                 $minPpi = (int) $settings->min_image_ppi;
                 $maxPpi = (int) $settings->max_image_ppi;
+
                 if ($ppiX < $minPpi || $ppiY < $minPpi || $ppiX > $maxPpi || $ppiY > $maxPpi) {
+
                     return $this->failure('IMAGE_PPI_INVALID', 'وضوح چاپ تصویر باید در محدوده مجاز تنظیمات باشد.', 422);
                 }
 
@@ -297,11 +339,14 @@ final class MediaLibraryController extends Controller
                 }
 
                 $outputMime = (new \finfo(FILEINFO_MIME_TYPE))->buffer($webpContents);
+
                 if ($outputMime !== 'image/webp' || substr($webpContents, 0, 4) !== 'RIFF' || substr($webpContents, 8, 4) !== 'WEBP') {
+
                     return $this->failure('IMAGE_PROCESSING_FAILED', 'تبدیل تصویر به WebP کامل نشد؛ لطفاً دوباره تلاش کنید.', 422);
                 }
 
                 if ($isAnimatedGif && ! $this->isAnimatedWebp($webpContents)) {
+
                     return $this->failure('IMAGE_ANIMATION_LOST', 'حفظ فریم‌های تصویر متحرک انجام نشد؛ فایل اصلی بدون تغییر باقی ماند.', 422);
                 }
 
@@ -319,7 +364,9 @@ final class MediaLibraryController extends Controller
 
         $sourceChecksum = hash('sha256', $sourceContents);
         $finalContents = $webpContents ?? $sourceContents;
+
         if (strlen($finalContents) > min($maxBytes, $categoryLimit)) {
+
             return $this->failure('FILE_TOO_LARGE', 'حجم فایل پردازش‌شده از سقف تنظیم‌شده بیشتر است.', 413);
         }
         $finalChecksum = hash('sha256', $finalContents);
@@ -327,6 +374,7 @@ final class MediaLibraryController extends Controller
             ? "user-media/{$tenantId}/{$userId}/avatars"
             : ($library === 'site' ? "site-media/{$tenantId}" : "user-media/{$tenantId}/{$userId}");
         $pathPrefix = $isAvatar ? $basePath : $basePath.'/'.$this->mediaCategory($sourceMime);
+
         if ((bool) $settings->use_date_path) {
             $pathPrefix .= '/'.now()->format('Y/m');
         }
@@ -365,14 +413,19 @@ final class MediaLibraryController extends Controller
                     ->where($this->settingsScope($library, $tenantId, $userId))
                     ->lockForUpdate()
                     ->first();
+
                 if ($lockedSettings === null) {
+
                     throw new \RuntimeException('Media library settings could not be locked.');
                 }
+
                 if ($this->settingsPayload($settings) !== $this->settingsPayload($lockedSettings)) {
+
                     return ['asset' => null, 'duplicate' => false, 'idempotency_conflict' => false, 'asset_missing' => false, 'quota_exceeded' => false, 'settings_changed' => true];
                 }
 
                 $ownerScope = $library === 'user' ? $userId : 0;
+
                 if ($requestKey !== '') {
                     $idempotency = DB::table('media_upload_idempotencies')
                         ->where('tenant_id', $tenantId)
@@ -383,7 +436,9 @@ final class MediaLibraryController extends Controller
                         ->first();
 
                     if ($idempotency !== null) {
+
                         if (! hash_equals((string) $idempotency->source_checksum_sha256, $sourceChecksum)) {
+
                             return ['asset' => null, 'duplicate' => false, 'idempotency_conflict' => true, 'asset_missing' => false, 'quota_exceeded' => false, 'settings_changed' => false];
                         }
 
@@ -440,7 +495,9 @@ final class MediaLibraryController extends Controller
                         ->where('tenant_id', $tenantId)
                         ->where('owner_user_id', $userId)
                         ->sum('byte_size');
+
                 if ($usedBytes + strlen($finalContents) > (int) $lockedSettings->storage_quota_bytes) {
+
                     return [
                         'asset' => null,
                         'duplicate' => false,
@@ -453,8 +510,10 @@ final class MediaLibraryController extends Controller
 
                 // Track the destination before writing: a failed write may still leave partial bytes.
                 $storedPaths[] = $storagePath;
+
                 if (! Storage::disk('media_private')->put($storagePath, $finalContents)
                     || ! $this->verifyStoredFile($storagePath, $finalChecksum, strlen($finalContents))) {
+
                     throw new \RuntimeException('Canonical media output could not be stored and verified.');
                 }
 
@@ -541,6 +600,7 @@ final class MediaLibraryController extends Controller
                 ];
             });
         } catch (Throwable $exception) {
+
             foreach (array_unique($storedPaths) as $storedPath) {
                 Storage::disk('media_private')->delete($storedPath);
             }
@@ -553,15 +613,22 @@ final class MediaLibraryController extends Controller
         }
 
         if ($result['idempotency_conflict']) {
+
             return $this->failure('IDEMPOTENCY_KEY_REUSED', 'این کلید قبلاً برای محتوای فایل دیگری استفاده شده است.', 409);
         }
+
         if ($result['settings_changed']) {
+
             return $this->failure('MEDIA_SETTINGS_CHANGED', 'تنظیمات کتابخانه هنگام پردازش تغییر کرد؛ فایل ذخیره نشد. درخواست را دوباره ارسال کنید.', 409);
         }
+
         if ($result['quota_exceeded']) {
+
             return $this->failure('STORAGE_QUOTA_EXCEEDED', 'سهمیه فضای ذخیره‌سازی حساب کافی نیست.', 413);
         }
+
         if ($result['asset_missing'] || $result['asset'] === null) {
+
             return $this->failure('IDEMPOTENCY_ASSET_UNAVAILABLE', 'فایل مرتبط با درخواست قبلی دیگر در دسترس نیست.', 409);
         }
 
@@ -578,7 +645,9 @@ final class MediaLibraryController extends Controller
         [$tenantId, $userId] = $this->identity($request, $accounts);
         $library = $this->library($library);
         $asset = $this->assets($library, $tenantId, $userId)->find($assetId);
+
         if ($asset === null) {
+
             return $this->failure('ASSET_NOT_FOUND', 'فایل موردنظر پیدا نشد یا در دسترس نیست.', 404);
         }
 
@@ -626,17 +695,23 @@ final class MediaLibraryController extends Controller
         $library = $this->library($library);
         $validated = $request->validate(['file' => ['required', 'file']]);
         $file = $request->file('file');
+
         if ($file === null || ! $file->isValid()) {
+
             return $this->failure('UPLOAD_INVALID', 'فایل بارگذاری‌شده معتبر نیست.', 422);
         }
 
         $asset = $this->assets($library, $tenantId, $userId)->lockForUpdate()->find($assetId);
+
         if ($asset === null || $asset->processing_status !== 'ready') {
+
             return $this->failure('ASSET_NOT_FOUND', 'فایل موردنظر پیدا نشد یا در دسترس نیست.', 404);
         }
 
         $sourcePath = $file->getRealPath();
+
         if (! is_string($sourcePath) || ! is_file($sourcePath)) {
+
             return $this->failure('UPLOAD_INVALID', 'فایل بارگذاری‌شده معتبر نیست.', 422);
         }
 
@@ -644,11 +719,14 @@ final class MediaLibraryController extends Controller
         $sourceMime = $finfo->file($sourcePath);
         $metadata = is_array($asset->metadata) ? $asset->metadata : [];
         $expectedSourceMime = (string) ($metadata['source_mime_type'] ?? $asset->mime_type);
+
         if (! is_string($sourceMime) || $sourceMime === '' || $sourceMime !== $expectedSourceMime) {
+
             return $this->failure('FILE_TYPE_NOT_ALLOWED', 'فرمت فایل جایگزین باید با فرمت منبع فایل فعلی یکسان باشد.', 415);
         }
 
         $isImage = in_array($sourceMime, self::IMAGE_MIMES, true);
+
         if ($library === 'site' && $isImage) {
             $usageCount = SiteMediaUsage::query()
                 ->where('tenant_id', $tenantId)
@@ -656,6 +734,7 @@ final class MediaLibraryController extends Controller
                 ->count();
 
             if ($usageCount > 1) {
+
                 return $this->failure(
                     'ASSET_IMAGE_EDIT_BLOCKED_MULTIPLE_USAGES',
                     'این تصویر در بیش از یک محل فعال استفاده شده است؛ برای جلوگیری از تغییر ناخواسته سایر بخش‌ها، امکان برش یا تغییر ابعاد آن وجود ندارد. از ذخیره و کپی استفاده کنید.',
@@ -669,10 +748,13 @@ final class MediaLibraryController extends Controller
         $allowedMimes = $settings->allowed_mimes === null
             ? $this->defaultAllowedMimes()
             : json_decode((string) $settings->allowed_mimes, true);
+
         if (! is_array($allowedMimes)) {
             $allowedMimes = $this->defaultAllowedMimes();
         }
+
         if (! in_array($sourceMime, $allowedMimes, true)) {
+
             return $this->failure('FILE_TYPE_NOT_ALLOWED', 'فرمت این فایل در تنظیمات کتابخانه مجاز نیست.', 415);
         }
 
@@ -689,16 +771,22 @@ final class MediaLibraryController extends Controller
             ? (int) $settings->max_avatar_bytes
             : (int) $settings->max_file_bytes;
         $maxBytes = min($libraryFileLimit, $categoryLimit);
+
         if ($file->getSize() > $maxBytes) {
+
             return $this->failure('FILE_TOO_LARGE', 'حجم فایل از حداکثر مجاز بیشتر است.', 413);
         }
 
         $contents = file_get_contents($sourcePath);
+
         if (! is_string($contents) || $contents === '') {
+
             return $this->failure('FILE_PROCESSING_FAILED', 'خواندن فایل جایگزین انجام نشد.', 422);
         }
         $sourceChecksum = hash('sha256', $contents);
+
         if (hash_equals((string) ($asset->source_checksum_sha256 ?? ''), $sourceChecksum)) {
+
             return response()->json(['message' => 'محتوای فایل تغییری نکرده است.', 'duplicate' => true, 'asset' => $this->assetPayload($asset, $library)]);
         }
 
@@ -710,20 +798,25 @@ final class MediaLibraryController extends Controller
         $outputExtension = (string) $asset->extension;
 
         try {
+
             if ($isImage) {
                 $dimensions = @getimagesize($sourcePath);
+
                 if ($dimensions === false) {
+
                     return $this->failure('FILE_CORRUPTED', 'فایل تصویر قابل پردازش نیست.', 422);
                 }
 
                 $width = (int) $dimensions[0];
                 $height = (int) $dimensions[1];
+
                 if (
                     $width < 1
                     || $height < 1
                     || $width > (int) $settings->max_image_width
                     || $height > (int) $settings->max_image_height
                 ) {
+
                     return $this->failure('IMAGE_DIMENSIONS_EXCEEDED', 'ابعاد تصویر از حداکثر مجاز بیشتر است.', 422);
                 }
 
@@ -731,7 +824,9 @@ final class MediaLibraryController extends Controller
                 $imagePpi = ['x' => $ppiX, 'y' => $ppiY];
                 $minPpi = (int) $settings->min_image_ppi;
                 $maxPpi = (int) $settings->max_image_ppi;
+
                 if ($ppiX < $minPpi || $ppiY < $minPpi || $ppiX > $maxPpi || $ppiY > $maxPpi) {
+
                     return $this->failure('IMAGE_PPI_INVALID', 'وضوح چاپ تصویر باید در محدوده مجاز تنظیمات باشد.', 422);
                 }
 
@@ -755,14 +850,18 @@ final class MediaLibraryController extends Controller
                 }
 
                 $outputMime = (new \finfo(FILEINFO_MIME_TYPE))->buffer($webpContents);
+
                 if (
                     $outputMime !== 'image/webp'
                     || substr($webpContents, 0, 4) !== 'RIFF'
                     || substr($webpContents, 8, 4) !== 'WEBP'
                 ) {
+
                     return $this->failure('IMAGE_PROCESSING_FAILED', 'تبدیل تصویر به WebP کامل نشد؛ فایل فعلی بدون تغییر باقی ماند.', 422);
                 }
+
                 if ($sourceMime === 'image/gif' && $this->isAnimatedGif($sourcePath) && ! $this->isAnimatedWebp($webpContents)) {
+
                     return $this->failure('IMAGE_ANIMATION_LOST', 'حفظ فریم‌های تصویر متحرک انجام نشد؛ فایل فعلی بدون تغییر باقی ماند.', 422);
                 }
 
@@ -779,7 +878,9 @@ final class MediaLibraryController extends Controller
         }
 
         $finalContents = $webpContents ?? $contents;
+
         if (strlen($finalContents) > $maxBytes) {
+
             return $this->failure('FILE_TOO_LARGE', 'حجم فایل پردازش‌شده از سقف تنظیم‌شده بیشتر است.', 413);
         }
         $checksum = hash('sha256', $finalContents);
@@ -788,6 +889,7 @@ final class MediaLibraryController extends Controller
         $disk = Storage::disk($diskName);
         $createdPaths = [];
         $removedDerivatives = [];
+
         try {
             $result = DB::transaction(function () use (
                 $library, $tenantId, $userId, $assetId, $asset, $disk, $diskName, $finalContents, $checksum,
@@ -795,15 +897,20 @@ final class MediaLibraryController extends Controller
                 $imagePpi, $webpContents, $settings, &$createdPaths, &$removedDerivatives, $request,
             ): array {
                 $locked = $this->assets($library, $tenantId, $userId)->lockForUpdate()->find($assetId);
+
                 if ($locked === null || $locked->original_path !== $asset->original_path) {
+
                     throw new \RuntimeException('Asset changed during replacement.');
                 }
+
                 if ($library === 'site' && $isImage) {
                     $usageCount = SiteMediaUsage::query()
                         ->where('tenant_id', $tenantId)
                         ->where('asset_id', $assetId)
                         ->count();
+
                     if ($usageCount > 1) {
+
                         return ['blocked_multiple_usages' => $usageCount, 'settings_changed' => false, 'quota_exceeded' => false];
                     }
                 }
@@ -812,10 +919,14 @@ final class MediaLibraryController extends Controller
                     ->where($this->settingsScope($library, $tenantId, $userId))
                     ->lockForUpdate()
                     ->first();
+
                 if ($lockedSettings === null) {
+
                     throw new \RuntimeException('Media library settings could not be locked.');
                 }
+
                 if ($this->settingsPayload($settings) !== $this->settingsPayload($lockedSettings)) {
+
                     return ['settings_changed' => true, 'quota_exceeded' => false];
                 }
 
@@ -826,22 +937,29 @@ final class MediaLibraryController extends Controller
                         ->where('owner_user_id', $userId)
                         ->sum('byte_size');
                 $usedBytes = max(0, $usedBytes - (int) $locked->byte_size);
+
                 if ($usedBytes + strlen($finalContents) > (int) $lockedSettings->storage_quota_bytes) {
+
                     return ['settings_changed' => false, 'quota_exceeded' => true];
                 }
 
                 $currentPath = (string) $locked->original_path;
+
                 if (! $disk->exists($currentPath)) {
+
                     throw new \RuntimeException('Current asset file is missing.');
                 }
                 $currentContents = $disk->get($currentPath);
                 $currentChecksum = hash('sha256', $currentContents);
+
                 if (! hash_equals((string) $locked->checksum_sha256, $currentChecksum)) {
+
                     throw new \RuntimeException('Current asset checksum verification failed.');
                 }
 
                 $table = $library === 'site' ? 'site_media_asset_versions' : 'user_media_asset_versions';
                 $versionQuery = DB::table($table)->where('tenant_id', $tenantId)->where('asset_id', $assetId);
+
                 if ($library === 'user') {
                     $versionQuery->where('owner_user_id', $userId);
                 }
@@ -852,21 +970,31 @@ final class MediaLibraryController extends Controller
 
                 // Track before copy because an interrupted copy can leave a partial snapshot.
                 $createdPaths[] = $versionPath;
+
                 if (! $disk->copy($currentPath, $versionPath)) {
+
                     throw new \RuntimeException('Current asset snapshot could not be stored.');
                 }
+
                 if (! hash_equals($currentChecksum, hash('sha256', $disk->get($versionPath)))) {
+
                     throw new \RuntimeException('Current asset snapshot verification failed.');
                 }
                 // Track before write because a failed write can still create a partial destination.
                 $createdPaths[] = $newPath;
+
                 if (! $disk->put($newPath, $finalContents)) {
+
                     throw new \RuntimeException('Replacement file could not be stored.');
                 }
+
                 if (! hash_equals($checksum, hash('sha256', $disk->get($newPath)))) {
+
                     throw new \RuntimeException('Replacement file verification failed.');
                 }
+
                 if ($outputMime !== (new \finfo(FILEINFO_MIME_TYPE))->file($disk->path($newPath))) {
+
                     throw new \RuntimeException('Replacement MIME verification failed.');
                 }
 
@@ -880,6 +1008,7 @@ final class MediaLibraryController extends Controller
                     'byte_size' => strlen($currentContents),
                     'created_at' => now(),
                 ];
+
                 if ($library === 'site') {
                     $versionAttributes['created_by_user_id'] = $userId;
                 } else {
@@ -889,6 +1018,7 @@ final class MediaLibraryController extends Controller
 
                 $derivativeTable = $library === 'site' ? 'site_media_derivatives' : 'user_media_derivatives';
                 $derivativeQuery = DB::table($derivativeTable)->where('tenant_id', $tenantId)->where('asset_id', $assetId);
+
                 if ($library === 'user') {
                     $derivativeQuery->where('owner_user_id', $userId);
                 }
@@ -926,6 +1056,7 @@ final class MediaLibraryController extends Controller
                 return ['asset' => $locked->fresh() ?? $locked, 'version_number' => $versionNumber + 1, 'settings_changed' => false, 'quota_exceeded' => false];
             });
         } catch (Throwable $exception) {
+
             foreach (array_unique($createdPaths) as $path) {
                 $disk->delete($path);
             }
@@ -938,13 +1069,17 @@ final class MediaLibraryController extends Controller
         }
 
         if ($result['settings_changed']) {
+
             return $this->failure('MEDIA_SETTINGS_CHANGED', 'تنظیمات کتابخانه هنگام پردازش تغییر کرد؛ نسخه فعلی دست‌نخورده ماند. درخواست را دوباره ارسال کنید.', 409);
         }
+
         if ($result['quota_exceeded']) {
+
             return $this->failure('STORAGE_QUOTA_EXCEEDED', 'سهمیه فضای ذخیره‌سازی کتابخانه کافی نیست.', 413);
         }
 
         if (isset($result['blocked_multiple_usages'])) {
+
             return $this->failure(
                 'ASSET_IMAGE_EDIT_BLOCKED_MULTIPLE_USAGES',
                 'این تصویر در بیش از یک محل فعال استفاده شده است؛ برای جلوگیری از تغییر ناخواسته سایر بخش‌ها، امکان برش یا تغییر ابعاد آن وجود ندارد. از ذخیره و کپی استفاده کنید.',
@@ -954,6 +1089,7 @@ final class MediaLibraryController extends Controller
         }
 
         foreach ($removedDerivatives as $derivative) {
+
             try {
                 Storage::disk((string) $derivative->storage_disk)->delete((string) $derivative->storage_path);
             } catch (Throwable $exception) {
@@ -975,27 +1111,36 @@ final class MediaLibraryController extends Controller
         [$tenantId, $userId] = $this->identity($request, $accounts);
         $library = $this->library($library);
         $asset = $this->assets($library, $tenantId, $userId)->lockForUpdate()->find($assetId);
+
         if ($asset === null || $asset->processing_status !== 'ready') {
+
             return $this->failure('ASSET_NOT_FOUND', 'فایل موردنظر پیدا نشد یا در دسترس نیست.', 404);
         }
 
         $table = $library === 'site' ? 'site_media_asset_versions' : 'user_media_asset_versions';
         $versionQuery = DB::table($table)->where('tenant_id', $tenantId)->where('asset_id', $assetId)->where('id', $versionId);
         $versionQuery->whereNull('deleted_at');
+
         if ($library === 'user') {
             $versionQuery->where('owner_user_id', $userId);
         }
         $version = $versionQuery->first();
+
         if ($version === null) {
+
             return $this->failure('VERSION_NOT_FOUND', 'نسخه موردنظر پیدا نشد.', 404);
         }
 
         $sourceDisk = Storage::disk((string) $version->storage_disk);
+
         if (! $sourceDisk->exists((string) $version->original_path)) {
+
             return $this->failure('VERSION_RESTORE_FAILED', 'فایل این نسخه در دسترس نیست؛ نسخه فعلی تغییری نکرد.', 409);
         }
         $versionContents = $sourceDisk->get((string) $version->original_path);
+
         if (! hash_equals((string) $version->checksum_sha256, hash('sha256', $versionContents))) {
+
             return $this->failure('VERSION_RESTORE_FAILED', 'سلامت فایل نسخه تأیید نشد؛ نسخه فعلی تغییری نکرد.', 409);
         }
 
@@ -1003,48 +1148,65 @@ final class MediaLibraryController extends Controller
         $disk = Storage::disk($diskName);
         $createdPaths = [];
         $removedDerivatives = [];
+
         try {
             $result = DB::transaction(function () use (
                 $library, $tenantId, $userId, $assetId, $versionId, $asset, $version, $versionContents, $disk, $diskName,
                 $table, &$createdPaths, &$removedDerivatives, $request,
             ): array {
                 $locked = $this->assets($library, $tenantId, $userId)->lockForUpdate()->find($assetId);
+
                 if ($locked === null || $locked->original_path !== $asset->original_path) {
+
                     throw new \RuntimeException('Asset changed during version restore.');
                 }
                 $currentPath = (string) $locked->original_path;
+
                 if (! $disk->exists($currentPath)) {
+
                     throw new \RuntimeException('Current asset file is missing.');
                 }
                 $currentContents = $disk->get($currentPath);
                 $currentChecksum = hash('sha256', $currentContents);
                 $versionQuery = DB::table($table)->where('tenant_id', $tenantId)->where('asset_id', $assetId)->where('id', $version->id);
                 $versionQuery->whereNull('deleted_at');
+
                 if ($library === 'user') {
                     $versionQuery->where('owner_user_id', $userId);
                 }
+
                 if (! $versionQuery->exists()) {
+
                     throw new \RuntimeException('Selected version is no longer available.');
                 }
                 $maxQuery = DB::table($table)->where('tenant_id', $tenantId)->where('asset_id', $assetId);
+
                 if ($library === 'user') {
                     $maxQuery->where('owner_user_id', $userId);
                 }
                 $versionNumber = ((int) ($maxQuery->max('version_number') ?? 0)) + 1;
                 $snapshotPath = dirname($currentPath).'/versions/'.$assetId.'/v'.$versionNumber.'-'.Str::random(20).'.'.(string) $locked->extension;
                 $newPath = dirname($currentPath).'/current/'.Str::random(40).'.'.(string) $locked->extension;
+
                 if (! $disk->copy($currentPath, $snapshotPath)) {
+
                     throw new \RuntimeException('Current asset snapshot could not be stored.');
                 }
                 $createdPaths[] = $snapshotPath;
+
                 if (! hash_equals($currentChecksum, hash('sha256', $disk->get($snapshotPath)))) {
+
                     throw new \RuntimeException('Current asset snapshot verification failed.');
                 }
+
                 if (! $disk->put($newPath, $versionContents)) {
+
                     throw new \RuntimeException('Selected version could not be restored.');
                 }
                 $createdPaths[] = $newPath;
+
                 if (! hash_equals((string) $version->checksum_sha256, hash('sha256', $disk->get($newPath)))) {
+
                     throw new \RuntimeException('Restored file verification failed.');
                 }
 
@@ -1058,6 +1220,7 @@ final class MediaLibraryController extends Controller
                     'byte_size' => strlen($currentContents),
                     'created_at' => now(),
                 ];
+
                 if ($library === 'site') {
                     $versionAttributes['created_by_user_id'] = $userId;
                 } else {
@@ -1067,6 +1230,7 @@ final class MediaLibraryController extends Controller
 
                 $derivativeTable = $library === 'site' ? 'site_media_derivatives' : 'user_media_derivatives';
                 $derivativeQuery = DB::table($derivativeTable)->where('tenant_id', $tenantId)->where('asset_id', $assetId);
+
                 if ($library === 'user') {
                     $derivativeQuery->where('owner_user_id', $userId);
                 }
@@ -1096,6 +1260,7 @@ final class MediaLibraryController extends Controller
                 return ['asset' => $locked->fresh() ?? $locked, 'current_version' => $versionNumber + 1];
             });
         } catch (Throwable $exception) {
+
             foreach (array_unique($createdPaths) as $path) {
                 $disk->delete($path);
             }
@@ -1108,6 +1273,7 @@ final class MediaLibraryController extends Controller
         }
 
         foreach ($removedDerivatives as $derivative) {
+
             try {
                 Storage::disk((string) $derivative->storage_disk)->delete((string) $derivative->storage_path);
             } catch (Throwable $exception) {
@@ -1142,18 +1308,27 @@ final class MediaLibraryController extends Controller
         );
 
         if ($result['status'] === 'asset_missing') {
+
             return $this->failure('ASSET_NOT_FOUND', 'فایل موردنظر پیدا نشد یا در دسترس نیست.', 404);
         }
+
         if ($result['status'] === 'version_missing') {
+
             return $this->failure('VERSION_NOT_FOUND', 'نسخه موردنظر پیدا نشد.', 404);
         }
+
         if ($result['status'] === 'file_missing') {
+
             return $this->failure('ASSET_FILE_MISSING', 'فایل نسخه در دسترس نیست؛ حذف انجام نشد.', 409);
         }
+
         if ($result['status'] === 'checksum_mismatch') {
+
             return $this->failure('VERSION_CHECKSUM_MISMATCH', 'سلامت فایل نسخه تأیید نشد؛ حذف انجام نشد.', 409);
         }
+
         if ($result['status'] === 'last_valid') {
+
             return $this->failure('VERSION_DELETE_LAST_VALID', 'حداقل یک نسخه تاریخی معتبر باید باقی بماند.', 409);
         }
 
@@ -1171,7 +1346,9 @@ final class MediaLibraryController extends Controller
         [$tenantId, $userId] = $this->identity($request, $accounts);
         $library = $this->library($library);
         $asset = $this->assets($library, $tenantId, $userId)->find($assetId);
+
         if ($asset === null || $asset->processing_status !== 'ready') {
+
             return $this->failure('ASSET_NOT_FOUND', 'فایل موردنظر پیدا نشد یا در دسترس نیست.', 404);
         }
 
@@ -1187,13 +1364,17 @@ final class MediaLibraryController extends Controller
                 ->where('asset_id', $assetId)
                 ->where('variant', 'webp')
                 ->where('status', 'ready');
+
             if ($library === 'user') {
                 $derivativeQuery->where('owner_user_id', $userId);
             }
             $derivative = $derivativeQuery->orderByDesc('created_at')->first();
+
             if ($derivative === null) {
                 $isCanonicalOutput = ($asset->metadata['storage_strategy'] ?? null) === 'canonical_output';
+
                 if (! $isCanonicalOutput && $sourceMime !== 'image/webp') {
+
                     return $this->failure('ASSET_DERIVATIVE_MISSING', 'نسخه WebP تصویر در دسترس نیست.', 409);
                 }
                 $downloadMime = (string) $asset->mime_type;
@@ -1206,7 +1387,9 @@ final class MediaLibraryController extends Controller
         }
 
         $disk = Storage::disk('media_private');
+
         if (! $disk->exists($downloadPath)) {
+
             return $this->failure('ASSET_FILE_MISSING', 'فایل ذخیره‌شده در دسترس نیست.', 404);
         }
 
@@ -1217,6 +1400,7 @@ final class MediaLibraryController extends Controller
         return response()->streamDownload(
             static function () use ($disk, $downloadPath): void {
                 $stream = $disk->readStream($downloadPath);
+
                 if (is_resource($stream)) {
                     fpassthru($stream);
                     fclose($stream);
@@ -1249,21 +1433,27 @@ final class MediaLibraryController extends Controller
         ]);
 
         $query = UserMediaAsset::query()->where('tenant_id', $tenantId);
+
         if (($filters['with_deleted'] ?? false) === true) {
             $query->withTrashed();
         }
+
         if (isset($filters['owner_user_id'])) {
             $query->where('owner_user_id', (int) $filters['owner_user_id']);
         }
+
         if (isset($filters['q']) && trim($filters['q']) !== '') {
             $query->where('original_name', 'like', '%'.addcslashes(trim($filters['q']), '%_\\\\').'%');
         }
+
         if (isset($filters['from'])) {
             $query->whereDate('created_at', '>=', $filters['from']);
         }
+
         if (isset($filters['to'])) {
             $query->whereDate('created_at', '<=', $filters['to']);
         }
+
         if (isset($filters['type'])) {
             $pattern = match ($filters['type']) {
                 'image' => 'image/%',
@@ -1273,6 +1463,7 @@ final class MediaLibraryController extends Controller
                 'document' => null,
                 default => null,
             };
+
             if ($pattern !== null) {
                 $query->where('mime_type', 'like', $pattern);
             } elseif ($filters['type'] === 'document') {
@@ -1285,6 +1476,7 @@ final class MediaLibraryController extends Controller
                 ]);
             } else {
                 $query->whereNot(function (EloquentBuilder $builder): void {
+
                     foreach (['image/%', 'video/%', 'audio/%', 'font/%'] as $mime) {
                         $builder->orWhere('mime_type', 'like', $mime);
                     }
@@ -1325,6 +1517,7 @@ final class MediaLibraryController extends Controller
             ->find((int) $assetId);
 
         if ($asset === null) {
+
             return $this->failure('ASSET_NOT_FOUND', 'فایل موردنظر پیدا نشد یا در دسترس نیست.', 404);
         }
 
@@ -1383,8 +1576,10 @@ final class MediaLibraryController extends Controller
         [$tenantId, $userId] = $this->identity($request, $accounts);
         abort_unless($this->library($library) === 'site', 404);
         $authorizationContext = $request->attributes->get('authorization_context', []);
+
         if (! is_array($authorizationContext)
             || ! $authorization->allowsForContext($tenantId, $userId, 'user_media.assets.manage', $authorizationContext)) {
+
             return $this->failure('MEDIA_PERMISSION_DENIED', 'برای کتابخانه مقصد مجوز مدیریت رسانه ندارید.', 403);
         }
 
@@ -1393,16 +1588,21 @@ final class MediaLibraryController extends Controller
             'folder_id' => ['sometimes', 'nullable', 'integer', 'min:1'],
             'destination_owner_user_id' => ['sometimes', 'integer', 'min:1'],
         ]);
+
         if (($data['folder_id'] ?? null) !== null) {
+
             return $this->failure('USER_MEDIA_FOLDERS_DISABLED', 'کتابخانه شخصی پوشه‌بندی ندارد.', 422);
         }
 
         $source = SiteMediaAsset::query()->where('tenant_id', $tenantId)->find((int) $assetId);
+
         if ($source === null) {
+
             return $this->failure('ASSET_NOT_FOUND', 'فایل موردنظر پیدا نشد.', 404);
         }
 
         $destinationOwnerId = (int) ($data['destination_owner_user_id'] ?? $userId);
+
         if ($destinationOwnerId !== $userId) {
             $canRestoreOriginal = $authorization->allowsForContext(
                 $tenantId,
@@ -1415,7 +1615,9 @@ final class MediaLibraryController extends Controller
                 'user_media.assets.view_all',
                 $authorizationContext,
             );
+
             if (! $canRestoreOriginal) {
+
                 return $this->failure('MEDIA_PERMISSION_DENIED', 'برای بازگرداندن فایل به گالری مالک اولیه مجوز مستقل ندارید.', 403);
             }
         }
@@ -1431,6 +1633,7 @@ final class MediaLibraryController extends Controller
                 $request->attributes->get('request_id'),
             );
         } catch (DomainException $exception) {
+
             return $this->failure('MEDIA_TRANSFER_NOT_ALLOWED', $exception->getMessage(), 409);
         }
 
@@ -1454,8 +1657,10 @@ final class MediaLibraryController extends Controller
         [$tenantId, $userId] = $this->identity($request, $accounts);
         abort_unless($this->library($library) === 'user', 404);
         $authorizationContext = $request->attributes->get('authorization_context', []);
+
         if (! is_array($authorizationContext)
             || ! $authorization->allowsForContext($tenantId, $userId, 'site_media.assets.manage', $authorizationContext)) {
+
             return $this->failure('MEDIA_PERMISSION_DENIED', 'برای کتابخانه مقصد مجوز مدیریت رسانه ندارید.', 403);
         }
 
@@ -1465,15 +1670,21 @@ final class MediaLibraryController extends Controller
             'source_owner_user_id' => ['sometimes', 'integer', 'min:1'],
         ]);
         $source = UserMediaAsset::query()->where('tenant_id', $tenantId)->find((int) $assetId);
+
         if ($source === null) {
+
             return $this->failure('ASSET_NOT_FOUND', 'فایل موردنظر پیدا نشد.', 404);
         }
         $sourceOwnerId = (int) $source->owner_user_id;
+
         if (isset($data['source_owner_user_id']) && (int) $data['source_owner_user_id'] !== $sourceOwnerId) {
+
             return $this->failure('SOURCE_OWNER_MISMATCH', 'مالک فایل با مالک اعلام‌شده مطابقت ندارد.', 422);
         }
+
         if ($sourceOwnerId !== $userId
             && ! $authorization->allowsForContext($tenantId, $userId, 'user_media.assets.view_all', $authorizationContext)) {
+
             return $this->failure('MEDIA_PERMISSION_DENIED', 'برای مشاهده گالری این کاربر مجوز ندارید.', 403);
         }
 
@@ -1488,6 +1699,7 @@ final class MediaLibraryController extends Controller
                 $request->attributes->get('request_id'),
             );
         } catch (DomainException $exception) {
+
             return $this->failure('MEDIA_TRANSFER_NOT_ALLOWED', $exception->getMessage(), 409);
         }
 
@@ -1511,8 +1723,10 @@ final class MediaLibraryController extends Controller
         abort_unless($this->library($library) === 'user', 404);
 
         $authorizationContext = $request->attributes->get('authorization_context', []);
+
         if (! is_array($authorizationContext)
             || ! $authorization->allowsForContext($tenantId, $userId, 'site_media.assets.manage', $authorizationContext)) {
+
             return $this->failure('MEDIA_PERMISSION_DENIED', 'برای کتابخانه مقصد مجوز مدیریت رسانه ندارید.', 403);
         }
 
@@ -1524,15 +1738,19 @@ final class MediaLibraryController extends Controller
             'source_owner_user_id' => ['sometimes', 'integer', 'min:1'],
         ]);
         $folderId = $data['folder_id'] === null ? null : (int) $data['folder_id'];
+
         if ($folderId !== null && ! $this->folder('site', $tenantId, $userId, $folderId)) {
+
             return $this->failure('FOLDER_NOT_FOUND', 'پوشه مقصد پیدا نشد.', 404);
         }
 
         $results = [];
         $reportableByOwner = [];
+
         foreach ($data['asset_ids'] as $rawId) {
             $assetId = (int) $rawId;
             $source = UserMediaAsset::query()->where('tenant_id', $tenantId)->find($assetId);
+
             if ($source === null) {
                 $results[] = [
                     'asset_id' => $assetId,
@@ -1541,10 +1759,12 @@ final class MediaLibraryController extends Controller
                     'operation' => (string) $data['operation'],
                     'code' => 'ASSET_NOT_FOUND',
                 ];
+
                 continue;
             }
 
             $sourceOwnerId = (int) $source->owner_user_id;
+
             if (! DB::table('identity_memberships')
                 ->where('tenant_id', $tenantId)
                 ->where('user_id', $sourceOwnerId)
@@ -1558,6 +1778,7 @@ final class MediaLibraryController extends Controller
                     'code' => 'OWNER_NOT_IN_TENANT',
                 ];
                 $results[] = $item;
+
                 continue;
             }
 
@@ -1570,6 +1791,7 @@ final class MediaLibraryController extends Controller
                     'operation' => (string) $data['operation'],
                     'code' => 'MEDIA_PERMISSION_DENIED',
                 ];
+
                 continue;
             }
 
@@ -1697,25 +1919,34 @@ final class MediaLibraryController extends Controller
             'original_name' => ['sometimes', 'string', 'max:255'],
         ]);
         $asset = $this->assets($library, $tenantId, $userId)->find($assetId);
+
         if ($asset === null) {
+
             return $this->failure('ASSET_NOT_FOUND', 'فایل موردنظر پیدا نشد یا قبلاً حذف شده است.', 404);
         }
+
         if ($library === 'user' && ($validated['folder_id'] ?? null) !== null) {
+
             return $this->failure('USER_MEDIA_FOLDERS_DISABLED', 'کتابخانه شخصی پوشه‌بندی ندارد.', 422);
         }
+
         if (array_key_exists('folder_id', $validated) && $validated['folder_id'] !== null
             && ! $this->folder($library, $tenantId, $userId, (int) $validated['folder_id'])) {
+
             return $this->failure('FOLDER_NOT_FOUND', 'پوشه موردنظر پیدا نشد.', 404);
         }
 
         $metadata = $asset->metadata ?? [];
+
         if (array_key_exists('alt', $validated)) {
             $metadata['alt'] = trim((string) $validated['alt']);
         }
         $asset->metadata = $metadata;
+
         if (array_key_exists('folder_id', $validated)) {
             $asset->folder_id = $validated['folder_id'];
         }
+
         if (array_key_exists('original_name', $validated)) {
             $asset->original_name = basename($validated['original_name']);
         }
@@ -1746,24 +1977,32 @@ final class MediaLibraryController extends Controller
 
         foreach ($data['asset_ids'] as $rawId) {
             $assetId = (int) $rawId;
+
             try {
                 $result = DB::transaction(function () use ($library, $tenantId, $userId, $assetId, $request, $authorization, $authorizationContext): array {
+
                     if ($library === 'user') {
                         $asset = UserMediaAsset::query()
                             ->where('tenant_id', $tenantId)
                             ->withTrashed()
                             ->lockForUpdate()
                             ->find($assetId);
+
                         if ($asset === null) {
+
                             return ['asset_id' => $assetId, 'source_owner_user_id' => null, 'status' => 'failed', 'code' => 'ASSET_NOT_FOUND'];
                         }
                         $ownerId = (int) $asset->owner_user_id;
+
                         if (! DB::table('identity_memberships')->where('tenant_id', $tenantId)->where('user_id', $ownerId)->where('status', 'active')->exists()) {
+
                             return ['asset_id' => $assetId, 'source_owner_user_id' => null, 'status' => 'failed', 'code' => 'OWNER_NOT_IN_TENANT'];
                         }
+
                         if ($ownerId !== $userId
                             && (! is_array($authorizationContext)
                                 || ! $authorization->allowsForContext($tenantId, $userId, 'user_media.assets.view_all', $authorizationContext))) {
+
                             return ['asset_id' => $assetId, 'source_owner_user_id' => null, 'status' => 'failed', 'code' => 'MEDIA_PERMISSION_DENIED'];
                         }
                         DB::table('users')->where('id', $ownerId)->lockForUpdate()->first();
@@ -1774,12 +2013,15 @@ final class MediaLibraryController extends Controller
                             ->withTrashed()
                             ->lockForUpdate()
                             ->find($assetId);
+
                         if ($asset === null) {
+
                             return ['asset_id' => $assetId, 'status' => 'failed', 'code' => 'ASSET_NOT_FOUND'];
                         }
                     }
 
                     if (($asset->metadata['is_system'] ?? false) === true) {
+
                         return ['asset_id' => $assetId, 'source_owner_user_id' => $library === 'user' ? $ownerId : null, 'status' => 'failed', 'code' => 'ASSET_SYSTEM_PROTECTED'];
                     }
 
@@ -1790,6 +2032,7 @@ final class MediaLibraryController extends Controller
                             || DB::table('site_media_watermark_presets')->where('tenant_id', $tenantId)->where('logo_asset_id', $assetId)->lockForUpdate()->exists();
 
                     if ($hasReferences) {
+
                         return ['asset_id' => $assetId, 'source_owner_user_id' => $library === 'user' ? $ownerId : null, 'status' => 'failed', 'code' => 'ASSET_PURGE_BLOCKED'];
                     }
 
@@ -1804,6 +2047,7 @@ final class MediaLibraryController extends Controller
                         'bypass_retention' => true,
                         'batch' => true,
                     ];
+
                     if ($library === 'user') {
                         DB::table('user_media_audit_events')->insert([
                             'tenant_id' => $tenantId,
@@ -1850,6 +2094,7 @@ final class MediaLibraryController extends Controller
             }
 
             $results[] = $result;
+
             if ($library === 'user'
                 && is_int($result['source_owner_user_id'] ?? null)
                 && ! in_array($result['code'] ?? null, ['OWNER_NOT_IN_TENANT', 'MEDIA_PERMISSION_DENIED'], true)) {
@@ -1859,6 +2104,7 @@ final class MediaLibraryController extends Controller
 
         $queued = count(array_filter($results, static fn (array $item): bool => $item['status'] === 'queued'));
         $failed = count($results) - $queued;
+
         foreach ($reportableByOwner as $ownerId => $ownerResults) {
             $ownerQueued = count(array_filter($ownerResults, static fn (array $item): bool => $item['status'] === 'queued'));
             $this->recordUserMediaBulkReport($tenantId, (int) $ownerId, $userId, 'hard_delete', $ownerResults, [
@@ -1881,6 +2127,7 @@ final class MediaLibraryController extends Controller
         CurrentAccount $accounts,
         AuthorizationService $authorization,
     ): JsonResponse {
+
         return $this->bulkOperation($request, $library, $accounts, $authorization, 'delete');
     }
 
@@ -1890,6 +2137,7 @@ final class MediaLibraryController extends Controller
         CurrentAccount $accounts,
         AuthorizationService $authorization,
     ): JsonResponse {
+
         return $this->bulkOperation($request, $library, $accounts, $authorization, 'restore');
     }
 
@@ -1899,6 +2147,7 @@ final class MediaLibraryController extends Controller
         CurrentAccount $accounts,
         AuthorizationService $authorization,
     ): JsonResponse {
+
         return $this->bulkOperation($request, $library, $accounts, $authorization, 'move');
     }
 
@@ -1957,7 +2206,9 @@ final class MediaLibraryController extends Controller
     ): JsonResponse {
         [$tenantId, $userId] = $this->identity($request, $accounts);
         $library = $this->library($library);
+
         if ($library === 'user' && $operation === 'move') {
+
             return $this->failure('USER_MEDIA_FOLDERS_DISABLED', 'کتابخانه شخصی پوشه‌بندی ندارد.', 422);
         }
 
@@ -1965,19 +2216,24 @@ final class MediaLibraryController extends Controller
             'asset_ids' => ['required', 'array', 'min:1', 'max:100'],
             'asset_ids.*' => ['required', 'integer', 'min:1', 'distinct'],
         ];
+
         if ($operation === 'move') {
             $rules['folder_id'] = ['present', 'nullable', 'integer', 'min:1'];
         }
         $data = $request->validate($rules);
         $folderId = $data['folder_id'] ?? null;
+
         if ($operation === 'move' && $folderId !== null && ! $this->folder('site', $tenantId, $userId, (int) $folderId)) {
+
             return $this->failure('FOLDER_NOT_FOUND', 'پوشه مقصد پیدا نشد.', 404);
         }
 
         $authorizationContext = $request->attributes->get('authorization_context', []);
         $results = [];
+
         foreach ($data['asset_ids'] as $rawId) {
             $assetId = (int) $rawId;
+
             try {
                 $result = DB::transaction(function () use (
                     $library,
@@ -1990,45 +2246,60 @@ final class MediaLibraryController extends Controller
                     $authorization,
                     $authorizationContext,
                 ): array {
+
                     if ($library === 'user') {
                         $query = UserMediaAsset::query()->where('tenant_id', $tenantId);
+
                         if (in_array($operation, ['delete', 'restore'], true)) {
                             $query->withTrashed();
                         }
                         $asset = $query->lockForUpdate()->find($assetId);
+
                         if ($asset === null) {
+
                             return ['asset_id' => $assetId, 'source_owner_user_id' => null, 'status' => 'failed', 'code' => 'ASSET_NOT_FOUND'];
                         }
 
                         $ownerId = (int) $asset->owner_user_id;
+
                         if ($ownerId !== $userId
                             && (! is_array($authorizationContext)
                                 || ! $authorization->allowsForContext($tenantId, $userId, 'user_media.assets.view_all', $authorizationContext))) {
+
                             return ['asset_id' => $assetId, 'source_owner_user_id' => null, 'status' => 'failed', 'code' => 'MEDIA_PERMISSION_DENIED'];
                         }
+
                         if (! DB::table('identity_memberships')->where('tenant_id', $tenantId)->where('user_id', $ownerId)->where('status', 'active')->exists()) {
+
                             return ['asset_id' => $assetId, 'source_owner_user_id' => null, 'status' => 'failed', 'code' => 'OWNER_NOT_IN_TENANT'];
                         }
                         DB::table('users')->where('id', $ownerId)->lockForUpdate()->first();
                     } else {
                         $ownerId = $userId;
                         $query = SiteMediaAsset::query()->where('tenant_id', $tenantId);
+
                         if (in_array($operation, ['delete', 'restore'], true)) {
                             $query->withTrashed();
                         }
                         $asset = $query->lockForUpdate()->find($assetId);
+
                         if ($asset === null) {
+
                             return ['asset_id' => $assetId, 'source_owner_user_id' => null, 'status' => 'failed', 'code' => 'ASSET_NOT_FOUND'];
                         }
                     }
 
                     $ownerResultId = $library === 'user' ? $ownerId : null;
+
                     if (($asset->metadata['is_system'] ?? false) === true) {
+
                         return ['asset_id' => $assetId, 'source_owner_user_id' => $ownerResultId, 'status' => 'failed', 'code' => 'ASSET_SYSTEM_PROTECTED'];
                     }
 
                     if ($operation === 'delete') {
+
                         if ($asset->trashed()) {
+
                             return ['asset_id' => $assetId, 'source_owner_user_id' => $ownerResultId, 'status' => 'skipped', 'code' => 'ASSET_ALREADY_DELETED'];
                         }
 
@@ -2039,6 +2310,7 @@ final class MediaLibraryController extends Controller
                                 || DB::table('site_media_watermark_presets')->where('tenant_id', $tenantId)->where('logo_asset_id', $assetId)->lockForUpdate()->exists();
 
                         if ($hasReferences) {
+
                             return ['asset_id' => $assetId, 'source_owner_user_id' => $ownerResultId, 'status' => 'failed', 'code' => 'ASSET_IN_USE'];
                         }
 
@@ -2064,20 +2336,26 @@ final class MediaLibraryController extends Controller
                         ], $library === 'user' ? $ownerId : null);
                     } elseif ($operation === 'restore') {
                         if (! $asset->trashed()) {
+
                             return ['asset_id' => $assetId, 'source_owner_user_id' => $ownerResultId, 'status' => 'skipped', 'code' => 'ASSET_NOT_DELETED'];
                         }
 
                         $restoreError = $this->restorableAssetError($library, $tenantId, $ownerId, $asset);
+
                         if ($restoreError !== null) {
+
                             return ['asset_id' => $assetId, 'source_owner_user_id' => $ownerResultId, 'status' => 'failed', 'code' => $restoreError];
                         }
+
                         if (! $asset->restore()) {
+
                             return ['asset_id' => $assetId, 'source_owner_user_id' => $ownerResultId, 'status' => 'failed', 'code' => 'ASSET_RESTORE_FAILED'];
                         }
 
                         $this->recordAudit($library, $tenantId, $userId, $assetId, null, 'asset.restored', $request, ['source' => 'bulk'], $library === 'user' ? $ownerId : null);
                     } else {
                         if ($asset->trashed()) {
+
                             return ['asset_id' => $assetId, 'source_owner_user_id' => null, 'status' => 'failed', 'code' => 'ASSET_NOT_ACTIVE'];
                         }
                         $asset->folder_id = $folderId;
@@ -2110,8 +2388,10 @@ final class MediaLibraryController extends Controller
 
         if ($library === 'user' && in_array($operation, ['delete', 'restore'], true)) {
             $reportableByOwner = [];
+
             foreach ($results as $item) {
                 $ownerId = $item['source_owner_user_id'] ?? null;
+
                 if (is_int($ownerId) && ! in_array($item['code'] ?? null, ['MEDIA_PERMISSION_DENIED', 'OWNER_NOT_IN_TENANT'], true)) {
                     $reportableByOwner[$ownerId][] = $item;
                 }
@@ -2131,6 +2411,7 @@ final class MediaLibraryController extends Controller
 
         $succeeded = count(array_filter($results, static fn (array $item): bool => $item['status'] === 'success'));
         $failed = count(array_filter($results, static fn (array $item): bool => $item['status'] === 'failed'));
+
         return response()->json([
             'operation' => $operation,
             'summary' => [
@@ -2153,13 +2434,19 @@ final class MediaLibraryController extends Controller
             $result = DB::transaction(function () use ($tenantId, $userId, $assetId, $request): ?string {
                 DB::table('users')->where('id', $userId)->lockForUpdate()->first();
                 $asset = $this->assets('user', $tenantId, $userId)->lockForUpdate()->find($assetId);
+
                 if ($asset === null) {
+
                     return 'ASSET_NOT_FOUND';
                 }
+
                 if (($asset->metadata['is_system'] ?? false) === true) {
+
                     return 'ASSET_SYSTEM_PROTECTED';
                 }
+
                 if (DB::table('users')->where('id', $userId)->where('avatar_asset_id', $assetId)->exists()) {
+
                     return 'AVATAR_IN_USE';
                 }
 
@@ -2170,12 +2457,17 @@ final class MediaLibraryController extends Controller
             });
 
             if ($result === 'ASSET_NOT_FOUND') {
+
                 return $this->failure('ASSET_NOT_FOUND', 'فایل موردنظر پیدا نشد یا قبلاً حذف شده است.', 404);
             }
+
             if ($result === 'ASSET_SYSTEM_PROTECTED') {
+
                 return $this->failure('ASSET_SYSTEM_PROTECTED', 'امکان حذف این فایل وجود ندارد؛ فایل موردنیاز سیستم است.', 409);
             }
+
             if ($result === 'AVATAR_IN_USE') {
+
                 return $this->failure('AVATAR_IN_USE', 'ابتدا این تصویر را از پروفایل خود بردارید؛ سپس می‌توانید آن را حذف کنید.', 409);
             }
 
@@ -2183,12 +2475,17 @@ final class MediaLibraryController extends Controller
         }
 
         $asset = $this->assets($library, $tenantId, $userId)->find($assetId);
+
         if ($asset === null) {
+
             return $this->failure('ASSET_NOT_FOUND', 'فایل موردنظر پیدا نشد یا قبلاً حذف شده است.', 404);
         }
+
         if (($asset->metadata['is_system'] ?? false) === true) {
+
             return $this->failure('ASSET_SYSTEM_PROTECTED', 'امکان حذف این فایل وجود ندارد؛ فایل موردنیاز سیستم است.', 409);
         }
+
         if (SiteMediaUsage::query()->where('tenant_id', $tenantId)->where('asset_id', $assetId)->exists()) {
             $history = app(MediaUsageAltService::class)->history($tenantId, $assetId);
 
@@ -2216,9 +2513,12 @@ final class MediaLibraryController extends Controller
         $asset = $this->assets($library, $tenantId, $userId)->withTrashed()->find($assetId);
 
         if ($asset === null || ! $asset->trashed()) {
+
             return $this->failure('ASSET_NOT_FOUND', 'فایل حذف‌شده پیدا نشد.', 404);
         }
+
         if (($asset->metadata['is_system'] ?? false) === true) {
+
             return $this->failure('ASSET_SYSTEM_PROTECTED', 'امکان حذف دائمی فایل سیستمی وجود ندارد.', 409);
         }
 
@@ -2242,6 +2542,7 @@ final class MediaLibraryController extends Controller
         }
 
         if ($hasReferences) {
+
             return $this->failure('ASSET_PURGE_BLOCKED', 'تا زمان تعیین تکلیف محل‌های استفاده و وابستگی‌های فایل، حذف دائمی مجاز نیست.', 409);
         }
 
@@ -2282,6 +2583,7 @@ final class MediaLibraryController extends Controller
          * } $result
          */
         $result = DB::transaction(function () use ($library, $tenantId, $userId, $assetId, $request): array {
+
             if ($library === 'user') {
                 $user = DB::table('users')
                     ->where('id', $userId)
@@ -2289,6 +2591,7 @@ final class MediaLibraryController extends Controller
                     ->first();
 
                 if ($user === null) {
+
                     return ['asset' => null, 'error' => 'ASSET_NOT_FOUND'];
                 }
             }
@@ -2299,15 +2602,19 @@ final class MediaLibraryController extends Controller
                 ->find($assetId);
 
             if ($asset === null || ! $asset->trashed()) {
+
                 return ['asset' => null, 'error' => 'ASSET_NOT_FOUND'];
             }
 
             $restoreError = $this->restorableAssetError($library, $tenantId, $userId, $asset);
+
             if ($restoreError !== null) {
+
                 return ['asset' => null, 'error' => $restoreError];
             }
 
             if (! $asset->restore()) {
+
                 return ['asset' => null, 'error' => 'ASSET_RESTORE_FAILED'];
             }
 
@@ -2317,6 +2624,7 @@ final class MediaLibraryController extends Controller
         });
 
         if ($result['error'] !== null) {
+
             return match ($result['error']) {
                 'ASSET_NOT_FOUND' => $this->failure('ASSET_NOT_FOUND', 'فایل حذف‌شده پیدا نشد.', 404),
                 'ASSET_FILE_MISSING' => $this->failure('ASSET_FILE_MISSING', 'فایل ذخیره‌شده در دسترس نیست و بازیابی انجام نشد.', 409),
@@ -2328,7 +2636,9 @@ final class MediaLibraryController extends Controller
         }
 
         $asset = $result['asset'];
+
         if ($asset === null) {
+
             return $this->failure('MEDIA_RESTORE_FAILED', 'بازیابی فایل انجام نشد.', 500);
         }
 
@@ -2350,16 +2660,21 @@ final class MediaLibraryController extends Controller
         $settings = $this->getOrCreateSettings($tenantId, $library, $userId);
         $retentionDays = max(1, (int) ($settings->trash_retention_days ?? 30));
         $restoreDeadline = $asset->deleted_at?->copy()->addDays($retentionDays);
+
         if ($restoreDeadline !== null && now()->greaterThanOrEqualTo($restoreDeadline)) {
+
             return 'ASSET_RETENTION_EXPIRED';
         }
 
         if (! Storage::disk('media_private')->exists($asset->original_path)) {
+
             return 'ASSET_FILE_MISSING';
         }
 
         $sourceMime = (string) ($asset->metadata['source_mime_type'] ?? $asset->mime_type);
+
         if (! str_starts_with($sourceMime, 'image/')) {
+
             return null;
         }
 
@@ -2375,6 +2690,7 @@ final class MediaLibraryController extends Controller
         }
 
         $derivative = $query->first();
+
         if ($derivative === null) {
             $canonicalOutput = ($asset->metadata['storage_strategy'] ?? null) === 'canonical_output';
 
@@ -2414,7 +2730,9 @@ final class MediaLibraryController extends Controller
             'context_id' => ['sometimes', 'nullable', 'string', 'max:100'],
         ]);
         $parentId = $validated['parent_id'] ?? null;
+
         if ($parentId !== null && ! $this->folder($library, $tenantId, $userId, (int) $parentId)) {
+
             return $this->failure('FOLDER_NOT_FOUND', 'پوشه والد پیدا نشد.', 404);
         }
         $name = trim($validated['name']);
@@ -2427,6 +2745,7 @@ final class MediaLibraryController extends Controller
             'context_type' => $validated['context_type'] ?? null,
             'context_id' => $validated['context_id'] ?? null,
         ];
+
         if ($library === 'site') {
             $folder = SiteMediaFolder::query()->create($attributes);
         } else {
@@ -2447,17 +2766,23 @@ final class MediaLibraryController extends Controller
         $library = $this->library($library);
         abort_unless($library === 'site', 404);
         $folder = $this->folder($library, $tenantId, $userId, $folderId);
+
         if ($folder === null) {
+
             return $this->failure('FOLDER_NOT_FOUND', 'پوشه موردنظر پیدا نشد.', 404);
         }
+
         if ($folder->is_system) {
+
             return $this->failure('FOLDER_SYSTEM_PROTECTED', 'امکان حذف پوشه سیستمی وجود ندارد.', 409);
         }
         $hasAssets = $this->assets($library, $tenantId, $userId)->where('folder_id', $folderId)->exists();
         $hasChildren = $library === 'site'
             ? SiteMediaFolder::query()->where('tenant_id', $tenantId)->where('parent_id', $folderId)->exists()
             : UserMediaFolder::query()->where('tenant_id', $tenantId)->where('owner_user_id', $userId)->where('parent_id', $folderId)->exists();
+
         if ($hasAssets || $hasChildren) {
+
             return $this->failure('FOLDER_NOT_EMPTY', 'ابتدا فایل‌ها و زیرپوشه‌های این پوشه را تعیین تکلیف کنید.', 409);
         }
         $folder->delete();
@@ -2500,9 +2825,12 @@ final class MediaLibraryController extends Controller
             'allowed_mimes' => ['sometimes', 'array', 'max:40'],
             'allowed_mimes.*' => ['string', 'max:127', 'distinct'],
         ]);
+
         if (isset($validated['allowed_mimes'])) {
             $invalidMimes = array_diff($validated['allowed_mimes'], array_keys(self::MIME_EXTENSIONS));
+
             if ($invalidMimes !== []) {
+
                 return $this->failure('SETTING_MIME_NOT_ALLOWED', 'یکی از فرمت‌های انتخاب‌شده قابل پشتیبانی نیست.', 422);
             }
             $validated['allowed_mimes'] = json_encode(array_values(array_unique($validated['allowed_mimes'])), JSON_THROW_ON_ERROR);
@@ -2511,7 +2839,9 @@ final class MediaLibraryController extends Controller
         $currentSettings = $this->getOrCreateSettings($tenantId, $library, $userId);
         $minPpi = (int) ($validated['min_image_ppi'] ?? $currentSettings->min_image_ppi);
         $maxPpi = (int) ($validated['max_image_ppi'] ?? $currentSettings->max_image_ppi);
+
         if ($minPpi > $maxPpi) {
+
             return $this->failure('IMAGE_PPI_POLICY_INVALID', 'حداقل PPI نمی‌تواند از حداکثر PPI بیشتر باشد.', 422);
         }
         DB::table($this->settingsTable($library))->updateOrInsert(
@@ -2531,6 +2861,7 @@ final class MediaLibraryController extends Controller
         $allowedMimes = $settings->allowed_mimes === null
             ? $this->defaultAllowedMimes()
             : json_decode((string) $settings->allowed_mimes, true);
+
         if (! is_array($allowedMimes)) {
             $allowedMimes = $this->defaultAllowedMimes();
         }
@@ -2565,23 +2896,33 @@ final class MediaLibraryController extends Controller
     private function verifyStoredFile(string $path, string $expectedChecksum, int $expectedBytes): bool
     {
         $disk = Storage::disk('media_private');
+
         if (! $disk->exists($path) || $disk->size($path) !== $expectedBytes) {
+
             return false;
         }
 
         $stream = $disk->readStream($path);
+
         if (! is_resource($stream)) {
+
             return false;
         }
 
         $hash = hash_init('sha256');
+
         try {
+
             while (! feof($stream)) {
                 $chunk = fread($stream, 1048576);
+
                 if (! is_string($chunk)) {
+
                     return false;
                 }
+
                 if ($chunk === '') {
+
                     break;
                 }
                 hash_update($hash, $chunk);
@@ -2612,10 +2953,12 @@ final class MediaLibraryController extends Controller
         if ($mime === 'image/jpeg' && function_exists('exif_read_data')) {
             $exif = @exif_read_data($path, 'IFD0', true, false);
             $ifd = is_array($exif) && is_array($exif['IFD0'] ?? null) ? $exif['IFD0'] : $exif;
+
             if (is_array($ifd)) {
                 $unit = (int) ($ifd['ResolutionUnit'] ?? 0);
                 $x = $this->parseRational($ifd['XResolution'] ?? null);
                 $y = $this->parseRational($ifd['YResolution'] ?? null);
+
                 if ($x !== null && $y !== null && in_array($unit, [2, 3], true)) {
                     $factor = $unit === 3 ? 2.54 : 1.0;
 
@@ -2625,29 +2968,40 @@ final class MediaLibraryController extends Controller
         }
 
         if ($mime === 'image/jpeg') {
+
             return $this->jpegPpi($path);
         }
 
         if ($mime === 'image/png') {
             $stream = @fopen($path, 'rb');
+
             if (is_resource($stream)) {
+
                 try {
                     fread($stream, 8);
+
                     while (! feof($stream)) {
                         $lengthBytes = fread($stream, 4);
+
                         if (! is_string($lengthBytes) || strlen($lengthBytes) !== 4) {
+
                             break;
                         }
                         $lengthData = unpack('Nlength', $lengthBytes);
                         $length = is_array($lengthData) ? (int) ($lengthData['length'] ?? 0) : 0;
                         $type = fread($stream, 4);
+
                         if (! is_string($type) || $length < 0) {
+
                             break;
                         }
+
                         if ($type === 'pHYs' && $length === 9) {
                             $physicalData = fread($stream, 9);
                             $physical = is_string($physicalData) ? unpack('Nx/Ny/Cunit', $physicalData) : false;
+
                             if (is_array($physical) && (int) ($physical['unit'] ?? 0) === 1) {
+
                                 return [
                                     (float) ($physical['x'] ?? 0) * 0.0254,
                                     (float) ($physical['y'] ?? 0) * 0.0254,
@@ -2656,7 +3010,9 @@ final class MediaLibraryController extends Controller
 
                             break;
                         }
+
                         if (fseek($stream, $length + 4, SEEK_CUR) !== 0) {
+
                             break;
                         }
                     }
@@ -2673,59 +3029,81 @@ final class MediaLibraryController extends Controller
     private function jpegPpi(string $path): array
     {
         $stream = @fopen($path, 'rb');
+
         if (! is_resource($stream)) {
+
             return [72.0, 72.0];
         }
 
         try {
+
             if (fread($stream, 2) !== "\xFF\xD8") {
+
                 return [72.0, 72.0];
             }
 
             while (! feof($stream)) {
                 $prefix = fread($stream, 1);
+
                 if ($prefix !== "\xFF") {
+
                     break;
                 }
 
                 $markerByte = fread($stream, 1);
+
                 while ($markerByte === "\xFF") {
                     $markerByte = fread($stream, 1);
                 }
+
                 if (! is_string($markerByte) || $markerByte === '' || $markerByte === "\x00") {
+
                     break;
                 }
 
                 $marker = ord($markerByte);
+
                 if (in_array($marker, [0xD9, 0xDA], true)) {
+
                     break;
                 }
+
                 if ($marker === 0x01 || ($marker >= 0xD0 && $marker <= 0xD7)) {
+
                     continue;
                 }
 
                 $lengthBytes = fread($stream, 2);
+
                 if (! is_string($lengthBytes) || strlen($lengthBytes) !== 2) {
+
                     break;
                 }
                 $lengthData = unpack('nlength', $lengthBytes);
                 $segmentLength = is_array($lengthData) ? (int) ($lengthData['length'] ?? 0) : 0;
+
                 if ($segmentLength < 2) {
+
                     break;
                 }
 
                 if ($marker === 0xE0 && $segmentLength >= 16) {
                     $data = fread($stream, $segmentLength - 2);
+
                     if (is_string($data) && substr($data, 0, 5) === "JFIF\0") {
                         $unit = ord($data[7] ?? "\x00");
                         $xData = unpack('nvalue', substr($data, 8, 2));
                         $yData = unpack('nvalue', substr($data, 10, 2));
                         $x = is_array($xData) ? (float) ($xData['value'] ?? 0) : 0.0;
                         $y = is_array($yData) ? (float) ($yData['value'] ?? 0) : 0.0;
+
                         if ($x > 0 && $y > 0 && $unit === 1) {
+
                             return [$x, $y];
                         }
+
                         if ($x > 0 && $y > 0 && $unit === 2) {
+
                             return [$x * 2.54, $y * 2.54];
                         }
 
@@ -2745,9 +3123,12 @@ final class MediaLibraryController extends Controller
     private function parseRational(mixed $value): ?float
     {
         if (is_int($value) || is_float($value)) {
+
             return $value > 0 ? (float) $value : null;
         }
+
         if (! is_string($value) || ! is_numeric(str_replace('/', '', $value))) {
+
             return null;
         }
 
@@ -2797,6 +3178,7 @@ final class MediaLibraryController extends Controller
     private function isAnimatedGif(string $path): bool
     {
         if (! class_exists(\Imagick::class)) {
+
             throw new \RuntimeException('Imagick with animated WebP support is required for animated GIF conversion.');
         }
 
@@ -2818,6 +3200,7 @@ final class MediaLibraryController extends Controller
     private function convertAnimatedGifToWebp(string $path, int $maxWidth, int $maxHeight, int $quality, int $maxFrames): array
     {
         if (! class_exists(\Imagick::class)) {
+
             throw new \RuntimeException('Imagick with animated WebP support is required for animated GIF conversion.');
         }
 
@@ -2851,7 +3234,9 @@ final class MediaLibraryController extends Controller
             $probe->pingImage($path);
             $probe->setFirstIterator();
             $frameCount = $probe->getNumberImages();
+
             if ($frameCount > $maxFrames) {
+
                 throw new \RuntimeException('Animated GIF exceeds the configured frame limit.');
             }
 
@@ -2884,6 +3269,7 @@ final class MediaLibraryController extends Controller
             }
 
             if ($decodedPixels > $maxDecodedPixels) {
+
                 throw new \RuntimeException('Animated GIF exceeds the configured total decoded-pixel limit.');
             }
 
@@ -2900,6 +3286,7 @@ final class MediaLibraryController extends Controller
                     try {
                         $frame->readImage($path.'['.$frameIndex.']');
                         $stage = 'thumbnail_frame_'.($frameIndex + 1);
+
                         if ($frame->getImageWidth() > $maxWidth || $frame->getImageHeight() > $maxHeight) {
                             $frame->thumbnailImage($maxWidth, $maxHeight, true, false);
                         }
@@ -2927,16 +3314,20 @@ final class MediaLibraryController extends Controller
                 $frames = $coalesced;
 
                 if ($frames->getNumberImages() !== $frameCount) {
+
                     throw new \RuntimeException('Animated GIF frame count changed while preparing WebP output.');
                 }
 
                 for ($frameIndex = 0; $frameIndex < $frameCount; $frameIndex++) {
                     $stage = 'select_frame_'.($frameIndex + 1);
+
                     if (! $frames->setIteratorIndex($frameIndex)) {
+
                         throw new \RuntimeException('An animated GIF frame could not be selected.');
                     }
 
                     $stage = 'thumbnail_frame_'.($frameIndex + 1);
+
                     if ($frames->getImageWidth() > $maxWidth || $frames->getImageHeight() > $maxHeight) {
                         $frames->thumbnailImage($maxWidth, $maxHeight, true, false);
                     }
@@ -2954,6 +3345,7 @@ final class MediaLibraryController extends Controller
             }
 
             if ($frames->getNumberImages() !== $frameCount) {
+
                 throw new \RuntimeException('Animated GIF frame count changed while preparing WebP output.');
             }
 
@@ -2962,23 +3354,29 @@ final class MediaLibraryController extends Controller
             $frames->setImageIterations($iterations);
 
             $webpPath = tempnam(sys_get_temp_dir(), 'arshida-webp-');
+
             if (! is_string($webpPath)) {
+
                 throw new \RuntimeException('A temporary WebP output file could not be created.');
             }
 
             $frames->writeImages('webp:'.$webpPath, true);
             $webp = file_get_contents($webpPath);
+
             if (! is_string($webp)) {
+
                 throw new \RuntimeException('The animated WebP output could not be read.');
             }
 
             if (! $this->isAnimatedWebp($webp) || substr_count($webp, 'ANMF') !== $frameCount) {
+
                 throw new \RuntimeException('ImageMagick did not preserve every animated GIF frame in WebP.');
             }
 
             return [$webp, $width, $height];
         } catch (Throwable $exception) {
             $activeResourceLimits = [];
+
             foreach (array_keys($resourceLimits) as $resource) {
                 $activeResourceLimits[(string) $resource] = \Imagick::getResourceLimit($resource);
             }
@@ -2989,21 +3387,26 @@ final class MediaLibraryController extends Controller
                 $exception,
             );
         } finally {
+
             if (is_string($webpPath) && is_file($webpPath)) {
                 unlink($webpPath);
             }
+
             if ($frames instanceof \Imagick && $frames !== $coalesced) {
                 $frames->clear();
                 $frames->destroy();
             }
+
             if ($coalesced instanceof \Imagick) {
                 $coalesced->clear();
                 $coalesced->destroy();
             }
+
             if ($source instanceof \Imagick) {
                 $source->clear();
                 $source->destroy();
             }
+
             if ($probe instanceof \Imagick) {
                 $probe->clear();
                 $probe->destroy();

@@ -68,7 +68,7 @@ final class TransferUserMediaAssetToSite
                     && preg_match('/^[a-f0-9]{64}$/D', $sourceMetadata['transfer_lineage_id']) === 1
                     ? $sourceMetadata['transfer_lineage_id']
                     : hash('sha256', $tenantId.'|user|'.$source->id);
-                
+
                 if (($sourceMetadata['transferred_from']['library'] ?? null) === 'site'
                     && ! isset($sourceMetadata['transferred_from']['original_owner_user_id'])
                     && ! isset($sourceMetadata['transferred_from']['owner_user_id'])) {
