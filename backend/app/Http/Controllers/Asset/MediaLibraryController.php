@@ -1390,6 +1390,42 @@ final class MediaLibraryController extends Controller
         ]);
     }
 
+    public function transferToSite(
+        Request $request,
+        string $library,
+        int|string $assetId,
+        CurrentAccount $accounts,
+        TransferUserMediaAssetToSite $transfer,
+    ): JsonResponse {
+        [$tenantId, $userId] = $this->identity($request, $accounts);
+        abort_unless($this->library($library) === 'user', 404);
+
+        $data = $request->validate([
+            'operation' => ['required', 'in:copy,move'],
+            'folder_id' => ['sometimes', 'nullable', 'integer', 'min:1'],
+        ]);
+
+        try {
+            $result = $transfer->execute(
+                $tenantId,
+                $userId,
+                (int) $assetId,
+                isset($data['folder_id']) ? (int) $data['folder_id'] : null,
+                (string) $data['operation'],
+                $request->attributes->get('request_id'),
+            );
+        } catch (DomainException $exception) {
+            return $this->failure('MEDIA_TRANSFER_NOT_ALLOWED', $exception->getMessage(), 409);
+        }
+
+        return response()->json([
+            'message' => 'فایل با موفقیت به کتابخانه سایت منتقل شد.',
+            'operation' => $result['operation'],
+            'usage_count' => $result['usage_count'],
+            'asset' => $this->assetPayload($result['asset'], 'site'),
+        ]);
+    }
+
     public function usageHistory(
         Request $request,
         string $library,
