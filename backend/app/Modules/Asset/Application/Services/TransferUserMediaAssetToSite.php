@@ -122,7 +122,6 @@ final class TransferUserMediaAssetToSite
                     $actorId,
                     (int) $source->id,
                     (int) $destination->id,
-                    $sourceDisk,
                     $destinationDisk,
                     $storedPaths,
                 );
@@ -206,7 +205,6 @@ final class TransferUserMediaAssetToSite
         int $actorId,
         int $sourceAssetId,
         int $destinationAssetId,
-        FilesystemAdapter $sourceDisk,
         FilesystemAdapter $destinationDisk,
         array &$storedPaths,
     ): void {
