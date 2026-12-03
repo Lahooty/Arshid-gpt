@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Feature;
 
+use App\Infrastructure\EventBus\IntegrationEventPublished;
 use App\Jobs\PurgeMediaAsset;
 use App\Jobs\PurgeMediaAssetVersion;
 use App\Models\User;
@@ -14,6 +15,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Storage;
 use Mockery;
+use Modules\Asset\Infrastructure\Consumers\NotifyUserMediaAssetTransferredToSite;
 use Modules\Content\Application\Page\ContentPageRepository;
 use Modules\Content\Domain\Page\ContentPage;
 use Modules\Identity\Application\Account\CurrentAccount;
@@ -195,6 +197,53 @@ final class MediaLibraryApiTest extends TestCase
             Storage::clearResolvedInstances();
             Storage::fake('media_private');
         }
+    }
+
+    public function test_user_media_transfer_notification_is_persisted_idempotently_for_original_owner(): void
+    {
+        [$owner, $tenantId] = $this->owner('media-transfer-notification@example.com');
+        $ownerId = (int) $owner->id;
+        $messageId = (string) \Illuminate\Support\Str::uuid();
+
+        $event = new IntegrationEventPublished(
+            deliveryId: (string) \Illuminate\Support\Str::uuid(),
+            messageId: $messageId,
+            tenantId: $tenantId,
+            channel: 'notification',
+            eventType: 'user_media.asset.transferred_to_site',
+            schemaVersion: 1,
+            payload: [
+                'source_asset_id' => 101,
+                'destination_asset_id' => 202,
+                'original_owner_user_id' => $ownerId,
+                'operation_actor_user_id' => $ownerId,
+                'operation' => 'copy',
+                'request_id' => 'media-notification-test',
+            ],
+        );
+
+        $consumer = app(NotifyUserMediaAssetTransferredToSite::class);
+        $consumer->handle($event);
+        $consumer->handle($event);
+
+        $notification = DB::table('notifications')
+            ->where('notifiable_type', User::class)
+            ->where('notifiable_id', $ownerId)
+            ->where('type', 'user_media.asset.transferred_to_site')
+            ->first();
+
+        self::assertNotNull($notification);
+        self::assertSame(1, DB::table('notifications')
+            ->where('notifiable_type', User::class)
+            ->where('notifiable_id', $ownerId)
+            ->where('type', 'user_media.asset.transferred_to_site')
+            ->count());
+
+        $payload = json_decode((string) $notification->data, true, 512, JSON_THROW_ON_ERROR);
+        self::assertSame($tenantId, $payload['tenant_id']);
+        self::assertSame('copy', $payload['operation']);
+        self::assertSame(101, $payload['source_asset_id']);
+        self::assertSame(202, $payload['destination_asset_id']);
     }
 
     public function test_bulk_user_media_transfer_preserves_original_owner_and_distinguishes_copy_from_move(): void
