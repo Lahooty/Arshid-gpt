@@ -308,5 +308,4 @@ final class TransferUserMediaAssetToSite
 
         $source->forceDelete();
     }
-
 }
