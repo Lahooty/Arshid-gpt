@@ -20,6 +20,7 @@ use Modules\Asset\Application\Services\DeleteMediaAssetVersion;
 use Modules\Asset\Application\Services\GenerateMediaDerivatives;
 use Modules\Asset\Application\Services\MediaUsageAltService;
 use Modules\Asset\Application\Services\TransferSiteMediaAssetToUser;
+use Modules\Asset\Application\Services\TransferUserMediaAssetToSite;
 use Modules\Asset\Infrastructure\Persistence\Models\SiteMediaAsset;
 use Modules\Asset\Infrastructure\Persistence\Models\SiteMediaFolder;
 use Modules\Asset\Infrastructure\Persistence\Models\SiteMediaUsage;
