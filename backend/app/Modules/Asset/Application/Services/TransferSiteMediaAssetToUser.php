@@ -146,6 +146,7 @@ final class TransferSiteMediaAssetToUser
                         'operation' => $requestedOperation,
                         'destination_asset_id' => (int) $destination->id,
                         'destination_owner_user_id' => $actorId,
+                        'source_asset_id' => $assetId,
                         'usage_count' => $usageCount,
                         'checksum_sha256' => $sourceChecksum,
                     ], JSON_THROW_ON_ERROR),
