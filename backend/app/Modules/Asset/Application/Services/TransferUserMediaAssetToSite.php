@@ -140,6 +140,7 @@ final class TransferUserMediaAssetToSite
                     'metadata' => json_encode([
                         'operation' => $requestedOperation,
                         'destination_asset_id' => (int) $destination->id,
+                        'source_asset_id' => $assetId,
                         'usage_count' => $usageCount,
                         'checksum_sha256' => $sourceChecksum,
                     ], JSON_THROW_ON_ERROR),
