@@ -311,5 +311,4 @@ final class TransferSiteMediaAssetToUser
 
         $source->forceDelete();
     }
-
 }
