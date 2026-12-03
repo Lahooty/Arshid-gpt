@@ -145,9 +145,10 @@ final class MediaLibraryIsolationTest extends TestCase
         self::assertArrayNotHasKey('alt', $metadata);
         self::assertSame('preserved', $metadata['custom']);
         self::assertSame('noindex, nofollow, noarchive', $metadata['robots']);
-        self::assertDatabaseMissing('site_media_assets', ['id' => $siteAssetId]);
+        self::assertDatabaseHas('site_media_assets', ['id' => $siteAssetId, 'deleted_at' => null]);
         self::assertDatabaseHas('site_media_audit_events', [
             'tenant_id' => $tenantId,
+            'asset_id' => $siteAssetId,
             'action' => 'asset.transferred_to_user_media',
         ]);
         self::assertDatabaseHas('user_media_audit_events', [
