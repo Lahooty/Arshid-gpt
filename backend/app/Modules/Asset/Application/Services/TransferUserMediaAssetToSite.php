@@ -1,0 +1,275 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Modules\Asset\Application\Services;
+
+use DomainException;
+use Illuminate\Filesystem\FilesystemAdapter;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
+use Modules\Asset\Infrastructure\Persistence\Models\SiteMediaAsset;
+use Modules\Asset\Infrastructure\Persistence\Models\SiteMediaFolder;
+use Modules\Asset\Infrastructure\Persistence\Models\UserMediaAsset;
+use RuntimeException;
+use Throwable;
+
+final class TransferUserMediaAssetToSite
+{
+    /**
+     * @return array{asset: SiteMediaAsset, operation: string, usage_count: int}
+     */
+    public function execute(
+        string $tenantId,
+        int $actorId,
+        int $assetId,
+        ?int $destinationFolderId,
+        string $requestedOperation,
+        ?string $requestId,
+    ): array {
+        if (! in_array($requestedOperation, ['copy', 'move'], true)) {
+            throw new DomainException('Unsupported media transfer operation.');
+        }
+
+        $storedPaths = [];
+
+        try {
+            return DB::transaction(function () use (
+                $tenantId,
+                $actorId,
+                $assetId,
+                $destinationFolderId,
+                $requestedOperation,
+                $requestId,
+                &$storedPaths,
+            ): array {
+                $source = UserMediaAsset::query()
+                    ->where('tenant_id', $tenantId)
+                    ->where('owner_user_id', $actorId)
+                    ->lockForUpdate()
+                    ->find($assetId);
+
+                if ($source === null) {
+                    throw new DomainException('Source user media asset was not found.');
+                }
+
+                if ($destinationFolderId !== null) {
+                    $folder = SiteMediaFolder::query()
+                        ->where('tenant_id', $tenantId)
+                        ->lockForUpdate()
+                        ->find($destinationFolderId);
+
+                    if ($folder === null) {
+                        throw new DomainException('Destination site media folder was not found.');
+                    }
+                }
+
+                $usageCount = (int) DB::table('users')
+                    ->where('id', $actorId)
+                    ->where('avatar_asset_id', $assetId)
+                    ->count();
+
+                if (DB::getSchemaBuilder()->hasTable('user_media_watermark_presets')) {
+                    $usageCount += (int) DB::table('user_media_watermark_presets')
+                        ->where('tenant_id', $tenantId)
+                        ->where('owner_user_id', $actorId)
+                        ->where('logo_asset_id', $assetId)
+                        ->count();
+                }
+
+                if ($requestedOperation === 'move') {
+                    app(MediaAssetTransferPolicy::class)->assertMoveAllowed($usageCount);
+                }
+
+                $disk = Storage::disk((string) $source->storage_disk);
+                $contents = $disk->get((string) $source->original_path);
+                $sourceChecksum = (string) $source->checksum_sha256;
+
+                if ($sourceChecksum === '' || ! hash_equals($sourceChecksum, hash('sha256', $contents))) {
+                    throw new RuntimeException('Source media checksum verification failed.');
+                }
+
+                $destinationPath = $this->copyToPrivateStorage($disk, $contents, $tenantId, $storedPaths);
+                $metadata = is_array($source->metadata) ? $source->metadata : [];
+                unset($metadata['robots'], $metadata['transferred_from']);
+                $metadata['transferred_from'] = [
+                    'library' => 'user',
+                    'asset_id' => (int) $source->id,
+                    'owner_user_id' => $actorId,
+                ];
+
+                $destination = SiteMediaAsset::query()->create([
+                    'tenant_id' => $tenantId,
+                    'folder_id' => $destinationFolderId,
+                    'uploaded_by_user_id' => $actorId,
+                    'original_name' => $source->original_name,
+                    'mime_type' => $source->mime_type,
+                    'extension' => $source->extension,
+                    'byte_size' => $source->byte_size,
+                    'checksum_sha256' => $sourceChecksum,
+                    'width' => $source->width,
+                    'height' => $source->height,
+                    'storage_disk' => 'media_private',
+                    'original_path' => $destinationPath,
+                    'processing_status' => $source->processing_status,
+                    'metadata' => $metadata,
+                ]);
+
+                $this->copyVersionsAndDerivatives(
+                    $tenantId,
+                    $actorId,
+                    (int) $source->id,
+                    (int) $destination->id,
+                    $disk,
+                    $storedPaths,
+                );
+
+                if ($requestedOperation === 'move') {
+                    $source->delete();
+                }
+
+                DB::table('user_media_audit_events')->insert([
+                    'tenant_id' => $tenantId,
+                    'actor_user_id' => $actorId,
+                    'owner_user_id' => $actorId,
+                    'asset_id' => $assetId,
+                    'action' => 'asset.transferred_to_site_media',
+                    'request_id' => $requestId,
+                    'metadata' => json_encode([
+                        'operation' => $requestedOperation,
+                        'destination_asset_id' => (int) $destination->id,
+                        'usage_count' => $usageCount,
+                        'checksum_sha256' => $sourceChecksum,
+                    ], JSON_THROW_ON_ERROR),
+                    'created_at' => now(),
+                ]);
+
+                DB::table('site_media_audit_events')->insert([
+                    'tenant_id' => $tenantId,
+                    'actor_user_id' => $actorId,
+                    'asset_id' => (int) $destination->id,
+                    'action' => 'asset.received_from_user_media',
+                    'request_id' => $requestId,
+                    'metadata' => json_encode([
+                        'operation' => $requestedOperation,
+                        'source_asset_id' => $assetId,
+                        'source_owner_user_id' => $actorId,
+                        'source_library' => 'user',
+                        'checksum_sha256' => $sourceChecksum,
+                    ], JSON_THROW_ON_ERROR),
+                    'created_at' => now(),
+                ]);
+
+                return [
+                    'asset' => $destination->refresh(),
+                    'operation' => $requestedOperation,
+                    'usage_count' => $usageCount,
+                ];
+            }, 1);
+        } catch (Throwable $exception) {
+            foreach ($storedPaths as $path) {
+                Storage::disk('media_private')->delete($path);
+            }
+
+            throw $exception;
+        }
+    }
+
+    /** @param array<int, string> $storedPaths */
+    private function copyToPrivateStorage(
+        FilesystemAdapter $disk,
+        string $contents,
+        string $tenantId,
+        array &$storedPaths,
+    ): string {
+        $path = 'site-media/'.$tenantId.'/'.Str::random(40);
+
+        if (! $disk->put($path, $contents)) {
+            throw new RuntimeException('Transferred media could not be stored.');
+        }
+
+        $storedPaths[] = $path;
+
+        if (! hash_equals(hash('sha256', $contents), hash('sha256', (string) $disk->get($path)))) {
+            throw new RuntimeException('Transferred media checksum verification failed.');
+        }
+
+        return $path;
+    }
+
+    /** @param array<int, string> $storedPaths */
+    private function copyVersionsAndDerivatives(
+        string $tenantId,
+        int $actorId,
+        int $sourceAssetId,
+        int $destinationAssetId,
+        FilesystemAdapter $disk,
+        array &$storedPaths,
+    ): void {
+        $versionMap = [];
+
+        $versions = DB::table('user_media_asset_versions')
+            ->where('tenant_id', $tenantId)
+            ->where('owner_user_id', $actorId)
+            ->where('asset_id', $sourceAssetId)
+            ->orderBy('version_number')
+            ->get();
+
+        foreach ($versions as $version) {
+            $versionContents = $disk->get((string) $version->original_path);
+            $checksum = (string) $version->checksum_sha256;
+            if ($checksum === '' || ! hash_equals($checksum, hash('sha256', $versionContents))) {
+                throw new RuntimeException('Historical media version checksum verification failed.');
+            }
+
+            $path = $this->copyToPrivateStorage($disk, $versionContents, $tenantId, $storedPaths);
+            $versionMap[(int) $version->id] = DB::table('site_media_asset_versions')->insertGetId([
+                'tenant_id' => $tenantId,
+                'asset_id' => $destinationAssetId,
+                'version_number' => (int) $version->version_number,
+                'storage_disk' => 'media_private',
+                'original_path' => $path,
+                'checksum_sha256' => $checksum,
+                'byte_size' => (int) $version->byte_size,
+                'created_by_user_id' => $actorId,
+                'created_at' => $version->created_at,
+            ]);
+        }
+
+        $derivatives = DB::table('user_media_derivatives')
+            ->where('tenant_id', $tenantId)
+            ->where('owner_user_id', $actorId)
+            ->where('asset_id', $sourceAssetId)
+            ->orderBy('id')
+            ->get();
+
+        foreach ($derivatives as $derivative) {
+            $derivativeContents = $disk->get((string) $derivative->storage_path);
+            $checksum = is_string($derivative->checksum_sha256) && $derivative->checksum_sha256 !== ''
+                ? (string) $derivative->checksum_sha256
+                : hash('sha256', $derivativeContents);
+
+            if (! hash_equals($checksum, hash('sha256', $derivativeContents))) {
+                throw new RuntimeException('Media derivative checksum verification failed.');
+            }
+
+            $path = $this->copyToPrivateStorage($disk, $derivativeContents, $tenantId, $storedPaths);
+            DB::table('site_media_derivatives')->insert([
+                'tenant_id' => $tenantId,
+                'asset_id' => $destinationAssetId,
+                'version_id' => $derivative->version_id === null ? null : ($versionMap[(int) $derivative->version_id] ?? null),
+                'variant' => $derivative->variant,
+                'mime_type' => $derivative->mime_type,
+                'width' => $derivative->width,
+                'height' => $derivative->height,
+                'storage_disk' => 'media_private',
+                'storage_path' => $path,
+                'checksum_sha256' => $checksum,
+                'watermark_preset_key' => $derivative->watermark_preset_key,
+                'status' => $derivative->status,
+                'created_at' => $derivative->created_at,
+            ]);
+        }
+    }
+}
