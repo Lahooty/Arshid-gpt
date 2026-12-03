@@ -27,6 +27,7 @@ use Modules\Asset\Infrastructure\Persistence\Models\SiteMediaFolder;
 use Modules\Asset\Infrastructure\Persistence\Models\SiteMediaUsage;
 use Modules\Asset\Infrastructure\Persistence\Models\UserMediaAsset;
 use Modules\Asset\Infrastructure\Persistence\Models\UserMediaFolder;
+use Modules\Asset\Integration\Events\UserMediaBulkOperationCompleted;
 use Modules\Identity\Application\Account\CurrentAccount;
 use Modules\Identity\Application\Authorization\AuthorizationService;
 use Symfony\Component\HttpFoundation\StreamedResponse;
