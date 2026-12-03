@@ -132,10 +132,6 @@ final class TransferSiteMediaAssetToUser
                     $storedPaths,
                 );
 
-                if ($requestedOperation === 'move') {
-                    $this->permanentlyDeleteSource($source, $tenantId);
-                }
-
                 DB::table('site_media_audit_events')->insert([
                     'tenant_id' => $tenantId,
                     'actor_user_id' => $actorId,
@@ -168,6 +164,10 @@ final class TransferSiteMediaAssetToUser
                     ], JSON_THROW_ON_ERROR),
                     'created_at' => now(),
                 ]);
+
+                if ($requestedOperation === 'move') {
+                    $this->permanentlyDeleteSource($source, $tenantId);
+                }
 
                 return [
                     'asset' => $destination->refresh(),
