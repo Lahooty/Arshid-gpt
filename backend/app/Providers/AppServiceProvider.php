@@ -40,6 +40,7 @@ use Modules\Url\Domain\Redirect\RedirectRepository;
 use Modules\Url\Domain\ShortLink\ShortLinkRepository;
 use Modules\Url\Domain\Url\UrlIdentityRepository;
 use Modules\Url\Infrastructure\Consumers\SyncPublishedContentUrlIdentity;
+use Modules\Asset\Infrastructure\Consumers\NotifyUserMediaAssetTransferredToSite;
 use Modules\Url\Infrastructure\Persistence\EloquentRedirectRepository;
 use Modules\Url\Infrastructure\Persistence\EloquentShortLinkRepository;
 use Modules\Url\Infrastructure\Persistence\EloquentUrlIdentityRepository;
@@ -49,6 +50,7 @@ class AppServiceProvider extends ServiceProvider
     public function boot(): void
     {
         Event::listen(IntegrationEventPublished::class, [SyncPublishedContentUrlIdentity::class, 'handle']);
+        Event::listen(IntegrationEventPublished::class, [NotifyUserMediaAssetTransferredToSite::class, 'handle']);
         Event::listen(IntegrationEventPublished::class, ['Modules\\Automation\\Infrastructure\\Consumers\\CaptureCampaignTrigger', 'handle']);
     }
 
