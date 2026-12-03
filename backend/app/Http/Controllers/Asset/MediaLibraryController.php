@@ -2292,7 +2292,7 @@ final class MediaLibraryController extends Controller
     }
 
     /** @return array<string, mixed> */
-    private function settingsPayload(stdClass $settings): array
+    private function settingsPayload(\stdClass $settings): array
     {
         $allowedMimes = $settings->allowed_mimes === null
             ? $this->defaultAllowedMimes()
