@@ -133,7 +133,7 @@ final class TransferSiteMediaAssetToUser
                 );
 
                 if ($requestedOperation === 'move') {
-                    $source->delete();
+                    $this->permanentlyDeleteSource($source, $tenantId);
                 }
 
                 DB::table('site_media_audit_events')->insert([
@@ -282,4 +282,33 @@ final class TransferSiteMediaAssetToUser
             ]);
         }
     }
+
+    private function permanentlyDeleteSource(SiteMediaAsset $source, string $tenantId): void
+    {
+        $paths = [[(string) $source->storage_disk, (string) $source->original_path]];
+
+        foreach (DB::table('site_media_asset_versions')
+            ->where('tenant_id', $tenantId)
+            ->where('asset_id', $source->id)
+            ->get(['storage_disk', 'original_path']) as $version) {
+            $paths[] = [(string) $version->storage_disk, (string) $version->original_path];
+        }
+
+        foreach (DB::table('site_media_derivatives')
+            ->where('tenant_id', $tenantId)
+            ->where('asset_id', $source->id)
+            ->get(['storage_disk', 'storage_path']) as $derivative) {
+            $paths[] = [(string) $derivative->storage_disk, (string) $derivative->storage_path];
+        }
+
+        foreach (array_unique(array_map(static fn (array $path): string => $path[0].'|'.$path[1], $paths)) as $entry) {
+            [$diskName, $path] = explode('|', $entry, 2);
+            if ($path !== '' && Storage::disk($diskName)->exists($path) && ! Storage::disk($diskName)->delete($path)) {
+                throw new RuntimeException('Source media file could not be permanently deleted.');
+            }
+        }
+
+        $source->forceDelete();
+    }
+
 }
