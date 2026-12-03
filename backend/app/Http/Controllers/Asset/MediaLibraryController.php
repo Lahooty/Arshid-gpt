@@ -1374,15 +1374,12 @@ final class MediaLibraryController extends Controller
         $data = $request->validate([
             'operation' => ['required', 'in:copy,move'],
             'folder_id' => ['sometimes', 'nullable', 'integer', 'min:1'],
-            'source_owner_user_id' => ['sometimes', 'integer', 'min:1'],
         ]);
-        $sourceOwnerId = (int) ($data['source_owner_user_id'] ?? $userId);
 
         try {
             $result = $transfer->execute(
                 $tenantId,
                 $userId,
-                $sourceOwnerId,
                 (int) $assetId,
                 isset($data['folder_id']) ? (int) $data['folder_id'] : null,
                 (string) $data['operation'],
@@ -1418,12 +1415,15 @@ final class MediaLibraryController extends Controller
         $data = $request->validate([
             'operation' => ['required', 'in:copy,move'],
             'folder_id' => ['sometimes', 'nullable', 'integer', 'min:1'],
+            'source_owner_user_id' => ['sometimes', 'integer', 'min:1'],
         ]);
+        $sourceOwnerId = (int) ($data['source_owner_user_id'] ?? $userId);
 
         try {
             $result = $transfer->execute(
                 $tenantId,
                 $userId,
+                $sourceOwnerId,
                 (int) $assetId,
                 isset($data['folder_id']) ? (int) $data['folder_id'] : null,
                 (string) $data['operation'],
