@@ -23,6 +23,7 @@ final class TransferUserMediaAssetToSite
     public function execute(
         string $tenantId,
         int $actorId,
+        int $sourceOwnerId,
         int $assetId,
         ?int $destinationFolderId,
         string $requestedOperation,
@@ -38,6 +39,7 @@ final class TransferUserMediaAssetToSite
             return DB::transaction(function () use (
                 $tenantId,
                 $actorId,
+                $sourceOwnerId,
                 $assetId,
                 $destinationFolderId,
                 $requestedOperation,
@@ -46,7 +48,7 @@ final class TransferUserMediaAssetToSite
             ): array {
                 $source = UserMediaAsset::query()
                     ->where('tenant_id', $tenantId)
-                    ->where('owner_user_id', $actorId)
+                    ->where('owner_user_id', $sourceOwnerId)
                     ->lockForUpdate()
                     ->find($assetId);
 
@@ -73,7 +75,7 @@ final class TransferUserMediaAssetToSite
                 if (DB::getSchemaBuilder()->hasTable('user_media_watermark_presets')) {
                     $usageCount += (int) DB::table('user_media_watermark_presets')
                         ->where('tenant_id', $tenantId)
-                        ->where('owner_user_id', $actorId)
+                        ->where('owner_user_id', $sourceOwnerId)
                         ->where('logo_asset_id', $assetId)
                         ->count();
                 }
@@ -97,7 +99,9 @@ final class TransferUserMediaAssetToSite
                 $metadata['transferred_from'] = [
                     'library' => 'user',
                     'asset_id' => (int) $source->id,
-                    'owner_user_id' => $actorId,
+                    'owner_user_id' => $sourceOwnerId,
+                    'original_owner_user_id' => $sourceOwnerId,
+                    'operation_actor_user_id' => $actorId,
                 ];
 
                 $destination = SiteMediaAsset::query()->create([
@@ -119,7 +123,7 @@ final class TransferUserMediaAssetToSite
 
                 $this->copyVersionsAndDerivatives(
                     $tenantId,
-                    $actorId,
+                    $sourceOwnerId,
                     (int) $source->id,
                     (int) $destination->id,
                     $destinationDisk,
@@ -129,7 +133,7 @@ final class TransferUserMediaAssetToSite
                 DB::table('user_media_audit_events')->insert([
                     'tenant_id' => $tenantId,
                     'actor_user_id' => $actorId,
-                    'owner_user_id' => $actorId,
+                    'owner_user_id' => $sourceOwnerId,
                     'asset_id' => $assetId,
                     'action' => 'asset.transferred_to_site_media',
                     'request_id' => $requestId,
@@ -152,7 +156,9 @@ final class TransferUserMediaAssetToSite
                     'metadata' => json_encode([
                         'operation' => $requestedOperation,
                         'source_asset_id' => $assetId,
-                        'source_owner_user_id' => $actorId,
+                        'source_owner_user_id' => $sourceOwnerId,
+                        'original_owner_user_id' => $sourceOwnerId,
+                        'operation_actor_user_id' => $actorId,
                         'source_library' => 'user',
                         'checksum_sha256' => $sourceChecksum,
                     ], JSON_THROW_ON_ERROR),
@@ -160,7 +166,7 @@ final class TransferUserMediaAssetToSite
                 ]);
 
                 if ($requestedOperation === 'move') {
-                    $this->permanentlyDeleteSource($source, $tenantId, $actorId);
+                    $this->permanentlyDeleteSource($source, $tenantId, $sourceOwnerId);
                 }
 
                 return [
