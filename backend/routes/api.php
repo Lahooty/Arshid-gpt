@@ -218,6 +218,8 @@ Route::prefix('v1')->middleware('web')->group(function (): void {
                     ->whereNumber('presetId')->middleware('media_permission:watermarks.manage')->name('media.watermark-presets.destroy');
                 Route::post('/assets/{assetId}/transfer-to-user', [MediaLibraryController::class, 'transferToUser'])
                     ->whereNumber('assetId')->middleware('media_permission:assets.manage')->name('media.assets.transfer-to-user');
+                Route::post('/assets/{assetId}/transfer-to-site', [MediaLibraryController::class, 'transferToSite'])
+                    ->whereNumber('assetId')->middleware('media_permission:assets.manage')->name('media.assets.transfer-to-site');
                 Route::get('/assets/{assetId}/usages', [MediaLibraryController::class, 'usageHistory'])
                     ->whereNumber('assetId')->middleware('media_permission:assets.view')->name('media.assets.usages.index');
                 Route::post('/assets/{assetId}/usages/alt', [MediaLibraryController::class, 'saveUsageAlt'])
