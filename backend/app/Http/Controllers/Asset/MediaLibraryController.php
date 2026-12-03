@@ -32,7 +32,6 @@ use Modules\Identity\Application\Account\CurrentAccount;
 use Modules\Identity\Application\Authorization\AuthorizationService;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 use Throwable;
-use stdClass;
 
 final class MediaLibraryController extends Controller
 {
@@ -2787,7 +2786,7 @@ final class MediaLibraryController extends Controller
         return substr_count($contents, 'ANMF') > 1 && str_contains($contents, 'ANIM');
     }
 
-    private function getOrCreateSettings(string $tenantId, string $library, int $userId): stdClass
+    private function getOrCreateSettings(string $tenantId, string $library, int $userId): \stdClass
     {
         $table = $this->settingsTable($library);
         $scope = $this->settingsScope($library, $tenantId, $userId);
