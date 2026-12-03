@@ -2153,6 +2153,7 @@ final class MediaLibraryController extends Controller
 
     /**
      * @param array<int, array<string, mixed>> $results
+     * @param array<string, int> $summary
      */
     private function recordUserMediaBulkReport(
         string $tenantId,
@@ -2746,13 +2747,8 @@ final class MediaLibraryController extends Controller
             'context_id' => $validated['context_id'] ?? null,
         ];
 
-        if ($library === 'site') {
-            $folder = SiteMediaFolder::query()->create($attributes);
-        } else {
-            $attributes['owner_user_id'] = $userId;
-            $folder = UserMediaFolder::query()->create($attributes);
-        }
-        $this->recordAudit($library, $tenantId, $userId, null, (int) $folder->id, 'folder.created', $request, [
+        $folder = SiteMediaFolder::query()->create($attributes);
+        $this->recordAudit('site', $tenantId, $userId, null, (int) $folder->id, 'folder.created', $request, [
             'name' => $name,
         ]);
 
@@ -2765,7 +2761,7 @@ final class MediaLibraryController extends Controller
         [$tenantId, $userId] = $this->identity($request, $accounts);
         $library = $this->library($library);
         abort_unless($library === 'site', 404);
-        $folder = $this->folder($library, $tenantId, $userId, $folderId);
+        $folder = $this->folder('site', $tenantId, $userId, $folderId);
 
         if ($folder === null) {
 
@@ -2776,17 +2772,15 @@ final class MediaLibraryController extends Controller
 
             return $this->failure('FOLDER_SYSTEM_PROTECTED', 'امکان حذف پوشه سیستمی وجود ندارد.', 409);
         }
-        $hasAssets = $this->assets($library, $tenantId, $userId)->where('folder_id', $folderId)->exists();
-        $hasChildren = $library === 'site'
-            ? SiteMediaFolder::query()->where('tenant_id', $tenantId)->where('parent_id', $folderId)->exists()
-            : UserMediaFolder::query()->where('tenant_id', $tenantId)->where('owner_user_id', $userId)->where('parent_id', $folderId)->exists();
+        $hasAssets = $this->assets('site', $tenantId, $userId)->where('folder_id', $folderId)->exists();
+        $hasChildren = SiteMediaFolder::query()->where('tenant_id', $tenantId)->where('parent_id', $folderId)->exists();
 
         if ($hasAssets || $hasChildren) {
 
             return $this->failure('FOLDER_NOT_EMPTY', 'ابتدا فایل‌ها و زیرپوشه‌های این پوشه را تعیین تکلیف کنید.', 409);
         }
         $folder->delete();
-        $this->recordAudit($library, $tenantId, $userId, null, $folderId, 'folder.deleted', $request, [
+        $this->recordAudit('site', $tenantId, $userId, null, $folderId, 'folder.deleted', $request, [
             'name' => $folder->name,
         ]);
 

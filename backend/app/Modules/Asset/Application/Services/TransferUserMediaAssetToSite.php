@@ -68,7 +68,7 @@ final class TransferUserMediaAssetToSite
                     && preg_match('/^[a-f0-9]{64}$/D', $sourceMetadata['transfer_lineage_id']) === 1
                     ? $sourceMetadata['transfer_lineage_id']
                     : hash('sha256', $tenantId.'|user|'.$source->id);
-
+                
                 if (($sourceMetadata['transferred_from']['library'] ?? null) === 'site'
                     && ! isset($sourceMetadata['transferred_from']['original_owner_user_id'])
                     && ! isset($sourceMetadata['transferred_from']['owner_user_id'])) {
@@ -103,13 +103,15 @@ final class TransferUserMediaAssetToSite
                     ->count();
 
                 if (DB::getSchemaBuilder()->hasTable('user_media_watermark_presets')) {
-                    $usageCount += DB::table('user_media_watermark_presets')
+                    $lockedWatermarkPresets = DB::table('user_media_watermark_presets')
                         ->where('tenant_id', $tenantId)
                         ->where('owner_user_id', $sourceOwnerId)
                         ->where('logo_asset_id', $assetId)
                         ->lockForUpdate()
-                        ->get(['id'])
-                        ->count();
+                        ->get(['id']);
+
+                    // @phpstan-ignore larastan.noUnnecessaryCollectionCall
+                    $usageCount += $lockedWatermarkPresets->count();
                 }
 
                 $existingLineage = DB::table('media_asset_transfer_lineages')
