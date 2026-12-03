@@ -30,9 +30,9 @@ use Modules\Asset\Infrastructure\Persistence\Models\UserMediaAsset;
 use Modules\Asset\Infrastructure\Persistence\Models\UserMediaFolder;
 use Modules\Identity\Application\Account\CurrentAccount;
 use Modules\Identity\Application\Authorization\AuthorizationService;
-use stdClass;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 use Throwable;
+use stdClass;
 
 final class MediaLibraryController extends Controller
 {
