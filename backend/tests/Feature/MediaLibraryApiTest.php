@@ -237,12 +237,16 @@ final class MediaLibraryApiTest extends TestCase
             ->assertJsonPath('results.0.status', 'success');
 
         self::assertDatabaseMissing('user_media_assets', ['id' => $moveId]);
-        self::assertDatabaseHas('user_media_audit_events', [
-            'tenant_id' => $tenantId,
-            'owner_user_id' => $ownerId,
-            'asset_id' => $moveId,
-            'action' => 'asset.transferred_to_site_media',
-        ]);
+        $moveAudit = DB::table('user_media_audit_events')
+            ->where('tenant_id', $tenantId)
+            ->where('owner_user_id', $ownerId)
+            ->where('action', 'asset.transferred_to_site_media')
+            ->orderByDesc('id')
+            ->first();
+        self::assertNotNull($moveAudit);
+        $moveAuditMetadata = json_decode((string) $moveAudit->metadata, true);
+        self::assertSame($moveId, $moveAuditMetadata['source_asset_id'] ?? null);
+        self::assertSame($ownerId, $moveAuditMetadata['original_owner_user_id'] ?? null);
         $moved = DB::table('site_media_assets')->where('tenant_id', $tenantId)
             ->where('uploaded_by_user_id', $ownerId)->where('original_name', 'owner-move.txt')->first();
         self::assertNotNull($moved);
