@@ -14,6 +14,7 @@ use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 use Mockery;
 use Modules\Asset\Infrastructure\Consumers\NotifyUserMediaAssetTransferredToSite;
 use Modules\Content\Application\Page\ContentPageRepository;
@@ -203,10 +204,10 @@ final class MediaLibraryApiTest extends TestCase
     {
         [$owner, $tenantId] = $this->owner('media-transfer-notification@example.com');
         $ownerId = (int) $owner->id;
-        $messageId = (string) \Illuminate\Support\Str::uuid();
+        $messageId = (string) Str::uuid();
 
         $event = new IntegrationEventPublished(
-            deliveryId: (string) \Illuminate\Support\Str::uuid(),
+            deliveryId: (string) Str::uuid(),
             messageId: $messageId,
             tenantId: $tenantId,
             channel: 'notification',
