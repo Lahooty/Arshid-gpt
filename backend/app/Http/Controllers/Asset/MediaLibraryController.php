@@ -27,6 +27,7 @@ use Modules\Asset\Infrastructure\Persistence\Models\SiteMediaUsage;
 use Modules\Asset\Infrastructure\Persistence\Models\UserMediaAsset;
 use Modules\Asset\Infrastructure\Persistence\Models\UserMediaFolder;
 use Modules\Identity\Application\Account\CurrentAccount;
+use Modules\Identity\Application\Authorization\AuthorizationService;
 use stdClass;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 use Throwable;
@@ -1360,10 +1361,15 @@ final class MediaLibraryController extends Controller
         string $library,
         int|string $assetId,
         CurrentAccount $accounts,
+        AuthorizationService $authorization,
         TransferSiteMediaAssetToUser $transfer,
     ): JsonResponse {
         [$tenantId, $userId] = $this->identity($request, $accounts);
         abort_unless($this->library($library) === 'site', 404);
+        $authorizationContext = $request->attributes->get('authorization_context', []);
+        if (! is_array($authorizationContext) || ! $authorization->allowsForContext($tenantId, $userId, 'user_media.assets.manage', $authorizationContext)) {
+            return $this->failure('MEDIA_PERMISSION_DENIED', 'برای کتابخانه مقصد مجوز مدیریت رسانه ندارید.', 403);
+        }
 
         $data = $request->validate([
             'operation' => ['required', 'in:copy,move'],
@@ -1396,10 +1402,15 @@ final class MediaLibraryController extends Controller
         string $library,
         int|string $assetId,
         CurrentAccount $accounts,
+        AuthorizationService $authorization,
         TransferUserMediaAssetToSite $transfer,
     ): JsonResponse {
         [$tenantId, $userId] = $this->identity($request, $accounts);
         abort_unless($this->library($library) === 'user', 404);
+        $authorizationContext = $request->attributes->get('authorization_context', []);
+        if (! is_array($authorizationContext) || ! $authorization->allowsForContext($tenantId, $userId, 'site_media.assets.manage', $authorizationContext)) {
+            return $this->failure('MEDIA_PERMISSION_DENIED', 'برای کتابخانه مقصد مجوز مدیریت رسانه ندارید.', 403);
+        }
 
         $data = $request->validate([
             'operation' => ['required', 'in:copy,move'],
