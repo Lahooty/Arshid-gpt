@@ -390,6 +390,7 @@ final class MediaWatermarkPresetController extends Controller
             default => [$width - $markWidth - $margin, $height - $markHeight - $margin],
         };
     }
+
     private function lockLogoAsset(string $library, string $tenantId, int $userId, ?int $assetId): void
     {
         if ($assetId === null) {
@@ -408,5 +409,4 @@ final class MediaWatermarkPresetController extends Controller
         $asset = $query->lockForUpdate()->first();
         abort_if($asset === null || ! str_starts_with((string) $asset->mime_type, 'image/'), 422, 'تصویر لوگوی واترمارک در همین کتابخانه پیدا نشد.');
     }
-
 }

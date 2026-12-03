@@ -251,7 +251,6 @@ final class MediaLibraryTransferSecurityTest extends TestCase
         self::assertNull(DB::table('user_media_assets')->where('id', $secondAssetId)->value('deleted_at'));
     }
 
-
     public function test_user_media_restore_is_rejected_after_the_configured_retention_window(): void
     {
         [$owner] = $this->owner('media-retention-expired@example.com');
