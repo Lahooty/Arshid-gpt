@@ -8,6 +8,8 @@ use DomainException;
 use Illuminate\Filesystem\FilesystemAdapter;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
+use App\Infrastructure\EventBus\EventBus;
+use Modules\Asset\Integration\Events\UserMediaAssetTransferredToSite;
 use Illuminate\Support\Str;
 use Modules\Asset\Infrastructure\Persistence\Models\SiteMediaAsset;
 use Modules\Asset\Infrastructure\Persistence\Models\SiteMediaFolder;
@@ -168,6 +170,16 @@ final class TransferUserMediaAssetToSite
                     ], JSON_THROW_ON_ERROR),
                     'created_at' => now(),
                 ]);
+
+                app(EventBus::class)->publish(new UserMediaAssetTransferredToSite(
+                    sourceAssetId: $assetId,
+                    destinationAssetId: (int) $destination->id,
+                    originalOwnerUserId: $sourceOwnerId,
+                    operationActorUserId: $actorId,
+                    operation: $requestedOperation,
+                    requestId: $requestId,
+                    occurredAt: now()->toDateTimeImmutable(),
+                ), $tenantId);
 
                 if ($requestedOperation === 'move') {
                     $this->permanentlyDeleteSource($source, $tenantId, $sourceOwnerId);
