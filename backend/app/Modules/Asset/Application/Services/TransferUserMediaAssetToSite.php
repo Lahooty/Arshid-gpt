@@ -177,7 +177,9 @@ final class TransferUserMediaAssetToSite
         }
     }
 
-    /** @param array<int, string> $storedPaths */
+    /**
+     * @param array<int, string> $storedPaths
+     */
     private function copyToPrivateStorage(
         FilesystemAdapter $disk,
         string $contents,
