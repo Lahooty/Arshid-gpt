@@ -10,10 +10,10 @@ use Illuminate\Filesystem\FilesystemAdapter;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
-use Modules\Asset\Integration\Events\UserMediaAssetTransferredToSite;
 use Modules\Asset\Infrastructure\Persistence\Models\SiteMediaAsset;
 use Modules\Asset\Infrastructure\Persistence\Models\SiteMediaFolder;
 use Modules\Asset\Infrastructure\Persistence\Models\UserMediaAsset;
+use Modules\Asset\Integration\Events\UserMediaAssetTransferredToSite;
 use RuntimeException;
 use Throwable;
 
