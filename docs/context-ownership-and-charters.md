@@ -69,7 +69,7 @@ The following is the authoritative logical owner register for current business t
 | `integration_aggregate_sequences`, `integration_consumer_aggregate_offsets` | Integration | Per-aggregate event ordering and consumer offsets |
 | `replication_policies` | Integration | Internal replication delivery policy |
 | `outbox_deliveries` | Integration | Event delivery attempts and status |
-| `notification_delivery_policies` | Notification | Notification delivery mode |
+| `notifications`, `notification_delivery_policies` | Notification | Database notification records and delivery policy |
 | `outbox_messages` | Platform Infrastructure | Transactional outbox transport record; not a domain aggregate |
 | `cache`, `cache_locks`, `sessions` | Platform Infrastructure | Laravel cache and session runtime |
 | `jobs`, `job_batches`, `failed_jobs` | Platform Infrastructure | Queue runtime |
@@ -82,7 +82,7 @@ The following is the authoritative logical owner register for current business t
 | `site_media_library_settings`, `user_media_library_settings`, `media_upload_idempotencies` | Asset | Independent Site/User media settings and upload idempotency |
 | `media_library_settings` | Asset | Single legacy table created by the media policy migration and retired by the Site/User settings split migration; historical only |
 
-**Migration note:** The 70 migration files at the refreshed backend baseline were inspected, including schema create/alter/drop operations and the dynamic `createSettingsTable` helper that creates the two active library-settings tables. The OTP challenge identity-binding and email-delivery configuration migrations are included; `identity_otp_gateways` and `identity_otp_challenges` remain Identity-owned. Email delivery configuration extends the Identity-owned gateway record and does not create a separate persistence owner. `identity_permissions` is owned by Identity even where Content, Asset, or Integration migrations insert permission catalog rows. Such migrations are allowed to register keys through the approved Identity registry; they do not own or redefine Identity authorization tables. Framework cache/queue tables are Platform Infrastructure. The retired `media_library_settings` table is migration history only; the active settings tables are the separate Site/User tables listed above.
+**Migration note:** The 72 migration files at the refreshed backend baseline were inspected, including schema create/alter/drop operations and the dynamic `createSettingsTable` helper that creates the two active library-settings tables. The OTP challenge identity-binding and email-delivery configuration migrations are included; `identity_otp_gateways` and `identity_otp_challenges` remain Identity-owned. Email delivery configuration extends the Identity-owned gateway record and does not create a separate persistence owner. `identity_permissions` is owned by Identity even where Content, Asset, or Integration migrations insert permission catalog rows. Such migrations are allowed to register keys through the approved Identity registry; they do not own or redefine Identity authorization tables. Framework cache/queue tables are Platform Infrastructure. The retired `media_library_settings` table is migration history only; the active settings tables are the separate Site/User tables listed above.
 
 ## 3. Settings and URL resolution
 
@@ -274,13 +274,13 @@ Each charter records purpose, owned data, invariants, commands/queries, events, 
 
 ### 14. Notification
 - **Purpose:** deliver system notifications according to user/account preferences.
-- **Owns:** notification templates, preferences, delivery policy, channel dispatch and delivery history.
+- **Owns:** notification templates, preferences, database notification records, delivery policy, channel dispatch and delivery history.
 - **Invariants:** recipient/tenant validated; retries are idempotent; delivery outcome is recorded; secrets are protected.
 - **Commands / Queries:** manage templates/preferences and dispatch notifications.
 - **Events:** consumes domain facts; notification-specific events to be versioned.
 - **Dependencies:** Integration for provider adapters; Identity for recipients/preferences; Messaging only where a conversation is created.
 - **Authorization:** template/policy management through Identity; user preference ownership is enforced.
-- **Evidence:** notification delivery policy persistence exists; full template lifecycle and channel dispatcher not evidenced.
+- **Evidence:** database notification and delivery-policy persistence exists; full template lifecycle and channel dispatcher not evidenced.
 - **Tests:** Delivery-policy infrastructure tests do not establish full notification-template/channel acceptance.
 - **Excludes:** conversation/message history and generic Outbox transport.
 
@@ -382,7 +382,7 @@ Each charter records purpose, owned data, invariants, commands/queries, events, 
 
 ## 5. API/controller ownership map
 
-The API route file contains 109 declared routes at the audited revision. Ownership is assigned by handler responsibility, not URL prefix alone.
+The API route file contains 112 declared routes at the audited revision. Ownership is assigned by handler responsibility, not URL prefix alone.
 
 | Controller | Owner | Route family |
 |---|---|---|
