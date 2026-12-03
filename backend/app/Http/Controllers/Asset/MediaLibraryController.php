@@ -1418,6 +1418,9 @@ final class MediaLibraryController extends Controller
             'source_owner_user_id' => ['sometimes', 'integer', 'min:1'],
         ]);
         $sourceOwnerId = (int) ($data['source_owner_user_id'] ?? $userId);
+        if ($sourceOwnerId !== $userId && ! $authorization->allowsForContext($tenantId, $userId, 'user_media.assets.view_all', $authorizationContext)) {
+            return $this->failure('MEDIA_PERMISSION_DENIED', 'برای مشاهده گالری این کاربر مجوز ندارید.', 403);
+        }
 
         try {
             $result = $transfer->execute(
@@ -1465,6 +1468,9 @@ final class MediaLibraryController extends Controller
         ]);
 
         $sourceOwnerId = (int) ($data['source_owner_user_id'] ?? $userId);
+        if ($sourceOwnerId !== $userId && ! $authorization->allowsForContext($tenantId, $userId, 'user_media.assets.view_all', $authorizationContext)) {
+            return $this->failure('MEDIA_PERMISSION_DENIED', 'برای مشاهده گالری این کاربر مجوز ندارید.', 403);
+        }
         $folderId = $data['folder_id'] === null ? null : (int) $data['folder_id'];
         if ($folderId !== null && ! $this->folder('site', $tenantId, $userId, $folderId)) {
             return $this->failure('FOLDER_NOT_FOUND', 'پوشه مقصد پیدا نشد.', 404);

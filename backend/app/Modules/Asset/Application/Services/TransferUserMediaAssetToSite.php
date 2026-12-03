@@ -124,6 +124,7 @@ final class TransferUserMediaAssetToSite
                 $this->copyVersionsAndDerivatives(
                     $tenantId,
                     $sourceOwnerId,
+                    $actorId,
                     (int) $source->id,
                     (int) $destination->id,
                     $destinationDisk,
@@ -214,6 +215,7 @@ final class TransferUserMediaAssetToSite
     /** @param array<int, string> $storedPaths */
     private function copyVersionsAndDerivatives(
         string $tenantId,
+        int $sourceOwnerId,
         int $actorId,
         int $sourceAssetId,
         int $destinationAssetId,
@@ -224,7 +226,7 @@ final class TransferUserMediaAssetToSite
 
         $versions = DB::table('user_media_asset_versions')
             ->where('tenant_id', $tenantId)
-            ->where('owner_user_id', $actorId)
+            ->where('owner_user_id', $sourceOwnerId)
             ->where('asset_id', $sourceAssetId)
             ->orderBy('version_number')
             ->get();
@@ -253,7 +255,7 @@ final class TransferUserMediaAssetToSite
 
         $derivatives = DB::table('user_media_derivatives')
             ->where('tenant_id', $tenantId)
-            ->where('owner_user_id', $actorId)
+            ->where('owner_user_id', $sourceOwnerId)
             ->where('asset_id', $sourceAssetId)
             ->orderBy('id')
             ->get();

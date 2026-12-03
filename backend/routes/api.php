@@ -184,9 +184,9 @@ Route::prefix('v1')->middleware('web')->group(function (): void {
             ->middleware(MediaErrorEnvelope::class)
             ->group(function (): void {
                 Route::get('/admin/assets/{assetId}', [MediaLibraryController::class, 'adminUserMediaShow'])
-                    ->whereNumber('assetId')->middleware('media_permission:assets.manage')->name('media.user-assets.admin.show');
+                    ->whereNumber('assetId')->middleware('media_permission:assets.view_all')->name('media.user-assets.admin.show');
                 Route::get('/admin/assets', [MediaLibraryController::class, 'adminUserMediaIndex'])
-                    ->middleware('media_permission:assets.manage')->name('media.user-assets.admin.index');
+                    ->middleware('media_permission:assets.view_all')->name('media.user-assets.admin.index');
                 Route::get('/assets', [MediaLibraryController::class, 'index'])
                     ->middleware('media_permission:assets.view')->name('media.assets.index');
                 Route::post('/assets', [MediaLibraryController::class, 'upload'])
