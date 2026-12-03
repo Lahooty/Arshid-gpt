@@ -1441,6 +1441,93 @@ final class MediaLibraryController extends Controller
         ]);
     }
 
+    public function bulkTransferToSite(
+        Request $request,
+        string $library,
+        CurrentAccount $accounts,
+        AuthorizationService $authorization,
+        TransferUserMediaAssetToSite $transfer,
+    ): JsonResponse {
+        [$tenantId, $userId] = $this->identity($request, $accounts);
+        abort_unless($this->library($library) === 'user', 404);
+
+        $authorizationContext = $request->attributes->get('authorization_context', []);
+        if (! is_array($authorizationContext) || ! $authorization->allowsForContext($tenantId, $userId, 'site_media.assets.manage', $authorizationContext)) {
+            return $this->failure('MEDIA_PERMISSION_DENIED', 'برای کتابخانه مقصد مجوز مدیریت رسانه ندارید.', 403);
+        }
+
+        $data = $request->validate([
+            'asset_ids' => ['required', 'array', 'min:1', 'max:100'],
+            'asset_ids.*' => ['required', 'integer', 'min:1', 'distinct'],
+            'operation' => ['required', 'in:copy,move'],
+            'folder_id' => ['present', 'nullable', 'integer', 'min:1'],
+            'source_owner_user_id' => ['sometimes', 'integer', 'min:1'],
+        ]);
+
+        $sourceOwnerId = (int) ($data['source_owner_user_id'] ?? $userId);
+        $folderId = $data['folder_id'] === null ? null : (int) $data['folder_id'];
+        if ($folderId !== null && ! $this->folder('site', $tenantId, $userId, $folderId)) {
+            return $this->failure('FOLDER_NOT_FOUND', 'پوشه مقصد پیدا نشد.', 404);
+        }
+
+        $results = [];
+        foreach ($data['asset_ids'] as $rawId) {
+            $assetId = (int) $rawId;
+            try {
+                $result = $transfer->execute(
+                    $tenantId,
+                    $userId,
+                    $sourceOwnerId,
+                    $assetId,
+                    $folderId,
+                    (string) $data['operation'],
+                    (string) $request->attributes->get('request_id', ''),
+                );
+                $results[] = [
+                    'asset_id' => $assetId,
+                    'destination_asset_id' => (int) $result['asset']->id,
+                    'source_owner_user_id' => $sourceOwnerId,
+                    'status' => 'success',
+                    'operation' => $result['operation'],
+                    'code' => null,
+                ];
+            } catch (DomainException $exception) {
+                $results[] = [
+                    'asset_id' => $assetId,
+                    'source_owner_user_id' => $sourceOwnerId,
+                    'status' => 'failed',
+                    'operation' => (string) $data['operation'],
+                    'code' => 'MEDIA_TRANSFER_NOT_ALLOWED',
+                ];
+            } catch (Throwable $exception) {
+                Log::warning('Bulk user media transfer failed.', [
+                    'request_id' => $request->attributes->get('request_id'),
+                    'actor_user_id' => $userId,
+                    'source_owner_user_id' => $sourceOwnerId,
+                    'asset_id' => $assetId,
+                    'exception' => $exception::class,
+                ]);
+                $results[] = [
+                    'asset_id' => $assetId,
+                    'source_owner_user_id' => $sourceOwnerId,
+                    'status' => 'failed',
+                    'operation' => (string) $data['operation'],
+                    'code' => 'MEDIA_OPERATION_FAILED',
+                ];
+            }
+        }
+
+        $succeeded = count(array_filter($results, static fn (array $item): bool => $item['status'] === 'success'));
+        $failed = count($results) - $succeeded;
+
+        return response()->json([
+            'operation' => 'transfer_to_site',
+            'requested_operation' => $data['operation'],
+            'summary' => ['requested' => count($results), 'succeeded' => $succeeded, 'failed' => $failed],
+            'results' => $results,
+        ], $failed > 0 ? 207 : 200);
+    }
+
     public function usageHistory(
         Request $request,
         string $library,
