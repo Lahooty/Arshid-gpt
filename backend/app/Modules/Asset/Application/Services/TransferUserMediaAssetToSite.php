@@ -220,7 +220,7 @@ final class TransferUserMediaAssetToSite
             ->get();
 
         foreach ($versions as $version) {
-            $versionContents = $sourceDisk->get((string) $version->original_path);
+            $versionDisk = Storage::disk((string) $version->storage_disk);\n            $versionContents = $versionDisk->get((string) $version->original_path);
             $checksum = (string) $version->checksum_sha256;
             if ($checksum === '' || ! hash_equals($checksum, hash('sha256', $versionContents))) {
                 throw new RuntimeException('Historical media version checksum verification failed.');
@@ -248,7 +248,7 @@ final class TransferUserMediaAssetToSite
             ->get();
 
         foreach ($derivatives as $derivative) {
-            $derivativeContents = $sourceDisk->get((string) $derivative->storage_path);
+            $derivativeDisk = Storage::disk((string) $derivative->storage_disk);\n            $derivativeContents = $derivativeDisk->get((string) $derivative->storage_path);
             $checksum = is_string($derivative->checksum_sha256) && $derivative->checksum_sha256 !== ''
                 ? (string) $derivative->checksum_sha256
                 : hash('sha256', $derivativeContents);
