@@ -82,15 +82,16 @@ final class TransferUserMediaAssetToSite
                     app(MediaAssetTransferPolicy::class)->assertMoveAllowed($usageCount);
                 }
 
-                $disk = Storage::disk((string) $source->storage_disk);
-                $contents = $disk->get((string) $source->original_path);
+                $sourceDisk = Storage::disk((string) $source->storage_disk);
+                $destinationDisk = Storage::disk('media_private');
+                $contents = $sourceDisk->get((string) $source->original_path);
                 $sourceChecksum = (string) $source->checksum_sha256;
 
                 if ($sourceChecksum === '' || ! hash_equals($sourceChecksum, hash('sha256', $contents))) {
                     throw new RuntimeException('Source media checksum verification failed.');
                 }
 
-                $destinationPath = $this->copyToPrivateStorage($disk, $contents, $tenantId, $storedPaths);
+                $destinationPath = $this->copyToPrivateStorage($destinationDisk, $contents, $tenantId, $storedPaths);
                 $metadata = is_array($source->metadata) ? $source->metadata : [];
                 unset($metadata['robots'], $metadata['transferred_from']);
                 $metadata['transferred_from'] = [
@@ -121,7 +122,8 @@ final class TransferUserMediaAssetToSite
                     $actorId,
                     (int) $source->id,
                     (int) $destination->id,
-                    $disk,
+                    $sourceDisk,
+                    $destinationDisk,
                     $storedPaths,
                 );
 
@@ -204,7 +206,8 @@ final class TransferUserMediaAssetToSite
         int $actorId,
         int $sourceAssetId,
         int $destinationAssetId,
-        FilesystemAdapter $disk,
+        FilesystemAdapter $sourceDisk,
+        FilesystemAdapter $destinationDisk,
         array &$storedPaths,
     ): void {
         $versionMap = [];
@@ -217,13 +220,13 @@ final class TransferUserMediaAssetToSite
             ->get();
 
         foreach ($versions as $version) {
-            $versionContents = $disk->get((string) $version->original_path);
+            $versionContents = $sourceDisk->get((string) $version->original_path);
             $checksum = (string) $version->checksum_sha256;
             if ($checksum === '' || ! hash_equals($checksum, hash('sha256', $versionContents))) {
                 throw new RuntimeException('Historical media version checksum verification failed.');
             }
 
-            $path = $this->copyToPrivateStorage($disk, $versionContents, $tenantId, $storedPaths);
+            $path = $this->copyToPrivateStorage($destinationDisk, $versionContents, $tenantId, $storedPaths);
             $versionMap[(int) $version->id] = DB::table('site_media_asset_versions')->insertGetId([
                 'tenant_id' => $tenantId,
                 'asset_id' => $destinationAssetId,
@@ -245,7 +248,7 @@ final class TransferUserMediaAssetToSite
             ->get();
 
         foreach ($derivatives as $derivative) {
-            $derivativeContents = $disk->get((string) $derivative->storage_path);
+            $derivativeContents = $sourceDisk->get((string) $derivative->storage_path);
             $checksum = is_string($derivative->checksum_sha256) && $derivative->checksum_sha256 !== ''
                 ? (string) $derivative->checksum_sha256
                 : hash('sha256', $derivativeContents);
@@ -254,7 +257,7 @@ final class TransferUserMediaAssetToSite
                 throw new RuntimeException('Media derivative checksum verification failed.');
             }
 
-            $path = $this->copyToPrivateStorage($disk, $derivativeContents, $tenantId, $storedPaths);
+            $path = $this->copyToPrivateStorage($destinationDisk, $derivativeContents, $tenantId, $storedPaths);
             DB::table('site_media_derivatives')->insert([
                 'tenant_id' => $tenantId,
                 'asset_id' => $destinationAssetId,
