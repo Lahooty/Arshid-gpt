@@ -2,11 +2,11 @@
 
 declare(strict_types=1);
 
-namespace Tests\\Unit;
+namespace Tests\Unit;
 
-use Modules\\Asset\\Application\\Services\\ConvertMediaFile;
-use Tests\\Support\\FakeMediaConversionExecutor;
-use Tests\\TestCase;
+use Modules\Asset\Application\Services\ConvertMediaFile;
+use Tests\Support\FakeMediaConversionExecutor;
+use Tests\TestCase;
 use Throwable;
 
 final class ConvertMediaFileTest extends TestCase
@@ -22,7 +22,7 @@ final class ConvertMediaFileTest extends TestCase
 
     public function test_audio_conversion_uses_ffmpeg_and_validates_mp3_output(): void
     {
-        $output = "ID3\\x04\\x00\\x00\\x00\\x00\\x00\\x00";
+        $output = "ID3\x04\x00\x00\x00\x00\x00\x00";
         $result = $this->convertWithFakeExecutor('audios', 'source.wav', 'mp3', $output, 'output.mp3');
 
         self::assertSame('mp3', $result['extension']);
@@ -31,7 +31,7 @@ final class ConvertMediaFileTest extends TestCase
 
     public function test_document_conversion_uses_libreoffice_and_validates_pdf_output(): void
     {
-        $output = "%PDF-1.4\\n1 0 obj\\n<< /Type /Catalog >>\\nendobj\\ntrailer\\n<< /Root 1 0 R >>\\n%%EOF";
+        $output = "%PDF-1.4\n1 0 obj\n<< /Type /Catalog >>\nendobj\ntrailer\n<< /Root 1 0 R >>\n%%EOF";
         $result = $this->convertWithFakeExecutor('documents', 'notes.txt', 'pdf', $output, 'source.pdf');
 
         self::assertSame('pdf', $result['extension']);
