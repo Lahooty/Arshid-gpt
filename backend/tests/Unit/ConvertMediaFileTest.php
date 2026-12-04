@@ -56,7 +56,7 @@ final class ConvertMediaFileTest extends TestCase
         try {
             (new ConvertMediaFile($executor))->execute('videos', 'source-bytes', 'webm', 'mp4');
             self::fail('Expected conversion failure was not raised.');
-        } catch (\\RuntimeException $exception) {
+        } catch (\RuntimeException $exception) {
             self::assertSame('Simulated conversion failure.', $exception->getMessage());
         }
 
