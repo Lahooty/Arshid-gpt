@@ -285,12 +285,12 @@ final class PurgeMediaAsset implements ShouldQueue
                         DB::table('user_media_audit_events')->insert($event);
                     }
 
-                    $asset->forceDelete();
-                }
+                    // Finalize the staged destination and audit rows before the source FK is nulled.
+                    if ($this->finalizeTransferDestination) {
+                        $this->finalizeTransferDestination();
+                    }
 
-                // Publish the staged destination only for an explicitly marked transfer purge.
-                if ($this->finalizeTransferDestination) {
-                    $this->finalizeTransferDestination();
+                    $asset->forceDelete();
                 }
 
                 DB::table('media_asset_purge_operations')->where('operation_key', $operationKey)->update([
@@ -358,6 +358,25 @@ final class PurgeMediaAsset implements ShouldQueue
             'processing_status' => $originalStatus,
             'metadata' => $metadata,
         ])->save();
+
+        $sourceAuditTable = $this->library === 'site' ? 'site_media_audit_events' : 'user_media_audit_events';
+        $destinationAuditTable = $lineage->destination_library === 'site' ? 'site_media_audit_events' : 'user_media_audit_events';
+        $sourceStagedAction = $this->library === 'site' ? 'asset.transfer_staged_to_user_media' : 'asset.transfer_staged_to_site_media';
+        $destinationStagedAction = $this->library === 'site' ? 'asset.transfer_staged_from_site_media' : 'asset.transfer_staged_from_user_media';
+        $sourceCompletedAction = $this->library === 'site' ? 'asset.transferred_to_user_media' : 'asset.transferred_to_site_media';
+        $destinationCompletedAction = $this->library === 'site' ? 'asset.received_from_site_media' : 'asset.received_from_user_media';
+
+        DB::table($sourceAuditTable)
+            ->where('tenant_id', $this->tenantId)
+            ->where('asset_id', $this->assetId)
+            ->where('action', $sourceStagedAction)
+            ->update(['action' => $sourceCompletedAction]);
+
+        DB::table($destinationAuditTable)
+            ->where('tenant_id', $this->tenantId)
+            ->where('asset_id', (int) $lineage->destination_asset_id)
+            ->where('action', $destinationStagedAction)
+            ->update(['action' => $destinationCompletedAction]);
     }
 
     private function deleteAndVerify(FilesystemAdapter $disk, string $path): void
