@@ -206,6 +206,13 @@ final class MediaLibraryTransferSecurityTest extends TestCase
 
     private function uploadUserAsset(User $owner, string $name, string $contents): int
     {
+        $account = app(CurrentAccount::class)->forUser((int) $owner->id);
+        self::assertNotNull($account);
+
+        if ((int) $account->owner_user_id !== (int) $owner->id) {
+            $this->grant((string) $account->tenant_id, (int) $owner->id, ['user_media.assets.create']);
+        }
+
         $response = $this->actingAs($owner)->postJson('/api/v1/media/user/assets', [
             'file' => UploadedFile::fake()->createWithContent($name, $contents),
         ])->assertCreated();

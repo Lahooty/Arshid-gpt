@@ -211,6 +211,11 @@ final class MediaLibraryController extends Controller
 
         if ($library === 'user' && $folderId !== null) {
 
+            if (! $this->folder($library, $tenantId, $userId, (int) $folderId)) {
+
+                return $this->failure('FOLDER_NOT_FOUND', 'پوشه موردنظر پیدا نشد.', 404);
+            }
+
             return $this->failure('USER_MEDIA_FOLDERS_DISABLED', 'کتابخانه شخصی پوشه‌بندی ندارد.', 422);
         }
 
@@ -2304,15 +2309,21 @@ final class MediaLibraryController extends Controller
                             return ['asset_id' => $assetId, 'source_owner_user_id' => $ownerResultId, 'status' => 'skipped', 'code' => 'ASSET_ALREADY_DELETED'];
                         }
 
-                        $hasReferences = $library === 'user'
-                            ? DB::table('users')->where('id', $ownerId)->where('avatar_asset_id', $assetId)->exists()
-                                || DB::table('user_media_watermark_presets')->where('tenant_id', $tenantId)->where('owner_user_id', $ownerId)->where('logo_asset_id', $assetId)->lockForUpdate()->exists()
+                        $avatarInUse = $library === 'user'
+                            && DB::table('users')->where('id', $ownerId)->where('avatar_asset_id', $assetId)->exists();
+                        $otherReferences = $library === 'user'
+                            ? DB::table('user_media_watermark_presets')->where('tenant_id', $tenantId)->where('owner_user_id', $ownerId)->where('logo_asset_id', $assetId)->lockForUpdate()->exists()
                             : SiteMediaUsage::query()->where('tenant_id', $tenantId)->where('asset_id', $assetId)->lockForUpdate()->exists()
                                 || DB::table('site_media_watermark_presets')->where('tenant_id', $tenantId)->where('logo_asset_id', $assetId)->lockForUpdate()->exists();
 
-                        if ($hasReferences) {
+                        if ($avatarInUse || $otherReferences) {
 
-                            return ['asset_id' => $assetId, 'source_owner_user_id' => $ownerResultId, 'status' => 'failed', 'code' => 'ASSET_IN_USE'];
+                            return [
+                                'asset_id' => $assetId,
+                                'source_owner_user_id' => $ownerResultId,
+                                'status' => 'failed',
+                                'code' => $avatarInUse ? 'AVATAR_IN_USE' : 'ASSET_IN_USE',
+                            ];
                         }
 
                         $asset->delete();
