@@ -195,6 +195,7 @@ final class SiteMediaProcessingSettingsController extends Controller
         ];
 
         $images = $type(true);
+        $images['upload']['excluded_extensions'] = ['svg'];
         $images['conversion'] = ['enabled' => true, 'mode' => 'convert', 'target_format' => 'webp', 'excluded_extensions' => ['svg']];
 
         return [
