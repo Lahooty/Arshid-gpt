@@ -78,8 +78,13 @@ final class MediaLibraryController extends Controller
             'q' => ['sometimes', 'string', 'max:160'],
             'type' => ['sometimes', 'in:image,video,audio,document,font,other'],
             'folder_id' => ['sometimes', 'nullable', 'integer', 'min:1'],
+            'owner' => ['sometimes', 'in:all,mine'],
+            'owner_user_id' => ['sometimes', 'integer', 'min:1'],
             'from' => ['sometimes', 'date'],
             'to' => ['sometimes', 'date', 'after_or_equal:from'],
+            'status' => ['sometimes', 'string', 'max:40'],
+            'min_size' => ['sometimes', 'integer', 'min:0'],
+            'max_size' => ['sometimes', 'integer', 'min:0', 'gte:min_size'],
             'sort' => ['sometimes', 'in:created_at,name,size'],
             'direction' => ['sometimes', 'in:asc,desc'],
             'per_page' => ['sometimes', 'integer', 'min:1', 'max:100'],
@@ -101,6 +106,44 @@ final class MediaLibraryController extends Controller
 
         if (isset($filters['folder_id'])) {
             $query->where('folder_id', $filters['folder_id']);
+        }
+
+        if ($library === 'site') {
+            $ownerId = ($filters['owner'] ?? null) === 'mine'
+                ? $userId
+                : (isset($filters['owner_user_id']) ? (int) $filters['owner_user_id'] : null);
+
+            if ($ownerId !== null) {
+                $query->where(static function (EloquentBuilder $builder) use ($ownerId): void {
+                    $builder->whereExists(static function ($lineages) use ($ownerId): void {
+                        $lineages->selectRaw('1')
+                            ->from('media_asset_transfer_lineages as l')
+                            ->whereColumn('l.destination_asset_id', 'site_media_assets.id')
+                            ->where('l.destination_library', 'site')
+                            ->where('l.original_owner_user_id', $ownerId);
+                    })->orWhere(static function (EloquentBuilder $direct) use ($ownerId): void {
+                        $direct->where('uploaded_by_user_id', $ownerId)
+                            ->whereNotExists(static function ($lineages): void {
+                                $lineages->selectRaw('1')
+                                    ->from('media_asset_transfer_lineages as l')
+                                    ->whereColumn('l.destination_asset_id', 'site_media_assets.id')
+                                    ->where('l.destination_library', 'site');
+                            });
+                    });
+                });
+            }
+        }
+
+        if (isset($filters['status'])) {
+            $query->where('processing_status', $filters['status']);
+        }
+
+        if (isset($filters['min_size'])) {
+            $query->where('byte_size', '>=', (int) $filters['min_size']);
+        }
+
+        if (isset($filters['max_size'])) {
+            $query->where('byte_size', '<=', (int) $filters['max_size']);
         }
 
         if (isset($filters['from'])) {
@@ -1432,6 +1475,69 @@ final class MediaLibraryController extends Controller
         );
     }
 
+    public function siteMediaOwners(Request $request, string $library, CurrentAccount $accounts): JsonResponse
+    {
+        [$tenantId] = $this->identity($request, $accounts);
+        abort_unless($this->library($library) === 'site', 404);
+
+        return $this->mediaOwners($request, $tenantId, 'site');
+    }
+
+    public function adminUserMediaOwners(Request $request, string $library, CurrentAccount $accounts): JsonResponse
+    {
+        [$tenantId] = $this->identity($request, $accounts);
+        abort_unless($this->library($library) === 'user', 404);
+
+        return $this->mediaOwners($request, $tenantId, 'user');
+    }
+
+    private function mediaOwners(Request $request, string $tenantId, string $library): JsonResponse
+    {
+        $filters = $request->validate(['q' => ['sometimes', 'string', 'min:1', 'max:160']]);
+        $ownersQuery = $library === 'site'
+            ? DB::table('site_media_assets as a')
+                ->leftJoin('media_asset_transfer_lineages as l', static function ($join): void {
+                    $join->on('l.destination_asset_id', '=', 'a.id')
+                        ->where('l.destination_library', '=', 'site');
+                })
+                ->where('a.tenant_id', $tenantId)
+                ->where('a.processing_status', '<>', 'transfer_pending')
+                ->whereNull('a.deleted_at')
+                ->selectRaw('COALESCE(l.original_owner_user_id, a.uploaded_by_user_id)')
+            : DB::table('user_media_assets as a')
+                ->where('a.tenant_id', $tenantId)
+                ->where('a.processing_status', '<>', 'transfer_pending')
+                ->whereNull('a.deleted_at')
+                ->select('a.owner_user_id');
+
+        $owners = DB::table('users as u')
+            ->join('identity_memberships as m', 'm.user_id', '=', 'u.id')
+            ->where('m.tenant_id', $tenantId)
+            ->whereIn('u.id', $ownersQuery)
+            ->when(isset($filters['q']) && trim($filters['q']) !== '', static function ($query) use ($filters): void {
+                $term = '%'.addcslashes(trim($filters['q']), '%_\\\\').'%';
+                $query->where(static function ($search) use ($term, $filters): void {
+                    $search->where('u.name', 'like', $term)
+                        ->orWhere('u.username', 'like', $term);
+                    if (ctype_digit(trim($filters['q']))) {
+                        $search->orWhere('u.id', (int) trim($filters['q']));
+                    }
+                });
+            })
+            ->select(['u.id', 'u.name', 'u.username'])
+            ->distinct()
+            ->orderBy('u.name')
+            ->limit(20)
+            ->get()
+            ->map(static fn (object $owner): array => [
+                'id' => (int) $owner->id,
+                'name' => (string) $owner->name,
+                'username' => $owner->username === null ? null : (string) $owner->username,
+            ]);
+
+        return response()->json(['owners' => $owners]);
+    }
+
     public function adminUserMediaIndex(Request $request, string $library, CurrentAccount $accounts): JsonResponse
     {
         [$tenantId] = $this->identity($request, $accounts);
@@ -1443,6 +1549,9 @@ final class MediaLibraryController extends Controller
             'type' => ['sometimes', 'in:image,video,audio,document,font,other'],
             'from' => ['sometimes', 'date'],
             'to' => ['sometimes', 'date', 'after_or_equal:from'],
+            'status' => ['sometimes', 'string', 'max:40'],
+            'min_size' => ['sometimes', 'integer', 'min:0'],
+            'max_size' => ['sometimes', 'integer', 'min:0', 'gte:min_size'],
             'sort' => ['sometimes', 'in:created_at,name,size'],
             'direction' => ['sometimes', 'in:asc,desc'],
             'per_page' => ['sometimes', 'integer', 'min:1', 'max:100'],
@@ -1459,6 +1568,18 @@ final class MediaLibraryController extends Controller
 
         if (isset($filters['owner_user_id'])) {
             $query->where('owner_user_id', (int) $filters['owner_user_id']);
+        }
+
+        if (isset($filters['status'])) {
+            $query->where('processing_status', $filters['status']);
+        }
+
+        if (isset($filters['min_size'])) {
+            $query->where('byte_size', '>=', (int) $filters['min_size']);
+        }
+
+        if (isset($filters['max_size'])) {
+            $query->where('byte_size', '<=', (int) $filters['max_size']);
         }
 
         if (isset($filters['q']) && trim($filters['q']) !== '') {
