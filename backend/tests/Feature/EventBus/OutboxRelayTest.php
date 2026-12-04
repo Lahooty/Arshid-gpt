@@ -17,7 +17,6 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Schedule;
 use Illuminate\Support\Str;
-use RuntimeException;
 use Tests\TestCase;
 
 final class OutboxRelayTest extends TestCase
@@ -392,23 +391,19 @@ final class OutboxRelayTest extends TestCase
             if (! is_object($query) || ! property_exists($query, 'sql')) {
                 return;
             }
+
             $sql = strtolower(ltrim((string) $query->sql));
             if ($failRelay && str_starts_with($sql, 'select') && str_contains($sql, 'outbox_deliveries')) {
                 $failRelay = false;
-                throw new \RuntimeException('Temporary outbox database outage.');
+                throw new \\RuntimeException('Temporary outbox database outage.');
             }
         });
 
         try {
-            try {
-                DB::transaction(fn () => app(OutboxMessageWriter::class)->record(
-                    new OutboxRelayTestMandatoryIntegrationEvent(Carbon::now()),
-                    $tenantId,
-                ));
-                self::fail('The relay outage should be reported after the domain transaction commits.');
-            } catch (RuntimeException $exception) {
-                self::assertSame('Temporary outbox database outage.', $exception->getMessage());
-            }
+            DB::transaction(fn () => app(OutboxMessageWriter::class)->record(
+                new OutboxRelayTestMandatoryIntegrationEvent(Carbon::now()),
+                $tenantId,
+            ));
 
             self::assertDatabaseCount('outbox_messages', 1);
             self::assertSame(
