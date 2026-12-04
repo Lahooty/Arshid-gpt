@@ -106,6 +106,7 @@ final class MediaLibraryTransferSecurityTest extends TestCase
         ]);
         self::assertDatabaseMissing('site_media_assets', ['id' => $siteAssetId]);
         self::assertDatabaseCount('media_asset_transfer_lineages', 2);
+        app(OutboxRelay::class)->relay();
         self::assertDatabaseHas('notifications', [
             'type' => 'user_media.asset.returned_to_original_owner',
             'notifiable_id' => (int) $owner->id,
