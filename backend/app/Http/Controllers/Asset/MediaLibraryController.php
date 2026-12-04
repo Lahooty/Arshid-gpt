@@ -445,7 +445,8 @@ final class MediaLibraryController extends Controller
             $failureAction = ($mediaPolicy['error_handling']['enabled'] ?? true)
                 ? ($mediaPolicy['error_handling']['failure_action'] ?? 'reject_upload')
                 : 'reject_upload';
-            if ($shouldConvertImage && $width !== null && $height !== null && $failureAction === 'keep_original') {
+            if ($shouldConvertImage) {
+                if ($width !== null && $height !== null && $failureAction === 'keep_original') {
                 Log::warning('Image conversion failed; preserving the verified source file.', [
                     'request_id' => $request->attributes->get('request_id'),
                     'exception' => $exception::class,
@@ -454,6 +455,15 @@ final class MediaLibraryController extends Controller
                 $webpContents = null;
                 $outputMime = $sourceMime;
                 $outputExtension = $sourceExtension;
+                } else {
+                    Log::warning('Media upload processing failed.', [
+                    'request_id' => $request->attributes->get('request_id'),
+                    'exception' => $exception::class,
+                    'message' => $exception->getMessage(),
+                ]);
+
+                    return $this->failure('FILE_PROCESSING_FAILED', 'پردازش فایل انجام نشد؛ لطفاً دوباره تلاش کنید.', 422);
+                }
             } else {
                 Log::warning('Media upload processing failed.', [
                     'request_id' => $request->attributes->get('request_id'),
@@ -510,6 +520,8 @@ final class MediaLibraryController extends Controller
                 $requestKey,
                 $validated,
                 $isAvatar,
+                $isImage,
+                $isAnimatedGif,
                 $settings,
                 $mediaPolicy,
                 $request,
