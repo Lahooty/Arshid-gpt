@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Feature;
 
+use App\Jobs\PurgeMediaAsset;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
@@ -172,13 +173,21 @@ final class MediaLibraryIsolationTest extends TestCase
             'operation' => 'move',
         ])->assertOk()->assertJsonPath('operation', 'move')->assertJsonPath('usage_count', 0);
 
-        self::assertDatabaseMissing('site_media_assets', ['id' => $siteAssetId]);
-        self::assertFalse(Storage::disk('media_private')->exists($sourcePath));
+        self::assertDatabaseHas('site_media_assets', [
+            'id' => $siteAssetId,
+            'deleted_at' => self::anything(),
+        ]);
+        self::assertTrue(Storage::disk('media_private')->exists($sourcePath));
         self::assertDatabaseHas('user_media_assets', [
             'tenant_id' => $tenantId,
             'original_name' => 'site-move-source.txt',
             'deleted_at' => null,
         ]);
+
+        (new PurgeMediaAsset('site', $tenantId, (int) $owner->id, $siteAssetId, 'site-to-user-move-test', (int) $owner->id, true))->handle();
+
+        self::assertDatabaseMissing('site_media_assets', ['id' => $siteAssetId]);
+        self::assertFalse(Storage::disk('media_private')->exists($sourcePath));
     }
 
     public function test_site_media_move_is_rejected_while_active_usage_exists(): void
@@ -348,13 +357,21 @@ final class MediaLibraryIsolationTest extends TestCase
             'operation' => 'move',
         ])->assertOk()->assertJsonPath('operation', 'move')->assertJsonPath('usage_count', 0);
 
-        self::assertDatabaseMissing('user_media_assets', ['id' => $userAssetId]);
-        self::assertFalse(Storage::disk('media_private')->exists($sourcePath));
+        self::assertDatabaseHas('user_media_assets', [
+            'id' => $userAssetId,
+        ]);
+        self::assertNotNull(DB::table('user_media_assets')->where('id', $userAssetId)->value('deleted_at'));
+        self::assertTrue(Storage::disk('media_private')->exists($sourcePath));
         self::assertDatabaseHas('site_media_assets', [
             'tenant_id' => $tenantId,
             'original_name' => 'user-move-source.txt',
             'deleted_at' => null,
         ]);
+
+        (new PurgeMediaAsset('user', $tenantId, (int) $owner->id, $userAssetId, 'user-to-site-move-test', (int) $owner->id, true))->handle();
+
+        self::assertDatabaseMissing('user_media_assets', ['id' => $userAssetId]);
+        self::assertFalse(Storage::disk('media_private')->exists($sourcePath));
     }
 
     public function test_user_media_move_is_rejected_while_referenced_by_profile_avatar(): void

@@ -5,9 +5,11 @@ declare(strict_types=1);
 namespace Modules\Asset\Application\Services;
 
 use App\Infrastructure\EventBus\EventBus;
+use App\Jobs\PurgeMediaAsset;
 use DomainException;
 use Illuminate\Filesystem\FilesystemAdapter;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Modules\Asset\Infrastructure\Persistence\Models\SiteMediaAsset;
@@ -258,7 +260,7 @@ final class TransferUserMediaAssetToSite
                 ), $tenantId);
 
                 if ($requestedOperation === 'move') {
-                    $this->permanentlyDeleteSource($source, $tenantId, $sourceOwnerId);
+                    $this->schedulePermanentSourcePurge($source, $tenantId, $sourceOwnerId, $requestId, $actorId);
                 }
 
                 return [
@@ -378,33 +380,35 @@ final class TransferUserMediaAssetToSite
         }
     }
 
-    private function permanentlyDeleteSource(UserMediaAsset $source, string $tenantId, int $ownerId): void
-    {
-        $paths = [[(string) $source->storage_disk, (string) $source->original_path]];
+    private function schedulePermanentSourcePurge(
+        UserMediaAsset $source,
+        string $tenantId,
+        int $ownerId,
+        ?string $requestId,
+        int $actorId,
+    ): void {
+        $assetId = (int) $source->id;
+        $source->delete();
 
-        foreach (DB::table('user_media_asset_versions')
-            ->where('tenant_id', $tenantId)
-            ->where('owner_user_id', $ownerId)
-            ->where('asset_id', $source->id)
-            ->get(['storage_disk', 'original_path']) as $version) {
-            $paths[] = [(string) $version->storage_disk, (string) $version->original_path];
-        }
-
-        foreach (DB::table('user_media_derivatives')
-            ->where('tenant_id', $tenantId)
-            ->where('owner_user_id', $ownerId)
-            ->where('asset_id', $source->id)
-            ->get(['storage_disk', 'storage_path']) as $derivative) {
-            $paths[] = [(string) $derivative->storage_disk, (string) $derivative->storage_path];
-        }
-
-        foreach (array_unique(array_map(static fn (array $path): string => $path[0].'|'.$path[1], $paths)) as $entry) {
-            [$diskName, $path] = explode('|', $entry, 2);
-            if ($path !== '' && Storage::disk($diskName)->exists($path) && ! Storage::disk($diskName)->delete($path)) {
-                throw new RuntimeException('Source media file could not be permanently deleted.');
+        DB::afterCommit(static function () use ($tenantId, $ownerId, $assetId, $requestId, $actorId): void {
+            try {
+                PurgeMediaAsset::dispatch(
+                    'user',
+                    $tenantId,
+                    $ownerId,
+                    $assetId,
+                    $requestId,
+                    $actorId,
+                    true,
+                );
+            } catch (Throwable $exception) {
+                Log::critical('Failed to dispatch post-transfer User Media purge.', [
+                    'tenant_id' => $tenantId,
+                    'asset_id' => $assetId,
+                    'actor_user_id' => $actorId,
+                    'exception' => $exception::class,
+                ]);
             }
-        }
-
-        $source->forceDelete();
+        });
     }
 }
