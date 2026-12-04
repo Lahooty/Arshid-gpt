@@ -40,6 +40,12 @@ final class MediaImageOperationsController extends Controller
             if ($settings === null) {
                 throw new DomainException('تنظیمات کتابخانه رسانه در دسترس نیست.');
             }
+            $policyRow = DB::table('site_media_processing_settings')->where('tenant_id', (string) $asset->tenant_id)->first();
+            $policy = $policyRow === null ? [] : json_decode((string) $policyRow->configuration, true, 512, JSON_THROW_ON_ERROR);
+            $imagePolicy = $policy['media_types']['images'] ?? [];
+            if (($imagePolicy['enabled'] ?? true) !== true || ($imagePolicy['crop']['enabled'] ?? true) !== true) {
+                throw new DomainException('ابزار برش تصویر توسط سیاست رسانه غیرفعال شده است.');
+            }
             if ($validated['width'] > (int) $settings->max_image_width || $validated['height'] > (int) $settings->max_image_height) {
                 throw new DomainException('ابعاد برش از سقف تنظیم‌شده برای این کتابخانه بیشتر است.');
             }
@@ -88,6 +94,14 @@ final class MediaImageOperationsController extends Controller
             $settings = $settingsQuery->first();
             if ($settings === null) {
                 throw new DomainException('تنظیمات کتابخانه رسانه در دسترس نیست.');
+            }
+            $policyRow = DB::table('site_media_processing_settings')->where('tenant_id', $tenantId)->first();
+            $policy = $policyRow === null ? [] : json_decode((string) $policyRow->configuration, true, 512, JSON_THROW_ON_ERROR);
+            $imagePolicy = $policy['media_types']['images'] ?? [];
+            if (($imagePolicy['enabled'] ?? true) !== true
+                || ($imagePolicy['processing']['enabled'] ?? true) !== true
+                || ($imagePolicy['processing']['watermark']['enabled'] ?? true) !== true) {
+                throw new DomainException('واترمارک تصاویر توسط سیاست پردازش رسانه غیرفعال شده است.');
             }
             $presetQuery = DB::table('site_media_watermark_presets')
                 ->where('id', $validated['preset_id'])
