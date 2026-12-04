@@ -70,11 +70,15 @@ final class SiteMediaProcessingSettingsController extends Controller
             'configuration.media_types.*.crop.preserve_original' => ['required', 'boolean'],
             'configuration.media_types.*.error_handling' => ['required', 'array:enabled,failure_action,retry_count'],
             'configuration.media_types.*.error_handling.enabled' => ['required', 'boolean'],
-            'configuration.media_types.*.error_handling.failure_action' => ['required', 'in:keep_original,reject_upload,quarantine'],
+            'configuration.media_types.*.error_handling.failure_action' => ['required', 'in:keep_original,reject_upload'],
             'configuration.media_types.*.error_handling.retry_count' => ['required', 'integer', 'min:0', 'max:5'],
         ])->validate();
 
         $configuration = $validated['configuration'];
+        $imageConversion = $configuration['media_types']['images']['conversion'];
+        if ($imageConversion['enabled'] && $imageConversion['mode'] === 'convert' && $imageConversion['target_format'] !== 'webp') {
+            return response()->json(['message' => 'در حال حاضر موتور تبدیل تصویر فقط خروجی WebP را پشتیبانی می‌کند.'], 422);
+        }
         if (strlen(json_encode($configuration, JSON_THROW_ON_ERROR)) > 65536) {
             return response()->json(['message' => 'حجم تنظیمات رسانه بیش از حد مجاز است.'], 422);
         }
