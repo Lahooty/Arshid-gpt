@@ -14,6 +14,7 @@ use Modules\Identity\Application\Account\CurrentAccount;
 use Modules\Identity\Application\User\BootstrapOwner;
 use Modules\Settings\Domain\Site\SiteCountryCode;
 use Tests\Support\FakeMediaConversionExecutor;
+use RuntimeException;
 use Tests\TestCase;
 
 final class SiteMediaProcessingSettingsTest extends TestCase
@@ -217,6 +218,143 @@ final class SiteMediaProcessingSettingsTest extends TestCase
         ])->assertCreated()
             ->assertJsonPath('asset.mime_type', 'application/pdf')
             ->assertJsonPath('asset.extension', 'pdf');
+    }
+
+    public function test_video_upload_uses_the_saved_conversion_policy(): void
+    {
+        [$owner] = $this->owner('media-policy-video-conversion@example.com');
+        $configuration = $this->configuration();
+        $configuration['media_types']['videos']['conversion'] = [
+            'enabled' => true, 'mode' => 'convert', 'target_format' => 'mp4', 'excluded_extensions' => [],
+        ];
+        $this->actingAs($owner)->putJson('/api/v1/settings/media', [
+            'revision' => 0,
+            'configuration' => $configuration,
+        ])->assertOk();
+
+        $mp4 = pack('N', 24).'ftypisom'.pack('N', 0x200).'isomiso2';
+        $executor = new FakeMediaConversionExecutor($mp4, 'output.mp4');
+        $this->app->instance(MediaConversionExecutor::class, $executor);
+
+        $this->actingAs($owner)->postJson('/api/v1/media/site/assets', [
+            'file' => UploadedFile::fake()->createWithContent('source.mp4', $mp4),
+        ])->assertCreated()
+            ->assertJsonPath('asset.mime_type', 'video/mp4')
+            ->assertJsonPath('asset.extension', 'mp4');
+    }
+
+    public function test_audio_upload_uses_the_saved_conversion_policy(): void
+    {
+        [$owner] = $this->owner('media-policy-audio-conversion@example.com');
+        $configuration = $this->configuration();
+        $configuration['media_types']['audio']['conversion'] = [
+            'enabled' => true, 'mode' => 'convert', 'target_format' => 'mp3', 'excluded_extensions' => [],
+        ];
+        $this->actingAs($owner)->putJson('/api/v1/settings/media', [
+            'revision' => 0,
+            'configuration' => $configuration,
+        ])->assertOk();
+
+        $mp3 = "ID3\x04\x00\x00\x00\x00\x00\x00";
+        $executor = new FakeMediaConversionExecutor($mp3, 'output.mp3');
+        $this->app->instance(MediaConversionExecutor::class, $executor);
+
+        $this->actingAs($owner)->postJson('/api/v1/media/site/assets', [
+            'file' => UploadedFile::fake()->createWithContent('source.mp3', $mp3),
+        ])->assertCreated()
+            ->assertJsonPath('asset.mime_type', 'audio/mpeg')
+            ->assertJsonPath('asset.extension', 'mp3');
+    }
+
+    public function test_conversion_failure_keeps_the_verified_original_when_configured(): void
+    {
+        [$owner, $tenantId] = $this->owner('media-policy-conversion-keep-original@example.com');
+        $configuration = $this->configuration();
+        $configuration['media_types']['documents']['conversion'] = [
+            'enabled' => true, 'mode' => 'convert', 'target_format' => 'pdf', 'excluded_extensions' => [],
+        ];
+        $configuration['media_types']['documents']['error_handling']['failure_action'] = 'keep_original';
+        $this->actingAs($owner)->putJson('/api/v1/settings/media', [
+            'revision' => 0,
+            'configuration' => $configuration,
+        ])->assertOk();
+
+        $this->app->instance(MediaConversionExecutor::class, new class extends MediaConversionExecutor {
+            public function run(array $command, int $timeout): void
+            {
+                throw new RuntimeException('Simulated conversion failure.');
+            }
+        });
+
+        $source = 'Original document must remain intact.';
+        $response = $this->actingAs($owner)->postJson('/api/v1/media/site/assets', [
+            'file' => UploadedFile::fake()->createWithContent('original.txt', $source),
+        ])->assertCreated()
+            ->assertJsonPath('asset.mime_type', 'text/plain')
+            ->assertJsonPath('asset.extension', 'txt');
+
+        $asset = DB::table('site_media_assets')
+            ->where('tenant_id', $tenantId)
+            ->where('id', (int) $response->json('asset.id'))
+            ->first();
+        self::assertNotNull($asset);
+        self::assertSame($source, Storage::disk('media_private')->get((string) $asset->original_path));
+        self::assertSame(hash('sha256', $source), $asset->source_checksum_sha256);
+        self::assertSame($asset->source_checksum_sha256, $asset->checksum_sha256);
+    }
+
+    public function test_conversion_failure_rejects_upload_when_configured(): void
+    {
+        [$owner, $tenantId] = $this->owner('media-policy-conversion-reject@example.com');
+        $configuration = $this->configuration();
+        $configuration['media_types']['documents']['conversion'] = [
+            'enabled' => true, 'mode' => 'convert', 'target_format' => 'pdf', 'excluded_extensions' => [],
+        ];
+        $configuration['media_types']['documents']['error_handling']['failure_action'] = 'reject_upload';
+        $this->actingAs($owner)->putJson('/api/v1/settings/media', [
+            'revision' => 0,
+            'configuration' => $configuration,
+        ])->assertOk();
+
+        $this->app->instance(MediaConversionExecutor::class, new class extends MediaConversionExecutor {
+            public function run(array $command, int $timeout): void
+            {
+                throw new RuntimeException('Simulated conversion failure.');
+            }
+        });
+
+        $this->actingAs($owner)->postJson('/api/v1/media/site/assets', [
+            'file' => UploadedFile::fake()->createWithContent('rejected.txt', 'Reject this source after conversion fails.'),
+        ])->assertUnprocessable()->assertJsonPath('error.code', 'FILE_PROCESSING_FAILED');
+
+        self::assertSame(0, DB::table('site_media_assets')->where('tenant_id', $tenantId)->count());
+        self::assertSame([], Storage::disk('media_private')->allFiles());
+    }
+
+    public function test_excluded_document_extension_skips_conversion_and_preserves_source(): void
+    {
+        [$owner] = $this->owner('media-policy-conversion-excluded@example.com');
+        $configuration = $this->configuration();
+        $configuration['media_types']['documents']['conversion'] = [
+            'enabled' => true, 'mode' => 'convert', 'target_format' => 'pdf', 'excluded_extensions' => ['txt'],
+        ];
+        $this->actingAs($owner)->putJson('/api/v1/settings/media', [
+            'revision' => 0,
+            'configuration' => $configuration,
+        ])->assertOk();
+
+        $this->app->instance(MediaConversionExecutor::class, new class extends MediaConversionExecutor {
+            public function run(array $command, int $timeout): void
+            {
+                throw new RuntimeException('Excluded files must never reach the converter.');
+            }
+        });
+
+        $this->actingAs($owner)->postJson('/api/v1/media/site/assets', [
+            'file' => UploadedFile::fake()->createWithContent('excluded.txt', 'This extension is excluded.'),
+        ])->assertCreated()
+            ->assertJsonPath('asset.mime_type', 'text/plain')
+            ->assertJsonPath('asset.extension', 'txt');
     }
 
     public function test_invalid_upload_policy_is_rejected(): void
