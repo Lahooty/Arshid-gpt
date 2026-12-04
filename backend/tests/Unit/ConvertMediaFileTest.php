@@ -51,7 +51,8 @@ final class ConvertMediaFileTest extends TestCase
             public function __construct(
                 private readonly string $output,
                 private readonly string $outputName,
-            ) {}
+            ) {
+            }
 
             public function run(array $command, int $timeout): void
             {
