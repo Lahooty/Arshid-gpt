@@ -11,6 +11,7 @@ use App\Infrastructure\EventBus\OutboxMessageWriter;
 use App\Infrastructure\EventBus\OutboxRelay;
 use App\Infrastructure\EventBus\ProcessingMode;
 use DateTimeImmutable;
+use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
@@ -396,10 +397,15 @@ final class OutboxRelayTest extends TestCase
         });
 
         try {
-            DB::transaction(fn () => app(OutboxMessageWriter::class)->record(
-                new OutboxRelayTestMandatoryIntegrationEvent(Carbon::now()),
-                $tenantId,
-            ));
+            try {
+                DB::transaction(fn () => app(OutboxMessageWriter::class)->record(
+                    new OutboxRelayTestMandatoryIntegrationEvent(Carbon::now()),
+                    $tenantId,
+                ));
+                self::fail('The relay outage should be reported after the domain transaction commits.');
+            } catch (RuntimeException $exception) {
+                self::assertSame('Temporary outbox database outage.', $exception->getMessage());
+            }
 
             self::assertDatabaseCount('outbox_messages', 1);
             self::assertSame(
