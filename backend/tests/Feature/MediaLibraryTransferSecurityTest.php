@@ -141,6 +141,62 @@ final class MediaLibraryTransferSecurityTest extends TestCase
         self::assertSame((int) $owner->id, $notificationData['original_owner_user_id']);
     }
 
+    public function test_move_lineage_supports_repeated_user_site_user_cycles(): void
+    {
+        [$owner, $tenantId] = $this->owner('media-repeated-lineage@example.com');
+        $userAssetOne = $this->uploadUserAsset($owner, 'cycle-one.txt', 'cycle bytes');
+
+        $userPathOne = (string) DB::table('user_media_assets')->where('id', $userAssetOne)->value('original_path');
+        $toSiteOne = $this->actingAs($owner)->postJson('/api/v1/media/user/assets/'.$userAssetOne.'/transfer-to-site', [
+            'operation' => 'move',
+            'folder_id' => null,
+        ])->assertOk();
+        $siteAssetOne = (int) $toSiteOne->json('asset.id');
+        self::assertDatabaseMissing('user_media_assets', ['id' => $userAssetOne]);
+        Storage::disk('media_private')->assertMissing($userPathOne);
+
+        $sitePathOne = (string) DB::table('site_media_assets')->where('id', $siteAssetOne)->value('original_path');
+        $toUserOne = $this->actingAs($owner)->postJson('/api/v1/media/site/assets/'.$siteAssetOne.'/transfer-to-user', [
+            'operation' => 'move',
+        ])->assertOk();
+        $userAssetTwo = (int) $toUserOne->json('asset.id');
+        self::assertDatabaseMissing('site_media_assets', ['id' => $siteAssetOne]);
+        Storage::disk('media_private')->assertMissing($sitePathOne);
+
+        $userPathTwo = (string) DB::table('user_media_assets')->where('id', $userAssetTwo)->value('original_path');
+        $toSiteTwo = $this->actingAs($owner)->postJson('/api/v1/media/user/assets/'.$userAssetTwo.'/transfer-to-site', [
+            'operation' => 'move',
+            'folder_id' => null,
+        ])->assertOk();
+        $siteAssetTwo = (int) $toSiteTwo->json('asset.id');
+        self::assertDatabaseMissing('user_media_assets', ['id' => $userAssetTwo]);
+        Storage::disk('media_private')->assertMissing($userPathTwo);
+
+        $sitePathTwo = (string) DB::table('site_media_assets')->where('id', $siteAssetTwo)->value('original_path');
+        $toUserTwo = $this->actingAs($owner)->postJson('/api/v1/media/site/assets/'.$siteAssetTwo.'/transfer-to-user', [
+            'operation' => 'move',
+        ])->assertOk();
+        $userAssetThree = (int) $toUserTwo->json('asset.id');
+        self::assertDatabaseMissing('site_media_assets', ['id' => $siteAssetTwo]);
+        Storage::disk('media_private')->assertMissing($sitePathTwo);
+
+        self::assertDatabaseHas('user_media_assets', [
+            'id' => $userAssetThree,
+            'tenant_id' => $tenantId,
+            'owner_user_id' => (int) $owner->id,
+        ]);
+        self::assertDatabaseCount('site_media_assets', 0);
+        self::assertDatabaseCount('user_media_assets', 1);
+        self::assertDatabaseCount('media_asset_transfer_lineages', 4);
+        self::assertSame(
+            1,
+            DB::table('media_asset_transfer_lineages')
+                ->where('tenant_id', $tenantId)
+                ->distinct()
+                ->count('lineage_id'),
+        );
+    }
+
     public function test_lineage_reconciliation_uses_transfer_audit_when_original_user_asset_was_purged(): void
     {
         [$owner, $tenantId] = $this->owner('media-lineage-reconcile-owner@example.com');

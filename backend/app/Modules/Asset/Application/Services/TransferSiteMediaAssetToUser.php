@@ -146,6 +146,8 @@ final class TransferSiteMediaAssetToUser
                     ->where('tenant_id', $tenantId)
                     ->where('lineage_id', $lineageId)
                     ->where('destination_library', 'user')
+                    ->where('source_library', 'site')
+                    ->where('source_asset_id', $assetId)
                     ->lockForUpdate()
                     ->first();
 

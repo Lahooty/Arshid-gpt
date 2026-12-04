@@ -347,7 +347,6 @@ final class MediaAssetPurgeRecoveryTest extends TestCase
         self::assertDatabaseMissing('site_media_assets', ['original_name' => 'transfer-source.txt']);
     }
 
-
     public function test_a_cancelled_purge_generation_does_not_block_a_later_delete_cycle(): void
     {
         [$owner, $tenantId] = $this->owner('media-purge-generation@example.com');
@@ -355,6 +354,8 @@ final class MediaAssetPurgeRecoveryTest extends TestCase
             'file' => UploadedFile::fake()->createWithContent('purge-generation.txt', 'generation bytes'),
         ])->assertCreated();
         $assetId = (int) $upload->json('asset.id');
+        DB::table('site_media_assets')->where('id', $assetId)->update(['deleted_at' => now()->subDays(31)]);
+        DB::table('site_media_assets')->where('id', $assetId)->update(['deleted_at' => null]);
 
         $firstJob = new PurgeMediaAsset(
             'site', $tenantId, (int) $owner->id, $assetId, 'purge-generation-one',
