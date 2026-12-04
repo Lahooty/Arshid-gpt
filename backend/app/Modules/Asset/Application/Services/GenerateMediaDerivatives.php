@@ -32,7 +32,7 @@ final class GenerateMediaDerivatives
         string $contents,
         int $quality,
         array &$storedPaths,
-        array $configuredVariants = [],
+        ?array $configuredVariants = null,
     ): array {
         if (! in_array($library, ['site', 'user'], true)) {
             throw new RuntimeException('Unsupported media library.');
@@ -48,7 +48,7 @@ final class GenerateMediaDerivatives
         $directory = trim(dirname($originalPath), '.').'/derivatives';
         $created = [];
         $variants = self::VARIANTS;
-        if ($configuredVariants !== []) {
+        if ($configuredVariants !== null) {
             $variants = [];
             $variantMap = [
                 'large' => 'full',
