@@ -126,6 +126,72 @@ final class MediaVideoOperationsTest extends TestCase
             ->assertJsonPath('error.message', 'محدوده برش خارج از ابعاد ویدئو است.');
     }
 
+    public function test_video_watermark_creates_a_derivative_and_keeps_original_asset_unchanged(): void
+    {
+        [$owner, $tenantId] = $this->owner('media-video-watermark@example.com');
+        $upload = $this->actingAs($owner)->postJson('/api/v1/media/site/assets', [
+            'file' => UploadedFile::fake()->createWithContent('watermark-clip.mp4', $this->mp4Bytes()),
+        ])->assertCreated();
+        $assetId = (int) $upload->json('asset.id');
+        $before = DB::table('site_media_assets')->where('id', $assetId)->first();
+
+        DB::table('site_media_processing_settings')->insert([
+            'tenant_id' => $tenantId,
+            'configuration' => json_encode([
+                'media_types' => [
+                    'videos' => [
+                        'enabled' => true,
+                        'processing' => [
+                            'enabled' => true,
+                            'watermark' => ['enabled' => true, 'mode' => 'soft'],
+                        ],
+                    ],
+                ],
+            ], JSON_THROW_ON_ERROR),
+            'revision' => 1,
+            'updated_by_user_id' => (int) $owner->getAuthIdentifier(),
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        $presetId = DB::table('site_media_watermark_presets')->insertGetId([
+            'tenant_id' => $tenantId,
+            'name' => 'Video watermark',
+            'kind' => 'text',
+            'level' => 'light',
+            'text' => 'ARSHIDA',
+            'config' => json_encode(['opacity' => 0.4, 'scale' => 0.15, 'placement' => 'bottom-right']),
+            'is_default' => false,
+            'config_version' => 1,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        $this->app->instance(MediaConversionExecutor::class, new FakeMediaConversionExecutor($this->mp4Bytes(), 'watermarked.mp4', '80x60'));
+        $this->postJson('/api/v1/media/site/assets/'.$assetId.'/video-watermark', [
+            'preset_id' => $presetId,
+        ])->assertOk()
+            ->assertJsonPath('variant', 'watermarked_video')
+            ->assertJsonPath('width', 80)
+            ->assertJsonPath('height', 60);
+
+        self::assertSame($before->original_path, DB::table('site_media_assets')->where('id', $assetId)->value('original_path'));
+        self::assertSame($before->checksum_sha256, DB::table('site_media_assets')->where('id', $assetId)->value('checksum_sha256'));
+        self::assertDatabaseHas('site_media_derivatives', [
+            'tenant_id' => $tenantId,
+            'asset_id' => $assetId,
+            'variant' => 'watermarked_video',
+            'mime_type' => 'video/mp4',
+            'watermark_preset_key' => (string) $presetId,
+            'status' => 'ready',
+        ]);
+        self::assertDatabaseHas('site_media_audit_events', [
+            'tenant_id' => $tenantId,
+            'asset_id' => $assetId,
+            'action' => 'asset.video_watermark.applied',
+        ]);
+    }
+
     private function mp4Bytes(): string
     {
         return pack('N', 24).'ftypisom'.pack('N', 0x200).'isomiso2';
