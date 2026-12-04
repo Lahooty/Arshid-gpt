@@ -238,8 +238,14 @@ final class PurgeMediaAsset implements ShouldQueue
                 $manifest = $this->decodePaths($operation->path_manifest);
                 foreach ($manifest as $file) {
                     $disk = Storage::disk($file['disk']);
-                    if ($disk->exists($file['path']) && ! $disk->delete($file['path'])) {
-                        throw new RuntimeException('Physical media deletion failed.');
+                    if ($disk->exists($file['path'])) {
+                        $deleted = $disk->delete($file['path']);
+                        if (! $deleted && $disk->exists($file['path'])) {
+                            throw new RuntimeException('Physical media deletion failed.');
+                        }
+                        if ($disk->exists($file['path'])) {
+                            throw new RuntimeException('Physical media deletion could not be verified.');
+                        }
                     }
                 }
 
