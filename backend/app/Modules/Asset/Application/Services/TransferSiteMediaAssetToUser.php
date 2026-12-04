@@ -309,7 +309,23 @@ final class TransferSiteMediaAssetToUser
             }, 1);
         } catch (Throwable $exception) {
             foreach ($storedPaths as $path) {
-                Storage::disk('media_private')->delete($path);
+                try {
+                    $disk = Storage::disk('media_private');
+                    if ($disk->exists($path) && ! $disk->delete($path)) {
+                        Log::critical('Failed to clean up a partially stored transfer destination.', [
+                            'tenant_id' => $tenantId,
+                            'request_id' => $requestId,
+                            'path' => $path,
+                        ]);
+                    }
+                } catch (Throwable $cleanupException) {
+                    Log::critical('Transfer destination cleanup raised an exception.', [
+                        'tenant_id' => $tenantId,
+                        'request_id' => $requestId,
+                        'path' => $path,
+                        'exception' => $cleanupException::class,
+                    ]);
+                }
             }
 
             throw $exception;
@@ -372,11 +388,12 @@ final class TransferSiteMediaAssetToUser
     ): string {
         $path = 'user-media/'.$tenantId.'/'.$ownerId.'/'.Str::random(40);
 
+        // Track the target before writing: a failed adapter may still leave a partial object.
+        $storedPaths[] = $path;
+
         if (! $disk->put($path, $contents)) {
             throw new RuntimeException('Transferred media could not be stored.');
         }
-
-        $storedPaths[] = $path;
 
         if (! hash_equals(hash('sha256', $contents), hash('sha256', (string) $disk->get($path)))) {
             throw new RuntimeException('Transferred media checksum verification failed.');

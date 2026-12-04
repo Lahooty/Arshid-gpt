@@ -14,6 +14,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Storage;
 use Mockery;
+use Modules\Asset\Application\Services\TransferUserMediaAssetToSite;
 use Modules\Identity\Application\Account\CurrentAccount;
 use Modules\Identity\Application\User\BootstrapOwner;
 use Modules\Settings\Domain\Site\SiteCountryCode;
@@ -276,10 +277,54 @@ final class MediaAssetPurgeRecoveryTest extends TestCase
         Storage::disk('media_private')->assertExists((string) $asset->original_path);
 
         DB::table('media_asset_external_references')->where('asset_id', $assetId)->delete();
+        self::assertDatabaseMissing('media_asset_external_references', ['asset_id' => $assetId]);
+        Schema::dropIfExists('media_asset_external_references');
+
         $job->handle();
 
         self::assertDatabaseMissing('site_media_assets', ['id' => $assetId]);
-        Schema::dropIfExists('media_asset_external_references');
+    }
+
+    public function test_transfer_cleanup_removes_a_partially_written_destination_object(): void
+    {
+        [$owner, $tenantId] = $this->owner('media-transfer-partial-write@example.com');
+        $upload = $this->actingAs($owner)->postJson('/api/v1/media/user/assets', [
+            'file' => UploadedFile::fake()->createWithContent('transfer-source.txt', 'transfer source bytes'),
+        ])->assertCreated();
+        $sourceAssetId = (int) $upload->json('asset.id');
+
+        $realDisk = Storage::disk('media_private');
+        $before = $realDisk->allFiles('site-media/'.$tenantId);
+        $failingDisk = Mockery::mock($realDisk)->makePartial();
+        $failingDisk->shouldReceive('put')->once()->andReturnUsing(
+            static function (string $path, mixed $contents) use ($realDisk): bool {
+                $realDisk->put($path, $contents);
+
+                return false;
+            },
+        );
+        Storage::getFacadeRoot()->set('media_private', $failingDisk);
+
+        try {
+            app(TransferUserMediaAssetToSite::class)->execute(
+                tenantId: $tenantId,
+                actorId: (int) $owner->id,
+                sourceOwnerId: (int) $owner->id,
+                assetId: $sourceAssetId,
+                destinationFolderId: null,
+                requestedOperation: 'copy',
+                requestId: 'partial-transfer-write',
+                publishOwnerNotification: false,
+            );
+            self::fail('The simulated partial destination write must fail.');
+        } catch (RuntimeException $exception) {
+            self::assertSame('Transferred media could not be stored.', $exception->getMessage());
+        }
+
+        Storage::getFacadeRoot()->set('media_private', $realDisk);
+        self::assertSame($before, $realDisk->allFiles('site-media/'.$tenantId));
+        self::assertDatabaseHas('user_media_assets', ['id' => $sourceAssetId]);
+        self::assertDatabaseMissing('site_media_assets', ['original_name' => 'transfer-source.txt']);
     }
 
     /** @return array{User, string} */
