@@ -9,7 +9,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
-use Modules\Asset\Application\Services\MediaConversionExecutor;
+use Tests\Support\FakeMediaConversionExecutor;
 use Modules\Identity\Application\Account\CurrentAccount;
 use Modules\Identity\Application\User\BootstrapOwner;
 use Modules\Settings\Domain\Site\SiteCountryCode;
@@ -208,22 +208,7 @@ final class SiteMediaProcessingSettingsTest extends TestCase
         ])->assertOk();
 
         $pdf = "%PDF-1.4\n1 0 obj\n<< /Type /Catalog >>\nendobj\ntrailer\n<< /Root 1 0 R >>\n%%EOF";
-        $executor = new class($pdf) extends MediaConversionExecutor {
-            public function __construct(private readonly string $pdf)
-            {
-            }
-
-            public function run(array $command, int $timeout): void
-            {
-                if ($timeout < 1) {
-                    throw new \RuntimeException('Conversion timeout must be positive.');
-                }
-                $inputPath = (string) end($command);
-                if (file_put_contents(dirname($inputPath).'/source.pdf', $this->pdf) === false) {
-                    throw new \RuntimeException('Fake PDF output could not be written.');
-                }
-            }
-        };
+        $executor = new FakeMediaConversionExecutor($pdf, 'source.pdf');
         $this->app->instance(MediaConversionExecutor::class, $executor);
 
         $this->actingAs($owner)->postJson('/api/v1/media/site/assets', [
