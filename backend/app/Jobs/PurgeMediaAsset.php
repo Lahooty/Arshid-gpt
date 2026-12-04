@@ -7,6 +7,7 @@ namespace App\Jobs;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Filesystem\FilesystemAdapter;
 use Illuminate\Foundation\Bus\Dispatchable;
 use Illuminate\Queue\InteractsWithQueue;
 use Illuminate\Queue\SerializesModels;
@@ -302,7 +303,7 @@ final class PurgeMediaAsset implements ShouldQueue
         }
     }
 
-    private function deleteAndVerify(\Illuminate\Filesystem\FilesystemAdapter $disk, string $path): void
+    private function deleteAndVerify(FilesystemAdapter $disk, string $path): void
     {
         // Treat an already-missing object as a successful retry. The durable manifest
         // lets the next attempt continue after a partial storage deletion.
