@@ -209,7 +209,9 @@ final class SiteMediaProcessingSettingsTest extends TestCase
 
         $pdf = "%PDF-1.4\n1 0 obj\n<< /Type /Catalog >>\nendobj\ntrailer\n<< /Root 1 0 R >>\n%%EOF";
         $executor = new class($pdf) extends MediaConversionExecutor {
-            public function __construct(private readonly string $pdf) {}
+            public function __construct(private readonly string $pdf)
+            {
+            }
 
             public function run(array $command, int $timeout): void
             {
