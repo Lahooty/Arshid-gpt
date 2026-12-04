@@ -136,6 +136,7 @@ final class SiteMediaProcessingSettingsTest extends TestCase
         $configuration['media_types']['images']['processing']['derivatives'] = [
             'enabled' => true,
             'variants' => [
+                'product_main' => ['enabled' => true, 'width' => 600, 'height' => 450, 'quality' => 90],
                 'full' => ['enabled' => true, 'width' => 800, 'height' => 600, 'quality' => 90],
                 'medium' => ['enabled' => true, 'width' => 400, 'height' => 300, 'quality' => 85],
                 'small' => ['enabled' => true, 'width' => 200, 'height' => 150, 'quality' => 80],
@@ -160,6 +161,7 @@ final class SiteMediaProcessingSettingsTest extends TestCase
             ->pluck('width', 'variant')
             ->all();
 
+        self::assertSame(600, (int) $variants['product_main']);
         self::assertSame(800, (int) $variants['large']);
         self::assertSame(400, (int) $variants['medium']);
         self::assertSame(200, (int) $variants['small']);
