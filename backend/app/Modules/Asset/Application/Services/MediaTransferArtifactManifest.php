@@ -87,8 +87,7 @@ final class MediaTransferArtifactManifest
             }
         }
 
-        $disk->delete($journalPath);
-        if ($disk->exists($journalPath)) {
+        if (! $disk->delete($journalPath)) {
             throw new RuntimeException('Media transfer artifact journal could not be removed after cleanup.');
         }
     }
