@@ -74,9 +74,10 @@ final class TransferSiteMediaAssetToUser
                 $transferredFrom = is_array($sourceMetadata['transferred_from'] ?? null)
                     ? $sourceMetadata['transferred_from']
                     : [];
-                $originalOwnerId = isset($transferredFrom['original_owner_user_id'])
-                    ? (int) $transferredFrom['original_owner_user_id']
-                    : (isset($transferredFrom['owner_user_id']) ? (int) $transferredFrom['owner_user_id'] : null);
+                $originalOwnerId = $transferredFrom['original_owner_user_id']
+                    ?? $transferredFrom['owner_user_id']
+                    ?? null;
+                $originalOwnerId = $originalOwnerId !== null ? (int) $originalOwnerId : null;
 
                 if (($transferredFrom['library'] ?? null) === 'user' && $originalOwnerId === null) {
                     throw new DomainException('The original owner of this transferred asset cannot be verified; restoration is blocked.');
