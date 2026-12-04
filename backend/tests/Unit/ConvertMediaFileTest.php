@@ -5,9 +5,9 @@ declare(strict_types=1);
 namespace Tests\Unit;
 
 use Modules\Asset\Application\Services\ConvertMediaFile;
-use Modules\Asset\Application\Services\MediaConversionExecutor;
 use RuntimeException;
 use Tests\Support\FakeMediaConversionExecutor;
+use Tests\Support\FailingMediaConversionExecutor;
 use Tests\TestCase;
 
 final class ConvertMediaFileTest extends TestCase
@@ -53,13 +53,7 @@ final class ConvertMediaFileTest extends TestCase
     public function test_conversion_workspace_is_removed_after_executor_failure(): void
     {
         $before = glob(sys_get_temp_dir().'/arshida-media-*') ?: [];
-        $executor = new class extends MediaConversionExecutor
-{
-            public function run(array $command, int $timeout): void
-            {
-                throw new RuntimeException('Simulated conversion failure.');
-            }
-        };
+        $executor = new FailingMediaConversionExecutor('Simulated conversion failure.');
 
         try {
             (new ConvertMediaFile($executor))->execute('videos', 'source-bytes', 'webm', 'mp4');
