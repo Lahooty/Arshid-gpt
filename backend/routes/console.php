@@ -8,10 +8,18 @@ use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schedule;
 use Modules\Asset\Application\Services\RollbackMediaAssetTransfer;
+use Modules\Asset\Application\Services\MediaTransferArtifactManifest;
 
 Artisan::command('inspire', function () {
     $this->comment(Inspiring::quote());
 })->purpose('Display an inspiring quote');
+
+Artisan::command('media:reconcile-transfer-artifacts {--age=1800}', function (MediaTransferArtifactManifest $manifests) {
+    $age = max(600, (int) $this->option('age'));
+    $reconciled = $manifests->reconcileStale($age);
+
+    $this->info("Reconciled {$reconciled} stale media transfer artifact journals.");
+})->purpose('Clean orphaned media transfer artifacts after interrupted requests');
 
 Artisan::command('event-bus:relay {--limit=100}', function (OutboxRelay $relay) {
     $published = $relay->relay((int) $this->option('limit'));
@@ -130,6 +138,10 @@ Schedule::command('event-bus:relay --limit=100')
     ->withoutOverlapping();
 
 Schedule::command('media:reconcile-purges --limit=100')
+    ->everyMinute()
+    ->withoutOverlapping();
+
+Schedule::command('media:reconcile-transfer-artifacts --age=1800')
     ->everyMinute()
     ->withoutOverlapping();
 

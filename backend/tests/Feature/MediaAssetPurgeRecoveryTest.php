@@ -17,6 +17,7 @@ use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Mockery;
 use Modules\Asset\Application\Services\TransferUserMediaAssetToSite;
+use Modules\Asset\Application\Services\MediaTransferArtifactManifest;
 use Modules\Identity\Application\Account\CurrentAccount;
 use Modules\Identity\Application\User\BootstrapOwner;
 use Modules\Settings\Domain\Site\SiteCountryCode;
@@ -31,6 +32,68 @@ final class MediaAssetPurgeRecoveryTest extends TestCase
     {
         parent::setUp();
         Storage::fake('media_private');
+    }
+
+    public function test_crash_left_transfer_artifacts_are_cleaned_from_the_durable_storage_journal(): void
+    {
+        [, $tenantId] = $this->owner('media-transfer-crash-journal@example.com');
+        $operationKey = (string) Str::uuid();
+        $path = 'site-media/'.$tenantId.'/crash-leftover-object.txt';
+        $manifest = app(MediaTransferArtifactManifest::class);
+
+        $manifest->begin($operationKey, [
+            'tenant_id' => $tenantId,
+            'source_library' => 'user',
+            'source_asset_id' => 900001,
+            'destination_library' => 'site',
+            'operation' => 'copy',
+        ]);
+        $manifest->recordPath($operationKey, 'media_private', $path);
+        Storage::disk('media_private')->put($path, 'object left by a crashed request');
+
+        self::assertSame(1, $manifest->reconcileStale(0));
+        Storage::disk('media_private')->assertMissing($path);
+        Storage::disk('media_private')->assertMissing('media-transfer-manifests/'.$operationKey.'.json');
+    }
+
+    public function test_crash_reconciliation_preserves_artifacts_for_a_committed_transfer_lineage(): void
+    {
+        [$owner, $tenantId] = $this->owner('media-transfer-committed-journal@example.com');
+        $operationKey = (string) Str::uuid();
+        $sourceAssetId = 900002;
+        $path = 'site-media/'.$tenantId.'/committed-transfer-object.txt';
+        $manifest = app(MediaTransferArtifactManifest::class);
+
+        $manifest->begin($operationKey, [
+            'tenant_id' => $tenantId,
+            'source_library' => 'user',
+            'source_asset_id' => $sourceAssetId,
+            'destination_library' => 'site',
+            'operation' => 'copy',
+        ]);
+        $manifest->recordPath($operationKey, 'media_private', $path);
+        Storage::disk('media_private')->put($path, 'object owned by committed destination');
+
+        DB::table('media_asset_transfer_lineages')->insert([
+            'tenant_id' => $tenantId,
+            'lineage_id' => hash('sha256', $tenantId.'|user|'.$sourceAssetId),
+            'source_library' => 'user',
+            'source_asset_id' => $sourceAssetId,
+            'source_owner_user_id' => (int) $owner->id,
+            'destination_library' => 'site',
+            'destination_asset_id' => 900003,
+            'destination_owner_user_id' => null,
+            'original_owner_user_id' => (int) $owner->id,
+            'operation_actor_user_id' => (int) $owner->id,
+            'operation' => 'copy',
+            'request_id' => 'committed-journal-test',
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        self::assertSame(1, $manifest->reconcileStale(0));
+        Storage::disk('media_private')->assertExists($path);
+        Storage::disk('media_private')->assertMissing('media-transfer-manifests/'.$operationKey.'.json');
     }
 
     public function test_partial_storage_failure_is_retried_from_the_durable_manifest(): void

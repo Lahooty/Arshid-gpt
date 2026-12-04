@@ -39,9 +39,18 @@ final class TransferUserMediaAssetToSite
         }
 
         $storedPaths = [];
-        $purgeOperationKey = (string) Str::uuid();
+        $transferOperationKey = (string) Str::uuid();
+        $purgeOperationKey = $transferOperationKey;
+        $artifactManifest = app(MediaTransferArtifactManifest::class);
 
         try {
+            $artifactManifest->begin($transferOperationKey, [
+                'tenant_id' => $tenantId,
+                'source_library' => 'user',
+                'source_asset_id' => $assetId,
+                'destination_library' => 'site',
+                'operation' => $requestedOperation,
+            ]);
             $result = DB::transaction(function () use (
                 $tenantId,
                 $actorId,
@@ -52,6 +61,7 @@ final class TransferUserMediaAssetToSite
                 $requestId,
                 $publishOwnerNotification,
                 $purgeOperationKey,
+                $transferOperationKey,
                 &$storedPaths,
             ): array {
                 $source = UserMediaAsset::query()
@@ -184,7 +194,7 @@ final class TransferUserMediaAssetToSite
                     throw new RuntimeException('Source media checksum verification failed.');
                 }
 
-                $destinationPath = $this->copyToPrivateStorage($destinationDisk, $contents, $tenantId, $storedPaths);
+                $destinationPath = $this->copyToPrivateStorage($destinationDisk, $contents, $tenantId, $storedPaths, $transferOperationKey);
                 $metadata = is_array($source->metadata) ? $source->metadata : [];
                 unset($metadata['robots'], $metadata['transferred_from']);
                 $metadata['transfer_lineage_id'] = $lineageId;
@@ -243,6 +253,7 @@ final class TransferUserMediaAssetToSite
                     (int) $destination->id,
                     $destinationDisk,
                     $storedPaths,
+                    $transferOperationKey,
                 );
 
                 DB::table('user_media_audit_events')->insert([
@@ -325,24 +336,15 @@ final class TransferUserMediaAssetToSite
                 ];
             }, 1);
         } catch (Throwable $exception) {
-            foreach ($storedPaths as $path) {
-                try {
-                    $disk = Storage::disk('media_private');
-                    if ($disk->exists($path) && ! $disk->delete($path)) {
-                        Log::critical('Failed to clean up a partially stored transfer destination.', [
-                            'tenant_id' => $tenantId,
-                            'request_id' => $requestId,
-                            'path' => $path,
-                        ]);
-                    }
-                } catch (Throwable $cleanupException) {
-                    Log::critical('Transfer destination cleanup raised an exception.', [
-                        'tenant_id' => $tenantId,
-                        'request_id' => $requestId,
-                        'path' => $path,
-                        'exception' => $cleanupException::class,
-                    ]);
-                }
+            try {
+                $artifactManifest->cleanup($transferOperationKey);
+            } catch (Throwable $cleanupException) {
+                Log::critical('Transfer artifact journal cleanup failed; scheduled reconciliation is required.', [
+                    'tenant_id' => $tenantId,
+                    'request_id' => $requestId,
+                    'operation_key' => $transferOperationKey,
+                    'exception' => $cleanupException::class,
+                ]);
             }
 
             throw $exception;
@@ -379,6 +381,7 @@ final class TransferUserMediaAssetToSite
                     throw new RuntimeException('Transfer failed and rollback requires recovery; no success response was issued.', 0, $rollbackException);
                 }
 
+                $artifactManifest->cleanup($transferOperationKey);
                 throw new RuntimeException('Transfer was rolled back to the original User Gallery. Start a new transfer request.', 0, $exception);
             }
 
@@ -390,6 +393,7 @@ final class TransferUserMediaAssetToSite
                 app(RollbackMediaAssetTransfer::class)->execute(
                     'user', $tenantId, $sourceOwnerId, $assetId, 'site', 0, (int) $result['asset']->id, $purgeOperationKey,
                 );
+                $artifactManifest->cleanup($transferOperationKey);
                 throw new RuntimeException('Transfer was rolled back because the source asset still existed after purge.');
             }
         }
@@ -422,6 +426,8 @@ final class TransferUserMediaAssetToSite
             }
         }
 
+        $artifactManifest->complete($transferOperationKey);
+
         return $result;
     }
 
@@ -433,11 +439,13 @@ final class TransferUserMediaAssetToSite
         string $contents,
         string $tenantId,
         array &$storedPaths,
+        string $operationKey,
     ): string {
         $path = 'site-media/'.$tenantId.'/'.Str::random(40);
 
         // Track the target before writing: a failed adapter may still leave a partial object.
         $storedPaths[] = $path;
+        app(MediaTransferArtifactManifest::class)->recordPath($operationKey, 'media_private', $path);
 
         if (! $disk->put($path, $contents)) {
             throw new RuntimeException('Transferred media could not be stored.');
@@ -459,6 +467,7 @@ final class TransferUserMediaAssetToSite
         int $destinationAssetId,
         FilesystemAdapter $destinationDisk,
         array &$storedPaths,
+        string $operationKey,
     ): void {
         $versionMap = [];
 
@@ -477,7 +486,7 @@ final class TransferUserMediaAssetToSite
                 throw new RuntimeException('Historical media version checksum verification failed.');
             }
 
-            $path = $this->copyToPrivateStorage($destinationDisk, $versionContents, $tenantId, $storedPaths);
+            $path = $this->copyToPrivateStorage($destinationDisk, $versionContents, $tenantId, $storedPaths, $operationKey);
             $versionMap[(int) $version->id] = DB::table('site_media_asset_versions')->insertGetId([
                 'tenant_id' => $tenantId,
                 'asset_id' => $destinationAssetId,
@@ -509,7 +518,7 @@ final class TransferUserMediaAssetToSite
                 throw new RuntimeException('Media derivative checksum verification failed.');
             }
 
-            $path = $this->copyToPrivateStorage($destinationDisk, $derivativeContents, $tenantId, $storedPaths);
+            $path = $this->copyToPrivateStorage($destinationDisk, $derivativeContents, $tenantId, $storedPaths, $operationKey);
             DB::table('site_media_derivatives')->insert([
                 'tenant_id' => $tenantId,
                 'asset_id' => $destinationAssetId,

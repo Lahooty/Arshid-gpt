@@ -38,9 +38,18 @@ final class TransferSiteMediaAssetToUser
         }
 
         $storedPaths = [];
-        $purgeOperationKey = (string) Str::uuid();
+        $transferOperationKey = (string) Str::uuid();
+        $purgeOperationKey = $transferOperationKey;
+        $artifactManifest = app(MediaTransferArtifactManifest::class);
 
         try {
+            $artifactManifest->begin($transferOperationKey, [
+                'tenant_id' => $tenantId,
+                'source_library' => 'site',
+                'source_asset_id' => $assetId,
+                'destination_library' => 'user',
+                'operation' => $requestedOperation,
+            ]);
             $result = DB::transaction(function () use (
                 $tenantId,
                 $actorId,
@@ -50,6 +59,7 @@ final class TransferSiteMediaAssetToUser
                 $requestedOperation,
                 $requestId,
                 $purgeOperationKey,
+                $transferOperationKey,
                 &$storedPaths,
             ): array {
                 $source = SiteMediaAsset::query()
@@ -195,6 +205,7 @@ final class TransferSiteMediaAssetToUser
                     $tenantId,
                     $destinationOwnerId,
                     $storedPaths,
+                    $transferOperationKey,
                 );
 
                 $metadata = is_array($source->metadata) ? $source->metadata : [];
@@ -254,6 +265,7 @@ final class TransferSiteMediaAssetToUser
                     (int) $destination->id,
                     $destinationDisk,
                     $storedPaths,
+                    $transferOperationKey,
                 );
 
                 DB::table('site_media_audit_events')->insert([
@@ -323,24 +335,15 @@ final class TransferSiteMediaAssetToUser
                 ];
             }, 1);
         } catch (Throwable $exception) {
-            foreach ($storedPaths as $path) {
-                try {
-                    $disk = Storage::disk('media_private');
-                    if ($disk->exists($path) && ! $disk->delete($path)) {
-                        Log::critical('Failed to clean up a partially stored transfer destination.', [
-                            'tenant_id' => $tenantId,
-                            'request_id' => $requestId,
-                            'path' => $path,
-                        ]);
-                    }
-                } catch (Throwable $cleanupException) {
-                    Log::critical('Transfer destination cleanup raised an exception.', [
-                        'tenant_id' => $tenantId,
-                        'request_id' => $requestId,
-                        'path' => $path,
-                        'exception' => $cleanupException::class,
-                    ]);
-                }
+            try {
+                $artifactManifest->cleanup($transferOperationKey);
+            } catch (Throwable $cleanupException) {
+                Log::critical('Transfer artifact journal cleanup failed; scheduled reconciliation is required.', [
+                    'tenant_id' => $tenantId,
+                    'request_id' => $requestId,
+                    'operation_key' => $transferOperationKey,
+                    'exception' => $cleanupException::class,
+                ]);
             }
 
             throw $exception;
@@ -377,6 +380,7 @@ final class TransferSiteMediaAssetToUser
                     throw new RuntimeException('Transfer failed and rollback requires recovery; no success response was issued.', 0, $rollbackException);
                 }
 
+                $artifactManifest->cleanup($transferOperationKey);
                 throw new RuntimeException('Transfer was rolled back to the original Site Gallery. Start a new transfer request.', 0, $exception);
             }
 
@@ -387,6 +391,7 @@ final class TransferSiteMediaAssetToUser
                 app(RollbackMediaAssetTransfer::class)->execute(
                     'site', $tenantId, $actorId, $assetId, 'user', $destinationOwnerId, (int) $result['asset']->id, $purgeOperationKey,
                 );
+                $artifactManifest->cleanup($transferOperationKey);
                 throw new RuntimeException('Transfer was rolled back because the source asset still existed after purge.');
             }
         }
@@ -421,6 +426,8 @@ final class TransferSiteMediaAssetToUser
             }
         }
 
+        $artifactManifest->complete($transferOperationKey);
+
         return $result;
     }
 
@@ -433,11 +440,13 @@ final class TransferSiteMediaAssetToUser
         string $tenantId,
         int $ownerId,
         array &$storedPaths,
+        string $operationKey,
     ): string {
         $path = 'user-media/'.$tenantId.'/'.$ownerId.'/'.Str::random(40);
 
         // Track the target before writing: a failed adapter may still leave a partial object.
         $storedPaths[] = $path;
+        app(MediaTransferArtifactManifest::class)->recordPath($operationKey, 'media_private', $path);
 
         if (! $disk->put($path, $contents)) {
             throw new RuntimeException('Transferred media could not be stored.');
@@ -460,6 +469,7 @@ final class TransferSiteMediaAssetToUser
         int $destinationAssetId,
         FilesystemAdapter $destinationDisk,
         array &$storedPaths,
+        string $operationKey,
     ): void {
         $versionMap = [];
 
@@ -476,7 +486,7 @@ final class TransferSiteMediaAssetToUser
                 throw new RuntimeException('Historical media version checksum verification failed.');
             }
 
-            $path = $this->copyToPrivateStorage($destinationDisk, $contents, $tenantId, $ownerId, $storedPaths);
+            $path = $this->copyToPrivateStorage($destinationDisk, $contents, $tenantId, $ownerId, $storedPaths, $operationKey);
             $versionMap[(int) $version->id] = DB::table('user_media_asset_versions')->insertGetId([
                 'tenant_id' => $tenantId,
                 'owner_user_id' => $ownerId,
@@ -507,7 +517,7 @@ final class TransferSiteMediaAssetToUser
                 throw new RuntimeException('Media derivative checksum verification failed.');
             }
 
-            $path = $this->copyToPrivateStorage($destinationDisk, $contents, $tenantId, $ownerId, $storedPaths);
+            $path = $this->copyToPrivateStorage($destinationDisk, $contents, $tenantId, $ownerId, $storedPaths, $operationKey);
             DB::table('user_media_derivatives')->insert([
                 'tenant_id' => $tenantId,
                 'owner_user_id' => $ownerId,
