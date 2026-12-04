@@ -25,4 +25,23 @@ class MediaConversionExecutor
             ));
         }
     }
+
+    /**
+     * @param array<int, string> $command
+     */
+    public function runAndCapture(array $command, int $timeout): string
+    {
+        $process = new Process($command);
+        $process->setTimeout($timeout);
+        $process->run();
+
+        if (! $process->isSuccessful()) {
+            throw new RuntimeException(sprintf(
+                'Media conversion process failed with exit code %s.',
+                (string) $process->getExitCode(),
+            ));
+        }
+
+        return trim($process->getOutput());
+    }
 }
