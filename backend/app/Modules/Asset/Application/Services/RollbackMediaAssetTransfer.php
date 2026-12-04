@@ -23,7 +23,6 @@ final class RollbackMediaAssetTransfer
         int $destinationOwnerId,
         int $destinationAssetId,
         string $purgeOperationKey,
-        ?string $requestId,
     ): void {
         if (! in_array($sourceLibrary, ['site', 'user'], true)
             || ! in_array($destinationLibrary, ['site', 'user'], true)
@@ -74,7 +73,7 @@ final class RollbackMediaAssetTransfer
         }
 
         $snapshotPaths = $this->snapshotPaths($destinationLibrary, $tenantId, $destinationOwnerId, $destinationAssetId, $destination);
-        DB::transaction(function () use ($sourceLibrary, $tenantId, $sourceOwnerId, $sourceAssetId, $destinationLibrary, $destinationOwnerId, $destinationAssetId, $purgeOperationKey, $snapshotPaths, $requestId): void {
+        DB::transaction(function () use ($sourceLibrary, $tenantId, $sourceOwnerId, $sourceAssetId, $destinationLibrary, $destinationOwnerId, $destinationAssetId, $purgeOperationKey, $snapshotPaths): void {
             $source = $this->asset($sourceLibrary, $tenantId, $sourceOwnerId, $sourceAssetId, true);
             $destination = $this->asset($destinationLibrary, $tenantId, $destinationOwnerId, $destinationAssetId, true);
             if ($source === null || $destination === null) {
@@ -90,13 +89,6 @@ final class RollbackMediaAssetTransfer
             $destinationStagedAction = $sourceLibrary === 'site' ? 'asset.transfer_staged_from_site_media' : 'asset.transfer_staged_from_user_media';
             $sourceAudit = DB::table($sourceAuditTable)->where('tenant_id', $tenantId)->where('asset_id', $sourceAssetId)->where('action', $sourceStagedAction);
             $destinationAudit = DB::table($destinationAuditTable)->where('tenant_id', $tenantId)->where('asset_id', $destinationAssetId)->where('action', $destinationStagedAction);
-            if ($requestId === null) {
-                $sourceAudit->whereNull('request_id');
-                $destinationAudit->whereNull('request_id');
-            } else {
-                $sourceAudit->where('request_id', $requestId);
-                $destinationAudit->where('request_id', $requestId);
-            }
             $sourceAudit->update(['action' => 'asset.transfer_rolled_back']);
             $destinationAudit->update(['action' => 'asset.transfer_rolled_back']);
 
