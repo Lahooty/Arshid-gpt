@@ -159,7 +159,7 @@ final class RollbackMediaAssetTransfer
         return $query->where('tenant_id', $tenantId)->where('owner_user_id', $ownerId)->find($assetId);
     }
 
-    /** @return Collection<int, \\stdClass> */
+    /** @return Collection<int, \stdClass> */
     private function versions(string $library, string $tenantId, int $ownerId, int $assetId): Collection
     {
         $table = $library === 'site' ? 'site_media_asset_versions' : 'user_media_asset_versions';
@@ -171,7 +171,7 @@ final class RollbackMediaAssetTransfer
         return $query->orderBy('version_number')->get();
     }
 
-    /** @return Collection<int, \\stdClass> */
+    /** @return Collection<int, \stdClass> */
     private function derivatives(string $library, string $tenantId, int $ownerId, int $assetId): Collection
     {
         $table = $library === 'site' ? 'site_media_derivatives' : 'user_media_derivatives';
