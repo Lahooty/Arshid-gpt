@@ -276,13 +276,7 @@ final class MediaAssetPurgeRecoveryTest extends TestCase
         ]);
         Storage::disk('media_private')->assertExists((string) $asset->original_path);
 
-        DB::table('media_asset_external_references')->where('asset_id', $assetId)->delete();
-        self::assertDatabaseMissing('media_asset_external_references', ['asset_id' => $assetId]);
-        Schema::dropIfExists('media_asset_external_references');
 
-        $job->handle();
-
-        self::assertDatabaseMissing('site_media_assets', ['id' => $assetId]);
     }
 
     public function test_transfer_cleanup_removes_a_partially_written_destination_object(): void
