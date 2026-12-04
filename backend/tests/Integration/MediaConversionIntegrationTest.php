@@ -55,7 +55,7 @@ final class MediaConversionIntegrationTest extends TestCase
         self::assertSame('video/mp4', $result['mime_type']);
         self::assertSame('mp4', $result['extension']);
         self::assertNotSame('', $result['contents']);
-        self::assertSame(0, file_put_contents($output, $result['contents']));
+        self::assertGreaterThan(0, file_put_contents($output, $result['contents']));
 
         $probe = $this->run(['ffprobe', '-v', 'error', '-select_streams', 'v:0', '-show_entries', 'stream=codec_type', '-of', 'default=noprint_wrappers=1:nokey=1', $output]);
         self::assertSame('video', trim($probe));
