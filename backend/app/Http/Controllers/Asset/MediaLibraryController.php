@@ -66,6 +66,7 @@ final class MediaLibraryController extends Controller
         'video/webm' => 'webm',
         'audio/mpeg' => 'mp3',
         'audio/wav' => 'wav',
+        'audio/x-wav' => 'wav',
         'audio/ogg' => 'ogg',
         'font/woff' => 'woff',
         'font/woff2' => 'woff2',
