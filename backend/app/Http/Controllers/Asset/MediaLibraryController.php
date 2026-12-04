@@ -2245,7 +2245,7 @@ final class MediaLibraryController extends Controller
 
                             return ['asset_id' => $assetId, 'source_owner_user_id' => null, 'status' => 'failed', 'code' => 'ASSET_NOT_FOUND'];
                         }
-                        $ownerId = (int) $asset->owner_user_id;
+                        $ownerId = (int) $asset->getAttribute('owner_user_id');
 
                         if (! DB::table('identity_memberships')->where('tenant_id', $tenantId)->where('user_id', $ownerId)->where('status', 'active')->exists()) {
 
@@ -3747,6 +3747,12 @@ final class MediaLibraryController extends Controller
             return [];
         }
 
+        $firstAsset = reset($assets);
+        if ($firstAsset === false) {
+
+            return [];
+        }
+        $tenantId = (string) $firstAsset->tenant_id;
         $assetIds = array_values(array_map(static fn (SiteMediaAsset|UserMediaAsset $asset): int => (int) $asset->id, $assets));
         $ownerIds = [];
         $usageCounts = [];
@@ -3754,7 +3760,7 @@ final class MediaLibraryController extends Controller
 
         if ($library === 'site') {
             $lineages = DB::table('media_asset_transfer_lineages')
-                ->where('tenant_id', $assets[0]->tenant_id)
+                ->where('tenant_id', $tenantId)
                 ->where('destination_library', 'site')
                 ->whereIn('destination_asset_id', $assetIds)
                 ->get(['destination_asset_id', 'original_owner_user_id']);
@@ -3767,7 +3773,7 @@ final class MediaLibraryController extends Controller
                 $assetId = (int) $asset->id;
                 $ownerIds[$assetId] = array_key_exists($assetId, $lineageOwners)
                     ? $lineageOwners[$assetId]
-                    : (int) ($asset->uploaded_by_user_id ?? 0);
+                    : (int) ($asset->getAttribute('uploaded_by_user_id') ?? 0);
             }
 
             $usageCounts = DB::table('site_media_usages')
