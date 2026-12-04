@@ -466,8 +466,11 @@ final class MediaAssetPurgeRecoveryTest extends TestCase
         self::assertDatabaseHas('media_asset_purge_operations', [
             'operation_key' => $operationKey,
             'status' => 'cancelled',
-            'path_manifest' => json_encode([]),
         ]);
+        $manifest = DB::table('media_asset_purge_operations')
+            ->where('operation_key', $operationKey)
+            ->value('path_manifest');
+        self::assertSame([], json_decode((string) $manifest, true, 512, JSON_THROW_ON_ERROR));
     }
 
     public function test_a_cancelled_purge_generation_does_not_block_a_later_delete_cycle(): void
