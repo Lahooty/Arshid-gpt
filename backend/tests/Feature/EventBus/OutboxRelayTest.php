@@ -16,6 +16,8 @@ use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Schedule;
+use Mockery;
+use RuntimeException;
 use Illuminate\Support\Str;
 use Tests\TestCase;
 
@@ -387,10 +389,10 @@ final class OutboxRelayTest extends TestCase
         $connection->rollBack();
 
         try {
-            $relay = \\Mockery::mock(OutboxRelay::class);
+            $relay = Mockery::mock(OutboxRelay::class);
             $relay->shouldReceive('relay')
                 ->once()
-                ->andThrow(new \\RuntimeException('Temporary outbox database outage.'));
+                ->andThrow(new RuntimeException('Temporary outbox database outage.'));
             $this->app->instance(OutboxRelay::class, $relay);
 
             DB::transaction(fn () => app(OutboxMessageWriter::class)->record(

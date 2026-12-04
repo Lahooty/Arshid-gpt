@@ -7,6 +7,7 @@ namespace App\Infrastructure\EventBus;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use LogicException;
+use Throwable;
 
 final class OutboxMessageWriter
 {
