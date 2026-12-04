@@ -79,24 +79,21 @@ final class MediaWatermarkPresetTest extends TestCase
         ])->assertUnprocessable();
     }
 
-    public function test_user_watermark_presets_are_owner_scoped(): void
+    public function test_user_media_cannot_create_or_manage_watermarks(): void
     {
-        [$first] = $this->owner('watermark-preset-user-first@example.com');
-        [$second] = $this->owner('watermark-preset-user-second@example.com');
+        [$owner] = $this->owner('watermark-preset-user-first@example.com');
 
-        $created = $this->actingAs($first)->postJson('/api/v1/media/user/watermark-presets', [
+        $this->actingAs($owner)->postJson('/api/v1/media/user/watermark-presets', [
             'name' => 'Personal mark',
             'kind' => 'text',
             'level' => 'super_light',
             'text' => 'AM',
-        ])->assertCreated();
-        $id = (int) $created->json('preset.id');
+        ])->assertNotFound();
 
-        $this->actingAs($second)->getJson('/api/v1/media/user/watermark-presets')
-            ->assertOk()->assertJsonCount(0, 'presets');
+        $this->actingAs($owner)->getJson('/api/v1/media/user/watermark-presets')
+            ->assertNotFound();
 
-        $this->deleteJson('/api/v1/media/user/watermark-presets/'.$id)->assertNotFound();
-        self::assertDatabaseHas('user_media_watermark_presets', ['id' => $id]);
+        self::assertDatabaseCount('user_media_watermark_presets', 0);
     }
 
     public function test_watermark_preview_returns_webp_without_creating_derivatives_or_audit_events(): void

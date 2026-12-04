@@ -75,6 +75,10 @@ final class MediaImageOperationsController extends Controller
 
     public function watermark(Request $request, string $library, int $assetId, CurrentAccount $accounts): JsonResponse
     {
+        // A watermarked image can be transferred into User Media unchanged;
+        // applying or managing watermark remains exclusive to Site Media.
+        abort_unless($library === 'site', 404);
+
         $validated = $request->validate([
             'preset_id' => ['required', 'integer', 'min:1'],
         ]);

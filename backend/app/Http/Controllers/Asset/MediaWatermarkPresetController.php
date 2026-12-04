@@ -358,7 +358,9 @@ final class MediaWatermarkPresetController extends Controller
     /** @return array{0: string, 1: int} */
     private function identity(Request $request, string $library, CurrentAccount $accounts): array
     {
-        abort_unless(in_array($library, ['site', 'user'], true), 404);
+        // Watermark is a Site Media capability only. User Gallery may receive
+        // already-watermarked bytes through transfer, but cannot create or manage marks.
+        abort_unless($library === 'site', 404);
         $userId = (int) $request->user()->getAuthIdentifier();
         $account = $accounts->forUser($userId);
         abort_if($account === null, 403, 'حساب کاربری معتبر نیست.');
