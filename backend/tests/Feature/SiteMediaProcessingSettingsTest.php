@@ -13,8 +13,8 @@ use Modules\Asset\Application\Services\MediaConversionExecutor;
 use Modules\Identity\Application\Account\CurrentAccount;
 use Modules\Identity\Application\User\BootstrapOwner;
 use Modules\Settings\Domain\Site\SiteCountryCode;
-use Tests\Support\FakeMediaConversionExecutor;
 use RuntimeException;
+use Tests\Support\FakeMediaConversionExecutor;
 use Tests\TestCase;
 
 final class SiteMediaProcessingSettingsTest extends TestCase
@@ -278,7 +278,8 @@ final class SiteMediaProcessingSettingsTest extends TestCase
             'configuration' => $configuration,
         ])->assertOk();
 
-        $this->app->instance(MediaConversionExecutor::class, new class extends MediaConversionExecutor {
+        $this->app->instance(MediaConversionExecutor::class, new class extends MediaConversionExecutor
+{
             public function run(array $command, int $timeout): void
             {
                 throw new RuntimeException('Disabled conversion must not invoke the executor.');
@@ -304,7 +305,8 @@ final class SiteMediaProcessingSettingsTest extends TestCase
             'configuration' => $configuration,
         ])->assertOk();
 
-        $this->app->instance(MediaConversionExecutor::class, new class extends MediaConversionExecutor {
+        $this->app->instance(MediaConversionExecutor::class, new class extends MediaConversionExecutor
+{
             public function run(array $command, int $timeout): void
             {
                 throw new RuntimeException('Preserve mode must not invoke the executor.');
@@ -331,7 +333,8 @@ final class SiteMediaProcessingSettingsTest extends TestCase
             'configuration' => $configuration,
         ])->assertOk();
 
-        $this->app->instance(MediaConversionExecutor::class, new class extends MediaConversionExecutor {
+        $this->app->instance(MediaConversionExecutor::class, new class extends MediaConversionExecutor
+{
             public function run(array $command, int $timeout): void
             {
                 throw new RuntimeException('Simulated conversion failure.');
@@ -368,7 +371,8 @@ final class SiteMediaProcessingSettingsTest extends TestCase
             'configuration' => $configuration,
         ])->assertOk();
 
-        $this->app->instance(MediaConversionExecutor::class, new class extends MediaConversionExecutor {
+        $this->app->instance(MediaConversionExecutor::class, new class extends MediaConversionExecutor
+{
             public function run(array $command, int $timeout): void
             {
                 throw new RuntimeException('Simulated conversion failure.');
@@ -395,7 +399,8 @@ final class SiteMediaProcessingSettingsTest extends TestCase
             'configuration' => $configuration,
         ])->assertOk();
 
-        $this->app->instance(MediaConversionExecutor::class, new class extends MediaConversionExecutor {
+        $this->app->instance(MediaConversionExecutor::class, new class extends MediaConversionExecutor
+{
             public function run(array $command, int $timeout): void
             {
                 throw new RuntimeException('Excluded files must never reach the converter.');
