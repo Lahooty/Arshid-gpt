@@ -4,9 +4,9 @@ declare(strict_types=1);
 
 namespace Tests\Integration;
 
+use Modules\Asset\Application\Services\ApplyMediaVideoWatermark;
 use Modules\Asset\Application\Services\ConvertMediaFile;
 use Modules\Asset\Application\Services\CropMediaVideo;
-use Modules\Asset\Application\Services\ApplyMediaVideoWatermark;
 use RuntimeException;
 use Symfony\Component\Process\Process;
 use Tests\TestCase;
