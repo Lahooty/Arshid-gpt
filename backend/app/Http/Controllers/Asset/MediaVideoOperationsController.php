@@ -13,6 +13,7 @@ use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Modules\Asset\Application\Services\CropMediaVideo;
+use Modules\Asset\Application\Services\ApplyMediaVideoWatermark;
 use Modules\Identity\Application\Account\CurrentAccount;
 use Throwable;
 
@@ -315,6 +316,90 @@ final class MediaVideoOperationsController extends Controller
                     'request_id' => $request->attributes->get('request_id'),
                 ],
             ], 422);
+        }
+    }
+
+
+    public function watermark(Request $request, string $library, int $assetId, CurrentAccount $accounts): JsonResponse
+    {
+        abort_unless($library === 'site', 404);
+        $data = $request->validate(['preset_id' => ['required', 'integer', 'min:1']]);
+        $account = $accounts->forUser((int) $request->user()->getAuthIdentifier());
+        abort_if($account === null, 403, 'حساب کاربری معتبر نیست.');
+        $tenantId = (string) $account->tenant_id;
+        $userId = (int) $request->user()->getAuthIdentifier();
+
+        $asset = DB::table('site_media_assets')->where('tenant_id', $tenantId)->where('id', $assetId)->whereNull('deleted_at')->first();
+        abort_if($asset === null, 404, 'رسانه پیدا نشد.');
+        abort_unless(in_array((string) $asset->mime_type, ['video/mp4', 'video/webm'], true), 422, 'واترمارک فقط برای MP4 و WebM پشتیبانی می‌شود.');
+
+        $settings = DB::table('site_media_library_settings')->where('tenant_id', $tenantId)->first();
+        abort_if($settings === null, 422, 'تنظیمات کتابخانه رسانه در دسترس نیست.');
+        $policyRow = DB::table('site_media_processing_settings')->where('tenant_id', $tenantId)->first();
+        $policy = $policyRow === null ? [] : json_decode((string) $policyRow->configuration, true, 512, JSON_THROW_ON_ERROR);
+        $video = $policy['media_types']['videos'] ?? [];
+        $watermark = $video['processing']['watermark'] ?? [];
+        abort_unless(($video['enabled'] ?? true) === true && ($video['processing']['enabled'] ?? true) === true && ($watermark['enabled'] ?? false) === true, 422, 'واترمارک ویدئو توسط سیاست پردازش رسانه غیرفعال است.');
+
+        $preset = DB::table('site_media_watermark_presets')->where('tenant_id', $tenantId)->where('id', $data['preset_id'])->first();
+        abort_if($preset === null, 422, 'قالب واترمارک در دسترس نیست.');
+        $config = json_decode((string) $preset->config, true);
+        abort_unless(is_array($config), 422, 'تنظیمات قالب واترمارک معتبر نیست.');
+
+        $logoBytes = null;
+        if ($preset->kind === 'image') {
+            $logo = DB::table('site_media_assets')->where('tenant_id', $tenantId)->where('id', $preset->logo_asset_id)->whereNull('deleted_at')->where('mime_type', 'like', 'image/%')->first();
+            abort_if($logo === null, 422, 'تصویر لوگوی واترمارک در دسترس نیست.');
+            $logoBytes = Storage::disk((string) $logo->storage_disk)->get((string) $logo->original_path);
+            abort_unless(is_string($logoBytes) && $logoBytes !== '', 422, 'فایل لوگوی واترمارک قابل خواندن نیست.');
+        }
+
+        $disk = (string) $asset->storage_disk;
+        $storedPath = null;
+        try {
+            $source = Storage::disk($disk)->get((string) $asset->original_path);
+            $result = app(ApplyMediaVideoWatermark::class)->execute($source, (string) $asset->extension, [
+                'id' => (int) $preset->id, 'name' => (string) $preset->name, 'kind' => (string) $preset->kind,
+                'level' => (string) $preset->level, 'text' => $preset->text, 'config' => $config,
+                'config_version' => (int) $preset->config_version,
+            ], $logoBytes, (string) ($watermark['mode'] ?? 'soft'), min((int) $settings->max_video_bytes, (int) $settings->max_file_bytes));
+
+            $checksum = hash('sha256', $result['contents']);
+            $storedPath = dirname((string) $asset->original_path).'/'.Str::random(40).'.'.$result['extension'];
+            if (! Storage::disk($disk)->put($storedPath, $result['contents'])) {
+                throw new DomainException('ذخیره ویدئوی واترمارک‌شده ناموفق بود.');
+            }
+
+            DB::transaction(function () use ($request, $tenantId, $userId, $assetId, $disk, $storedPath, $result, $checksum): void {
+                DB::table('site_media_derivatives')->insert([
+                    'tenant_id' => $tenantId, 'asset_id' => $assetId, 'version_id' => null,
+                    'variant' => 'watermarked_video', 'mime_type' => $result['mime_type'],
+                    'width' => $result['width'], 'height' => $result['height'], 'storage_disk' => $disk,
+                    'storage_path' => $storedPath, 'checksum_sha256' => $checksum,
+                    'watermark_preset_key' => (string) $result['preset_id'], 'status' => 'ready', 'created_at' => now(),
+                ]);
+                DB::table('site_media_audit_events')->insert([
+                    'tenant_id' => $tenantId, 'actor_user_id' => $userId, 'asset_id' => $assetId,
+                    'action' => 'asset.video_watermark.applied', 'request_id' => $request->attributes->get('request_id'),
+                    'metadata' => json_encode([
+                        'preset_id' => $result['preset_id'], 'preset_name' => $result['preset_name'],
+                        'preset_level' => $result['preset_level'], 'random_seed' => $result['random_seed'],
+                        'config_version' => $result['config_version'], 'width' => $result['width'],
+                        'height' => $result['height'], 'checksum_sha256' => $checksum,
+                    ], JSON_THROW_ON_ERROR), 'created_at' => now(),
+                ]);
+            });
+
+            return response()->json(['message' => 'واترمارک ویدئو اعمال شد و مشتق پردازش‌شده ثبت شد.', 'asset_id' => $assetId, 'variant' => 'watermarked_video', 'width' => $result['width'], 'height' => $result['height'], 'checksum_sha256' => $checksum]);
+        } catch (Throwable $exception) {
+            if ($storedPath !== null) {
+                Storage::disk($disk)->delete($storedPath);
+            }
+            Log::error('Video watermark operation failed.', ['request_id' => $request->attributes->get('request_id'), 'asset_id' => $assetId, 'exception' => $exception::class]);
+            if ($exception instanceof DomainException) {
+                return response()->json(['error' => ['code' => 'MEDIA_VIDEO_WATERMARK_REJECTED', 'message' => $exception->getMessage()]], 422);
+            }
+            return response()->json(['error' => ['code' => 'MEDIA_VIDEO_WATERMARK_FAILED', 'message' => 'پردازش واترمارک ویدئو انجام نشد.']], 422);
         }
     }
 
