@@ -275,8 +275,6 @@ final class MediaAssetPurgeRecoveryTest extends TestCase
             'status' => 'blocked',
         ]);
         Storage::disk('media_private')->assertExists((string) $asset->original_path);
-
-
     }
 
     public function test_transfer_cleanup_removes_a_partially_written_destination_object(): void
