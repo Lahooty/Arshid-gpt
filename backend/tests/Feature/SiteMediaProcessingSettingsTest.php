@@ -255,7 +255,7 @@ final class SiteMediaProcessingSettingsTest extends TestCase
             'configuration' => $configuration,
         ])->assertOk();
 
-        $mp3 = "ID3\x04\x00\x00\x00\x00\x00\x00";
+        $mp3 = "\\xFF\\xFB\\x90\\x64".str_repeat("\\x00", 413);
         $executor = new FakeMediaConversionExecutor($mp3, 'output.mp3');
         $this->app->instance(MediaConversionExecutor::class, $executor);
 
