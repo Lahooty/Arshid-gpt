@@ -3502,6 +3502,17 @@ final class MediaLibraryController extends Controller
     /** @return array<string, mixed> */
     private function assetPayload(SiteMediaAsset|UserMediaAsset $asset, string $library): array
     {
+        $metadata = is_array($asset->metadata) ? $asset->metadata : [];
+        $ownerId = $library === 'user'
+            ? (int) $asset->owner_user_id
+            : (int) ($metadata['transferred_from']['original_owner_user_id'] ?? $asset->uploaded_by_user_id ?? 0);
+        $ownerName = $ownerId > 0
+            ? DB::table('users')->where('id', $ownerId)->value('name')
+            : null;
+        $usageCount = $library === 'site'
+            ? SiteMediaUsage::query()->where('tenant_id', $asset->tenant_id)->where('asset_id', $asset->id)->count()
+            : null;
+
         return [
             'id' => $asset->id,
             'name' => $asset->original_name,
@@ -3511,11 +3522,15 @@ final class MediaLibraryController extends Controller
             'width' => $asset->width,
             'height' => $asset->height,
             'folder_id' => $library === 'site' ? $asset->folder_id : null,
-            'alt' => $asset->metadata['alt'] ?? '',
+            'alt' => $metadata['alt'] ?? '',
             'status' => $asset->processing_status,
             'created_at' => $asset->created_at,
             'download_path' => route('media.assets.download', ['library' => $library, 'assetId' => $asset->id]),
             'deleted_at' => $asset->deleted_at,
+            'owner_user_id' => $ownerId > 0 ? $ownerId : null,
+            'owner_name' => is_string($ownerName) && trim($ownerName) !== '' ? $ownerName : null,
+            'usage_count' => $usageCount,
+            'usage_status' => $usageCount === null ? null : ($usageCount > 0 ? 'used' : 'unused'),
         ];
     }
 
