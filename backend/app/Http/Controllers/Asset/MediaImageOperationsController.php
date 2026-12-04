@@ -30,7 +30,7 @@ final class MediaImageOperationsController extends Controller
             'operation' => ['required', 'in:save,save_and_copy'],
         ]);
 
-        return $this->operate($request, $library, $assetId, $accounts, function (object $asset, string $contents) use ($validated, $library): array {
+        return $this->operate($request, $library, $assetId, $accounts, function (object $asset, string $contents) use ($validated): array {
             $settingsQuery = DB::table($library === 'site' ? 'site_media_library_settings' : 'user_media_library_settings')
                 ->where('tenant_id', (string) $asset->tenant_id);
             if ($library === 'user') {
@@ -84,22 +84,14 @@ final class MediaImageOperationsController extends Controller
 
         return $this->operate($request, $library, $assetId, $accounts, function (object $asset, string $contents) use ($validated, $library): array {
             $tenantId = (string) $asset->tenant_id;
-            $settingsQuery = DB::table($library === 'site' ? 'site_media_library_settings' : 'user_media_library_settings')
-                ->where('tenant_id', $tenantId);
-            if ($library === 'user') {
-                $settingsQuery->where('owner_user_id', (int) $asset->owner_user_id);
-            }
+            $settingsQuery = DB::table('site_media_library_settings')->where('tenant_id', $tenantId);
             $settings = $settingsQuery->first();
             if ($settings === null) {
                 throw new DomainException('تنظیمات کتابخانه رسانه در دسترس نیست.');
             }
-            $presetTable = $library === 'site' ? 'site_media_watermark_presets' : 'user_media_watermark_presets';
-            $presetQuery = DB::table($presetTable)->where('id', $validated['preset_id'])->where('tenant_id', $tenantId);
-            if ($library === 'user') {
-                $presetQuery->where(function ($query) use ($asset): void {
-                    $query->whereNull('owner_user_id')->orWhere('owner_user_id', (int) $asset->owner_user_id);
-                });
-            }
+            $presetQuery = DB::table('site_media_watermark_presets')
+                ->where('id', $validated['preset_id'])
+                ->where('tenant_id', $tenantId);
             $preset = $presetQuery->first();
             if ($preset === null) {
                 throw new DomainException('قالب واترمارک در دسترس نیست.');
@@ -142,11 +134,10 @@ final class MediaImageOperationsController extends Controller
 
             $logoBytes = null;
             if ($preset->kind === 'image' && $preset->logo_asset_id !== null) {
-                $assetTable = $library === 'site' ? 'site_media_assets' : 'user_media_assets';
-                $logoQuery = DB::table($assetTable)->where('id', $preset->logo_asset_id)->where('tenant_id', $tenantId)->whereNull('deleted_at');
-                if ($library === 'user') {
-                    $logoQuery->where('owner_user_id', (int) $asset->owner_user_id);
-                }
+                $logoQuery = DB::table('site_media_assets')
+                    ->where('id', $preset->logo_asset_id)
+                    ->where('tenant_id', $tenantId)
+                    ->whereNull('deleted_at');
                 $logo = $logoQuery->first();
                 if ($logo === null) {
                     throw new DomainException('تصویر لوگوی واترمارک در دسترس نیست.');
