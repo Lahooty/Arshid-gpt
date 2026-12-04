@@ -14,6 +14,7 @@ use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 use Mockery;
 use Modules\Asset\Application\Services\TransferUserMediaAssetToSite;
 use Modules\Identity\Application\Account\CurrentAccount;
@@ -436,7 +437,7 @@ final class MediaAssetPurgeRecoveryTest extends TestCase
     public function test_failed_transfer_snapshot_cleanup_can_be_retried(): void
     {
         [$owner, $tenantId] = $this->owner('media-transfer-cleanup-retry@example.com');
-        $operationKey = (string) \Illuminate\Support\Str::uuid();
+        $operationKey = (string) Str::uuid();
         $path = 'site-media/'.$tenantId.'/rollback-snapshot-retry.txt';
         Storage::disk('media_private')->put($path, 'snapshot bytes');
 
