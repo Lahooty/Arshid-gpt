@@ -413,7 +413,6 @@ final class PurgeMediaAsset implements ShouldQueue
                     ->where('logo_asset_id', $this->assetId)
                     ->exists()
             : DB::table('users')
-                ->where('id', $this->ownerUserId)
                 ->where('avatar_asset_id', $this->assetId)
                 ->exists()
                 || DB::table('user_media_watermark_presets')

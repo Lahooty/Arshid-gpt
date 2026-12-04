@@ -174,6 +174,14 @@ final class MediaAssetPurgeRecoveryTest extends TestCase
         Storage::disk('media_private')->assertExists((string) $userAsset->original_path);
         DB::table('users')->where('id', $ownerId)->update(['avatar_asset_id' => null]);
 
+        $otherAvatarOwner = User::factory()->create(['avatar_asset_id' => $userAssetId]);
+        $userJob->handle();
+        self::assertDatabaseHas('media_asset_purge_operations', [
+            'operation_key' => $userJob->operationKey,
+            'status' => 'blocked',
+        ]);
+        DB::table('users')->where('id', $otherAvatarOwner->id)->update(['avatar_asset_id' => null]);
+
         DB::table('user_media_watermark_presets')->insert([
             'tenant_id' => $tenantId,
             'owner_user_id' => $ownerId,
