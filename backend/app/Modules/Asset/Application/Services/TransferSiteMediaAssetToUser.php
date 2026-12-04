@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Modules\Asset\Application\Services;
 
+use App\\Infrastructure\\EventBus\\EventBus;
 use DomainException;
 use Illuminate\Filesystem\FilesystemAdapter;
 use Illuminate\Support\Facades\DB;
@@ -12,6 +13,7 @@ use Illuminate\Support\Str;
 use Modules\Asset\Infrastructure\Persistence\Models\SiteMediaAsset;
 use Modules\Asset\Infrastructure\Persistence\Models\SiteMediaUsage;
 use Modules\Asset\Infrastructure\Persistence\Models\UserMediaAsset;
+use Modules\\Asset\\Integration\\Events\\UserMediaAssetReturnedToOriginalOwner;
 use RuntimeException;
 use Throwable;
 
@@ -74,6 +76,15 @@ final class TransferSiteMediaAssetToUser
 
                 if (($transferredFrom['library'] ?? null) === 'user' && $originalOwnerId === null) {
                     throw new DomainException('The original owner of this transferred asset cannot be verified; restoration is blocked.');
+                }
+
+                if ($originalOwnerId === null) {
+                    $uploadedByUserId = (int) ($source->uploaded_by_user_id ?? 0);
+                    $originalOwnerId = $uploadedByUserId > 0 ? $uploadedByUserId : null;
+                }
+
+                if ($originalOwnerId === null) {
+                    throw new DomainException('The original owner of this Site Media asset cannot be verified; transfer is blocked.');
                 }
                 if ($originalOwnerId !== null && $destinationOwnerId !== $originalOwnerId) {
                     throw new DomainException('A transferred user asset can only be restored to its original owner.');
@@ -254,6 +265,20 @@ final class TransferSiteMediaAssetToUser
                     ], JSON_THROW_ON_ERROR),
                     'created_at' => now(),
                 ]);
+
+                if ($requestedOperation === 'move' && ($transferredFrom['library'] ?? null) === 'user') {
+                    app(EventBus::class)->publish(
+                        new UserMediaAssetReturnedToOriginalOwner(
+                            sourceAssetId: $assetId,
+                            destinationAssetId: (int) $destination->id,
+                            originalOwnerUserId: $originalOwnerId,
+                            operationActorUserId: $actorId,
+                            requestId: $requestId,
+                            occurredAt: new \\DateTimeImmutable(),
+                        ),
+                        $tenantId,
+                    );
+                }
 
                 if ($requestedOperation === 'move') {
                     $this->permanentlyDeleteSource($source, $tenantId);

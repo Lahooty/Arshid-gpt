@@ -92,13 +92,10 @@ final class MediaLibraryTransferSecurityTest extends TestCase
         self::assertDatabaseMissing('user_media_assets', ['id' => $sourceAssetId]);
         $siteAssetId = (int) $transfer->json('asset.id');
 
-        $this->actingAs($actor)->postJson('/api/v1/media/site/assets/'.$siteAssetId.'/transfer-to-user', [
-            'operation' => 'move',
-        ])->assertStatus(409)->assertJsonPath('error.code', 'MEDIA_TRANSFER_NOT_ALLOWED');
-
         $restored = $this->actingAs($actor)->postJson('/api/v1/media/site/assets/'.$siteAssetId.'/transfer-to-user', [
             'operation' => 'move',
-            'destination_owner_user_id' => (int) $owner->id,
+            // A forged destination must be ignored; the persisted original owner is authoritative.
+            'destination_owner_user_id' => (int) $actor->id,
         ])->assertOk()->assertJsonPath('destination_owner_user_id', (int) $owner->id);
 
         $restoredAssetId = (int) $restored->json('asset.id');
@@ -109,6 +106,18 @@ final class MediaLibraryTransferSecurityTest extends TestCase
         ]);
         self::assertDatabaseMissing('site_media_assets', ['id' => $siteAssetId]);
         self::assertDatabaseCount('media_asset_transfer_lineages', 2);
+        self::assertDatabaseHas('notifications', [
+            'type' => 'user_media.asset.returned_to_original_owner',
+            'notifiable_id' => (int) $owner->id,
+        ]);
+        $notification = DB::table('notifications')
+            ->where('type', 'user_media.asset.returned_to_original_owner')
+            ->where('notifiable_id', (int) $owner->id)
+            ->first();
+        self::assertNotNull($notification);
+        $notificationData = json_decode((string) $notification->data, true, 512, JSON_THROW_ON_ERROR);
+        self::assertSame((int) $actor->id, $notificationData['operation_actor_user_id']);
+        self::assertSame((int) $owner->id, $notificationData['original_owner_user_id']);
     }
 
     public function test_bulk_hard_delete_uses_each_assets_owner_and_records_separate_owner_reports(): void

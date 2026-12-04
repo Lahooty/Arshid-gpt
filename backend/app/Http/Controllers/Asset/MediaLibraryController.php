@@ -1584,9 +1584,8 @@ final class MediaLibraryController extends Controller
         }
 
         $data = $request->validate([
-            'operation' => ['required', 'in:copy,move'],
+            'operation' => ['required', 'in:move'],
             'folder_id' => ['sometimes', 'nullable', 'integer', 'min:1'],
-            'destination_owner_user_id' => ['sometimes', 'integer', 'min:1'],
         ]);
 
         if (($data['folder_id'] ?? null) !== null) {
@@ -1601,7 +1600,20 @@ final class MediaLibraryController extends Controller
             return $this->failure('ASSET_NOT_FOUND', 'فایل موردنظر پیدا نشد.', 404);
         }
 
-        $destinationOwnerId = (int) ($data['destination_owner_user_id'] ?? $userId);
+        $sourceMetadata = is_array($source->metadata) ? $source->metadata : [];
+        $transferredFrom = is_array($sourceMetadata['transferred_from'] ?? null)
+            ? $sourceMetadata['transferred_from']
+            : [];
+        $destinationOwnerId = isset($transferredFrom['original_owner_user_id'])
+            ? (int) $transferredFrom['original_owner_user_id']
+            : (isset($transferredFrom['owner_user_id'])
+                ? (int) $transferredFrom['owner_user_id']
+                : (int) ($source->uploaded_by_user_id ?? 0));
+
+        if ($destinationOwnerId < 1) {
+
+            return $this->failure('MEDIA_ORIGINAL_OWNER_UNKNOWN', 'مالک اصلی این فایل قابل تشخیص نیست؛ انتقال متوقف شد.', 409);
+        }
 
         if ($destinationOwnerId !== $userId) {
             $canRestoreOriginal = $authorization->allowsForContext(

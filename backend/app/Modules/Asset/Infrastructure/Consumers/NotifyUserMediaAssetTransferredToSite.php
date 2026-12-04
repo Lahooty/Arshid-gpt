@@ -27,6 +27,12 @@ final readonly class NotifyUserMediaAssetTransferredToSite
             return;
         }
 
+        if ($event->eventType === 'user_media.asset.returned_to_original_owner') {
+            $this->notifyReturnedAsset($event);
+
+            return;
+        }
+
         if ($event->eventType !== 'user_media.asset.transferred_to_site') {
             return;
         }
@@ -83,6 +89,65 @@ final readonly class NotifyUserMediaAssetTransferredToSite
                     'event_type' => $event->eventType,
                     'message' => $message,
                     'operation' => $operation,
+                    'source_asset_id' => $sourceAssetId,
+                    'destination_asset_id' => $destinationAssetId,
+                    'original_owner_user_id' => $ownerId,
+                    'operation_actor_user_id' => $actorId,
+                    'request_id' => $event->payload['request_id'] ?? null,
+                    'batch_id' => $event->messageId,
+                    'occurred_at' => $event->payload['occurred_at'] ?? null,
+                    'operation_actor_name' => DB::table('users')->where('id', $actorId)->value('name'),
+                ], JSON_THROW_ON_ERROR),
+                'read_at' => null,
+                'created_at' => now(),
+                'updated_at' => now(),
+            ]);
+        });
+    }
+
+    private function notifyReturnedAsset(IntegrationEventPublished $event): void
+    {
+        if ($event->schemaVersion !== 1) {
+            throw new RuntimeException('Unsupported original-owner return notification schema version.');
+        }
+
+        $ownerId = $this->positiveInteger($event->payload['original_owner_user_id'] ?? null, 'original_owner_user_id');
+        $actorId = $this->positiveInteger($event->payload['operation_actor_user_id'] ?? null, 'operation_actor_user_id');
+        $sourceAssetId = $this->positiveInteger($event->payload['source_asset_id'] ?? null, 'source_asset_id');
+        $destinationAssetId = $this->positiveInteger($event->payload['destination_asset_id'] ?? null, 'destination_asset_id');
+
+        DB::transaction(function () use ($event, $ownerId, $actorId, $sourceAssetId, $destinationAssetId): void {
+            $inserted = DB::table('integration_consumer_receipts')->insertOrIgnore([
+                'consumer' => self::CONSUMER,
+                'message_id' => $event->messageId,
+                'tenant_id' => $event->tenantId,
+                'processed_at' => now(),
+                'created_at' => now(),
+                'updated_at' => now(),
+            ]);
+
+            if ($inserted === 0) {
+                return;
+            }
+
+            if (! DB::table('identity_memberships')
+                ->where('tenant_id', $event->tenantId)
+                ->where('user_id', $ownerId)
+                ->where('status', 'active')
+                ->exists()) {
+                return;
+            }
+
+            DB::table('notifications')->insert([
+                'id' => (string) Str::uuid(),
+                'type' => 'user_media.asset.returned_to_original_owner',
+                'notifiable_type' => User::class,
+                'notifiable_id' => $ownerId,
+                'data' => json_encode([
+                    'tenant_id' => $event->tenantId,
+                    'event_type' => $event->eventType,
+                    'message' => 'فایل شما از کتابخانه رسانه سایت به گالری شخصی‌تان بازگردانده شد.',
+                    'operation' => 'move',
                     'source_asset_id' => $sourceAssetId,
                     'destination_asset_id' => $destinationAssetId,
                     'original_owner_user_id' => $ownerId,
