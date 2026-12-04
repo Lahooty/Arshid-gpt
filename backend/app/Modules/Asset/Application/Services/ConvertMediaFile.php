@@ -2,10 +2,10 @@
 
 declare(strict_types=1);
 
-namespace Modules\\Asset\\Application\\Services;
+namespace Modules\Asset\Application\Services;
 
-use Illuminate\\Support\\Facades\\File;
-use Illuminate\\Support\\Str;
+use Illuminate\Support\Facades\File;
+use Illuminate\Support\Str;
 use RuntimeException;
 
 final class ConvertMediaFile
