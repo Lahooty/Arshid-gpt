@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace Tests\Unit;
 
 use Modules\Asset\Application\Services\ConvertMediaFile;
-use Modules\Asset\Application\Services\MediaConversionExecutor;
+use Tests\Support\FakeMediaConversionExecutor;
 use Tests\TestCase;
 
 final class ConvertMediaFileTest extends TestCase
@@ -47,25 +47,7 @@ final class ConvertMediaFileTest extends TestCase
         string $output,
         string $outputName,
     ): array {
-        $executor = new class($output, $outputName) extends MediaConversionExecutor {
-            public function __construct(
-                private readonly string $output,
-                private readonly string $outputName,
-            ) {
-            }
-
-            public function run(array $command, int $timeout): void
-            {
-                if ($timeout < 1) {
-                    throw new \RuntimeException('Conversion timeout must be positive.');
-                }
-                $directory = dirname((string) end($command));
-                $outputPath = $directory.'/'.$this->outputName;
-                if (file_put_contents($outputPath, $this->output) === false) {
-                    throw new \RuntimeException('Fake conversion output could not be written.');
-                }
-            }
-        };
+        $executor = new FakeMediaConversionExecutor($output, $outputName);
 
         $service = new ConvertMediaFile($executor);
 
