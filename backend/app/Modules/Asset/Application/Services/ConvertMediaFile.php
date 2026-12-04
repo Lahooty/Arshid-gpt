@@ -2,10 +2,10 @@
 
 declare(strict_types=1);
 
-namespace Modules\Asset\Application\Services;
+namespace Modules\\Asset\\Application\\Services;
 
-use Illuminate\Support\Facades\File;
-use Illuminate\Support\Str;
+use Illuminate\\Support\\Facades\\File;
+use Illuminate\\Support\\Str;
 use RuntimeException;
 
 final class ConvertMediaFile
@@ -22,7 +22,7 @@ final class ConvertMediaFile
      */
     public function execute(string $category, string $contents, string $sourceExtension, string $targetFormat): array
     {
-        $sourceExtension = strtolower($sourceExtension);
+        $sourceExtension = $this->safeExtension(strtolower($sourceExtension));
         $targetFormat = strtolower($targetFormat);
         $this->assertSupportedTarget($category, $targetFormat);
 
@@ -35,7 +35,7 @@ final class ConvertMediaFile
             throw new RuntimeException('Temporary media conversion workspace could not be created.');
         }
 
-        $inputPath = $directory.'/source.'.$this->safeExtension($sourceExtension);
+        $inputPath = $directory.'/source.'.$sourceExtension;
         $outputPath = $directory.'/'.($category === 'documents' ? 'source' : 'output').'.'.$targetFormat;
 
         try {
