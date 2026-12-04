@@ -435,13 +435,27 @@ final class MediaLibraryController extends Controller
                 }
             }
         } catch (Throwable $exception) {
-            Log::warning('Media upload processing failed.', [
-                'request_id' => $request->attributes->get('request_id'),
-                'exception' => $exception::class,
-                'message' => $exception->getMessage(),
-            ]);
+            $failureAction = ($mediaPolicy['error_handling']['enabled'] ?? true)
+                ? ($mediaPolicy['error_handling']['failure_action'] ?? 'reject_upload')
+                : 'reject_upload';
+            if ($isImage && $shouldConvertImage && $width !== null && $height !== null && $failureAction === 'keep_original') {
+                Log::warning('Image conversion failed; preserving the verified source file.', [
+                    'request_id' => $request->attributes->get('request_id'),
+                    'exception' => $exception::class,
+                    'message' => $exception->getMessage(),
+                ]);
+                $webpContents = null;
+                $outputMime = $sourceMime;
+                $outputExtension = $sourceExtension;
+            } else {
+                Log::warning('Media upload processing failed.', [
+                    'request_id' => $request->attributes->get('request_id'),
+                    'exception' => $exception::class,
+                    'message' => $exception->getMessage(),
+                ]);
 
-            return $this->failure('FILE_PROCESSING_FAILED', 'پردازش فایل انجام نشد؛ لطفاً دوباره تلاش کنید.', 422);
+                return $this->failure('FILE_PROCESSING_FAILED', 'پردازش فایل انجام نشد؛ لطفاً دوباره تلاش کنید.', 422);
+            }
         }
 
         $sourceChecksum = hash('sha256', $sourceContents);
@@ -641,16 +655,30 @@ final class MediaLibraryController extends Controller
                 $derivativesEnabled = ($mediaPolicy['processing']['enabled'] ?? true) === true
                     && ($mediaPolicy['processing']['derivatives']['enabled'] ?? true) === true;
                 if ($isImage && $derivativesEnabled && ! $isAnimatedGif) {
-                    app(GenerateMediaDerivatives::class)->execute(
-                        $library,
-                        $tenantId,
-                        $userId,
-                        (int) $asset->id,
-                        $storagePath,
-                        $finalContents,
-                        (int) $settings->webp_quality,
-                        $storedPaths,
-                    );
+                    try {
+                        app(GenerateMediaDerivatives::class)->execute(
+                            $library,
+                            $tenantId,
+                            $userId,
+                            (int) $asset->id,
+                            $storagePath,
+                            $finalContents,
+                            (int) $settings->webp_quality,
+                            $storedPaths,
+                        );
+                    } catch (Throwable $exception) {
+                        $failureAction = ($mediaPolicy['error_handling']['enabled'] ?? true)
+                            ? ($mediaPolicy['error_handling']['failure_action'] ?? 'reject_upload')
+                            : 'reject_upload';
+                        if ($failureAction !== 'keep_original') {
+                            throw $exception;
+                        }
+                        Log::warning('Media derivative generation failed; canonical source was preserved.', [
+                            'request_id' => $request->attributes->get('request_id'),
+                            'asset_id' => $asset->id,
+                            'exception' => $exception::class,
+                        ]);
+                    }
                 }
 
                 if ($requestKey !== '') {
