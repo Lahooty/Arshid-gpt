@@ -75,6 +75,9 @@ final class MediaImageOperationsController extends Controller
 
     public function watermark(Request $request, string $library, int $assetId, CurrentAccount $accounts): JsonResponse
     {
+        // User Media can receive watermarked files, but cannot apply a watermark.
+        abort_unless($library === 'site', 404);
+
         $validated = $request->validate([
             'preset_id' => ['required', 'integer', 'min:1'],
         ]);

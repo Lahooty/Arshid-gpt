@@ -93,6 +93,10 @@ final class MediaWatermarkPresetTest extends TestCase
         $this->actingAs($owner)->getJson('/api/v1/media/user/watermark-presets')
             ->assertNotFound();
 
+        $this->actingAs($owner)->postJson('/api/v1/media/user/assets/1/watermark', [
+            'preset_id' => 1,
+        ])->assertNotFound();
+
         self::assertDatabaseCount('user_media_watermark_presets', 0);
     }
 
