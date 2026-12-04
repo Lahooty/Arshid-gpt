@@ -93,6 +93,19 @@ final class MediaLibraryTransferSecurityTest extends TestCase
         self::assertDatabaseMissing('user_media_assets', ['id' => $sourceAssetId]);
         $siteAssetId = (int) $transfer->json('asset.id');
 
+        // Deliberately corrupt descriptive metadata. The lineage record must remain authoritative.
+        $siteMetadata = json_decode(
+            (string) DB::table('site_media_assets')->where('id', $siteAssetId)->value('metadata'),
+            true,
+            512,
+            JSON_THROW_ON_ERROR,
+        );
+        $siteMetadata['transferred_from']['original_owner_user_id'] = (int) $actor->id;
+        $siteMetadata['transferred_from']['owner_user_id'] = (int) $actor->id;
+        DB::table('site_media_assets')->where('id', $siteAssetId)->update([
+            'metadata' => json_encode($siteMetadata, JSON_THROW_ON_ERROR),
+        ]);
+
         $restored = $this->actingAs($actor)->postJson('/api/v1/media/site/assets/'.$siteAssetId.'/transfer-to-user', [
             'operation' => 'move',
             // A forged destination must be ignored; the persisted original owner is authoritative.
@@ -120,6 +133,37 @@ final class MediaLibraryTransferSecurityTest extends TestCase
         $notificationData = json_decode((string) $notification->data, true, 512, JSON_THROW_ON_ERROR);
         self::assertSame((int) $actor->id, $notificationData['operation_actor_user_id']);
         self::assertSame((int) $owner->id, $notificationData['original_owner_user_id']);
+    }
+
+    public function test_native_site_asset_cannot_be_restored_to_its_uploader_personal_gallery(): void
+    {
+        [$owner, $tenantId] = $this->owner('native-site-media-owner@example.com');
+        $actor = $this->member($tenantId, 'Native Site Uploader');
+        $this->grant($tenantId, (int) $actor->id, [
+            'site_media.assets.create',
+            'site_media.assets.manage',
+            'user_media.assets.manage',
+        ]);
+
+        $upload = $this->actingAs($actor)->postJson('/api/v1/media/site/assets', [
+            'file' => UploadedFile::fake()->createWithContent('native-site.txt', 'native site bytes'),
+        ])->assertCreated();
+
+        $siteAssetId = (int) $upload->json('asset.id');
+
+        $this->actingAs($actor)->postJson('/api/v1/media/site/assets/'.$siteAssetId.'/transfer-to-user', [
+            'operation' => 'move',
+        ])->assertStatus(409)
+            ->assertJsonPath('error.code', 'MEDIA_ORIGINAL_OWNER_UNKNOWN');
+
+        self::assertDatabaseHas('site_media_assets', [
+            'id' => $siteAssetId,
+            'tenant_id' => $tenantId,
+        ]);
+        self::assertDatabaseMissing('user_media_assets', [
+            'tenant_id' => $tenantId,
+            'owner_user_id' => (int) $actor->id,
+        ]);
     }
 
     public function test_bulk_hard_delete_uses_each_assets_owner_and_records_separate_owner_reports(): void

@@ -70,48 +70,42 @@ final class TransferSiteMediaAssetToUser
                     throw new DomainException('User Media Library does not support folders.');
                 }
 
-                $sourceMetadata = is_array($source->metadata) ? $source->metadata : [];
-                $transferredFrom = is_array($sourceMetadata['transferred_from'] ?? null)
-                    ? $sourceMetadata['transferred_from']
-                    : [];
-                $originalOwnerId = $transferredFrom['original_owner_user_id']
-                    ?? $transferredFrom['owner_user_id']
-                    ?? null;
-                $originalOwnerId = $originalOwnerId !== null ? (int) $originalOwnerId : null;
+                // The lineage row is authoritative. Metadata and uploaded_by_user_id
+                // are descriptive only and must never establish restoration ownership.
+                $sourceLineage = DB::table('media_asset_transfer_lineages')
+                    ->where('tenant_id', $tenantId)
+                    ->where('destination_library', 'site')
+                    ->where('destination_asset_id', $assetId)
+                    ->lockForUpdate()
+                    ->first();
 
-                if (($transferredFrom['library'] ?? null) === 'user' && $originalOwnerId === null) {
+                if ($sourceLineage === null || $sourceLineage->source_library !== 'user') {
+                    throw new DomainException('Only a Site asset with verified User Media lineage can be restored to a personal gallery.');
+                }
+
+                $originalOwnerId = $sourceLineage->original_owner_user_id !== null
+                    ? (int) $sourceLineage->original_owner_user_id
+                    : 0;
+
+                if ($originalOwnerId < 1) {
                     throw new DomainException('The original owner of this transferred asset cannot be verified; restoration is blocked.');
                 }
 
-                if ($originalOwnerId === null) {
-                    $uploadedByUserId = (int) ($source->uploaded_by_user_id ?? 0);
-                    $originalOwnerId = $uploadedByUserId > 0 ? $uploadedByUserId : null;
-                }
-
-                if ($originalOwnerId === null) {
-                    throw new DomainException('The original owner of this Site Media asset cannot be verified; transfer is blocked.');
-                }
                 if ($destinationOwnerId !== $originalOwnerId) {
                     throw new DomainException('A transferred user asset can only be restored to its original owner.');
                 }
 
-                if (($transferredFrom['library'] ?? null) === 'user' && isset($transferredFrom['asset_id'])) {
-                    $originalUserAsset = UserMediaAsset::withTrashed()
-                        ->where('tenant_id', $tenantId)
-                        ->where('owner_user_id', $originalOwnerId)
-                        ->lockForUpdate()
-                        ->find((int) $transferredFrom['asset_id']);
-                    if ($originalUserAsset !== null) {
-                        throw new DomainException('The original User Media asset still exists; restoring it would create a duplicate.');
-                    }
+                $originalUserAsset = UserMediaAsset::withTrashed()
+                    ->where('tenant_id', $tenantId)
+                    ->where('owner_user_id', $originalOwnerId)
+                    ->lockForUpdate()
+                    ->find((int) $sourceLineage->source_asset_id);
+
+                if ($originalUserAsset !== null) {
+                    throw new DomainException('The original User Media asset still exists; restoring it would create a duplicate.');
                 }
 
-                $lineageId = is_string($sourceMetadata['transfer_lineage_id'] ?? null)
-                    && preg_match('/^[a-f0-9]{64}$/D', $sourceMetadata['transfer_lineage_id']) === 1
-                    ? $sourceMetadata['transfer_lineage_id']
-                    : (($transferredFrom['library'] ?? null) === 'user' && isset($transferredFrom['asset_id'])
-                        ? hash('sha256', $tenantId.'|user|'.(int) $transferredFrom['asset_id'])
-                        : hash('sha256', $tenantId.'|site|'.$source->id));
+                $lineageId = (string) $sourceLineage->lineage_id;
 
                 $usageRows = SiteMediaUsage::query()
                     ->where('tenant_id', $tenantId)

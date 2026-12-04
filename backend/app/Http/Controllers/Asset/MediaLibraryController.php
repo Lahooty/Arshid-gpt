@@ -1600,38 +1600,41 @@ final class MediaLibraryController extends Controller
             return $this->failure('ASSET_NOT_FOUND', 'فایل موردنظر پیدا نشد.', 404);
         }
 
-        $sourceMetadata = is_array($source->metadata) ? $source->metadata : [];
-        $transferredFrom = is_array($sourceMetadata['transferred_from'] ?? null)
-            ? $sourceMetadata['transferred_from']
-            : [];
-        $destinationOwnerId = isset($transferredFrom['original_owner_user_id'])
-            ? (int) $transferredFrom['original_owner_user_id']
-            : (isset($transferredFrom['owner_user_id'])
-                ? (int) $transferredFrom['owner_user_id']
-                : (int) ($source->uploaded_by_user_id ?? 0));
+        // Resolve the original owner only from a persisted User -> Site lineage.
+        // A native Site asset has no personal-gallery owner to restore to.
+        $sourceLineage = DB::table('media_asset_transfer_lineages')
+            ->where('tenant_id', $tenantId)
+            ->where('destination_library', 'site')
+            ->where('destination_asset_id', (int) $assetId)
+            ->first();
 
-        if ($destinationOwnerId < 1) {
+        if ($sourceLineage === null || $sourceLineage->source_library !== 'user'
+            || $sourceLineage->original_owner_user_id === null
+            || (int) $sourceLineage->original_owner_user_id < 1) {
 
-            return $this->failure('MEDIA_ORIGINAL_OWNER_UNKNOWN', 'مالک اصلی این فایل قابل تشخیص نیست؛ انتقال متوقف شد.', 409);
+            return $this->failure('MEDIA_ORIGINAL_OWNER_UNKNOWN', 'این فایل سابقه معتبر انتقال از گالری شخصی ندارد؛ بازگردانی مجاز نیست.', 409);
         }
 
+        $destinationOwnerId = (int) $sourceLineage->original_owner_user_id;
+        $canRestoreOriginal = $authorization->allowsForContext(
+            $tenantId,
+            $userId,
+            'user_media.assets.restore_original_owner',
+            $authorizationContext,
+        );
+
         if ($destinationOwnerId !== $userId) {
-            $canRestoreOriginal = $authorization->allowsForContext(
-                $tenantId,
-                $userId,
-                'user_media.assets.restore_original_owner',
-                $authorizationContext,
-            ) && $authorization->allowsForContext(
+            $canRestoreOriginal = $canRestoreOriginal && $authorization->allowsForContext(
                 $tenantId,
                 $userId,
                 'user_media.assets.view_all',
                 $authorizationContext,
             );
+        }
 
-            if (! $canRestoreOriginal) {
+        if (! $canRestoreOriginal) {
 
-                return $this->failure('MEDIA_PERMISSION_DENIED', 'برای بازگرداندن فایل به گالری مالک اولیه مجوز مستقل ندارید.', 403);
-            }
+            return $this->failure('MEDIA_PERMISSION_DENIED', 'برای بازگرداندن فایل به گالری مالک اولیه مجوز مستقل ندارید.', 403);
         }
 
         try {
