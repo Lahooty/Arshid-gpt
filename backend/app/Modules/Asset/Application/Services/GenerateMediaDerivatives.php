@@ -21,6 +21,7 @@ final class GenerateMediaDerivatives
 
     /**
      * @param array<int, string> $storedPaths Paths are tracked by the upload transaction for rollback cleanup.
+     * @param array<string, array{enabled?: bool, width?: int, height?: int, quality?: int}>|null $configuredVariants
      * @return array<string, array{width: int, height: int, path: string}>
      */
     public function execute(
