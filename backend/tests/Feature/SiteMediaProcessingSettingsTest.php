@@ -9,7 +9,6 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
-use Mockery;
 use Modules\Asset\Application\Services\MediaConversionExecutor;
 use Modules\Identity\Application\Account\CurrentAccount;
 use Modules\Identity\Application\User\BootstrapOwner;
@@ -209,14 +208,16 @@ final class SiteMediaProcessingSettingsTest extends TestCase
         ])->assertOk();
 
         $pdf = "%PDF-1.4\n1 0 obj\n<< /Type /Catalog >>\nendobj\ntrailer\n<< /Root 1 0 R >>\n%%EOF";
-        $executor = Mockery::mock(MediaConversionExecutor::class);
-        $executor->shouldReceive('run')->once()->andReturnUsing(
-            static function (array $command, int $timeout) use ($pdf): void {
+        $executor = new class($pdf) extends MediaConversionExecutor {
+            public function __construct(private readonly string $pdf) {}
+
+            public function run(array $command, int $timeout): void
+            {
                 self::assertGreaterThan(0, $timeout);
                 $inputPath = (string) end($command);
-                self::assertNotFalse(file_put_contents(dirname($inputPath).'/source.pdf', $pdf));
-            },
-        );
+                self::assertNotFalse(file_put_contents(dirname($inputPath).'/source.pdf', $this->pdf));
+            }
+        };
         $this->app->instance(MediaConversionExecutor::class, $executor);
 
         $this->actingAs($owner)->postJson('/api/v1/media/site/assets', [
