@@ -1,0 +1,113 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Tests\\Feature;
+
+use Illuminate\\Foundation\\Testing\\RefreshDatabase;
+use Illuminate\\Support\\Facades\\DB;
+use Modules\\Identity\\Application\\Account\\CurrentAccount;
+use Modules\\Identity\\Application\\User\\BootstrapOwner;
+use Modules\\Settings\\Domain\\Site\\SiteCountryCode;
+use Tests\\TestCase;
+
+final class SiteMediaProcessingSettingsTest extends TestCase
+{
+    use RefreshDatabase;
+
+    public function test_owner_can_read_default_media_processing_configuration(): void
+    {
+        [$owner] = $this->owner('media-policy-read@example.com');
+
+        $this->actingAs($owner)->getJson('/api/v1/settings/media')
+            ->assertOk()
+            ->assertJsonPath('revision', 0)
+            ->assertJsonPath('data.version', 1)
+            ->assertJsonPath('data.media_types.images.enabled', true)
+            ->assertJsonPath('data.media_types.videos.crop.enabled', true)
+            ->assertJsonPath('data.media_types.documents.crop.enabled', false);
+    }
+
+    public function test_parent_switch_gates_children_without_overwriting_saved_child_preferences(): void
+    {
+        [$owner, $tenantId] = $this->owner('media-policy-inheritance@example.com');
+        $configuration = $this->configuration();
+        $configuration['media_types']['images']['enabled'] = false;
+        $configuration['media_types']['images']['conversion']['enabled'] = true;
+        $configuration['media_types']['images']['processing']['enabled'] = true;
+        $configuration['media_types']['images']['processing']['watermark']['enabled'] = true;
+
+        $this->actingAs($owner)->putJson('/api/v1/settings/media', [
+            'revision' => 0,
+            'configuration' => $configuration,
+        ])->assertOk()->assertJsonPath('revision', 1)
+            ->assertJsonPath('effective.media_types.images.enabled', false)
+            ->assertJsonPath('effective.media_types.images.conversion.effective_enabled', false)
+            ->assertJsonPath('effective.media_types.images.processing.watermark.effective_enabled', false);
+
+        $stored = json_decode((string) DB::table('site_media_processing_settings')->where('tenant_id', $tenantId)->value('configuration'), true, 512, JSON_THROW_ON_ERROR);
+        self::assertTrue($stored['media_types']['images']['conversion']['enabled']);
+        self::assertTrue($stored['media_types']['images']['processing']['watermark']['enabled']);
+    }
+
+    public function test_stale_revision_is_rejected_and_each_successful_change_is_audited(): void
+    {
+        [$owner, $tenantId] = $this->owner('media-policy-conflict@example.com');
+        $configuration = $this->configuration();
+
+        $this->actingAs($owner)->putJson('/api/v1/settings/media', [
+            'revision' => 0,
+            'configuration' => $configuration,
+        ])->assertOk()->assertJsonPath('revision', 1);
+
+        $this->actingAs($owner)->putJson('/api/v1/settings/media', [
+            'revision' => 0,
+            'configuration' => $configuration,
+        ])->assertStatus(409)->assertJsonPath('error.code', 'MEDIA_SETTINGS_CONFLICT');
+
+        self::assertSame(1, DB::table('site_media_processing_setting_events')->where('tenant_id', $tenantId)->count());
+    }
+
+    public function test_invalid_upload_policy_is_rejected(): void
+    {
+        [$owner] = $this->owner('media-policy-invalid@example.com');
+        $configuration = $this->configuration();
+        $configuration['media_types']['documents']['upload']['mode'] = 'execute-anything';
+
+        $this->actingAs($owner)->putJson('/api/v1/settings/media', [
+            'revision' => 0,
+            'configuration' => $configuration,
+        ])->assertUnprocessable();
+    }
+
+    /** @return array<string, mixed> */
+    private function configuration(): array
+    {
+        $type = static fn (): array => [
+            'enabled' => true,
+            'upload' => ['enabled' => true, 'mode' => 'allow_all', 'allowed_extensions' => [], 'excluded_extensions' => []],
+            'conversion' => ['enabled' => false, 'mode' => 'preserve', 'target_format' => null, 'excluded_extensions' => []],
+            'processing' => [
+                'enabled' => true,
+                'watermark' => ['enabled' => false, 'mode' => 'soft'],
+                'derivatives' => ['enabled' => true, 'variants' => []],
+            ],
+            'crop' => ['enabled' => false, 'mode' => 'free', 'aspect_ratio' => 'original', 'width' => null, 'height' => null, 'preserve_original' => true],
+            'error_handling' => ['enabled' => true, 'failure_action' => 'keep_original', 'retry_count' => 1],
+        ];
+
+        return ['version' => 1, 'media_types' => [
+            'images' => $type(), 'documents' => $type(), 'videos' => $type(), 'audio' => $type(), 'other' => $type(),
+        ]];
+    }
+
+    /** @return array{0: \\App\\Models\\User, 1: string} */
+    private function owner(string $email): array
+    {
+        $owner = app(BootstrapOwner::class)->execute('Media Policy Owner', $email, 'password', SiteCountryCode::AZ);
+        $account = app(CurrentAccount::class)->forUser((int) $owner->getAuthIdentifier());
+        self::assertNotNull($account);
+
+        return [$owner, (string) $account->tenant_id];
+    }
+}
