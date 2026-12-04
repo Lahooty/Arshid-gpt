@@ -302,7 +302,7 @@ final class PurgeMediaAsset implements ShouldQueue
         }
     }
 
-    private function deleteAndVerify(\\Illuminate\\Filesystem\\FilesystemAdapter $disk, string $path): void
+    private function deleteAndVerify(\Illuminate\Filesystem\FilesystemAdapter $disk, string $path): void
     {
         // Treat an already-missing object as a successful retry. The durable manifest
         // lets the next attempt continue after a partial storage deletion.
