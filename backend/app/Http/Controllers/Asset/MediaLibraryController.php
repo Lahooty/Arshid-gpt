@@ -424,11 +424,11 @@ final class MediaLibraryController extends Controller
                     $outputMime = (new \finfo(FILEINFO_MIME_TYPE))->buffer($webpContents);
 
                     if ($outputMime !== 'image/webp' || substr($webpContents, 0, 4) !== 'RIFF' || substr($webpContents, 8, 4) !== 'WEBP') {
-                        return $this->failure('IMAGE_PROCESSING_FAILED', 'تبدیل تصویر به WebP کامل نشد؛ لطفاً دوباره تلاش کنید.', 422);
+                        throw new \\RuntimeException('Image conversion did not produce a valid WebP output.');
                     }
 
                     if ($isAnimatedGif && ! $this->isAnimatedWebp($webpContents)) {
-                        return $this->failure('IMAGE_ANIMATION_LOST', 'حفظ فریم‌های تصویر متحرک انجام نشد؛ فایل اصلی بدون تغییر باقی ماند.', 422);
+                        throw new \\RuntimeException('Animated image conversion did not preserve every frame.');
                     }
 
                     $outputExtension = 'webp';
@@ -656,6 +656,7 @@ final class MediaLibraryController extends Controller
                 $derivativesEnabled = ($mediaPolicy['processing']['enabled'] ?? true) === true
                     && ($mediaPolicy['processing']['derivatives']['enabled'] ?? true) === true;
                 if ($isImage && $derivativesEnabled && ! $isAnimatedGif) {
+                    $derivativePathOffset = count($storedPaths);
                     try {
                         app(GenerateMediaDerivatives::class)->execute(
                             $library,
@@ -671,6 +672,10 @@ final class MediaLibraryController extends Controller
                         $failureAction = ($mediaPolicy['error_handling']['enabled'] ?? true)
                             ? ($mediaPolicy['error_handling']['failure_action'] ?? 'reject_upload')
                             : 'reject_upload';
+                        foreach (array_slice($storedPaths, $derivativePathOffset) as $partialPath) {
+                            Storage::disk('media_private')->delete($partialPath);
+                        }
+                        $storedPaths = array_slice($storedPaths, 0, $derivativePathOffset);
                         if ($failureAction !== 'keep_original') {
                             throw $exception;
                         }
