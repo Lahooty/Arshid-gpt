@@ -7,6 +7,7 @@ namespace Tests\Feature;
 use App\Infrastructure\EventBus\OutboxRelay;
 use App\Jobs\PurgeMediaAsset;
 use App\Models\User;
+use Illuminate\Database\Migrations\Migration;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
@@ -205,7 +206,7 @@ final class MediaLibraryTransferSecurityTest extends TestCase
             ],
         ]);
 
-        /** @var \Illuminate\Database\Migrations\Migration $migration */
+        /** @var Migration $migration */
         $migration = require database_path('migrations/2026_12_04_000001_reconcile_media_asset_transfer_lineage_owners.php');
         $migration->up();
 
