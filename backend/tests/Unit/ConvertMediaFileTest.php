@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace Tests\Unit;
 
 use Modules\Asset\Application\Services\ConvertMediaFile;
+use Modules\Asset\Application\Services\MediaConversionExecutor;
+use RuntimeException;
 use Tests\Support\FakeMediaConversionExecutor;
 use Tests\TestCase;
 
