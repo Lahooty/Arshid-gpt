@@ -109,7 +109,7 @@ final class SiteMediaProcessingSettingsController extends Controller
                 $row = (clone $settingsQuery)->lockForUpdate()->first();
             }
             if ($row === null) {
-                throw new \\RuntimeException('Media settings row could not be initialized.');
+                throw new \RuntimeException('Media settings row could not be initialized.');
             }
 
             $currentRevision = (int) $row->revision;
