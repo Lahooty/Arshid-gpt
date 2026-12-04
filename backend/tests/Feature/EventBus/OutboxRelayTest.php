@@ -391,7 +391,7 @@ final class OutboxRelayTest extends TestCase
             $relay = Mockery::mock(OutboxRelay::class);
             $relay->shouldReceive('relay')
                 ->once()
-                ->andThrow(new \\RuntimeException('Temporary outbox database outage.'));
+                ->andThrow(new \RuntimeException('Temporary outbox database outage.'));
             $this->app->instance(OutboxRelay::class, $relay);
 
             DB::transaction(fn () => app(OutboxMessageWriter::class)->record(
