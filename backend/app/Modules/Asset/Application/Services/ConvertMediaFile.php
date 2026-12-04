@@ -143,7 +143,7 @@ final class ConvertMediaFile
     {
         return match ([$category, $format]) {
             ['videos', 'mp4'] => strlen($contents) >= 12 && substr($contents, 4, 4) === 'ftyp',
-            ['videos', 'webm'] => str_starts_with($contents, "\\x1A\\x45\\xDF\\xA3"),
+            ['videos', 'webm'] => str_starts_with($contents, chr(0x1A).chr(0x45).chr(0xDF).chr(0xA3)),
             ['audio', 'mp3'], ['audios', 'mp3'] => str_starts_with($contents, 'ID3')
                 || (strlen($contents) >= 2 && ord($contents[0]) === 0xFF && (ord($contents[1]) & 0xE0) === 0xE0),
             ['audio', 'ogg'], ['audios', 'ogg'] => str_starts_with($contents, 'OggS'),
