@@ -6,6 +6,7 @@ namespace App\Jobs;
 
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Foundation\Bus\Dispatchable;
 use Illuminate\Queue\InteractsWithQueue;
 use Illuminate\Queue\SerializesModels;
@@ -395,7 +396,8 @@ final class PurgeMediaAsset implements ShouldQueue
                 ->exists();
     }
 
-    /** @return Builder<SiteMediaAsset>|Builder<UserMediaAsset> */\n    private function assetQuery(): Builder
+    /** @return Builder<SiteMediaAsset>|Builder<UserMediaAsset> */
+    private function assetQuery(): Builder
     {
         return $this->library === 'site'
             ? SiteMediaAsset::query()->where('tenant_id', $this->tenantId)
