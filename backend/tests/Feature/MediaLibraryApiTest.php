@@ -7,7 +7,6 @@ namespace Tests\Feature;
 use App\Jobs\PurgeMediaAsset;
 use App\Jobs\PurgeMediaAssetVersion;
 use App\Models\User;
-use Illuminate\Contracts\Filesystem\Filesystem;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
@@ -1483,31 +1482,20 @@ final class MediaLibraryApiTest extends TestCase
             'deleted_at' => now()->subDays(31),
         ]);
 
-        $disk = Mockery::mock(Filesystem::class);
-        $existsResults = [
-            true,
-            true,
-            false,
-            true,
-            true,
-        ];
-        $disk->shouldReceive('exists')->times(5)->andReturnUsing(
-            static function () use (&$existsResults): bool {
-                return array_shift($existsResults);
-            },
-        );
+        $realDisk = Storage::disk('media_private');
+        $disk = Mockery::mock($realDisk)->makePartial();
         $deleteCalls = 0;
         $disk->shouldReceive('delete')->times(4)->andReturnUsing(
-            static function () use (&$deleteCalls): bool {
+            static function (mixed $path) use ($realDisk, &$deleteCalls): bool {
                 $deleteCalls++;
                 if ($deleteCalls === 2) {
                     throw new RuntimeException('Simulated storage interruption.');
                 }
 
-                return true;
+                return $realDisk->delete($path);
             },
         );
-        Storage::shouldReceive('disk')->with('media_private')->times(5)->andReturn($disk);
+        Storage::getFacadeRoot()->set('media_private', $disk);
 
         $job = new PurgeMediaAsset('site', $tenantId, (int) $owner->id, $assetId, 'partial-purge-request');
         try {
@@ -1525,9 +1513,10 @@ final class MediaLibraryApiTest extends TestCase
             'action' => 'asset.purged',
         ]);
 
+        Storage::getFacadeRoot()->set('media_private', $realDisk);
         $job->handle();
 
-        self::assertDatabaseMissing('site_media_assets', ['id' => $assetId]);
+        self::assertDatabaseMissing('site_media_assets, ['id' => $assetId]);
         $purgedEvents = DB::table('site_media_audit_events')->where('tenant_id', $tenantId)->where('action', 'asset.purged');
         self::assertSame(1, $purgedEvents->count());
         $audit = $purgedEvents->first();
