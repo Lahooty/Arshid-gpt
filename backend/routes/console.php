@@ -111,7 +111,7 @@ Artisan::command('media:reconcile-purges {--limit=100}', function () {
             $dispatched++;
         } catch (Throwable $exception) {
             $status = DB::table('media_asset_purge_operations')->where('id', $operation->id)->value('status');
-            if (! in_array($status, ['rollback_cleanup_pending', 'cancelled'], true)) {
+            if (! in_array($status, ['rollback_cleanup_pending', 'rollback_cleanup_failed', 'cancelled'], true)) {
                 DB::table('media_asset_purge_operations')->where('id', $operation->id)->update([
                     'status' => $lineage !== null ? 'rollback_failed' : 'retryable',
                     'available_at' => $lineage !== null ? now()->addMinutes(15) : now()->addMinute(),

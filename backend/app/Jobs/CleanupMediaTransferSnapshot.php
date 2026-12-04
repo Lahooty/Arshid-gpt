@@ -31,7 +31,7 @@ final class CleanupMediaTransferSnapshot implements ShouldQueue
     public function handle(): void
     {
         $operation = DB::table('media_asset_purge_operations')->where('operation_key', $this->operationKey)->first();
-        if ($operation === null || $operation->status !== 'rollback_cleanup_pending') {
+        if ($operation === null || ! in_array((string) $operation->status, ['rollback_cleanup_pending', 'rollback_cleanup_failed'], true)) {
             return;
         }
         $manifest = is_array($operation->path_manifest)
@@ -55,7 +55,7 @@ final class CleanupMediaTransferSnapshot implements ShouldQueue
         }
         DB::table('media_asset_purge_operations')
             ->where('operation_key', $this->operationKey)
-            ->where('status', 'rollback_cleanup_pending')
+            ->whereIn('status', ['rollback_cleanup_pending', 'rollback_cleanup_failed'])
             ->update([
                 'status' => 'cancelled',
                 'path_manifest' => json_encode([], JSON_THROW_ON_ERROR),

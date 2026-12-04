@@ -361,7 +361,7 @@ final class TransferUserMediaAssetToSite
                 } catch (Throwable $rollbackException) {
                     DB::table('media_asset_purge_operations')
                         ->where('operation_key', $purgeOperationKey)
-                        ->whereNotIn('status', ['rollback_cleanup_pending', 'cancelled'])
+                        ->whereNotIn('status', ['rollback_cleanup_pending', 'rollback_cleanup_failed', 'cancelled'])
                         ->update([
                             'status' => 'rollback_failed',
                             'available_at' => now()->addMinutes(15),

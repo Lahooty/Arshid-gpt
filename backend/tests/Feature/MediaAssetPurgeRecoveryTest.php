@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Feature;
 
+use App\Jobs\CleanupMediaTransferSnapshot;
 use App\Jobs\PurgeMediaAsset;
 use App\Models\User;
 use Illuminate\Database\Events\QueryExecuted;
@@ -430,6 +431,42 @@ final class MediaAssetPurgeRecoveryTest extends TestCase
         self::assertSame($before, $realDisk->allFiles('site-media/'.$tenantId));
         self::assertDatabaseHas('user_media_assets', ['id' => $sourceAssetId]);
         self::assertDatabaseMissing('site_media_assets', ['original_name' => 'transfer-source.txt']);
+    }
+
+    public function test_failed_transfer_snapshot_cleanup_can_be_retried(): void
+    {
+        [$owner, $tenantId] = $this->owner('media-transfer-cleanup-retry@example.com');
+        $operationKey = (string) \Illuminate\Support\Str::uuid();
+        $path = 'site-media/'.$tenantId.'/rollback-snapshot-retry.txt';
+        Storage::disk('media_private')->put($path, 'snapshot bytes');
+
+        DB::table('media_asset_purge_operations')->insert([
+            'id' => (string) \Illuminate\Support\Str::uuid(),
+            'operation_key' => $operationKey,
+            'library' => 'site',
+            'tenant_id' => $tenantId,
+            'owner_user_id' => null,
+            'asset_id' => 999,
+            'request_id' => null,
+            'actor_user_id' => (int) $owner->id,
+            'bypass_retention' => true,
+            'status' => 'rollback_cleanup_failed',
+            'path_manifest' => json_encode([['disk' => 'media_private', 'path' => $path]], JSON_THROW_ON_ERROR),
+            'deleted_paths' => json_encode([], JSON_THROW_ON_ERROR),
+            'attempts' => 1,
+            'available_at' => now()->subMinute(),
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        (new CleanupMediaTransferSnapshot($operationKey))->handle();
+
+        Storage::disk('media_private')->assertMissing($path);
+        self::assertDatabaseHas('media_asset_purge_operations', [
+            'operation_key' => $operationKey,
+            'status' => 'cancelled',
+            'path_manifest' => json_encode([]),
+        ]);
     }
 
     public function test_a_cancelled_purge_generation_does_not_block_a_later_delete_cycle(): void
