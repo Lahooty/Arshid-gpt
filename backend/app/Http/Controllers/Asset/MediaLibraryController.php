@@ -370,7 +370,7 @@ final class MediaLibraryController extends Controller
         $imagePpi = null;
         $isAnimatedGif = false;
         $outputMime = $sourceMime;
-        $outputExtension = $mappedExtension;
+        $outputExtension = $sourceExtension;
 
         try {
             $isAnimatedGif = $sourceMime === 'image/gif' && $this->isAnimatedGif($sourcePath);
