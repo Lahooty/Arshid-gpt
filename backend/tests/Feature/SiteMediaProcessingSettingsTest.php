@@ -184,7 +184,7 @@ final class SiteMediaProcessingSettingsTest extends TestCase
             'processing' => [
                 'enabled' => true,
                 'watermark' => ['enabled' => false, 'mode' => 'soft'],
-                'derivatives' => ['enabled' => true, 'variants' => []],
+                'derivatives' => ['enabled' => true, 'variants' => ['thumbnail_grid' => ['enabled' => true, 'width' => 320, 'height' => 320]]],
             ],
             'crop' => ['enabled' => false, 'mode' => 'free', 'aspect_ratio' => 'original', 'width' => null, 'height' => null, 'preserve_original' => true],
             'error_handling' => ['enabled' => true, 'failure_action' => 'keep_original', 'retry_count' => 1],
