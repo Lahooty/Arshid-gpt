@@ -211,11 +211,6 @@ final class MediaLibraryController extends Controller
 
         if ($library === 'user' && $folderId !== null) {
 
-            if (! $this->folder($library, $tenantId, $userId, (int) $folderId)) {
-
-                return $this->failure('FOLDER_NOT_FOUND', 'پوشه موردنظر پیدا نشد.', 404);
-            }
-
             return $this->failure('USER_MEDIA_FOLDERS_DISABLED', 'کتابخانه شخصی پوشه‌بندی ندارد.', 422);
         }
 
