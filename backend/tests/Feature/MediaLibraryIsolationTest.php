@@ -101,7 +101,7 @@ final class MediaLibraryIsolationTest extends TestCase
         $this->postJson('/api/v1/media/user/assets', [
             'file' => UploadedFile::fake()->image('wrong-folder.png', 64, 64)->mimeType('image/png'),
             'folder_id' => $siteFolderId,
-        ])->assertNotFound()->assertJsonPath('error.code', 'FOLDER_NOT_FOUND');
+        ])->assertStatus(422)->assertJsonPath('error.code', 'USER_MEDIA_FOLDERS_DISABLED');
 
         self::assertDatabaseMissing('user_media_folders', ['id' => $siteFolderId]);
     }
