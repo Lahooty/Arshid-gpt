@@ -1052,6 +1052,41 @@ final class MediaLibraryApiTest extends TestCase
         ]);
     }
 
+
+    public function test_crop_preserves_requested_landscape_and_portrait_dimensions(): void
+    {
+        if (! class_exists('Imagick')) {
+            self::markTestSkipped('Imagick is required for media image operations.');
+        }
+
+        [$owner] = $this->owner('media-crop-aspect-ratios@example.com');
+
+        foreach ([
+            ['name' => 'landscape-crop.png', 'width' => 640, 'height' => 360],
+            ['name' => 'portrait-crop.png', 'width' => 360, 'height' => 640],
+        ] as $case) {
+            $upload = $this->actingAs($owner)->postJson('/api/v1/media/site/assets', [
+                'file' => UploadedFile::fake()->image($case['name'], 1200, 900)->mimeType('image/png'),
+            ])->assertCreated();
+            $assetId = (int) $upload->json('asset.id');
+
+            $this->postJson('/api/v1/media/site/assets/'.$assetId.'/crop', [
+                'x' => 0,
+                'y' => 0,
+                'width' => $case['width'],
+                'height' => $case['height'],
+                'operation' => 'save',
+            ])->assertOk()
+                ->assertJsonPath('width', $case['width'])
+                ->assertJsonPath('height', $case['height']);
+
+            $asset = DB::table('site_media_assets')->where('id', $assetId)->first();
+            self::assertNotNull($asset);
+            self::assertSame($case['width'], (int) $asset->width);
+            self::assertSame($case['height'], (int) $asset->height);
+        }
+    }
+
     public function test_crop_rejection_uses_the_media_error_envelope_without_leaking_internal_errors(): void
     {
         if (! class_exists('Imagick')) {
