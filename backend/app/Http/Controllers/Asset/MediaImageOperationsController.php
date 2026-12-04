@@ -5,16 +5,17 @@ declare(strict_types=1);
 namespace App\Http\Controllers\Asset;
 
 use App\Http\Controllers\Controller;
+use DomainException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Imagick;
 use ImagickDraw;
 use ImagickPixel;
 use Modules\Identity\Application\Account\CurrentAccount;
-use RuntimeException;
 use Throwable;
 
 final class MediaImageOperationsController extends Controller
@@ -37,14 +38,14 @@ final class MediaImageOperationsController extends Controller
             }
             $settings = $settingsQuery->first();
             if ($settings === null) {
-                throw new RuntimeException('تنظیمات کتابخانه رسانه در دسترس نیست.');
+                throw new DomainException('تنظیمات کتابخانه رسانه در دسترس نیست.');
             }
             if ($validated['width'] > (int) $settings->max_image_width || $validated['height'] > (int) $settings->max_image_height) {
-                throw new RuntimeException('ابعاد برش از سقف تنظیم‌شده برای این کتابخانه بیشتر است.');
+                throw new DomainException('ابعاد برش از سقف تنظیم‌شده برای این کتابخانه بیشتر است.');
             }
             $image = new Imagick;
             if (! $image->readImageBlob($contents)) {
-                throw new RuntimeException('تصویر قابل خواندن نیست.');
+                throw new DomainException('تصویر قابل خواندن نیست.');
             }
 
             $frames = $image->coalesceImages();
@@ -54,7 +55,7 @@ final class MediaImageOperationsController extends Controller
                 if ($frameWidth < $validated['x'] + $validated['width'] || $frameHeight < $validated['y'] + $validated['height']) {
                     $frames->clear();
                     $image->clear();
-                    throw new RuntimeException('محدوده برش خارج از ابعاد تصویر است.');
+                    throw new DomainException('محدوده برش خارج از ابعاد تصویر است.');
                 }
                 $frame->cropImage($validated['width'], $validated['height'], $validated['x'], $validated['y']);
                 $frame->setImagePage($validated['width'], $validated['height'], 0, 0);
@@ -87,7 +88,7 @@ final class MediaImageOperationsController extends Controller
             }
             $settings = $settingsQuery->first();
             if ($settings === null) {
-                throw new RuntimeException('تنظیمات کتابخانه رسانه در دسترس نیست.');
+                throw new DomainException('تنظیمات کتابخانه رسانه در دسترس نیست.');
             }
             $presetTable = $library === 'site' ? 'site_media_watermark_presets' : 'user_media_watermark_presets';
             $presetQuery = DB::table($presetTable)->where('id', $validated['preset_id'])->where('tenant_id', $tenantId);
@@ -98,22 +99,22 @@ final class MediaImageOperationsController extends Controller
             }
             $preset = $presetQuery->first();
             if ($preset === null) {
-                throw new RuntimeException('قالب واترمارک در دسترس نیست.');
+                throw new DomainException('قالب واترمارک در دسترس نیست.');
             }
 
             $config = json_decode((string) $preset->config, true);
             if (! is_array($config)) {
-                throw new RuntimeException('تنظیمات قالب واترمارک معتبر نیست.');
+                throw new DomainException('تنظیمات قالب واترمارک معتبر نیست.');
             }
 
             $image = new Imagick;
             if (! $image->readImageBlob($contents)) {
-                throw new RuntimeException('تصویر قابل خواندن نیست.');
+                throw new DomainException('تصویر قابل خواندن نیست.');
             }
             $frames = $image->coalesceImages();
             $level = strtolower(str_replace([' ', '-'], '_', (string) $preset->level));
             if (! in_array($level, ['random', 'hard', 'light', 'super_light'], true)) {
-                throw new RuntimeException('سطح واترمارک معتبر نیست.');
+                throw new DomainException('سطح واترمارک معتبر نیست.');
             }
             $defaults = match ($level) {
                 'hard' => ['opacity' => 0.82, 'scale' => 0.32, 'tile' => true],
@@ -133,7 +134,7 @@ final class MediaImageOperationsController extends Controller
                 ? $anchors[$randomSeed % count($anchors)]
                 : (string) ($config['placement'] ?? $config['position'] ?? 'bottom-right');
             if (! in_array($position, $anchors, true)) {
-                throw new RuntimeException('جایگاه واترمارک معتبر نیست.');
+                throw new DomainException('جایگاه واترمارک معتبر نیست.');
             }
 
             $logoBytes = null;
@@ -145,15 +146,15 @@ final class MediaImageOperationsController extends Controller
                 }
                 $logo = $logoQuery->first();
                 if ($logo === null) {
-                    throw new RuntimeException('تصویر لوگوی واترمارک در دسترس نیست.');
+                    throw new DomainException('تصویر لوگوی واترمارک در دسترس نیست.');
                 }
                 $logoBytes = Storage::disk((string) $logo->storage_disk)->get((string) $logo->original_path);
             }
             if (! in_array((string) $preset->kind, ['text', 'image'], true)) {
-                throw new RuntimeException('نوع واترمارک معتبر نیست.');
+                throw new DomainException('نوع واترمارک معتبر نیست.');
             }
             if ($preset->kind === 'image' && ! is_string($logoBytes)) {
-                throw new RuntimeException('لوگوی واترمارک تعریف نشده است.');
+                throw new DomainException('لوگوی واترمارک تعریف نشده است.');
             }
 
             foreach ($frames as $frame) {
@@ -184,14 +185,14 @@ final class MediaImageOperationsController extends Controller
                 } else {
                     $text = trim((string) $preset->text);
                     if ($text === '') {
-                        throw new RuntimeException('متن واترمارک خالی است.');
+                        throw new DomainException('متن واترمارک خالی است.');
                     }
                     $draw = new ImagickDraw;
                     $draw->setFont('DejaVu-Sans');
                     $draw->setFontSize(max(10, min(160, (int) ($config['font_size'] ?? max(18, (int) ($w * $scale * 0.55))))));
                     $color = (string) ($config['color'] ?? '#ffffff');
                     if (! preg_match('/^#[0-9a-fA-F]{6}$/', $color)) {
-                        throw new RuntimeException('رنگ واترمارک معتبر نیست.');
+                        throw new DomainException('رنگ واترمارک معتبر نیست.');
                     }
                     $draw->setFillColor(new ImagickPixel($color));
                     $draw->setFillOpacity($opacity);
@@ -258,23 +259,23 @@ final class MediaImageOperationsController extends Controller
             $processed = $processor($asset, $source);
             [$bytes, $width, $height, $mime] = $processed;
             if ($bytes === '' || substr($bytes, 0, 4) !== 'RIFF' || substr($bytes, 8, 4) !== 'WEBP') {
-                throw new RuntimeException('خروجی WebP معتبر تولید نشد.');
+                throw new DomainException('خروجی WebP معتبر تولید نشد.');
             }
             $checksum = hash('sha256', $bytes);
             $storedPath = dirname((string) $asset->original_path).'/'.Str::random(40).'.webp';
             if (! Storage::disk($disk)->put($storedPath, $bytes)) {
-                throw new RuntimeException('ذخیره تصویر پردازش‌شده ناموفق بود.');
+                throw new DomainException('ذخیره تصویر پردازش‌شده ناموفق بود.');
             }
 
             $resultAssetId = DB::transaction(function () use ($request, $library, $operation, $asset, $assetId, $table, $versionTable, $derivativeTable, $auditTable, $tenantId, $userId, $disk, $storedPath, $bytes, $checksum, $width, $height, $mime, $processed, $enforceSingleUsage): int {
                 $locked = DB::table($table)->where('tenant_id', $tenantId)->where('id', $assetId)->lockForUpdate()->first();
                 if ($locked === null) {
-                    throw new RuntimeException('رسانه در حین پردازش تغییر کرده است.');
+                    throw new DomainException('رسانه در حین پردازش تغییر کرده است.');
                 }
                 if ($library === 'site' && $enforceSingleUsage) {
                     $usageCount = DB::table('site_media_usages')->where('tenant_id', $tenantId)->where('asset_id', $assetId)->count();
                     if ($usageCount > 1) {
-                        throw new RuntimeException('ویرایش تصویر با بیش از یک محل استفاده فعال مجاز نیست.');
+                        throw new DomainException('ویرایش تصویر با بیش از یک محل استفاده فعال مجاز نیست.');
                     }
                 }
                 $targetId = $assetId;
@@ -393,12 +394,47 @@ final class MediaImageOperationsController extends Controller
             });
 
             return response()->json(['message' => 'پردازش تصویر با موفقیت انجام شد.', 'asset_id' => $resultAssetId, 'operation' => $operation, 'width' => $width, 'height' => $height, 'checksum_sha256' => $checksum], 200);
-        } catch (Throwable $exception) {
-            if (is_string($storedPath) && Storage::disk((string) $asset->storage_disk)->exists($storedPath)) {
-                Storage::disk((string) $asset->storage_disk)->delete($storedPath);
-            }
+        } catch (DomainException $exception) {
+            $this->cleanupStoredPath($storedPath, (string) $asset->storage_disk, $assetId, $request);
 
-            return response()->json(['message' => $exception->getMessage()], 422);
+            return response()->json([
+                'error' => [
+                    'code' => 'MEDIA_IMAGE_OPERATION_REJECTED',
+                    'message' => $exception->getMessage(),
+                    'request_id' => $request->attributes->get('request_id'),
+                ],
+            ], 422);
+        } catch (Throwable $exception) {
+            $this->cleanupStoredPath($storedPath, (string) $asset->storage_disk, $assetId, $request);
+
+            throw $exception;
+        }
+    }
+
+    private function cleanupStoredPath(?string $storedPath, string $disk, int $assetId, Request $request): void
+    {
+        if ($storedPath === null) {
+            return;
+        }
+
+        try {
+            $storage = Storage::disk($disk);
+            if ($storage->exists($storedPath) && ! $storage->delete($storedPath)) {
+                Log::warning('Failed to remove a partial media image derivative.', [
+                    'request_id' => $request->attributes->get('request_id'),
+                    'asset_id' => $assetId,
+                    'disk' => $disk,
+                    'path' => $storedPath,
+                ]);
+            }
+        } catch (Throwable $cleanupException) {
+            Log::error('Media image derivative cleanup raised an exception.', [
+                'request_id' => $request->attributes->get('request_id'),
+                'asset_id' => $assetId,
+                'disk' => $disk,
+                'path' => $storedPath,
+                'exception' => $cleanupException::class,
+            ]);
         }
     }
 

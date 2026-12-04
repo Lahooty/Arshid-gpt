@@ -1025,6 +1025,29 @@ final class MediaLibraryApiTest extends TestCase
         ]);
     }
 
+    public function test_crop_rejection_uses_the_media_error_envelope_without_leaking_internal_errors(): void
+    {
+        if (! class_exists(\\Imagick::class)) {
+            self::markTestSkipped('Imagick is required for media image operations.');
+        }
+
+        [$owner] = $this->owner('media-crop-error-envelope@example.com');
+        $upload = $this->actingAs($owner)->postJson('/api/v1/media/site/assets', [
+            'file' => UploadedFile::fake()->image('crop-source.png', 64, 48)->mimeType('image/png'),
+        ])->assertCreated();
+        $assetId = (int) $upload->json('asset.id');
+
+        $this->postJson('/api/v1/media/site/assets/'.$assetId.'/crop', [
+            'x' => 60,
+            'y' => 0,
+            'width' => 10,
+            'height' => 10,
+            'operation' => 'save',
+        ])->assertStatus(422)
+            ->assertJsonPath('error.code', 'MEDIA_IMAGE_OPERATION_REJECTED')
+            ->assertJsonPath('error.message', 'محدوده برش خارج از ابعاد تصویر است.');
+    }
+
     public function test_purge_job_removes_original_version_and_derivative_files_after_retention(): void
     {
         [$owner, $tenantId] = $this->owner('media-purge-files@example.com');
