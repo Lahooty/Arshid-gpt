@@ -7,6 +7,7 @@ namespace Tests\Unit;
 use Modules\Asset\Application\Services\ConvertMediaFile;
 use Tests\Support\FakeMediaConversionExecutor;
 use Tests\TestCase;
+use Throwable;
 
 final class ConvertMediaFileTest extends TestCase
 {
