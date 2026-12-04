@@ -1584,7 +1584,7 @@ final class MediaLibraryController extends Controller
         }
 
         $data = $request->validate([
-            'operation' => ['required', 'in:move'],
+            'operation' => ['required', 'in:copy,move'],
             'folder_id' => ['sometimes', 'nullable', 'integer', 'min:1'],
         ]);
 

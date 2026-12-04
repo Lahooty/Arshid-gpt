@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-namespace Modules\\Asset\\Integration\\Events;
+namespace Modules\Asset\Integration\Events;
 
-use App\\Infrastructure\\EventBus\\MandatoryIntegrationEvent;
+use App\Infrastructure\EventBus\MandatoryIntegrationEvent;
 use DateTimeImmutable;
 
 final readonly class UserMediaAssetReturnedToOriginalOwner implements MandatoryIntegrationEvent

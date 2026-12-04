@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Modules\Asset\Application\Services;
 
-use App\\Infrastructure\\EventBus\\EventBus;
+use App\Infrastructure\EventBus\EventBus;
 use DomainException;
 use Illuminate\Filesystem\FilesystemAdapter;
 use Illuminate\Support\Facades\DB;
@@ -13,7 +13,7 @@ use Illuminate\Support\Str;
 use Modules\Asset\Infrastructure\Persistence\Models\SiteMediaAsset;
 use Modules\Asset\Infrastructure\Persistence\Models\SiteMediaUsage;
 use Modules\Asset\Infrastructure\Persistence\Models\UserMediaAsset;
-use Modules\\Asset\\Integration\\Events\\UserMediaAssetReturnedToOriginalOwner;
+use Modules\Asset\Integration\Events\UserMediaAssetReturnedToOriginalOwner;
 use RuntimeException;
 use Throwable;
 
@@ -274,7 +274,7 @@ final class TransferSiteMediaAssetToUser
                             originalOwnerUserId: $originalOwnerId,
                             operationActorUserId: $actorId,
                             requestId: $requestId,
-                            occurredAt: new \\DateTimeImmutable(),
+                            occurredAt: new \DateTimeImmutable(),
                         ),
                         $tenantId,
                     );
