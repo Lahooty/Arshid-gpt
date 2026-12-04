@@ -15,7 +15,6 @@ use Modules\Identity\Application\User\BootstrapOwner;
 use Modules\Settings\Domain\Site\SiteCountryCode;
 use Tests\Support\FailingMediaConversionExecutor;
 use Tests\Support\FakeMediaConversionExecutor;
-use Tests\Support\FailingMediaConversionExecutor;
 use Tests\TestCase;
 
 final class SiteMediaProcessingSettingsTest extends TestCase
