@@ -214,11 +214,11 @@ final class SiteMediaProcessingSettingsTest extends TestCase
             public function run(array $command, int $timeout): void
             {
                 if ($timeout < 1) {
-                    throw new \\RuntimeException('Conversion timeout must be positive.');
+                    throw new \RuntimeException('Conversion timeout must be positive.');
                 }
                 $inputPath = (string) end($command);
                 if (file_put_contents(dirname($inputPath).'/source.pdf', $this->pdf) === false) {
-                    throw new \\RuntimeException('Fake PDF output could not be written.');
+                    throw new \RuntimeException('Fake PDF output could not be written.');
                 }
             }
         };
