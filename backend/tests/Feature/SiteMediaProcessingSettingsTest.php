@@ -266,6 +266,58 @@ final class SiteMediaProcessingSettingsTest extends TestCase
             ->assertJsonPath('asset.extension', 'mp3');
     }
 
+    public function test_document_conversion_is_skipped_when_conversion_is_disabled(): void
+    {
+        [$owner] = $this->owner('media-policy-conversion-disabled@example.com');
+        $configuration = $this->configuration();
+        $configuration['media_types']['documents']['conversion'] = [
+            'enabled' => false, 'mode' => 'convert', 'target_format' => 'pdf', 'excluded_extensions' => [],
+        ];
+        $this->actingAs($owner)->putJson('/api/v1/settings/media', [
+            'revision' => 0,
+            'configuration' => $configuration,
+        ])->assertOk();
+
+        $this->app->instance(MediaConversionExecutor::class, new class extends MediaConversionExecutor {
+            public function run(array $command, int $timeout): void
+            {
+                throw new RuntimeException('Disabled conversion must not invoke the executor.');
+            }
+        });
+
+        $this->actingAs($owner)->postJson('/api/v1/media/site/assets', [
+            'file' => UploadedFile::fake()->createWithContent('disabled.txt', 'Keep this source unchanged.'),
+        ])->assertCreated()
+            ->assertJsonPath('asset.mime_type', 'text/plain')
+            ->assertJsonPath('asset.extension', 'txt');
+    }
+
+    public function test_document_preserve_mode_skips_conversion_even_when_enabled(): void
+    {
+        [$owner] = $this->owner('media-policy-conversion-preserve@example.com');
+        $configuration = $this->configuration();
+        $configuration['media_types']['documents']['conversion'] = [
+            'enabled' => true, 'mode' => 'preserve', 'target_format' => null, 'excluded_extensions' => [],
+        ];
+        $this->actingAs($owner)->putJson('/api/v1/settings/media', [
+            'revision' => 0,
+            'configuration' => $configuration,
+        ])->assertOk();
+
+        $this->app->instance(MediaConversionExecutor::class, new class extends MediaConversionExecutor {
+            public function run(array $command, int $timeout): void
+            {
+                throw new RuntimeException('Preserve mode must not invoke the executor.');
+            }
+        });
+
+        $this->actingAs($owner)->postJson('/api/v1/media/site/assets', [
+            'file' => UploadedFile::fake()->createWithContent('preserved.txt', 'Preserve this source unchanged.'),
+        ])->assertCreated()
+            ->assertJsonPath('asset.mime_type', 'text/plain')
+            ->assertJsonPath('asset.extension', 'txt');
+    }
+
     public function test_conversion_failure_keeps_the_verified_original_when_configured(): void
     {
         [$owner, $tenantId] = $this->owner('media-policy-conversion-keep-original@example.com');
