@@ -30,7 +30,7 @@ final class MediaImageOperationsController extends Controller
             'operation' => ['required', 'in:save,save_and_copy'],
         ]);
 
-        return $this->operate($request, $library, $assetId, $accounts, function (object $asset, string $contents) use ($validated): array {
+        return $this->operate($request, $library, $assetId, $accounts, function (object $asset, string $contents) use ($validated, $library): array {
             $settingsQuery = DB::table($library === 'site' ? 'site_media_library_settings' : 'user_media_library_settings')
                 ->where('tenant_id', (string) $asset->tenant_id);
             if ($library === 'user') {
@@ -75,26 +75,29 @@ final class MediaImageOperationsController extends Controller
 
     public function watermark(Request $request, string $library, int $assetId, CurrentAccount $accounts): JsonResponse
     {
-        // A watermarked image can be transferred into User Media unchanged;
-        // applying or managing watermark remains exclusive to Site Media.
-        abort_unless($library === 'site', 404);
-
         $validated = $request->validate([
             'preset_id' => ['required', 'integer', 'min:1'],
         ]);
 
         return $this->operate($request, $library, $assetId, $accounts, function (object $asset, string $contents) use ($validated, $library): array {
             $tenantId = (string) $asset->tenant_id;
-            $settings = DB::table('site_media_library_settings')
-                ->where('tenant_id', $tenantId)
-                ->first();
+            $settingsQuery = DB::table($library === 'site' ? 'site_media_library_settings' : 'user_media_library_settings')
+                ->where('tenant_id', $tenantId);
+            if ($library === 'user') {
+                $settingsQuery->where('owner_user_id', (int) $asset->owner_user_id);
+            }
+            $settings = $settingsQuery->first();
             if ($settings === null) {
                 throw new DomainException('تنظیمات کتابخانه رسانه در دسترس نیست.');
             }
-            $preset = DB::table('site_media_watermark_presets')
-                ->where('id', $validated['preset_id'])
-                ->where('tenant_id', $tenantId)
-                ->first();
+            $presetTable = $library === 'site' ? 'site_media_watermark_presets' : 'user_media_watermark_presets';
+            $presetQuery = DB::table($presetTable)->where('id', $validated['preset_id'])->where('tenant_id', $tenantId);
+            if ($library === 'user') {
+                $presetQuery->where(function ($query) use ($asset): void {
+                    $query->whereNull('owner_user_id')->orWhere('owner_user_id', (int) $asset->owner_user_id);
+                });
+            }
+            $preset = $presetQuery->first();
             if ($preset === null) {
                 throw new DomainException('قالب واترمارک در دسترس نیست.');
             }
@@ -136,11 +139,12 @@ final class MediaImageOperationsController extends Controller
 
             $logoBytes = null;
             if ($preset->kind === 'image' && $preset->logo_asset_id !== null) {
-                $logo = DB::table('site_media_assets')
-                    ->where('id', $preset->logo_asset_id)
-                    ->where('tenant_id', $tenantId)
-                    ->whereNull('deleted_at')
-                    ->first();
+                $assetTable = $library === 'site' ? 'site_media_assets' : 'user_media_assets';
+                $logoQuery = DB::table($assetTable)->where('id', $preset->logo_asset_id)->where('tenant_id', $tenantId)->whereNull('deleted_at');
+                if ($library === 'user') {
+                    $logoQuery->where('owner_user_id', (int) $asset->owner_user_id);
+                }
+                $logo = $logoQuery->first();
                 if ($logo === null) {
                     throw new DomainException('تصویر لوگوی واترمارک در دسترس نیست.');
                 }
