@@ -1060,11 +1060,11 @@ final class MediaLibraryApiTest extends TestCase
         [$owner] = $this->owner('media-crop-aspect-ratios@example.com');
 
         foreach ([
-            ['name' => 'landscape-crop.png', 'width' => 640, 'height' => 360],
-            ['name' => 'portrait-crop.png', 'width' => 360, 'height' => 640],
+            ['name' => 'landscape-crop.png', 'source_width' => 1200, 'source_height' => 900, 'width' => 640, 'height' => 360],
+            ['name' => 'portrait-crop.png', 'source_width' => 1100, 'source_height' => 850, 'width' => 360, 'height' => 640],
         ] as $case) {
             $upload = $this->actingAs($owner)->postJson('/api/v1/media/site/assets', [
-                'file' => UploadedFile::fake()->image($case['name'], 1200, 900)->mimeType('image/png'),
+                'file' => UploadedFile::fake()->image($case['name'], $case['source_width'], $case['source_height'])->mimeType('image/png'),
             ])->assertCreated();
             $assetId = (int) $upload->json('asset.id');
 
