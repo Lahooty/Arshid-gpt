@@ -36,7 +36,9 @@ final class PurgeMediaAsset implements ShouldQueue
         public readonly ?string $requestId = null,
         public readonly ?int $actorUserId = null,
         public readonly bool $bypassRetention = false,
-    ) {}
+    ) {
+        // Constructor state is fully initialized through promoted properties.
+    }
 
     public function handle(): void
     {
@@ -431,15 +433,26 @@ final class PurgeMediaAsset implements ShouldQueue
         try {
             foreach ($tables as $table) {
                 $tableName = $table['name'] ?? null;
-                if (! is_string($tableName) || $tableName === '' || in_array($tableName, $ownedTables, true)) {
+                if (! is_string($tableName) || $tableName === '') {
                     continue;
                 }
-    
+
+                $normalizedTableName = str_contains($tableName, '.')
+                    ? substr($tableName, strrpos($tableName, '.') + 1)
+                    : $tableName;
+                if (in_array($normalizedTableName, $ownedTables, true)) {
+                    continue;
+                }
+
                 foreach ($schema->getForeignKeys($tableName) as $foreignKey) {
-                    if (($foreignKey['foreign_table'] ?? null) !== $assetTable) {
+                    $foreignTable = $foreignKey['foreign_table'] ?? null;
+                    $normalizedForeignTable = is_string($foreignTable) && str_contains($foreignTable, '.')
+                        ? substr($foreignTable, strrpos($foreignTable, '.') + 1)
+                        : $foreignTable;
+                    if ($normalizedForeignTable !== $assetTable) {
                         continue;
                     }
-    
+
                     $columns = $foreignKey['columns'] ?? [];
                     $foreignColumns = $foreignKey['foreign_columns'] ?? [];
                     if (! is_array($columns)
@@ -449,7 +462,7 @@ final class PurgeMediaAsset implements ShouldQueue
                         || ! is_string($columns[0] ?? null)) {
                         return true;
                     }
-    
+
                     $query = DB::table($tableName)->where($columns[0], $this->assetId);
                     $tableColumns = $schema->getColumnListing($tableName);
                     if (in_array('tenant_id', $tableColumns, true)) {
@@ -458,14 +471,13 @@ final class PurgeMediaAsset implements ShouldQueue
                     if ($this->library === 'user' && in_array('owner_user_id', $tableColumns, true)) {
                         $query->where('owner_user_id', $this->ownerUserId);
                     }
-    
+
                     if ($query->exists()) {
                         return true;
                     }
                 }
             }
-    
-    
+
         } catch (Throwable $exception) {
             Log::warning('Media purge foreign-key inspection failed; deletion is blocked.', [
                 'library' => $this->library,
