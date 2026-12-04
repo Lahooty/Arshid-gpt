@@ -73,7 +73,6 @@ final class MediaLibraryApiTest extends TestCase
             ->assertHeader('X-Content-Type-Options', 'nosniff');
     }
 
-
     public function test_user_thumbnail_delivery_remains_owner_scoped(): void
     {
         [$owner] = $this->owner('media-user-thumbnail-owner@example.com');
@@ -1051,7 +1050,6 @@ final class MediaLibraryApiTest extends TestCase
             'action' => 'asset.purge_scheduled',
         ]);
     }
-
 
     public function test_crop_preserves_requested_landscape_and_portrait_dimensions(): void
     {
