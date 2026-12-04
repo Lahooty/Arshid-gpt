@@ -3702,9 +3702,18 @@ final class MediaLibraryController extends Controller
     private function assetPayload(SiteMediaAsset|UserMediaAsset $asset, string $library): array
     {
         $metadata = is_array($asset->metadata) ? $asset->metadata : [];
+        $lineage = $library === 'site'
+            ? DB::table('media_asset_transfer_lineages')
+                ->where('tenant_id', $asset->tenant_id)
+                ->where('destination_library', 'site')
+                ->where('destination_asset_id', $asset->id)
+                ->first(['original_owner_user_id'])
+            : null;
         $ownerId = $library === 'user'
             ? (int) $asset->owner_user_id
-            : (int) ($metadata['transferred_from']['original_owner_user_id'] ?? $asset->uploaded_by_user_id ?? 0);
+            : ($lineage !== null
+                ? (int) ($lineage->original_owner_user_id ?? 0)
+                : (int) ($asset->uploaded_by_user_id ?? 0));
         $ownerName = $ownerId > 0
             ? DB::table('users')->where('id', $ownerId)->value('name')
             : null;
