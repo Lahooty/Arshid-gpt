@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use App\Http\Controllers\Asset\MediaImageOperationsController;
 use App\Http\Controllers\Asset\MediaLibraryController;
+use App\Http\Controllers\Asset\MediaVideoOperationsController;
 use App\Http\Controllers\Asset\MediaWatermarkPresetController;
 use App\Http\Controllers\Automation\AutomationCampaignController;
 use App\Http\Controllers\Business\BusinessProfileController;
@@ -216,6 +217,8 @@ Route::prefix('v1')->middleware('web')->group(function (): void {
                     ->whereNumber('assetId')->whereNumber('versionId')->middleware('media_permission:assets.versions.delete')->name('media.assets.versions.destroy');
                 Route::post('/assets/{assetId}/crop', [MediaImageOperationsController::class, 'crop'])
                     ->whereNumber('assetId')->middleware('media_permission:assets.update')->name('media.assets.crop');
+                Route::post('/assets/{assetId}/video-crop', [MediaVideoOperationsController::class, 'crop'])
+                    ->whereNumber('assetId')->middleware('media_permission:assets.update')->name('media.assets.video-crop');
                 Route::post('/assets/{assetId}/watermark', [MediaImageOperationsController::class, 'watermark'])
                     ->whereNumber('assetId')->middleware('media_permission:assets.update')->name('media.assets.watermark');
                 Route::post('/watermark-preview', [MediaWatermarkPresetController::class, 'preview'])
