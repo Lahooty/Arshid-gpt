@@ -279,7 +279,7 @@ final class TransferSiteMediaAssetToUser
                             originalOwnerUserId: $originalOwnerId,
                             operationActorUserId: $actorId,
                             requestId: $requestId,
-                            occurredAt: new \DateTimeImmutable(),
+                            occurredAt: new \DateTimeImmutable,
                         ),
                         $tenantId,
                     );
