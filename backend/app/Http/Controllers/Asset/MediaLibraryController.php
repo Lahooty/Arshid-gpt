@@ -684,8 +684,17 @@ final class MediaLibraryController extends Controller
                         $failureAction = ($mediaPolicy['error_handling']['enabled'] ?? true)
                             ? ($mediaPolicy['error_handling']['failure_action'] ?? 'reject_upload')
                             : 'reject_upload';
-                        foreach (array_slice($storedPaths, $derivativePathOffset) as $partialPath) {
-                            Storage::disk('media_private')->delete($partialPath);
+                        $partialDerivativePaths = array_slice($storedPaths, $derivativePathOffset);
+                        if ($partialDerivativePaths !== []) {
+                            $derivativeTable = $library === 'site' ? 'site_media_derivatives' : 'user_media_derivatives';
+                            DB::table($derivativeTable)
+                                ->where('tenant_id', $tenantId)
+                                ->where('asset_id', (int) $asset->id)
+                                ->whereIn('storage_path', $partialDerivativePaths)
+                                ->delete();
+                            foreach ($partialDerivativePaths as $partialPath) {
+                                Storage::disk('media_private')->delete($partialPath);
+                            }
                         }
                         $storedPaths = array_slice($storedPaths, 0, $derivativePathOffset);
                         if ($failureAction !== 'keep_original') {
