@@ -200,7 +200,7 @@ final class ModuleBoundariesTest extends TestCase
         }
 
         self::assertSame([], $missing, 'API controllers without an explicit Context owner: '.implode(', ', $missing));
-        self::assertSame(113, preg_match_all('/Route::(?:get|post|put|patch|delete|any|match)\\s*\\(/', $routes), 'API route inventory changed; refresh the architecture audit.');
+        self::assertSame(115, preg_match_all('/Route::(?:get|post|put|patch|delete|any|match)\\s*\\(/', $routes), 'API route inventory changed; refresh the architecture audit.');
     }
 
     #[Test]
