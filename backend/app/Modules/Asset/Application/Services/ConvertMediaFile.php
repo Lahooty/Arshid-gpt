@@ -31,7 +31,7 @@ final class ConvertMediaFile
         }
 
         $inputPath = $directory.'/source.'.$this->safeExtension($sourceExtension);
-        $outputPath = $directory.'/output.'.$targetFormat;
+        $outputPath = $directory.'/'.($category === 'documents' ? 'source' : 'output').'.'.$targetFormat;
 
         try {
             if (file_put_contents($inputPath, $contents, LOCK_EX) === false) {
