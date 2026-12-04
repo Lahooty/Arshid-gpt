@@ -5,7 +5,9 @@ declare(strict_types=1);
 namespace Tests\Feature;
 
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 use Modules\Identity\Application\Account\CurrentAccount;
 use Modules\Identity\Application\User\BootstrapOwner;
 use Modules\Settings\Domain\Site\SiteCountryCode;
