@@ -442,7 +442,7 @@ final class MediaAssetPurgeRecoveryTest extends TestCase
         Storage::disk('media_private')->put($path, 'snapshot bytes');
 
         DB::table('media_asset_purge_operations')->insert([
-            'id' => (string) \Illuminate\Support\Str::uuid(),
+            'id' => (string) Str::uuid(),
             'operation_key' => $operationKey,
             'library' => 'site',
             'tenant_id' => $tenantId,
