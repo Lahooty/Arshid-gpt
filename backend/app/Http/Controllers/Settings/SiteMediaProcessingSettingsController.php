@@ -158,8 +158,9 @@ final class SiteMediaProcessingSettingsController extends Controller
         return $configuration;
     }
 
-    /** @param array<string, mixed> $node
-     *  @return array<string, mixed>
+    /**
+     * @param  array<string, mixed>  $node
+     * @return array<string, mixed>
      */
     private function gateNode(array $node, bool $parentEnabled): array
     {
