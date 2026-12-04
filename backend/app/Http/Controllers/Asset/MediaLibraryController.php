@@ -1600,41 +1600,70 @@ final class MediaLibraryController extends Controller
             return $this->failure('ASSET_NOT_FOUND', 'فایل موردنظر پیدا نشد.', 404);
         }
 
-        // Resolve the original owner only from a persisted User -> Site lineage.
-        // A native Site asset has no personal-gallery owner to restore to.
+        // A persisted User -> Site lineage is the only authority for restoration ownership.
         $sourceLineage = DB::table('media_asset_transfer_lineages')
             ->where('tenant_id', $tenantId)
             ->where('destination_library', 'site')
             ->where('destination_asset_id', (int) $assetId)
             ->first();
 
-        if ($sourceLineage === null || $sourceLineage->source_library !== 'user'
-            || $sourceLineage->original_owner_user_id === null
-            || (int) $sourceLineage->original_owner_user_id < 1) {
+        if ($sourceLineage !== null) {
+            if ($sourceLineage->source_library !== 'user'
+                || $sourceLineage->original_owner_user_id === null
+                || (int) $sourceLineage->original_owner_user_id < 1) {
 
-            return $this->failure('MEDIA_ORIGINAL_OWNER_UNKNOWN', 'این فایل سابقه معتبر انتقال از گالری شخصی ندارد؛ بازگردانی مجاز نیست.', 409);
-        }
+                return $this->failure('MEDIA_ORIGINAL_OWNER_UNKNOWN', 'سابقه مالکیت این فایل معتبر نیست؛ بازگردانی متوقف شد.', 409);
+            }
 
-        $destinationOwnerId = (int) $sourceLineage->original_owner_user_id;
-        $canRestoreOriginal = $authorization->allowsForContext(
-            $tenantId,
-            $userId,
-            'user_media.assets.restore_original_owner',
-            $authorizationContext,
-        );
-
-        if ($destinationOwnerId !== $userId) {
-            $canRestoreOriginal = $canRestoreOriginal && $authorization->allowsForContext(
+            $destinationOwnerId = (int) $sourceLineage->original_owner_user_id;
+            $canRestoreOriginal = $authorization->allowsForContext(
                 $tenantId,
                 $userId,
-                'user_media.assets.view_all',
+                'user_media.assets.restore_original_owner',
                 $authorizationContext,
             );
-        }
 
-        if (! $canRestoreOriginal) {
+            if ($destinationOwnerId !== $userId) {
+                $canRestoreOriginal = $canRestoreOriginal && $authorization->allowsForContext(
+                    $tenantId,
+                    $userId,
+                    'user_media.assets.view_all',
+                    $authorizationContext,
+                );
+            }
 
-            return $this->failure('MEDIA_PERMISSION_DENIED', 'برای بازگرداندن فایل به گالری مالک اولیه مجوز مستقل ندارید.', 403);
+            if (! $canRestoreOriginal) {
+
+                return $this->failure('MEDIA_PERMISSION_DENIED', 'برای بازگرداندن فایل به گالری مالک اولیه مجوز مستقل ندارید.', 403);
+            }
+        } else {
+            $sourceMetadata = is_array($source->metadata) ? $source->metadata : [];
+            $sourceOrigin = is_array($sourceMetadata['transferred_from'] ?? null)
+                ? $sourceMetadata['transferred_from']
+                : [];
+
+            if (($sourceOrigin['library'] ?? null) === 'user') {
+
+                return $this->failure('MEDIA_ORIGINAL_OWNER_UNKNOWN', 'ادعای انتقال از گالری شخصی بدون سابقه معتبر قابل پذیرش نیست.', 409);
+            }
+
+            if ((int) ($source->uploaded_by_user_id ?? 0) !== $userId) {
+
+                return $this->failure('MEDIA_ORIGINAL_OWNER_UNKNOWN', 'فقط بارگذار اصلی می‌تواند فایل Native Site را به گالری شخصی خود وارد کند.', 409);
+            }
+
+            if (! $authorization->allowsForContext(
+                $tenantId,
+                $userId,
+                'user_media.assets.import_site_asset',
+                $authorizationContext,
+            )) {
+
+                return $this->failure('MEDIA_PERMISSION_DENIED', 'برای واردکردن فایل Native Site به گالری شخصی مجوز مستقل ندارید.', 403);
+            }
+
+            // Native Site import creates a personal copy owned by the actor, not a restored original.
+            $destinationOwnerId = $userId;
         }
 
         try {

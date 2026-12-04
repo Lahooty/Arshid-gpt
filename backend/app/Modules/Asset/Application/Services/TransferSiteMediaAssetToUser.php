@@ -70,8 +70,14 @@ final class TransferSiteMediaAssetToUser
                     throw new DomainException('User Media Library does not support folders.');
                 }
 
-                // The lineage row is authoritative. Metadata and uploaded_by_user_id
-                // are descriptive only and must never establish restoration ownership.
+                $sourceMetadata = is_array($source->metadata) ? $source->metadata : [];
+                $sourceOrigin = is_array($sourceMetadata['transferred_from'] ?? null)
+                    ? $sourceMetadata['transferred_from']
+                    : [];
+
+                // Only a persisted User -> Site lineage can establish an original owner.
+                // Native Site imports are a separate operation and never inherit uploader
+                // identity as an Original Owner.
                 $sourceLineage = DB::table('media_asset_transfer_lineages')
                     ->where('tenant_id', $tenantId)
                     ->where('destination_library', 'site')
@@ -79,33 +85,46 @@ final class TransferSiteMediaAssetToUser
                     ->lockForUpdate()
                     ->first();
 
-                if ($sourceLineage === null || $sourceLineage->source_library !== 'user') {
-                    throw new DomainException('Only a Site asset with verified User Media lineage can be restored to a personal gallery.');
+                if ($sourceLineage !== null) {
+                    if ($sourceLineage->source_library !== 'user') {
+                        throw new DomainException('This Site asset does not have a restorable User Media origin.');
+                    }
+
+                    $originalOwnerId = $sourceLineage->original_owner_user_id !== null
+                        ? (int) $sourceLineage->original_owner_user_id
+                        : 0;
+
+                    if ($originalOwnerId < 1) {
+                        throw new DomainException('The original owner of this transferred asset cannot be verified; restoration is blocked.');
+                    }
+
+                    if ($destinationOwnerId !== $originalOwnerId) {
+                        throw new DomainException('A transferred user asset can only be restored to its original owner.');
+                    }
+
+                    $originalUserAsset = UserMediaAsset::withTrashed()
+                        ->where('tenant_id', $tenantId)
+                        ->where('owner_user_id', $originalOwnerId)
+                        ->lockForUpdate()
+                        ->find((int) $sourceLineage->source_asset_id);
+
+                    if ($originalUserAsset !== null) {
+                        throw new DomainException('The original User Media asset still exists; restoring it would create a duplicate.');
+                    }
+
+                    $lineageId = (string) $sourceLineage->lineage_id;
+                } else {
+                    if (($sourceOrigin['library'] ?? null) === 'user') {
+                        throw new DomainException('The claimed User Media origin has no verifiable lineage; restoration is blocked.');
+                    }
+
+                    if ((int) ($source->uploaded_by_user_id ?? 0) !== $actorId || $destinationOwnerId !== $actorId) {
+                        throw new DomainException('A native Site asset can only be imported by its original uploader.');
+                    }
+
+                    $originalOwnerId = null;
+                    $lineageId = hash('sha256', $tenantId.'|site|'.$source->id);
                 }
-
-                $originalOwnerId = $sourceLineage->original_owner_user_id !== null
-                    ? (int) $sourceLineage->original_owner_user_id
-                    : 0;
-
-                if ($originalOwnerId < 1) {
-                    throw new DomainException('The original owner of this transferred asset cannot be verified; restoration is blocked.');
-                }
-
-                if ($destinationOwnerId !== $originalOwnerId) {
-                    throw new DomainException('A transferred user asset can only be restored to its original owner.');
-                }
-
-                $originalUserAsset = UserMediaAsset::withTrashed()
-                    ->where('tenant_id', $tenantId)
-                    ->where('owner_user_id', $originalOwnerId)
-                    ->lockForUpdate()
-                    ->find((int) $sourceLineage->source_asset_id);
-
-                if ($originalUserAsset !== null) {
-                    throw new DomainException('The original User Media asset still exists; restoring it would create a duplicate.');
-                }
-
-                $lineageId = (string) $sourceLineage->lineage_id;
 
                 $usageRows = SiteMediaUsage::query()
                     ->where('tenant_id', $tenantId)
@@ -262,7 +281,7 @@ final class TransferSiteMediaAssetToUser
                     'created_at' => now(),
                 ]);
 
-                if ($requestedOperation === 'move') {
+                if ($requestedOperation === 'move' && $originalOwnerId !== null) {
                     app(EventBus::class)->publish(
                         new UserMediaAssetReturnedToOriginalOwner(
                             sourceAssetId: $assetId,

@@ -135,14 +135,20 @@ final class MediaLibraryTransferSecurityTest extends TestCase
         self::assertSame((int) $owner->id, $notificationData['original_owner_user_id']);
     }
 
-    public function test_native_site_asset_cannot_be_restored_to_its_uploader_personal_gallery(): void
+    public function test_native_site_asset_import_requires_an_independent_permission_and_original_uploader(): void
     {
         [$owner, $tenantId] = $this->owner('native-site-media-owner@example.com');
         $actor = $this->member($tenantId, 'Native Site Uploader');
+        $otherActor = $this->member($tenantId, 'Other Media Admin');
         $this->grant($tenantId, (int) $actor->id, [
             'site_media.assets.create',
             'site_media.assets.manage',
             'user_media.assets.manage',
+        ]);
+        $this->grant($tenantId, (int) $otherActor->id, [
+            'site_media.assets.manage',
+            'user_media.assets.manage',
+            'user_media.assets.import_site_asset',
         ]);
 
         $upload = $this->actingAs($actor)->postJson('/api/v1/media/site/assets', [
@@ -152,17 +158,32 @@ final class MediaLibraryTransferSecurityTest extends TestCase
         $siteAssetId = (int) $upload->json('asset.id');
 
         $this->actingAs($actor)->postJson('/api/v1/media/site/assets/'.$siteAssetId.'/transfer-to-user', [
-            'operation' => 'move',
+            'operation' => 'copy',
+        ])->assertStatus(403)
+            ->assertJsonPath('error.code', 'MEDIA_PERMISSION_DENIED');
+
+        $this->grant($tenantId, (int) $actor->id, ['user_media.assets.import_site_asset']);
+
+        $this->actingAs($otherActor)->postJson('/api/v1/media/site/assets/'.$siteAssetId.'/transfer-to-user', [
+            'operation' => 'copy',
         ])->assertStatus(409)
             ->assertJsonPath('error.code', 'MEDIA_ORIGINAL_OWNER_UNKNOWN');
+
+        $this->actingAs($actor)->postJson('/api/v1/media/site/assets/'.$siteAssetId.'/transfer-to-user', [
+            'operation' => 'copy',
+        ])->assertOk()
+            ->assertJsonPath('operation', 'copy')
+            ->assertJsonPath('destination_owner_user_id', (int) $actor->id);
 
         self::assertDatabaseHas('site_media_assets', [
             'id' => $siteAssetId,
             'tenant_id' => $tenantId,
+            'deleted_at' => null,
         ]);
-        self::assertDatabaseMissing('user_media_assets', [
+        self::assertDatabaseHas('user_media_assets', [
             'tenant_id' => $tenantId,
             'owner_user_id' => (int) $actor->id,
+            'original_name' => 'native-site.txt',
         ]);
     }
 

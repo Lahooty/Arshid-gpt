@@ -44,6 +44,7 @@ All account-owned rows are tenant scoped. Foreign keys remain inside their ownin
 - Upload, download, replace, restore, permanently delete, move, watermark change, derivative rebuild, and profile assignment are independently permissioned and audited.
 - Soft delete does not immediately erase original bytes. Retention/purge runs asynchronously after the configured retention period and only after checking references.
 - Bulk actions report per-item success/failure; partial failure must never be reported as all-success.
+- Returning a User-origin Site asset to User Media requires a persisted User → Site lineage and the independent `user_media.assets.restore_original_owner` permission. Importing a native Site asset is a separate operation: only its original uploader may import it into their own personal gallery, and only with `user_media.assets.import_site_asset`.
 
 ## Alt text
 
