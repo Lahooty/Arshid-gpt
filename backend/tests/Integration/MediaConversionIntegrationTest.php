@@ -6,6 +6,7 @@ namespace Tests\Integration;
 
 use Modules\Asset\Application\Services\ConvertMediaFile;
 use Modules\Asset\Application\Services\CropMediaVideo;
+use Modules\Asset\Application\Services\ApplyMediaVideoWatermark;
 use RuntimeException;
 use Symfony\Component\Process\Process;
 use Tests\TestCase;
@@ -95,6 +96,69 @@ final class MediaConversionIntegrationTest extends TestCase
             '-of', 'csv=s=x:p=0', $output,
         ]);
         self::assertSame('48x32', trim($probe));
+    }
+
+    public function test_real_ffmpeg_applies_video_watermark_and_preserves_audio(): void
+    {
+        $source = $this->workspace.'/watermark-source.mp4';
+        $this->runCommand([
+            'ffmpeg', '-hide_banner', '-loglevel', 'error', '-y',
+            '-f', 'lavfi', '-i', 'testsrc2=size=128x96:rate=24:duration=1',
+            '-f', 'lavfi', '-i', 'sine=frequency=550:duration=1',
+            '-shortest', '-c:v', 'libx264', '-pix_fmt', 'yuv420p',
+            '-c:a', 'aac', '-movflags', '+faststart', $source,
+        ]);
+
+        $result = app(ApplyMediaVideoWatermark::class)->execute(
+            (string) file_get_contents($source),
+            'mp4',
+            [
+                'id' => 7,
+                'name' => 'Integration watermark',
+                'kind' => 'text',
+                'level' => 'hard',
+                'text' => 'ARSHIDA',
+                'config_version' => 1,
+                'config' => [
+                    'opacity' => 0.95,
+                    'scale' => 0.25,
+                    'placement' => 'top-left',
+                    'font_size' => 20,
+                    'color' => '#ffffff',
+                    'edge_padding' => 4,
+                ],
+            ],
+            null,
+            'soft',
+            5 * 1024 * 1024,
+        );
+
+        $output = $this->workspace.'/watermarked.mp4';
+        self::assertSame('video/mp4', $result['mime_type']);
+        self::assertSame('mp4', $result['extension']);
+        self::assertSame(128, $result['width']);
+        self::assertSame(96, $result['height']);
+        self::assertSame(7, $result['preset_id']);
+        self::assertGreaterThan(0, file_put_contents($output, $result['contents']));
+
+        $streams = $this->runCommand([
+            'ffprobe', '-v', 'error', '-show_entries', 'stream=codec_type,width,height',
+            '-of', 'csv=p=0', $output,
+        ]);
+        self::assertStringContainsString('video', $streams);
+        self::assertStringContainsString('audio', $streams);
+        self::assertStringContainsString('128,96', $streams);
+
+        $sourceFrame = $this->runCommand([
+            'ffmpeg', '-hide_banner', '-loglevel', 'error', '-i', $source,
+            '-frames:v', '1', '-pix_fmt', 'rgb24', '-f', 'rawvideo', 'pipe:1',
+        ]);
+        $watermarkedFrame = $this->runCommand([
+            'ffmpeg', '-hide_banner', '-loglevel', 'error', '-i', $output,
+            '-frames:v', '1', '-pix_fmt', 'rgb24', '-f', 'rawvideo', 'pipe:1',
+        ]);
+        self::assertSame(strlen($sourceFrame), strlen($watermarkedFrame));
+        self::assertNotSame($sourceFrame, $watermarkedFrame, 'Watermark must change rendered video pixels.');
     }
 
     public function test_real_ffmpeg_converts_wav_to_mp3_and_ffprobe_reads_audio_stream(): void
