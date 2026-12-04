@@ -65,6 +65,12 @@ final class MediaLibraryApiTest extends TestCase
                 hash('sha256', Storage::disk('media_private')->get($derivative->storage_path)),
             );
         }
+
+        $this->actingAs($owner)
+            ->get('/api/v1/media/site/assets/'.$assetId.'/download?variant=thumbnail')
+            ->assertOk()
+            ->assertHeader('Content-Type', 'image/webp')
+            ->assertHeader('X-Content-Type-Options', 'nosniff');
     }
 
     public function test_owner_can_list_and_filter_all_user_media_in_their_tenant(): void
