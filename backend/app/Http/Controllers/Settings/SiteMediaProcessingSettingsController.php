@@ -175,6 +175,7 @@ final class SiteMediaProcessingSettingsController extends Controller
     private function defaults(): array
     {
         $type = static fn (bool $crop = false): array => [
+            'enabled' => true,
             'upload' => ['enabled' => true, 'mode' => 'allow_all', 'allowed_extensions' => [], 'excluded_extensions' => []],
             'conversion' => ['enabled' => false, 'mode' => 'preserve', 'target_format' => null, 'excluded_extensions' => []],
             'processing' => [
@@ -192,10 +193,13 @@ final class SiteMediaProcessingSettingsController extends Controller
             'error_handling' => ['enabled' => true, 'failure_action' => 'keep_original', 'retry_count' => 1],
         ];
 
+        $images = $type(true);
+        $images['conversion'] = ['enabled' => true, 'mode' => 'convert', 'target_format' => 'webp', 'excluded_extensions' => ['svg']];
+
         return [
             'version' => 1,
             'media_types' => [
-                'images' => $type(true),
+                'images' => $images,
                 'documents' => $type(),
                 'videos' => $type(true),
                 'audio' => $type(),
