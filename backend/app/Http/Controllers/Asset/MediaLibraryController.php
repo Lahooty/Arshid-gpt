@@ -502,6 +502,7 @@ final class MediaLibraryController extends Controller
                 $validated,
                 $isAvatar,
                 $settings,
+                $mediaPolicy,
                 $request,
                 &$storedPaths,
             ): array {
