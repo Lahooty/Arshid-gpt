@@ -2,14 +2,14 @@
 
 declare(strict_types=1);
 
-namespace Tests\\Feature;
+namespace Tests\Feature;
 
-use Illuminate\\Foundation\\Testing\\RefreshDatabase;
-use Illuminate\\Support\\Facades\\DB;
-use Modules\\Identity\\Application\\Account\\CurrentAccount;
-use Modules\\Identity\\Application\\User\\BootstrapOwner;
-use Modules\\Settings\\Domain\\Site\\SiteCountryCode;
-use Tests\\TestCase;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
+use Modules\Identity\Application\Account\CurrentAccount;
+use Modules\Identity\Application\User\BootstrapOwner;
+use Modules\Settings\Domain\Site\SiteCountryCode;
+use Tests\TestCase;
 
 final class SiteMediaProcessingSettingsTest extends TestCase
 {
@@ -101,7 +101,7 @@ final class SiteMediaProcessingSettingsTest extends TestCase
         ]];
     }
 
-    /** @return array{0: \\App\\Models\\User, 1: string} */
+    /** @return array{0: \App\Models\User, 1: string} */
     private function owner(string $email): array
     {
         $owner = app(BootstrapOwner::class)->execute('Media Policy Owner', $email, 'password', SiteCountryCode::AZ);
