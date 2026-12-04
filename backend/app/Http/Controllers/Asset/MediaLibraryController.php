@@ -515,6 +515,7 @@ final class MediaLibraryController extends Controller
                 $isAnimatedGif,
                 $settings,
                 $mediaPolicy,
+                $policyRow,
                 $request,
                 &$storedPaths,
             ): array {
