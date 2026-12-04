@@ -91,11 +91,8 @@ final class TransferSiteMediaAssetToUser
                 if ($originalOwnerId === null) {
                     throw new DomainException('The original owner of this Site Media asset cannot be verified; transfer is blocked.');
                 }
-                if ($originalOwnerId !== null && $destinationOwnerId !== $originalOwnerId) {
+                if ($destinationOwnerId !== $originalOwnerId) {
                     throw new DomainException('A transferred user asset can only be restored to its original owner.');
-                }
-                if ($originalOwnerId === null && $destinationOwnerId !== $actorId) {
-                    throw new DomainException('A Site Media asset without a known original owner can only be transferred to the operation actor.');
                 }
 
                 if (($transferredFrom['library'] ?? null) === 'user' && isset($transferredFrom['asset_id'])) {
@@ -186,7 +183,7 @@ final class TransferSiteMediaAssetToUser
                 $metadata['transferred_from'] = [
                     'library' => 'site',
                     'asset_id' => (int) $source->id,
-                    'original_owner_user_id' => $originalOwnerId ?? $destinationOwnerId,
+                    'original_owner_user_id' => $originalOwnerId,
                     'operation_actor_user_id' => $actorId,
                     'operation' => $requestedOperation,
                 ];
@@ -217,7 +214,7 @@ final class TransferSiteMediaAssetToUser
                     'destination_library' => 'user',
                     'destination_asset_id' => (int) $destination->id,
                     'destination_owner_user_id' => $destinationOwnerId,
-                    'original_owner_user_id' => $originalOwnerId ?? $destinationOwnerId,
+                    'original_owner_user_id' => $originalOwnerId,
                     'operation_actor_user_id' => $actorId,
                     'operation' => $requestedOperation,
                     'request_id' => $requestId,
@@ -245,7 +242,7 @@ final class TransferSiteMediaAssetToUser
                         'destination_asset_id' => (int) $destination->id,
                         'destination_owner_user_id' => $destinationOwnerId,
                         'source_asset_id' => $assetId,
-                        'original_owner_user_id' => $originalOwnerId ?? $destinationOwnerId,
+                        'original_owner_user_id' => $originalOwnerId,
                         'operation_actor_user_id' => $actorId,
                         'usage_count' => $usageCount,
                         'checksum_sha256' => $sourceChecksum,
@@ -264,7 +261,7 @@ final class TransferSiteMediaAssetToUser
                         'operation' => $requestedOperation,
                         'source_asset_id' => $assetId,
                         'source_library' => 'site',
-                        'original_owner_user_id' => $originalOwnerId ?? $destinationOwnerId,
+                        'original_owner_user_id' => $originalOwnerId,
                         'operation_actor_user_id' => $actorId,
                         'checksum_sha256' => $sourceChecksum,
                     ], JSON_THROW_ON_ERROR),
