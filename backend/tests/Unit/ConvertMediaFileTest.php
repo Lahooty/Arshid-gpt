@@ -6,8 +6,8 @@ namespace Tests\Unit;
 
 use Modules\Asset\Application\Services\ConvertMediaFile;
 use RuntimeException;
-use Tests\Support\FakeMediaConversionExecutor;
 use Tests\Support\FailingMediaConversionExecutor;
+use Tests\Support\FakeMediaConversionExecutor;
 use Tests\TestCase;
 
 final class ConvertMediaFileTest extends TestCase
