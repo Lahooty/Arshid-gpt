@@ -136,7 +136,13 @@ final class OutboxMessageWriter
 
         if ($requiresImmediateRelay) {
             DB::afterCommit(static function (): void {
-                app(OutboxRelay::class)->relay();
+                try {
+                    app(OutboxRelay::class)->relay();
+                } catch (Throwable $exception) {
+                    // The outbox row is already committed. Never let a relay outage
+                    // unwind the caller and trigger cleanup of committed domain data.
+                    report($exception);
+                }
             });
         }
 
