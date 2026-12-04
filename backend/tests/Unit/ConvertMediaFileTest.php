@@ -37,6 +37,54 @@ final class ConvertMediaFileTest extends TestCase
         self::assertSame('application/pdf', $result['mime_type']);
     }
 
+    public function test_conversion_workspace_is_removed_after_success(): void
+    {
+        $before = glob(sys_get_temp_dir().'/arshida-media-*') ?: [];
+        $output = pack('N', 24).'ftypisom'.pack('N', 0x200).'isomiso2';
+
+        $this->convertWithFakeExecutor('videos', 'source.webm', 'mp4', $output, 'output.mp4');
+
+        $after = glob(sys_get_temp_dir().'/arshida-media-*') ?: [];
+        self::assertSame($before, $after);
+    }
+
+    public function test_conversion_workspace_is_removed_after_executor_failure(): void
+    {
+        $before = glob(sys_get_temp_dir().'/arshida-media-*') ?: [];
+        $executor = new class extends MediaConversionExecutor {
+            public function run(array $command, int $timeout): void
+            {
+                throw new RuntimeException('Simulated conversion failure.');
+            }
+        };
+
+        try {
+            (new ConvertMediaFile($executor))->execute('videos', 'source-bytes', 'webm', 'mp4');
+            self::fail('Expected conversion failure was not raised.');
+        } catch (RuntimeException $exception) {
+            self::assertSame('Simulated conversion failure.', $exception->getMessage());
+        }
+
+        $after = glob(sys_get_temp_dir().'/arshida-media-*') ?: [];
+        self::assertSame($before, $after);
+    }
+
+    public function test_invalid_conversion_output_is_rejected_and_workspace_is_removed(): void
+    {
+        $before = glob(sys_get_temp_dir().'/arshida-media-*') ?: [];
+        $executor = new FakeMediaConversionExecutor('not-an-mp4-file', 'output.mp4');
+
+        try {
+            (new ConvertMediaFile($executor))->execute('videos', 'source-bytes', 'webm', 'mp4');
+            self::fail('Invalid conversion output must be rejected.');
+        } catch (RuntimeException $exception) {
+            self::assertSame('Media conversion output does not match the requested format.', $exception->getMessage());
+        }
+
+        $after = glob(sys_get_temp_dir().'/arshida-media-*') ?: [];
+        self::assertSame($before, $after);
+    }
+
     /**
      * @return array{contents: string, mime_type: string, extension: string}
      */
