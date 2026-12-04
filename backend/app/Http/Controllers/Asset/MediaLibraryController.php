@@ -17,6 +17,7 @@ use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Intervention\Image\Drivers\Gd\Driver;
 use Intervention\Image\ImageManager;
+use Modules\Asset\Application\Services\ConvertMediaFile;
 use Modules\Asset\Application\Services\DeleteMediaAssetVersion;
 use Modules\Asset\Application\Services\GenerateMediaDerivatives;
 use Modules\Asset\Application\Services\MediaUsageAltService;
@@ -361,10 +362,15 @@ final class MediaLibraryController extends Controller
             return $this->failure('FILE_EXTENSION_NOT_ALLOWED', 'این پسوند در سیاست بارگذاری رسانه مجاز نیست.', 415);
         }
         $conversionPolicy = $mediaPolicy['conversion'] ?? (($isImage && $policyRow === null) ? ['enabled' => true, 'mode' => 'convert', 'target_format' => 'webp', 'excluded_extensions' => ['svg']] : []);
-        $shouldConvertImage = $isImage
-            && (($conversionPolicy['enabled'] ?? ($policyRow === null)) === true)
-            && (($conversionPolicy['mode'] ?? 'convert') === 'convert')
-            && ! in_array($sourceExtension, array_map('strtolower', $conversionPolicy['excluded_extensions'] ?? []), true);
+        $conversionEnabled = ($conversionPolicy['enabled'] ?? ($isImage && $policyRow === null)) === true
+            && ($conversionPolicy['mode'] ?? ($isImage ? 'convert' : 'preserve')) === 'convert';
+        $conversionExcluded = in_array($sourceExtension, array_map('strtolower', $conversionPolicy['excluded_extensions'] ?? []), true);
+        $shouldConvertImage = $isImage && $conversionEnabled && ! $conversionExcluded;
+        $shouldConvertMedia = ! $isImage
+            && in_array($mediaCategory, ['videos', 'audios', 'documents'], true)
+            && $conversionEnabled
+            && ! $conversionExcluded;
+        $shouldConvert = $shouldConvertImage || $shouldConvertMedia;
         $sourceContents = file_get_contents($sourcePath);
 
         if (! is_string($sourceContents)) {
@@ -374,7 +380,7 @@ final class MediaLibraryController extends Controller
 
         $width = null;
         $height = null;
-        $webpContents = null;
+        $processedContents = null;
         $imagePpi = null;
         $isAnimatedGif = false;
         $outputMime = $sourceMime;
@@ -411,7 +417,7 @@ final class MediaLibraryController extends Controller
 
                 if ($shouldConvertImage) {
                     if ($isAnimatedGif) {
-                        [$webpContents, $width, $height] = $this->convertAnimatedGifToWebp(
+                        [$processedContents, $width, $height] = $this->convertAnimatedGifToWebp(
                             $sourcePath,
                             (int) $settings->max_image_width,
                             (int) $settings->max_image_height,
@@ -424,35 +430,45 @@ final class MediaLibraryController extends Controller
                             width: (int) $settings->max_image_width,
                             height: (int) $settings->max_image_height,
                         );
-                        $webpContents = $image->toWebp((int) $settings->webp_quality)->toString();
+                        $processedContents = $image->toWebp((int) $settings->webp_quality)->toString();
                         $width = $image->width();
                         $height = $image->height();
                     }
 
-                    $outputMime = (new \finfo(FILEINFO_MIME_TYPE))->buffer($webpContents);
+                    $outputMime = (new \finfo(FILEINFO_MIME_TYPE))->buffer($processedContents);
 
-                    if ($outputMime !== 'image/webp' || substr($webpContents, 0, 4) !== 'RIFF' || substr($webpContents, 8, 4) !== 'WEBP') {
+                    if ($outputMime !== 'image/webp' || substr($processedContents, 0, 4) !== 'RIFF' || substr($processedContents, 8, 4) !== 'WEBP') {
                         throw new \RuntimeException('Image conversion did not produce a valid WebP output.');
                     }
 
-                    if ($isAnimatedGif && ! $this->isAnimatedWebp($webpContents)) {
+                    if ($isAnimatedGif && ! $this->isAnimatedWebp($processedContents)) {
                         throw new \RuntimeException('Animated image conversion did not preserve every frame.');
                     }
 
                     $outputExtension = 'webp';
                 }
+            } elseif ($shouldConvertMedia) {
+                $converted = app(ConvertMediaFile::class)->execute(
+                    $mediaCategory,
+                    $sourceContents,
+                    $sourceExtension,
+                    (string) ($conversionPolicy['target_format'] ?? ''),
+                );
+                $processedContents = $converted['contents'];
+                $outputMime = $converted['mime_type'];
+                $outputExtension = $converted['extension'];
             }
         } catch (Throwable $exception) {
             $failureAction = ($mediaPolicy['error_handling']['enabled'] ?? true)
                 ? ($mediaPolicy['error_handling']['failure_action'] ?? 'reject_upload')
                 : 'reject_upload';
-            if ($shouldConvertImage && $width !== null && $height !== null && $failureAction === 'keep_original') {
+            if ($shouldConvert && $failureAction === 'keep_original') {
                 Log::warning('Image conversion failed; preserving the verified source file.', [
                     'request_id' => $request->attributes->get('request_id'),
                     'exception' => $exception::class,
                     'message' => $exception->getMessage(),
                 ]);
-                $webpContents = null;
+                $processedContents = null;
                 $outputMime = $sourceMime;
                 $outputExtension = $sourceExtension;
             } else {
@@ -467,7 +483,7 @@ final class MediaLibraryController extends Controller
         }
 
         $sourceChecksum = hash('sha256', $sourceContents);
-        $finalContents = $webpContents ?? $sourceContents;
+        $finalContents = $processedContents ?? $sourceContents;
 
         if (strlen($finalContents) > min($maxBytes, $categoryLimit)) {
 
@@ -500,7 +516,7 @@ final class MediaLibraryController extends Controller
                 $sourceContents,
                 $sourceChecksum,
                 $finalContents,
-                $webpContents,
+                $processedContents,
                 $finalChecksum,
                 $width,
                 $height,
@@ -652,7 +668,7 @@ final class MediaLibraryController extends Controller
                         'source_byte_size' => strlen($sourceContents),
                         'storage_strategy' => 'canonical_output',
                         'image_ppi' => $imagePpi,
-                        'webp_quality' => $webpContents !== null ? (int) $settings->webp_quality : null,
+                        'webp_quality' => $isImage && $processedContents !== null ? (int) $settings->webp_quality : null,
                     ],
                 ];
 
@@ -932,7 +948,7 @@ final class MediaLibraryController extends Controller
         $width = null;
         $height = null;
         $imagePpi = null;
-        $webpContents = null;
+        $processedContents = null;
         $outputMime = $sourceMime;
         $outputExtension = (string) $asset->extension;
 
@@ -970,7 +986,7 @@ final class MediaLibraryController extends Controller
                 }
 
                 if ($sourceMime === 'image/gif' && $this->isAnimatedGif($sourcePath)) {
-                    [$webpContents, $width, $height] = $this->convertAnimatedGifToWebp(
+                    [$processedContents, $width, $height] = $this->convertAnimatedGifToWebp(
                         $sourcePath,
                         (int) $settings->max_image_width,
                         (int) $settings->max_image_height,
@@ -983,23 +999,23 @@ final class MediaLibraryController extends Controller
                         width: (int) $settings->max_image_width,
                         height: (int) $settings->max_image_height,
                     );
-                    $webpContents = $image->toWebp((int) $settings->webp_quality)->toString();
+                    $processedContents = $image->toWebp((int) $settings->webp_quality)->toString();
                     $width = $image->width();
                     $height = $image->height();
                 }
 
-                $outputMime = (new \finfo(FILEINFO_MIME_TYPE))->buffer($webpContents);
+                $outputMime = (new \finfo(FILEINFO_MIME_TYPE))->buffer($processedContents);
 
                 if (
                     $outputMime !== 'image/webp'
-                    || substr($webpContents, 0, 4) !== 'RIFF'
-                    || substr($webpContents, 8, 4) !== 'WEBP'
+                    || substr($processedContents, 0, 4) !== 'RIFF'
+                    || substr($processedContents, 8, 4) !== 'WEBP'
                 ) {
 
                     return $this->failure('IMAGE_PROCESSING_FAILED', 'تبدیل تصویر به WebP کامل نشد؛ فایل فعلی بدون تغییر باقی ماند.', 422);
                 }
 
-                if ($sourceMime === 'image/gif' && $this->isAnimatedGif($sourcePath) && ! $this->isAnimatedWebp($webpContents)) {
+                if ($sourceMime === 'image/gif' && $this->isAnimatedGif($sourcePath) && ! $this->isAnimatedWebp($processedContents)) {
 
                     return $this->failure('IMAGE_ANIMATION_LOST', 'حفظ فریم‌های تصویر متحرک انجام نشد؛ فایل فعلی بدون تغییر باقی ماند.', 422);
                 }
@@ -1016,7 +1032,7 @@ final class MediaLibraryController extends Controller
             return $this->failure('FILE_PROCESSING_FAILED', 'پردازش فایل جایگزین انجام نشد؛ فایل فعلی بدون تغییر باقی ماند.', 422);
         }
 
-        $finalContents = $webpContents ?? $contents;
+        $finalContents = $processedContents ?? $contents;
 
         if (strlen($finalContents) > $maxBytes) {
 
@@ -1033,7 +1049,7 @@ final class MediaLibraryController extends Controller
             $result = DB::transaction(function () use (
                 $library, $tenantId, $userId, $assetId, $asset, $disk, $diskName, $finalContents, $checksum,
                 $sourceChecksum, $contents, $sourceMime, $outputMime, $outputExtension, $width, $height, $isImage,
-                $imagePpi, $webpContents, $settings, &$createdPaths, &$removedDerivatives, $request,
+                $imagePpi, $processedContents, $settings, &$createdPaths, &$removedDerivatives, $request,
             ): array {
                 $locked = $this->assets($library, $tenantId, $userId)->lockForUpdate()->find($assetId);
 
@@ -1170,7 +1186,7 @@ final class MediaLibraryController extends Controller
                 $metadata['source_byte_size'] = strlen($contents);
                 $metadata['storage_strategy'] = 'canonical_output';
                 $metadata['image_ppi'] = $imagePpi;
-                $metadata['webp_quality'] = $webpContents !== null ? (int) $settings->webp_quality : null;
+                $metadata['webp_quality'] = $processedContents !== null ? (int) $settings->webp_quality : null;
                 $locked->original_path = $newPath;
                 $locked->storage_disk = $diskName;
                 $locked->mime_type = $outputMime;
