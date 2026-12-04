@@ -511,8 +511,6 @@ final class MediaLibraryController extends Controller
                 $requestKey,
                 $validated,
                 $isAvatar,
-                $isImage,
-                $isAnimatedGif,
                 $settings,
                 $mediaPolicy,
                 $policyRow,
