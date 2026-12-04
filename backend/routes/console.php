@@ -26,7 +26,7 @@ Artisan::command('media:reconcile-purges {--limit=100}', function () {
         $staleQueuedBefore = $now->copy()->subMinutes(5);
         $rows = DB::table('media_asset_purge_operations')
             ->where(function ($query): void {
-                $query->whereIn('status', ['pending', 'waiting_retention', 'retryable', 'failed', 'deleting', 'queued', 'rollback_cleanup_pending', 'rollback_cleanup_failed'])
+                $query->whereIn('status', ['pending', 'waiting_retention', 'retryable', 'failed', 'deleting', 'queued', 'rollback_cleanup_pending', 'rollback_cleanup_failed', 'rollback_failed'])
                     ->orWhere(function ($blocked): void {
                         $blocked->where('status', 'blocked')->whereExists(function ($lineage): void {
                             $lineage->select(DB::raw(1))
@@ -77,7 +77,7 @@ Artisan::command('media:reconcile-purges {--limit=100}', function () {
                 ->first();
 
             $needsRollback = $lineage !== null && (
-                in_array((string) $operation->status, ['retryable', 'failed', 'deleting', 'blocked'], true)
+                in_array((string) $operation->status, ['retryable', 'failed', 'deleting', 'blocked', 'rollback_failed'], true)
                 || ((string) $operation->status === 'queued' && (int) $operation->attempts > 0)
             );
 
@@ -115,7 +115,7 @@ Artisan::command('media:reconcile-purges {--limit=100}', function () {
             if (! in_array($status, ['rollback_cleanup_pending', 'cancelled'], true)) {
                 DB::table('media_asset_purge_operations')->where('id', $operation->id)->update([
                     'status' => $lineage !== null ? 'rollback_failed' : 'retryable',
-                    'available_at' => $lineage !== null ? null : now()->addMinute(),
+                    'available_at' => $lineage !== null ? now()->addMinutes(15) : now()->addMinute(),
                     'last_error' => mb_substr($exception->getMessage(), 0, 4000),
                     'updated_at' => now(),
                 ]);

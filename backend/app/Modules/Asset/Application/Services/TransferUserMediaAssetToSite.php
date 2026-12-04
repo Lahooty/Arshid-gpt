@@ -364,7 +364,7 @@ final class TransferUserMediaAssetToSite
                         ->whereNotIn('status', ['rollback_cleanup_pending', 'cancelled'])
                         ->update([
                             'status' => 'rollback_failed',
-                            'available_at' => null,
+                            'available_at' => now()->addMinutes(15),
                             'last_error' => mb_substr($rollbackException->getMessage(), 0, 4000),
                             'updated_at' => now(),
                         ]);
