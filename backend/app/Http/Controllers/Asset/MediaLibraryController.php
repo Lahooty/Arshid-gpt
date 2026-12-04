@@ -445,7 +445,7 @@ final class MediaLibraryController extends Controller
             $failureAction = ($mediaPolicy['error_handling']['enabled'] ?? true)
                 ? ($mediaPolicy['error_handling']['failure_action'] ?? 'reject_upload')
                 : 'reject_upload';
-            if ($isImage && $shouldConvertImage && $width !== null && $height !== null && $failureAction === 'keep_original') {
+            if ($shouldConvertImage && $width !== null && $height !== null && $failureAction === 'keep_original') {
                 Log::warning('Image conversion failed; preserving the verified source file.', [
                     'request_id' => $request->attributes->get('request_id'),
                     'exception' => $exception::class,
@@ -494,6 +494,8 @@ final class MediaLibraryController extends Controller
                 $file,
                 $sourceMime,
                 $sourceExtension,
+                $isImage,
+                $isAnimatedGif,
                 $sourceContents,
                 $sourceChecksum,
                 $finalContents,
