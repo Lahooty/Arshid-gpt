@@ -5,16 +5,18 @@ declare(strict_types=1);
 namespace Modules\Asset\Application\Services;
 
 use DomainException;
+use Illuminate\Support\Facades\File;
+use Illuminate\Support\Str;
 use Imagick;
 use ImagickDraw;
 use ImagickPixel;
-use Illuminate\Support\Facades\File;
-use Illuminate\Support\Str;
 use RuntimeException;
 
 final class ApplyMediaVideoWatermark
 {
-    public function __construct(private readonly MediaConversionExecutor $executor) {}
+    public function __construct(private readonly MediaConversionExecutor $executor)
+    {
+    }
 
     /**
      * @param array<string, mixed> $preset
