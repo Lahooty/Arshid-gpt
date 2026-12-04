@@ -12,8 +12,8 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
-use Modules\Asset\Application\Services\CropMediaVideo;
 use Modules\Asset\Application\Services\ApplyMediaVideoWatermark;
+use Modules\Asset\Application\Services\CropMediaVideo;
 use Modules\Identity\Application\Account\CurrentAccount;
 use Throwable;
 
