@@ -154,8 +154,11 @@ final class MediaLibraryController extends Controller
         };
         $assets = $query->orderBy($sort, $filters['direction'] ?? 'desc')
             ->orderBy('id', 'desc')
-            ->paginate((int) ($filters['per_page'] ?? 30))
-            ->through(fn ($asset): array => $this->assetPayload($asset, $library));
+            ->paginate((int) ($filters['per_page'] ?? 30));
+        $ownership = $this->assetOwnershipMetadata($assets->getCollection()->all(), $library);
+        $assets->setCollection($assets->getCollection()->map(
+            fn ($asset): array => $this->assetPayload($asset, $library, $ownership[(int) $asset->id] ?? []),
+        ));
 
         return response()->json(['message' => 'فهرست فایل‌ها دریافت شد.', 'assets' => $assets]);
     }
@@ -1494,12 +1497,15 @@ final class MediaLibraryController extends Controller
 
         $assets = $query->orderBy($sort, $filters['direction'] ?? 'desc')
             ->orderBy('id', 'desc')
-            ->paginate((int) ($filters['per_page'] ?? 30))
-            ->through(fn (UserMediaAsset $asset): array => [
-                ...$this->assetPayload($asset, 'user'),
+            ->paginate((int) ($filters['per_page'] ?? 30));
+        $ownership = $this->assetOwnershipMetadata($assets->getCollection()->all(), 'user');
+        $assets->setCollection($assets->getCollection()->map(
+            fn (UserMediaAsset $asset): array => [
+                ...$this->assetPayload($asset, 'user', $ownership[(int) $asset->id] ?? []),
                 'original_name' => $asset->original_name,
                 'owner_user_id' => (int) $asset->owner_user_id,
-            ]);
+            ],
+        ));
 
         return response()->json(['message' => 'فهرست مرکزی فایل‌های کاربران دریافت شد.', 'assets' => $assets]);
     }
@@ -3699,40 +3705,15 @@ final class MediaLibraryController extends Controller
     }
 
     /** @return array<string, mixed> */
-    private function assetPayload(SiteMediaAsset|UserMediaAsset $asset, string $library): array
+    private function assetPayload(SiteMediaAsset|UserMediaAsset $asset, string $library, array $ownership = []): array
     {
         $metadata = is_array($asset->metadata) ? $asset->metadata : [];
-        $lineage = $library === 'site'
-            ? DB::table('media_asset_transfer_lineages')
-                ->where('tenant_id', $asset->tenant_id)
-                ->where('destination_library', 'site')
-                ->where('destination_asset_id', $asset->id)
-                ->first(['original_owner_user_id'])
-            : null;
-        $ownerId = $library === 'user'
-            ? (int) $asset->owner_user_id
-            : ($lineage !== null
-                ? (int) ($lineage->original_owner_user_id ?? 0)
-                : (int) ($asset->uploaded_by_user_id ?? 0));
-        $ownerName = $ownerId > 0
-            ? DB::table('users')->where('id', $ownerId)->value('name')
-            : null;
-        if ($library === 'site') {
-            $usageCount = SiteMediaUsage::query()
-                ->where('tenant_id', $asset->tenant_id)
-                ->where('asset_id', $asset->id)
-                ->count();
-        } else {
-            $usageCount = DB::table('users')->where('avatar_asset_id', $asset->id)->count();
-
-            if (DB::getSchemaBuilder()->hasTable('user_media_watermark_presets')) {
-                $usageCount += DB::table('user_media_watermark_presets')
-                    ->where('tenant_id', $asset->tenant_id)
-                    ->where('owner_user_id', $ownerId)
-                    ->where('logo_asset_id', $asset->id)
-                    ->count();
-            }
+        if ($ownership === []) {
+            $ownership = $this->assetOwnershipMetadata([$asset], $library)[(int) $asset->id] ?? [];
         }
+        $ownerId = (int) ($ownership['owner_user_id'] ?? 0);
+        $ownerName = $ownership['owner_name'] ?? null;
+        $usageCount = (int) ($ownership['usage_count'] ?? 0);
 
         return [
             'id' => $asset->id,
@@ -3751,8 +3732,101 @@ final class MediaLibraryController extends Controller
             'owner_user_id' => $ownerId > 0 ? $ownerId : null,
             'owner_name' => is_string($ownerName) && trim($ownerName) !== '' ? $ownerName : null,
             'usage_count' => $usageCount,
-            'usage_status' => $usageCount > 0 ? 'used' : 'unused',
+            'usage_status' => $ownership['usage_status'] ?? ($usageCount > 0 ? 'used' : 'unused'),
         ];
+    }
+
+    /**
+     * @param array<int, SiteMediaAsset|UserMediaAsset> $assets
+     * @return array<int, array{owner_user_id: int|null, owner_name: string|null, usage_count: int, usage_status: string}>
+     */
+    private function assetOwnershipMetadata(array $assets, string $library): array
+    {
+        if ($assets === []) {
+
+            return [];
+        }
+
+        $assetIds = array_values(array_map(static fn (SiteMediaAsset|UserMediaAsset $asset): int => (int) $asset->id, $assets));
+        $ownerIds = [];
+        $usageCounts = [];
+        $lineageOwners = [];
+
+        if ($library === 'site') {
+            $lineages = DB::table('media_asset_transfer_lineages')
+                ->where('tenant_id', $assets[0]->tenant_id)
+                ->where('destination_library', 'site')
+                ->whereIn('destination_asset_id', $assetIds)
+                ->get(['destination_asset_id', 'original_owner_user_id']);
+
+            foreach ($lineages as $lineage) {
+                $lineageOwners[(int) $lineage->destination_asset_id] = (int) ($lineage->original_owner_user_id ?? 0);
+            }
+
+            foreach ($assets as $asset) {
+                $assetId = (int) $asset->id;
+                $ownerIds[$assetId] = array_key_exists($assetId, $lineageOwners)
+                    ? $lineageOwners[$assetId]
+                    : (int) ($asset->uploaded_by_user_id ?? 0);
+            }
+
+            $usageCounts = DB::table('site_media_usages')
+                ->where('tenant_id', $assets[0]->tenant_id)
+                ->whereIn('asset_id', $assetIds)
+                ->select('asset_id')
+                ->selectRaw('COUNT(*) as usage_count')
+                ->groupBy('asset_id')
+                ->pluck('usage_count', 'asset_id')
+                ->all();
+        } else {
+            foreach ($assets as $asset) {
+                $ownerIds[(int) $asset->id] = (int) $asset->owner_user_id;
+            }
+
+            $usageCounts = DB::table('users')
+                ->whereIn('avatar_asset_id', $assetIds)
+                ->select('avatar_asset_id')
+                ->selectRaw('COUNT(*) as usage_count')
+                ->groupBy('avatar_asset_id')
+                ->pluck('usage_count', 'avatar_asset_id')
+                ->all();
+
+            if (DB::getSchemaBuilder()->hasTable('user_media_watermark_presets')) {
+                $watermarkCounts = DB::table('user_media_watermark_presets')
+                    ->where('tenant_id', $assets[0]->tenant_id)
+                    ->whereIn('logo_asset_id', $assetIds)
+                    ->select('logo_asset_id')
+                    ->selectRaw('COUNT(*) as usage_count')
+                    ->groupBy('logo_asset_id')
+                    ->pluck('usage_count', 'logo_asset_id')
+                    ->all();
+
+                foreach ($watermarkCounts as $assetId => $count) {
+                    $usageCounts[$assetId] = (int) ($usageCounts[$assetId] ?? 0) + (int) $count;
+                }
+            }
+        }
+
+        $uniqueOwnerIds = array_values(array_unique(array_filter($ownerIds, static fn (int $ownerId): bool => $ownerId > 0)));
+        $names = $uniqueOwnerIds === []
+            ? []
+            : DB::table('users')->whereIn('id', $uniqueOwnerIds)->pluck('name', 'id')->all();
+
+        $result = [];
+        foreach ($assets as $asset) {
+            $assetId = (int) $asset->id;
+            $ownerId = (int) ($ownerIds[$assetId] ?? 0);
+            $usageCount = (int) ($usageCounts[$assetId] ?? 0);
+            $ownerName = $ownerId > 0 ? ($names[$ownerId] ?? null) : null;
+            $result[$assetId] = [
+                'owner_user_id' => $ownerId > 0 ? $ownerId : null,
+                'owner_name' => is_string($ownerName) && trim($ownerName) !== '' ? $ownerName : null,
+                'usage_count' => $usageCount,
+                'usage_status' => $usageCount > 0 ? 'used' : 'unused',
+            ];
+        }
+
+        return $result;
     }
 
     /** @param array<string, mixed> $metadata */
