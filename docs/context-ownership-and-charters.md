@@ -80,6 +80,7 @@ The following is the authoritative logical owner register for current business t
 | `user_media_derivatives`, `user_media_watermark_presets` | Asset | User media derivatives and watermark |
 | `user_media_audit_events` | Asset | User media audit |
 | `site_media_library_settings`, `user_media_library_settings`, `media_upload_idempotencies` | Asset | Independent Site/User media settings and upload idempotency |
+| `site_media_processing_settings`, `site_media_processing_setting_events` | Asset | Tenant-scoped media upload/conversion/processing policies and revisioned settings audit |
 | `media_asset_transfer_lineages` | Asset | Durable cross-library transfer lineage, original-owner attribution, and destination deduplication |
 | `media_asset_purge_operations` | Asset | Durable purge manifest, retry state and recovery lifecycle |
 | `media_asset_transfer_operation_leases` | Asset | Active transfer heartbeat and reconciliation lease |
