@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Tests\Unit;
 
-use Mockery;
 use Modules\Asset\Application\Services\ConvertMediaFile;
 use Modules\Asset\Application\Services\MediaConversionExecutor;
 use Tests\TestCase;
@@ -48,15 +47,20 @@ final class ConvertMediaFileTest extends TestCase
         string $output,
         string $outputName,
     ): array {
-        $executor = Mockery::mock(MediaConversionExecutor::class);
-        $executor->shouldReceive('run')->once()->andReturnUsing(
-            static function (array $command, int $timeout) use ($output, $outputName): void {
+        $executor = new class($output, $outputName) extends MediaConversionExecutor {
+            public function __construct(
+                private readonly string $output,
+                private readonly string $outputName,
+            ) {}
+
+            public function run(array $command, int $timeout): void
+            {
                 self::assertGreaterThan(0, $timeout);
                 $directory = dirname((string) end($command));
-                $outputPath = $directory.'/'.$outputName;
-                self::assertNotFalse(file_put_contents($outputPath, $output));
-            },
-        );
+                $outputPath = $directory.'/'.$this->outputName;
+                self::assertNotFalse(file_put_contents($outputPath, $this->output));
+            }
+        };
 
         $service = new ConvertMediaFile($executor);
 
