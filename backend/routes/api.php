@@ -36,7 +36,11 @@ Route::prefix('v1')->middleware('web')->group(function (): void {
     Route::post('/auth/login', [AuthenticationController::class, 'login'])->middleware(['guest', RejectFilledHoneypot::class])->name('auth.login');
     Route::post('/identity/invitations/accept', [UserManagementController::class, 'acceptInvitation'])->middleware(['guest', RejectFilledHoneypot::class])->name('identity.invitations.accept');
 
-    Route::middleware('auth')->group(function (): void {\n        Route::get('/settings/media', [SiteMediaProcessingSettingsController::class, 'show'])\n            ->middleware('permission:settings.site.view')->name('settings.media.show');\n        Route::put('/settings/media', [SiteMediaProcessingSettingsController::class, 'update'])\n            ->middleware('permission:settings.site.update')->name('settings.media.update');
+    Route::middleware('auth')->group(function (): void {
+        Route::get('/settings/media', [SiteMediaProcessingSettingsController::class, 'show'])
+            ->middleware('permission:settings.site.view')->name('settings.media.show');
+        Route::put('/settings/media', [SiteMediaProcessingSettingsController::class, 'update'])
+            ->middleware('permission:settings.site.update')->name('settings.media.update');
         Route::get('/settings/site-type-migration', [SiteTypeMigrationController::class, 'show'])->name('settings.site-type-migration.show');
         Route::post('/settings/site-type-migration/retry', [SiteTypeMigrationController::class, 'retry'])->name('settings.site-type-migration.retry');
         Route::post('/auth/logout', [AuthenticationController::class, 'logout'])->name('auth.logout');
