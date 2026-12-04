@@ -118,6 +118,50 @@ final class SiteMediaProcessingSettingsTest extends TestCase
             ->assertJsonPath('asset.extension', 'png');
     }
 
+    public function test_image_derivative_dimensions_follow_the_saved_media_policy(): void
+    {
+        [$owner, $tenantId] = $this->owner('media-policy-derivative-sizes@example.com');
+        $configuration = $this->configuration();
+        $configuration['media_types']['images']['conversion'] = [
+            'enabled' => false,
+            'mode' => 'preserve',
+            'target_format' => null,
+            'excluded_extensions' => [],
+        ];
+        $configuration['media_types']['images']['processing']['derivatives'] = [
+            'enabled' => true,
+            'variants' => [
+                'full' => ['enabled' => true, 'width' => 800, 'height' => 600, 'quality' => 90],
+                'medium' => ['enabled' => true, 'width' => 400, 'height' => 300, 'quality' => 85],
+                'small' => ['enabled' => true, 'width' => 200, 'height' => 150, 'quality' => 80],
+                'thumbnail_grid' => ['enabled' => true, 'width' => 100, 'height' => 75],
+                'thumbnail_list' => ['enabled' => true, 'width' => 50, 'height' => 38],
+            ],
+        ];
+
+        $this->actingAs($owner)->putJson('/api/v1/settings/media', [
+            'revision' => 0,
+            'configuration' => $configuration,
+        ])->assertOk();
+
+        $response = $this->actingAs($owner)->postJson('/api/v1/media/site/assets', [
+            'file' => UploadedFile::fake()->image('variants.png', 1600, 1200)->mimeType('image/png'),
+        ])->assertCreated();
+
+        $assetId = (int) $response->json('asset.id');
+        $variants = DB::table('site_media_derivatives')
+            ->where('tenant_id', $tenantId)
+            ->where('asset_id', $assetId)
+            ->pluck('width', 'variant')
+            ->all();
+
+        self::assertSame(800, (int) $variants['large']);
+        self::assertSame(400, (int) $variants['medium']);
+        self::assertSame(200, (int) $variants['small']);
+        self::assertSame(100, (int) $variants['thumbnail']);
+        self::assertSame(50, (int) $variants['thumbnail_list']);
+    }
+
     public function test_invalid_upload_policy_is_rejected(): void
     {
         [$owner] = $this->owner('media-policy-invalid@example.com');
