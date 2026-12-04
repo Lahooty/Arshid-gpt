@@ -161,10 +161,12 @@ final class MediaLibraryTransferSecurityTest extends TestCase
             'actor_user_id' => $ownerId,
             'owner_user_id' => $ownerId,
             'asset_id' => $sourceUserAssetId,
-            'folder_id' => null,
             'action' => 'asset.transferred_to_site_media',
             'request_id' => 'lineage-reconcile-test',
-            'metadata' => json_encode(['operation' => 'move'], JSON_THROW_ON_ERROR),
+            'metadata' => json_encode([
+                'operation' => 'move',
+                'source_asset_id' => $sourceUserAssetId,
+            ], JSON_THROW_ON_ERROR),
             'created_at' => now(),
         ]);
 
@@ -184,7 +186,7 @@ final class MediaLibraryTransferSecurityTest extends TestCase
                 'original_owner_user_id' => $ownerId + 100000,
                 'operation_actor_user_id' => $ownerId,
                 'operation' => 'move',
-                'request_id' => null,
+                'request_id' => 'lineage-reconcile-test',
                 'created_at' => now(),
                 'updated_at' => now(),
             ],

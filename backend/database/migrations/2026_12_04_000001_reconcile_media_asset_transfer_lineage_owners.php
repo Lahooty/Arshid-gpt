@@ -15,11 +15,17 @@ return new class extends Migration
             ->orderBy('id')
             ->chunkById(500, function ($lineages): void {
                 foreach ($lineages as $lineage) {
-                    $originalOwnerId = DB::table('user_media_audit_events')
+                    $auditQuery = DB::table('user_media_audit_events')
                         ->where('tenant_id', $lineage->tenant_id)
-                        ->where('asset_id', $lineage->source_asset_id)
                         ->where('action', 'asset.transferred_to_site_media')
                         ->whereNotNull('owner_user_id')
+                        ->where('metadata->source_asset_id', (string) $lineage->source_asset_id);
+
+                    if ($lineage->request_id !== null) {
+                        $auditQuery->where('request_id', $lineage->request_id);
+                    }
+
+                    $originalOwnerId = $auditQuery
                         ->orderBy('created_at')
                         ->orderBy('id')
                         ->value('owner_user_id');
