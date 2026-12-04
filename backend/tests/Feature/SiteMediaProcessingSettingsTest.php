@@ -9,6 +9,8 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
+use Mockery;
+use Modules\Asset\Application\Services\MediaConversionExecutor;
 use Modules\Identity\Application\Account\CurrentAccount;
 use Modules\Identity\Application\User\BootstrapOwner;
 use Modules\Settings\Domain\Site\SiteCountryCode;
@@ -167,6 +169,61 @@ final class SiteMediaProcessingSettingsTest extends TestCase
         self::assertSame(200, (int) $variants['small']);
         self::assertSame(100, (int) $variants['thumbnail']);
         self::assertSame(50, (int) $variants['thumbnail_list']);
+    }
+
+    public function test_video_audio_and_document_conversion_targets_are_accepted_and_invalid_targets_rejected(): void
+    {
+        [$owner] = $this->owner('media-policy-conversion-targets@example.com');
+        $configuration = $this->configuration();
+        $configuration['media_types']['videos']['conversion'] = ['enabled' => true, 'mode' => 'convert', 'target_format' => 'mp4', 'excluded_extensions' => []];
+        $configuration['media_types']['audio']['conversion'] = ['enabled' => true, 'mode' => 'convert', 'target_format' => 'mp3', 'excluded_extensions' => []];
+        $configuration['media_types']['documents']['conversion'] = ['enabled' => true, 'mode' => 'convert', 'target_format' => 'pdf', 'excluded_extensions' => []];
+
+        $this->actingAs($owner)->putJson('/api/v1/settings/media', [
+            'revision' => 0,
+            'configuration' => $configuration,
+        ])->assertOk();
+
+        $configuration['media_types']['audio']['conversion']['target_format'] = 'pdf';
+        $this->actingAs($owner)->putJson('/api/v1/settings/media', [
+            'revision' => 1,
+            'configuration' => $configuration,
+        ])->assertUnprocessable();
+    }
+
+    public function test_document_upload_uses_the_saved_conversion_policy(): void
+    {
+        [$owner] = $this->owner('media-policy-document-conversion@example.com');
+        $configuration = $this->configuration();
+        $configuration['media_types']['documents']['conversion'] = [
+            'enabled' => true,
+            'mode' => 'convert',
+            'target_format' => 'pdf',
+            'excluded_extensions' => [],
+        ];
+        $configuration['media_types']['documents']['error_handling']['failure_action'] = 'reject_upload';
+
+        $this->actingAs($owner)->putJson('/api/v1/settings/media', [
+            'revision' => 0,
+            'configuration' => $configuration,
+        ])->assertOk();
+
+        $pdf = "%PDF-1.4\n1 0 obj\n<< /Type /Catalog >>\nendobj\ntrailer\n<< /Root 1 0 R >>\n%%EOF";
+        $executor = Mockery::mock(MediaConversionExecutor::class);
+        $executor->shouldReceive('run')->once()->andReturnUsing(
+            static function (array $command, int $timeout) use ($pdf): void {
+                self::assertGreaterThan(0, $timeout);
+                $inputPath = (string) end($command);
+                self::assertNotFalse(file_put_contents(dirname($inputPath).'/source.pdf', $pdf));
+            },
+        );
+        $this->app->instance(MediaConversionExecutor::class, $executor);
+
+        $this->actingAs($owner)->postJson('/api/v1/media/site/assets', [
+            'file' => UploadedFile::fake()->createWithContent('meeting-notes.txt', 'Meeting notes for conversion.'),
+        ])->assertCreated()
+            ->assertJsonPath('asset.mime_type', 'application/pdf')
+            ->assertJsonPath('asset.extension', 'pdf');
     }
 
     public function test_invalid_upload_policy_is_rejected(): void
