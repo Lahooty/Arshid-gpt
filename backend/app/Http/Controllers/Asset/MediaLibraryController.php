@@ -1610,13 +1610,18 @@ final class MediaLibraryController extends Controller
                 'image' => 'image/%',
                 'video' => 'video/%',
                 'audio' => 'audio/%',
-                'font' => 'font/%',
+                'font' => null,
                 'document' => null,
                 default => null,
             };
 
             if ($pattern !== null) {
                 $query->where('mime_type', 'like', $pattern);
+            } elseif ($filters['type'] === 'font') {
+                $query->where(static function (EloquentBuilder $builder): void {
+                    $builder->where('mime_type', 'like', 'font/%')
+                        ->orWhere('mime_type', 'like', 'application/x-font-%');
+                });
             } elseif ($filters['type'] === 'document') {
                 $query->whereIn('mime_type', [
                     'application/pdf', 'text/plain', 'text/csv', 'application/msword',
