@@ -380,6 +380,38 @@ final class OutboxRelayTest extends TestCase
         self::assertSame(['suppressed', 'suppressed'], $deliveries->pluck('status')->all());
     }
 
+    public function test_immediate_relay_outage_does_not_unwind_committed_domain_transaction(): void
+    {
+        $tenantId = '51515151-5151-4151-8151-515151515151';
+        $connection = DB::connection();
+        $connection->rollBack();
+
+        try {
+            $relay = \\Mockery::mock(OutboxRelay::class);
+            $relay->shouldReceive('relay')
+                ->once()
+                ->andThrow(new \\RuntimeException('Temporary outbox database outage.'));
+            $this->app->instance(OutboxRelay::class, $relay);
+
+            DB::transaction(fn () => app(OutboxMessageWriter::class)->record(
+                new OutboxRelayTestMandatoryIntegrationEvent(Carbon::now()),
+                $tenantId,
+            ));
+
+            self::assertDatabaseCount('outbox_messages', 1);
+            self::assertSame(
+                ['pending', 'pending'],
+                DB::table('outbox_deliveries')
+                    ->where('tenant_id', $tenantId)
+                    ->orderBy('channel')
+                    ->pluck('status')
+                    ->all(),
+            );
+        } finally {
+            $connection->beginTransaction();
+        }
+    }
+
     public function test_mandatory_events_bypass_never_policy_for_both_channels(): void
     {
         $tenantId = '49494949-4949-4949-8494-494949494949';
