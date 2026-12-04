@@ -343,12 +343,7 @@ final class MediaLibraryController extends Controller
 
         $isImage = in_array($sourceMime, self::IMAGE_MIMES, true);
         $sourceExtension = strtolower($file->guessExtension() ?: $mappedExtension);
-        $uploadPolicy = $mediaPolicy['upload'] ?? [
-            'enabled' => true,
-            'mode' => 'allow_all',
-            'allowed_extensions' => [],
-            'excluded_extensions' => $isImage && $policyRow === null ? ['svg'] : [],
-        ];
+        $uploadPolicy = $mediaPolicy['upload'] ?? ['enabled' => true, 'mode' => 'allow_all', 'allowed_extensions' => [], 'excluded_extensions' => $isImage && $policyRow === null ? ['svg'] : []];
         $allowedExtensions = array_map('strtolower', $uploadPolicy['allowed_extensions'] ?? []);
         $excludedExtensions = array_map('strtolower', $uploadPolicy['excluded_extensions'] ?? []);
         $extensionAllowed = ($uploadPolicy['mode'] ?? 'allow_all') === 'allow_selected'
@@ -357,9 +352,7 @@ final class MediaLibraryController extends Controller
         if (! $extensionAllowed) {
             return $this->failure('FILE_EXTENSION_NOT_ALLOWED', 'این پسوند در سیاست بارگذاری رسانه مجاز نیست.', 415);
         }
-        $conversionPolicy = $mediaPolicy['conversion'] ?? ($isImage && $policyRow === null
-            ? ['enabled' => true, 'mode' => 'convert', 'target_format' => 'webp', 'excluded_extensions' => ['svg']]
-            : []);
+        $conversionPolicy = $mediaPolicy['conversion'] ?? (($isImage && $policyRow === null) ? ['enabled' => true, 'mode' => 'convert', 'target_format' => 'webp', 'excluded_extensions' => ['svg']] : []);
         $shouldConvertImage = $isImage
             && (($conversionPolicy['enabled'] ?? ($policyRow === null)) === true)
             && (($conversionPolicy['mode'] ?? 'convert') === 'convert')
@@ -445,8 +438,7 @@ final class MediaLibraryController extends Controller
             $failureAction = ($mediaPolicy['error_handling']['enabled'] ?? true)
                 ? ($mediaPolicy['error_handling']['failure_action'] ?? 'reject_upload')
                 : 'reject_upload';
-            if ($shouldConvertImage) {
-                if ($width !== null && $height !== null && $failureAction === 'keep_original') {
+            if ($shouldConvertImage && $width !== null && $height !== null && $failureAction === 'keep_original') {
                 Log::warning('Image conversion failed; preserving the verified source file.', [
                     'request_id' => $request->attributes->get('request_id'),
                     'exception' => $exception::class,
@@ -455,15 +447,6 @@ final class MediaLibraryController extends Controller
                 $webpContents = null;
                 $outputMime = $sourceMime;
                 $outputExtension = $sourceExtension;
-                } else {
-                    Log::warning('Media upload processing failed.', [
-                    'request_id' => $request->attributes->get('request_id'),
-                    'exception' => $exception::class,
-                    'message' => $exception->getMessage(),
-                ]);
-
-                    return $this->failure('FILE_PROCESSING_FAILED', 'پردازش فایل انجام نشد؛ لطفاً دوباره تلاش کنید.', 422);
-                }
             } else {
                 Log::warning('Media upload processing failed.', [
                     'request_id' => $request->attributes->get('request_id'),
