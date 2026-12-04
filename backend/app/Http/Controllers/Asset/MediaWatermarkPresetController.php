@@ -213,7 +213,7 @@ final class MediaWatermarkPresetController extends Controller
         try {
             $image = new \Imagick;
             if (! $image->readImageBlob(Storage::disk((string) $asset->storage_disk)->get((string) $asset->original_path))) {
-                throw new \RuntimeException('تصویر قابل خواندن نیست.');
+                throw new \DomainException('تصویر قابل خواندن نیست.');
             }
             $frames = $image->coalesceImages();
             foreach ($frames as $frame) {
@@ -258,8 +258,21 @@ final class MediaWatermarkPresetController extends Controller
                 'Cache-Control' => 'no-store, private',
                 'X-Robots-Tag' => 'noindex, nofollow, noarchive',
             ]);
-        } catch (\Throwable $exception) {
-            return response()->json(['message' => 'ساخت پیش‌نمایش واترمارک ناموفق بود.'], 422);
+        } catch (\DomainException|\ImagickException $exception) {
+            if (isset($frames) && $frames instanceof \Imagick) {
+                $frames->clear();
+            }
+            if (isset($image) && $image instanceof \Imagick) {
+                $image->clear();
+            }
+
+            return response()->json([
+                'error' => [
+                    'code' => 'MEDIA_IMAGE_PREVIEW_REJECTED',
+                    'message' => 'تصویر یا محتوای آن برای ساخت پیش‌نمایش قابل پردازش نیست.',
+                    'request_id' => $request->attributes->get('request_id'),
+                ],
+            ], 422);
         }
     }
 

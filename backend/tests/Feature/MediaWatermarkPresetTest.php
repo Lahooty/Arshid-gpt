@@ -124,6 +124,27 @@ final class MediaWatermarkPresetTest extends TestCase
         self::assertSame($auditCount, DB::table('site_media_audit_events')->where('tenant_id', $tenantId)->count());
     }
 
+    public function test_invalid_image_preview_uses_the_standard_media_error_envelope(): void
+    {
+        [$owner] = $this->owner('watermark-preview-invalid-image@example.com');
+        $asset = $this->actingAs($owner)->postJson('/api/v1/media/site/assets', [
+            'file' => UploadedFile::fake()->image('invalid-preview-source.png', 80, 60)->mimeType('image/png'),
+        ])->assertCreated();
+        $assetId = (int) $asset->json('asset.id');
+        $path = (string) DB::table('site_media_assets')->where('id', $assetId)->value('original_path');
+
+        Storage::disk('media_private')->put($path, 'not-a-valid-image');
+
+        $this->actingAs($owner)->postJson('/api/v1/media/site/watermark-preview', [
+            'asset_id' => $assetId,
+            'kind' => 'text',
+            'level' => 'light',
+            'text' => 'ARSHIDA',
+        ])->assertUnprocessable()
+            ->assertJsonPath('error.code', 'MEDIA_IMAGE_PREVIEW_REJECTED')
+            ->assertJsonStructure(['error' => ['code', 'message', 'request_id']]);
+    }
+
     public function test_watermark_preset_cannot_be_deleted_while_derivatives_reference_it(): void
     {
         [$owner, $tenantId] = $this->owner('watermark-preset-referenced@example.com');
