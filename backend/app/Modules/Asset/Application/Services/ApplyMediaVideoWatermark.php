@@ -14,9 +14,7 @@ use RuntimeException;
 
 final class ApplyMediaVideoWatermark
 {
-    public function __construct(private readonly MediaConversionExecutor $executor)
-    {
-    }
+    public function __construct(private readonly MediaConversionExecutor $executor) {}
 
     /**
      * @param array<string, mixed> $preset
