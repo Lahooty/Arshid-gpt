@@ -1911,6 +1911,197 @@ final class MediaLibraryController extends Controller
         ], $failed > 0 ? 207 : 200);
     }
 
+    public function bulkTransferToUser(
+        Request $request,
+        string $library,
+        CurrentAccount $accounts,
+        AuthorizationService $authorization,
+        TransferSiteMediaAssetToUser $transfer,
+    ): JsonResponse {
+        [$tenantId, $userId] = $this->identity($request, $accounts);
+        abort_unless($this->library($library) === 'site', 404);
+
+        $authorizationContext = $request->attributes->get('authorization_context', []);
+        if (! is_array($authorizationContext)
+            || ! $authorization->allowsForContext($tenantId, $userId, 'user_media.assets.manage', $authorizationContext)) {
+            return $this->failure('MEDIA_PERMISSION_DENIED', 'برای کتابخانه مقصد مجوز مدیریت رسانه ندارید.', 403);
+        }
+
+        $data = $request->validate([
+            'asset_ids' => ['required', 'array', 'min:1', 'max:100'],
+            'asset_ids.*' => ['required', 'integer', 'min:1', 'distinct'],
+            'operation' => ['required', 'in:copy,move'],
+        ]);
+
+        $results = [];
+        $reportableByOwner = [];
+
+        foreach ($data['asset_ids'] as $rawId) {
+            $assetId = (int) $rawId;
+            $source = SiteMediaAsset::query()->where('tenant_id', $tenantId)->find($assetId);
+
+            if ($source === null) {
+                $results[] = [
+                    'asset_id' => $assetId,
+                    'destination_owner_user_id' => null,
+                    'status' => 'failed',
+                    'operation' => (string) $data['operation'],
+                    'code' => 'ASSET_NOT_FOUND',
+                ];
+                continue;
+            }
+
+            $lineage = DB::table('media_asset_transfer_lineages')
+                ->where('tenant_id', $tenantId)
+                ->where('destination_library', 'site')
+                ->where('destination_asset_id', $assetId)
+                ->first();
+
+            if ($lineage !== null) {
+                if ($lineage->source_library !== 'user'
+                    || $lineage->original_owner_user_id === null
+                    || (int) $lineage->original_owner_user_id < 1) {
+                    $results[] = [
+                        'asset_id' => $assetId,
+                        'destination_owner_user_id' => null,
+                        'status' => 'failed',
+                        'operation' => (string) $data['operation'],
+                        'code' => 'MEDIA_ORIGINAL_OWNER_UNKNOWN',
+                    ];
+                    continue;
+                }
+
+                $destinationOwnerId = (int) $lineage->original_owner_user_id;
+                $canRestoreOriginal = $authorization->allowsForContext(
+                    $tenantId,
+                    $userId,
+                    'user_media.assets.restore_original_owner',
+                    $authorizationContext,
+                );
+
+                if ($destinationOwnerId !== $userId) {
+                    $canRestoreOriginal = $canRestoreOriginal && $authorization->allowsForContext(
+                        $tenantId,
+                        $userId,
+                        'user_media.assets.view_all',
+                        $authorizationContext,
+                    );
+                }
+
+                if (! $canRestoreOriginal) {
+                    $results[] = [
+                        'asset_id' => $assetId,
+                        'destination_owner_user_id' => $destinationOwnerId,
+                        'status' => 'failed',
+                        'operation' => (string) $data['operation'],
+                        'code' => 'MEDIA_PERMISSION_DENIED',
+                    ];
+                    continue;
+                }
+            } else {
+                $metadata = is_array($source->metadata) ? $source->metadata : [];
+                $origin = is_array($metadata['transferred_from'] ?? null) ? $metadata['transferred_from'] : [];
+
+                if (($origin['library'] ?? null) === 'user') {
+                    $results[] = [
+                        'asset_id' => $assetId,
+                        'destination_owner_user_id' => null,
+                        'status' => 'failed',
+                        'operation' => (string) $data['operation'],
+                        'code' => 'MEDIA_ORIGINAL_OWNER_UNKNOWN',
+                    ];
+                    continue;
+                }
+
+                if ((int) ($source->uploaded_by_user_id ?? 0) !== $userId
+                    || ! $authorization->allowsForContext(
+                        $tenantId,
+                        $userId,
+                        'user_media.assets.import_site_asset',
+                        $authorizationContext,
+                    )) {
+                    $results[] = [
+                        'asset_id' => $assetId,
+                        'destination_owner_user_id' => null,
+                        'status' => 'failed',
+                        'operation' => (string) $data['operation'],
+                        'code' => 'MEDIA_PERMISSION_DENIED',
+                    ];
+                    continue;
+                }
+
+                $destinationOwnerId = $userId;
+            }
+
+            try {
+                $result = $transfer->execute(
+                    $tenantId,
+                    $userId,
+                    $destinationOwnerId,
+                    $assetId,
+                    null,
+                    (string) $data['operation'],
+                    (string) $request->attributes->get('request_id', ''),
+                );
+                $item = [
+                    'asset_id' => $assetId,
+                    'destination_asset_id' => (int) $result['asset']->id,
+                    'destination_owner_user_id' => $destinationOwnerId,
+                    'status' => 'success',
+                    'operation' => $result['operation'],
+                    'code' => null,
+                ];
+            } catch (DomainException $exception) {
+                $item = [
+                    'asset_id' => $assetId,
+                    'destination_owner_user_id' => $destinationOwnerId,
+                    'status' => 'failed',
+                    'operation' => (string) $data['operation'],
+                    'code' => 'MEDIA_TRANSFER_NOT_ALLOWED',
+                    'message' => $exception->getMessage(),
+                ];
+            } catch (Throwable $exception) {
+                Log::warning('Bulk Site Media return to User failed.', [
+                    'request_id' => $request->attributes->get('request_id'),
+                    'actor_user_id' => $userId,
+                    'destination_owner_user_id' => $destinationOwnerId,
+                    'asset_id' => $assetId,
+                    'exception' => $exception::class,
+                ]);
+                $item = [
+                    'asset_id' => $assetId,
+                    'destination_owner_user_id' => $destinationOwnerId,
+                    'status' => 'failed',
+                    'operation' => (string) $data['operation'],
+                    'code' => 'MEDIA_OPERATION_FAILED',
+                ];
+            }
+
+            $results[] = $item;
+            $reportableByOwner[$destinationOwnerId][] = $item;
+        }
+
+        foreach ($reportableByOwner as $ownerId => $ownerResults) {
+            $succeeded = count(array_filter($ownerResults, static fn (array $item): bool => $item['status'] === 'success'));
+            $failed = count($ownerResults) - $succeeded;
+            $this->recordUserMediaBulkReport($tenantId, (int) $ownerId, $userId, 'transfer_from_site_'.$data['operation'], $ownerResults, [
+                'requested' => count($ownerResults),
+                'succeeded' => $succeeded,
+                'failed' => $failed,
+            ], $request);
+        }
+
+        $succeeded = count(array_filter($results, static fn (array $item): bool => $item['status'] === 'success'));
+        $failed = count($results) - $succeeded;
+
+        return response()->json([
+            'operation' => 'transfer_to_user',
+            'requested_operation' => $data['operation'],
+            'summary' => ['requested' => count($results), 'succeeded' => $succeeded, 'failed' => $failed],
+            'results' => $results,
+        ], $failed > 0 ? 207 : 200);
+    }
+
     public function usageHistory(
         Request $request,
         string $library,

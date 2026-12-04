@@ -141,6 +141,41 @@ final class MediaLibraryTransferSecurityTest extends TestCase
         self::assertSame((int) $owner->id, $notificationData['original_owner_user_id']);
     }
 
+    public function test_bulk_site_to_user_transfer_returns_each_asset_to_its_persisted_original_owner(): void
+    {
+        [$owner, $tenantId] = $this->owner('bulk-return-original-owner@example.com');
+        $actor = $this->member($tenantId, 'Bulk Return Admin');
+        $this->grant($tenantId, (int) $actor->id, [
+            'site_media.assets.manage',
+            'user_media.assets.manage',
+            'user_media.assets.view_all',
+            'user_media.assets.restore_original_owner',
+        ]);
+
+        $userAssetId = $this->uploadUserAsset($owner, 'bulk-return.txt', 'bulk return bytes');
+        $toSite = $this->actingAs($actor)->postJson('/api/v1/media/user/assets/'.$userAssetId.'/transfer-to-site', [
+            'operation' => 'move',
+            'folder_id' => null,
+        ])->assertOk();
+        $siteAssetId = (int) $toSite->json('asset.id');
+
+        $response = $this->actingAs($actor)->postJson('/api/v1/media/site/assets/bulk-transfer-to-user', [
+            'asset_ids' => [$siteAssetId],
+            'operation' => 'move',
+        ])->assertOk()
+            ->assertJsonPath('summary.succeeded', 1)
+            ->assertJsonPath('results.0.status', 'success')
+            ->assertJsonPath('results.0.destination_owner_user_id', (int) $owner->id);
+
+        $destinationId = (int) $response->json('results.0.destination_asset_id');
+        self::assertDatabaseHas('user_media_assets', [
+            'id' => $destinationId,
+            'tenant_id' => $tenantId,
+            'owner_user_id' => (int) $owner->id,
+        ]);
+        self::assertDatabaseMissing('site_media_assets', ['id' => $siteAssetId]);
+    }
+
     public function test_move_lineage_supports_repeated_user_site_user_cycles(): void
     {
         [$owner, $tenantId] = $this->owner('media-repeated-lineage@example.com');
