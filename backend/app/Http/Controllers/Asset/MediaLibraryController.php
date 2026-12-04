@@ -3509,9 +3509,22 @@ final class MediaLibraryController extends Controller
         $ownerName = $ownerId > 0
             ? DB::table('users')->where('id', $ownerId)->value('name')
             : null;
-        $usageCount = $library === 'site'
-            ? SiteMediaUsage::query()->where('tenant_id', $asset->tenant_id)->where('asset_id', $asset->id)->count()
-            : null;
+        if ($library === 'site') {
+            $usageCount = SiteMediaUsage::query()
+                ->where('tenant_id', $asset->tenant_id)
+                ->where('asset_id', $asset->id)
+                ->count();
+        } else {
+            $usageCount = DB::table('users')->where('avatar_asset_id', $asset->id)->count();
+
+            if (DB::getSchemaBuilder()->hasTable('user_media_watermark_presets')) {
+                $usageCount += DB::table('user_media_watermark_presets')
+                    ->where('tenant_id', $asset->tenant_id)
+                    ->where('owner_user_id', $ownerId)
+                    ->where('logo_asset_id', $asset->id)
+                    ->count();
+            }
+        }
 
         return [
             'id' => $asset->id,
@@ -3530,7 +3543,7 @@ final class MediaLibraryController extends Controller
             'owner_user_id' => $ownerId > 0 ? $ownerId : null,
             'owner_name' => is_string($ownerName) && trim($ownerName) !== '' ? $ownerName : null,
             'usage_count' => $usageCount,
-            'usage_status' => $usageCount === null ? null : ($usageCount > 0 ? 'used' : 'unused'),
+            'usage_status' => $usageCount > 0 ? 'used' : 'unused',
         ];
     }
 
