@@ -16,6 +16,7 @@ use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Modules\Asset\Infrastructure\Persistence\Models\SiteMediaAsset;
 use Modules\Asset\Infrastructure\Persistence\Models\UserMediaAsset;
+use InvalidArgumentException;
 use RuntimeException;
 use Throwable;
 
@@ -37,7 +38,9 @@ final class PurgeMediaAsset implements ShouldQueue
         public readonly ?int $actorUserId = null,
         public readonly bool $bypassRetention = false,
     ) {
-        // Constructor state is fully initialized through promoted properties.
+        if (! in_array($this->library, ['site', 'user'], true)) {
+            throw new InvalidArgumentException('Unsupported media library for permanent purge.');
+        }
     }
 
     public function handle(): void
