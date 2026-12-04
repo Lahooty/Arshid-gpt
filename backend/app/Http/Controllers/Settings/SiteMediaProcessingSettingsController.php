@@ -94,25 +94,38 @@ final class SiteMediaProcessingSettingsController extends Controller
         }
 
         $result = DB::transaction(function () use ($tenantId, $userId, $validated, $configuration, $request): array {
-            $row = DB::table('site_media_processing_settings')->where('tenant_id', $tenantId)->lockForUpdate()->first();
-            $currentRevision = $row === null ? 0 : (int) $row->revision;
+            $settingsQuery = DB::table('site_media_processing_settings')->where('tenant_id', $tenantId);
+            $row = (clone $settingsQuery)->lockForUpdate()->first();
+            if ($row === null) {
+                $now = now();
+                DB::table('site_media_processing_settings')->insertOrIgnore([
+                    'tenant_id' => $tenantId,
+                    'configuration' => json_encode($configuration, JSON_THROW_ON_ERROR),
+                    'revision' => 0,
+                    'updated_by_user_id' => $userId,
+                    'created_at' => $now,
+                    'updated_at' => $now,
+                ]);
+                $row = (clone $settingsQuery)->lockForUpdate()->first();
+            }
+            if ($row === null) {
+                throw new \\RuntimeException('Media settings row could not be initialized.');
+            }
+
+            $currentRevision = (int) $row->revision;
             if ($currentRevision !== (int) $validated['revision']) {
                 return ['conflict' => true, 'revision' => $currentRevision];
             }
 
-            $before = $row === null ? null : json_decode((string) $row->configuration, true, 512, JSON_THROW_ON_ERROR);
+            $before = $currentRevision === 0 ? null : json_decode((string) $row->configuration, true, 512, JSON_THROW_ON_ERROR);
             $nextRevision = $currentRevision + 1;
             $now = now();
-            DB::table('site_media_processing_settings')->updateOrInsert(
-                ['tenant_id' => $tenantId],
-                [
-                    'configuration' => json_encode($configuration, JSON_THROW_ON_ERROR),
-                    'revision' => $nextRevision,
-                    'updated_by_user_id' => $userId,
-                    'created_at' => $row?->created_at ?? $now,
-                    'updated_at' => $now,
-                ],
-            );
+            DB::table('site_media_processing_settings')->where('tenant_id', $tenantId)->update([
+                'configuration' => json_encode($configuration, JSON_THROW_ON_ERROR),
+                'revision' => $nextRevision,
+                'updated_by_user_id' => $userId,
+                'updated_at' => $now,
+            ]);
             DB::table('site_media_processing_setting_events')->insert([
                 'tenant_id' => $tenantId,
                 'actor_user_id' => $userId,
