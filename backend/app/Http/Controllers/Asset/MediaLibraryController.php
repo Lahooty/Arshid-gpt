@@ -403,19 +403,19 @@ final class MediaLibraryController extends Controller
 
                 if ($shouldConvertImage) {
                     if ($isAnimatedGif) {
-                    [$webpContents, $width, $height] = $this->convertAnimatedGifToWebp(
-                        $sourcePath,
-                        (int) $settings->max_image_width,
-                        (int) $settings->max_image_height,
-                        (int) $settings->webp_quality,
-                        (int) $settings->max_gif_frames,
-                    );
+                        [$webpContents, $width, $height] = $this->convertAnimatedGifToWebp(
+                            $sourcePath,
+                            (int) $settings->max_image_width,
+                            (int) $settings->max_image_height,
+                            (int) $settings->webp_quality,
+                            (int) $settings->max_gif_frames,
+                        );
                     } else {
                         $manager = new ImageManager(new Driver);
                         $image = $manager->read($sourcePath)->scaleDown(
-                        width: (int) $settings->max_image_width,
-                        height: (int) $settings->max_image_height,
-                    );
+                            width: (int) $settings->max_image_width,
+                            height: (int) $settings->max_image_height,
+                        );
                         $webpContents = $image->toWebp((int) $settings->webp_quality)->toString();
                         $width = $image->width();
                         $height = $image->height();
@@ -424,16 +424,14 @@ final class MediaLibraryController extends Controller
                     $outputMime = (new \finfo(FILEINFO_MIME_TYPE))->buffer($webpContents);
 
                     if ($outputMime !== 'image/webp' || substr($webpContents, 0, 4) !== 'RIFF' || substr($webpContents, 8, 4) !== 'WEBP') {
-
                         return $this->failure('IMAGE_PROCESSING_FAILED', 'تبدیل تصویر به WebP کامل نشد؛ لطفاً دوباره تلاش کنید.', 422);
                     }
 
                     if ($isAnimatedGif && ! $this->isAnimatedWebp($webpContents)) {
-
                         return $this->failure('IMAGE_ANIMATION_LOST', 'حفظ فریم‌های تصویر متحرک انجام نشد؛ فایل اصلی بدون تغییر باقی ماند.', 422);
                     }
 
-                        $outputExtension = 'webp';
+                    $outputExtension = 'webp';
                 }
             }
         } catch (Throwable $exception) {
