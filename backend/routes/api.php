@@ -219,6 +219,8 @@ Route::prefix('v1')->middleware('web')->group(function (): void {
                     ->whereNumber('assetId')->middleware('media_permission:assets.update')->name('media.assets.crop');
                 Route::post('/assets/{assetId}/video-crop', [MediaVideoOperationsController::class, 'crop'])
                     ->whereNumber('assetId')->middleware('media_permission:assets.update')->name('media.assets.video-crop');
+                Route::post('/assets/{assetId}/video-watermark', [MediaVideoOperationsController::class, 'watermark'])
+                    ->whereNumber('assetId')->middleware('media_permission:assets.update')->name('media.assets.video-watermark');
                 Route::post('/assets/{assetId}/watermark', [MediaImageOperationsController::class, 'watermark'])
                     ->whereNumber('assetId')->middleware('media_permission:assets.update')->name('media.assets.watermark');
                 Route::post('/watermark-preview', [MediaWatermarkPresetController::class, 'preview'])
