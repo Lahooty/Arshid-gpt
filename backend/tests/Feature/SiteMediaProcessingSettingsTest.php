@@ -15,6 +15,12 @@ final class SiteMediaProcessingSettingsTest extends TestCase
 {
     use RefreshDatabase;
 
+    protected function setUp(): void
+    {
+        parent::setUp();
+        Storage::fake('media_private');
+    }
+
     public function test_owner_can_read_default_media_processing_configuration(): void
     {
         [$owner] = $this->owner('media-policy-read@example.com');
@@ -66,6 +72,47 @@ final class SiteMediaProcessingSettingsTest extends TestCase
         ])->assertStatus(409)->assertJsonPath('error.code', 'MEDIA_SETTINGS_CONFLICT');
 
         self::assertSame(1, DB::table('site_media_processing_setting_events')->where('tenant_id', $tenantId)->count());
+    }
+
+    public function test_disabled_media_upload_policy_is_enforced_by_the_upload_endpoint(): void
+    {
+        [$owner] = $this->owner('media-policy-upload-disabled@example.com');
+        $configuration = $this->configuration();
+        $configuration['media_types']['images']['upload']['enabled'] = false;
+
+        $this->actingAs($owner)->putJson('/api/v1/settings/media', [
+            'revision' => 0,
+            'configuration' => $configuration,
+        ])->assertOk();
+
+        $this->actingAs($owner)->postJson('/api/v1/media/site/assets', [
+            'file' => UploadedFile::fake()->image('blocked.png', 64, 64)->mimeType('image/png'),
+        ])->assertForbidden()->assertJsonPath('error.code', 'MEDIA_UPLOAD_DISABLED');
+    }
+
+    public function test_image_can_be_saved_without_conversion_when_policy_disables_it(): void
+    {
+        [$owner] = $this->owner('media-policy-preserve-image@example.com');
+        $configuration = $this->configuration();
+        $configuration['media_types']['images']['conversion'] = [
+            'enabled' => false,
+            'mode' => 'preserve',
+            'target_format' => null,
+            'excluded_extensions' => [],
+        ];
+        $configuration['media_types']['images']['processing']['derivatives']['enabled'] = false;
+
+        $this->actingAs($owner)->putJson('/api/v1/settings/media', [
+            'revision' => 0,
+            'configuration' => $configuration,
+        ])->assertOk();
+
+        $response = $this->actingAs($owner)->postJson('/api/v1/media/site/assets', [
+            'file' => UploadedFile::fake()->image('preserved.png', 64, 64)->mimeType('image/png'),
+        ])->assertCreated();
+
+        $response->assertJsonPath('asset.mime_type', 'image/png')
+            ->assertJsonPath('asset.extension', 'png');
     }
 
     public function test_invalid_upload_policy_is_rejected(): void
