@@ -5,9 +5,9 @@ declare(strict_types=1);
 namespace Tests\Integration;
 
 use Modules\Asset\Application\Services\ConvertMediaFile;
-use Tests\TestCase;
 use RuntimeException;
 use Symfony\Component\Process\Process;
+use Tests\TestCase;
 
 final class MediaConversionIntegrationTest extends TestCase
 {
@@ -84,7 +84,7 @@ final class MediaConversionIntegrationTest extends TestCase
     public function test_real_libreoffice_converts_text_document_to_valid_pdf(): void
     {
         $source = $this->workspace.'/notes.txt';
-        self::assertGreaterThan(0, file_put_contents($source, "Arshida media conversion integration test\nReal LibreOffice PDF output.\n"));
+        self::assertGreaterThan(0, file_put_contents($source, 'Arshida media conversion integration test\nReal LibreOffice PDF output.\n'));
 
         $result = app(ConvertMediaFile::class)->execute('documents', (string) file_get_contents($source), 'txt', 'pdf');
         self::assertSame('application/pdf', $result['mime_type']);
@@ -103,7 +103,7 @@ final class MediaConversionIntegrationTest extends TestCase
 
         if (! $process->isSuccessful()) {
             throw new RuntimeException(sprintf(
-                "Command failed (%s): %s",
+                'Command failed (%s): %s',
                 $process->getExitCode(),
                 trim($process->getErrorOutput().' '.$process->getOutput()),
             ));
