@@ -80,7 +80,7 @@ jobs:
         run: php artisan migrate --force
       - name: Pint (lint)
         working-directory: backend
-        run: vendor/bin/pint --test
+        run: vendor/bin/pint --test --format=checkstyle
       - name: PHPStan (static analysis)
         working-directory: backend
         run: vendor/bin/phpstan analyse --no-progress
