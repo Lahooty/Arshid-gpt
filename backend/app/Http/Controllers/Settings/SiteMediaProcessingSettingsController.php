@@ -141,8 +141,9 @@ final class SiteMediaProcessingSettingsController extends Controller
         return [(string) $account->tenant_id, $userId];
     }
 
-    /** @param array<string, mixed> $configuration
-     *  @return array<string, mixed>
+    /**
+     * @param  array<string, mixed>  $configuration
+     * @return array<string, mixed>
      */
     private function effectiveConfiguration(array $configuration): array
     {
