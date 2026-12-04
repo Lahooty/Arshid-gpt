@@ -49,6 +49,7 @@ final class TransferSiteMediaAssetToUser
                 $destinationFolderId,
                 $requestedOperation,
                 $requestId,
+                $purgeOperationKey,
                 &$storedPaths,
             ): array {
                 $source = SiteMediaAsset::query()
@@ -293,6 +294,24 @@ final class TransferSiteMediaAssetToUser
 
                 if ($requestedOperation === 'move') {
                     $this->markSourceForPermanentPurge($source);
+                    DB::table('media_asset_purge_operations')->insertOrIgnore([
+                        'id' => (string) Str::uuid(),
+                        'operation_key' => $purgeOperationKey,
+                        'library' => 'site',
+                        'tenant_id' => $tenantId,
+                        'owner_user_id' => null,
+                        'asset_id' => $assetId,
+                        'request_id' => $requestId,
+                        'actor_user_id' => $actorId,
+                        'bypass_retention' => true,
+                        'status' => 'pending',
+                        'path_manifest' => json_encode([], JSON_THROW_ON_ERROR),
+                        'deleted_paths' => json_encode([], JSON_THROW_ON_ERROR),
+                        'attempts' => 0,
+                        'available_at' => now(),
+                        'created_at' => now(),
+                        'updated_at' => now(),
+                    ]);
                 }
 
                 return [
@@ -337,6 +356,15 @@ final class TransferSiteMediaAssetToUser
                         'site', $tenantId, $actorId, $assetId, 'user', $destinationOwnerId, (int) $result['asset']->id, $purgeOperationKey, $requestId,
                     );
                 } catch (Throwable $rollbackException) {
+                    DB::table('media_asset_purge_operations')
+                        ->where('operation_key', $purgeOperationKey)
+                        ->whereNotIn('status', ['rollback_cleanup_pending', 'cancelled'])
+                        ->update([
+                            'status' => 'rollback_failed',
+                            'available_at' => null,
+                            'last_error' => mb_substr($rollbackException->getMessage(), 0, 4000),
+                            'updated_at' => now(),
+                        ]);
                     Log::critical('Media transfer rollback could not be completed; the destination snapshot was retained.', [
                         'tenant_id' => $tenantId,
                         'source_asset_id' => $assetId,

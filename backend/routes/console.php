@@ -7,6 +7,7 @@ use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schedule;
+use Modules\Asset\Application\Services\RollbackMediaAssetTransfer;
 
 Artisan::command('inspire', function () {
     $this->comment(Inspiring::quote());
@@ -24,7 +25,19 @@ Artisan::command('media:reconcile-purges {--limit=100}', function () {
         $now = now();
         $staleQueuedBefore = $now->copy()->subMinutes(5);
         $rows = DB::table('media_asset_purge_operations')
-            ->whereIn('status', ['pending', 'waiting_retention', 'retryable', 'failed', 'deleting', 'queued', 'rollback_cleanup_pending', 'rollback_cleanup_failed'])
+            ->where(function ($query): void {
+                $query->whereIn('status', ['pending', 'waiting_retention', 'retryable', 'failed', 'deleting', 'queued', 'rollback_cleanup_pending', 'rollback_cleanup_failed'])
+                    ->orWhere(function ($blocked): void {
+                        $blocked->where('status', 'blocked')->whereExists(function ($lineage): void {
+                            $lineage->select(DB::raw(1))
+                                ->from('media_asset_transfer_lineages')
+                                ->whereColumn('media_asset_transfer_lineages.tenant_id', 'media_asset_purge_operations.tenant_id')
+                                ->whereColumn('media_asset_transfer_lineages.source_library', 'media_asset_purge_operations.library')
+                                ->whereColumn('media_asset_transfer_lineages.source_asset_id', 'media_asset_purge_operations.asset_id')
+                                ->where('media_asset_transfer_lineages.operation', 'move');
+                        });
+                    });
+            })
             ->whereRaw('(available_at IS NULL OR available_at <= ?)', [$now])
             ->whereRaw("(status <> 'queued' OR updated_at <= ?)", [$staleQueuedBefore])
             ->orderBy('updated_at')
@@ -46,9 +59,39 @@ Artisan::command('media:reconcile-purges {--limit=100}', function () {
 
     $dispatched = 0;
     foreach ($operations as $operation) {
+        $lineage = null;
         try {
             if (in_array((string) $operation->status, ['rollback_cleanup_pending', 'rollback_cleanup_failed'], true)) {
                 CleanupMediaTransferSnapshot::dispatch((string) $operation->operation_key);
+                $dispatched++;
+                continue;
+            }
+
+            $lineage = DB::table('media_asset_transfer_lineages')
+                ->where('tenant_id', (string) $operation->tenant_id)
+                ->where('source_library', (string) $operation->library)
+                ->where('source_asset_id', (int) $operation->asset_id)
+                ->where('operation', 'move')
+                ->orderByDesc('created_at')
+                ->first();
+
+            $needsRollback = $lineage !== null && (
+                in_array((string) $operation->status, ['retryable', 'failed', 'deleting', 'blocked'], true)
+                || ((string) $operation->status === 'queued' && (int) $operation->attempts > 0)
+            );
+
+            if ($needsRollback) {
+                app(RollbackMediaAssetTransfer::class)->execute(
+                    (string) $operation->library,
+                    (string) $operation->tenant_id,
+                    (int) ($operation->owner_user_id ?? $operation->actor_user_id ?? 0),
+                    (int) $operation->asset_id,
+                    (string) $lineage->destination_library,
+                    (int) ($lineage->destination_owner_user_id ?? 0),
+                    (int) $lineage->destination_asset_id,
+                    (string) $operation->operation_key,
+                    $operation->request_id !== null ? (string) $operation->request_id : null,
+                );
                 $dispatched++;
                 continue;
             }
@@ -62,18 +105,19 @@ Artisan::command('media:reconcile-purges {--limit=100}', function () {
                 $operation->actor_user_id !== null ? (int) $operation->actor_user_id : null,
                 (bool) $operation->bypass_retention,
                 (string) $operation->operation_key,
+                $lineage !== null,
             );
             $dispatched++;
         } catch (Throwable $exception) {
-            $recoveryStatus = in_array((string) $operation->status, ['rollback_cleanup_pending', 'rollback_cleanup_failed'], true)
-                ? 'rollback_cleanup_pending'
-                : 'retryable';
-            DB::table('media_asset_purge_operations')->where('id', $operation->id)->update([
-                'status' => $recoveryStatus,
-                'available_at' => now()->addMinute(),
-                'last_error' => mb_substr($exception->getMessage(), 0, 4000),
-                'updated_at' => now(),
-            ]);
+            $status = DB::table('media_asset_purge_operations')->where('id', $operation->id)->value('status');
+            if (! in_array($status, ['rollback_cleanup_pending', 'cancelled'], true)) {
+                DB::table('media_asset_purge_operations')->where('id', $operation->id)->update([
+                    'status' => $lineage !== null ? 'rollback_failed' : 'retryable',
+                    'available_at' => $lineage !== null ? null : now()->addMinute(),
+                    'last_error' => mb_substr($exception->getMessage(), 0, 4000),
+                    'updated_at' => now(),
+                ]);
+            }
         }
     }
 
