@@ -101,6 +101,10 @@ final class PurgeMediaAsset implements ShouldQueue
             $asset = $this->assetQuery()->withTrashed()->lockForUpdate()->find($this->assetId);
 
             if ($asset === null) {
+                if ($this->finalizeTransferDestination) {
+                    throw new RuntimeException('The transfer source disappeared before its staged destination could be finalized.');
+                }
+
                 $manifest = $this->decodePaths($operation->path_manifest);
                 if ($manifest === []) {
                     DB::table('media_asset_purge_operations')->where('operation_key', $operationKey)->update([
@@ -224,6 +228,10 @@ final class PurgeMediaAsset implements ShouldQueue
                 }
 
                 $asset = $this->assetQuery()->withTrashed()->lockForUpdate()->find($this->assetId);
+
+                if ($asset === null && $this->finalizeTransferDestination) {
+                    throw new RuntimeException('The transfer source disappeared before the destination commit could be finalized.');
+                }
 
                 if ($asset !== null && ! $asset->trashed()) {
                     DB::table('media_asset_purge_operations')->where('operation_key', $operationKey)->update([
