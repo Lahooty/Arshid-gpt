@@ -9,6 +9,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
+use Modules\Asset\Application\Services\MediaConversionExecutor;
 use Modules\Identity\Application\Account\CurrentAccount;
 use Modules\Identity\Application\User\BootstrapOwner;
 use Modules\Settings\Domain\Site\SiteCountryCode;
@@ -209,7 +210,7 @@ final class SiteMediaProcessingSettingsTest extends TestCase
 
         $pdf = "%PDF-1.4\n1 0 obj\n<< /Type /Catalog >>\nendobj\ntrailer\n<< /Root 1 0 R >>\n%%EOF";
         $executor = new FakeMediaConversionExecutor($pdf, 'source.pdf');
-        $this->app->instance(FakeMediaConversionExecutor::class, $executor);
+        $this->app->instance(MediaConversionExecutor::class, $executor);
 
         $this->actingAs($owner)->postJson('/api/v1/media/site/assets', [
             'file' => UploadedFile::fake()->createWithContent('meeting-notes.txt', 'Meeting notes for conversion.'),
