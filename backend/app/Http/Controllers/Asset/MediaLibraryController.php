@@ -424,11 +424,11 @@ final class MediaLibraryController extends Controller
                     $outputMime = (new \finfo(FILEINFO_MIME_TYPE))->buffer($webpContents);
 
                     if ($outputMime !== 'image/webp' || substr($webpContents, 0, 4) !== 'RIFF' || substr($webpContents, 8, 4) !== 'WEBP') {
-                        throw new \\RuntimeException('Image conversion did not produce a valid WebP output.');
+                        throw new \RuntimeException('Image conversion did not produce a valid WebP output.');
                     }
 
                     if ($isAnimatedGif && ! $this->isAnimatedWebp($webpContents)) {
-                        throw new \\RuntimeException('Animated image conversion did not preserve every frame.');
+                        throw new \RuntimeException('Animated image conversion did not preserve every frame.');
                     }
 
                     $outputExtension = 'webp';
