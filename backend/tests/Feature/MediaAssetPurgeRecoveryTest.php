@@ -6,6 +6,7 @@ namespace Tests\Feature;
 
 use App\Jobs\PurgeMediaAsset;
 use App\Models\User;
+use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
@@ -193,6 +194,55 @@ final class MediaAssetPurgeRecoveryTest extends TestCase
         DB::table('user_media_watermark_presets')->where('logo_asset_id', $userAssetId)->delete();
         $userJob->handle();
         self::assertDatabaseMissing('user_media_assets', ['id' => $userAssetId]);
+    }
+
+    public function test_database_failure_after_storage_removal_is_recovered_on_retry(): void
+    {
+        [$owner, $tenantId] = $this->owner('media-purge-database-failure@example.com');
+        $upload = $this->actingAs($owner)->postJson('/api/v1/media/site/assets', [
+            'file' => UploadedFile::fake()->createWithContent('database-failure.txt', 'database failure bytes'),
+        ])->assertCreated();
+        $assetId = (int) $upload->json('asset.id');
+        $asset = DB::table('site_media_assets')->where('id', $assetId)->first();
+        self::assertNotNull($asset);
+        DB::table('site_media_assets')->where('id', $assetId)->update(['deleted_at' => now()->subDays(31)]);
+
+        $failDeleteOnce = true;
+        DB::listen(static function (QueryExecuted $query) use (&$failDeleteOnce, $assetId): void {
+            $sql = strtolower(ltrim($query->sql));
+            if (! $failDeleteOnce
+                || ! str_starts_with($sql, 'delete from')
+                || ! str_contains($sql, 'site_media_assets')
+                || ! in_array($assetId, $query->bindings, true)) {
+                return;
+            }
+
+            $failDeleteOnce = false;
+            throw new RuntimeException('Simulated database delete failure.');
+        });
+
+        $job = new PurgeMediaAsset('site', $tenantId, (int) $owner->id, $assetId, 'purge-database-failure');
+        try {
+            $job->handle();
+            self::fail('The simulated database delete failure must be raised.');
+        } catch (RuntimeException $exception) {
+            self::assertSame('Simulated database delete failure.', $exception->getMessage());
+        }
+
+        self::assertDatabaseHas('site_media_assets', ['id' => $assetId]);
+        self::assertDatabaseHas('media_asset_purge_operations', [
+            'operation_key' => hash('sha256', 'site|'.$tenantId.'|'.$assetId),
+            'status' => 'retryable',
+        ]);
+        Storage::disk('media_private')->assertMissing((string) $asset->original_path);
+
+        $job->handle();
+
+        self::assertDatabaseMissing('site_media_assets', ['id' => $assetId]);
+        self::assertDatabaseHas('media_asset_purge_operations', [
+            'operation_key' => hash('sha256', 'site|'.$tenantId.'|'.$assetId),
+            'status' => 'completed',
+        ]);
     }
 
     public function test_unclassified_foreign_key_references_are_discovered_and_block_purge(): void
