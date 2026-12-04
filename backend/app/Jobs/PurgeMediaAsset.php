@@ -464,16 +464,7 @@ final class PurgeMediaAsset implements ShouldQueue
                         return true;
                     }
 
-                    $query = DB::table($tableName)->where($localColumn, $this->assetId);
-                    $tableColumns = $schema->getColumnListing($tableName);
-                    if (in_array('tenant_id', $tableColumns, true)) {
-                        $query->where('tenant_id', $this->tenantId);
-                    }
-                    if ($this->library === 'user' && in_array('owner_user_id', $tableColumns, true)) {
-                        $query->where('owner_user_id', $this->ownerUserId);
-                    }
-
-                    if ($query->exists()) {
+                    if (DB::table($tableName)->where($localColumn, $this->assetId)->exists()) {
                         return true;
                     }
                 }
