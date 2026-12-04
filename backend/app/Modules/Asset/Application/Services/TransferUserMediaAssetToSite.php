@@ -32,6 +32,7 @@ final class TransferUserMediaAssetToSite
         ?int $destinationFolderId,
         string $requestedOperation,
         ?string $requestId,
+        bool $publishOwnerNotification = true,
     ): array {
         if (! in_array($requestedOperation, ['copy', 'move'], true)) {
             throw new DomainException('Unsupported media transfer operation.');
@@ -249,15 +250,17 @@ final class TransferUserMediaAssetToSite
                     'created_at' => now(),
                 ]);
 
-                app(EventBus::class)->publish(new UserMediaAssetTransferredToSite(
-                    sourceAssetId: $assetId,
-                    destinationAssetId: (int) $destination->id,
-                    originalOwnerUserId: $sourceOwnerId,
-                    operationActorUserId: $actorId,
-                    operation: $requestedOperation,
-                    requestId: $requestId,
-                    occurredAt: now()->toDateTimeImmutable(),
-                ), $tenantId);
+                if ($publishOwnerNotification) {
+                    app(EventBus::class)->publish(new UserMediaAssetTransferredToSite(
+                        sourceAssetId: $assetId,
+                        destinationAssetId: (int) $destination->id,
+                        originalOwnerUserId: $sourceOwnerId,
+                        operationActorUserId: $actorId,
+                        operation: $requestedOperation,
+                        requestId: $requestId,
+                        occurredAt: now()->toDateTimeImmutable(),
+                    ), $tenantId);
+                }
 
                 if ($requestedOperation === 'move') {
                     $this->schedulePermanentSourcePurge($source, $tenantId, $sourceOwnerId, $requestId, $actorId);

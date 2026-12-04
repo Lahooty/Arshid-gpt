@@ -1848,6 +1848,7 @@ final class MediaLibraryController extends Controller
                     $folderId,
                     (string) $data['operation'],
                     (string) $request->attributes->get('request_id', ''),
+                    false,
                 );
                 $item = [
                     'asset_id' => $assetId,

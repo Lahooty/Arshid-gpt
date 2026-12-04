@@ -252,6 +252,13 @@ final class MediaLibraryApiTest extends TestCase
         self::assertNotNull($moved);
         $movedMetadata = json_decode((string) $moved->metadata, true);
         self::assertSame($ownerId, $movedMetadata['transferred_from']['original_owner_user_id'] ?? null);
+
+        self::assertSame(0, DB::table('outbox_messages')
+            ->where('event_type', 'user_media.asset.transferred_to_site')
+            ->count());
+        self::assertSame(2, DB::table('outbox_messages')
+            ->where('event_type', 'user_media.bulk_operation.completed')
+            ->count());
     }
 
     /** @return array{0: User, 1: string} */
