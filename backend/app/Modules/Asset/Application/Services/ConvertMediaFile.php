@@ -53,12 +53,15 @@ final class ConvertMediaFile
                 throw new RuntimeException('Media conversion produced no output.');
             }
 
-            $mime = (new \finfo(FILEINFO_MIME_TYPE))->buffer($output);
-            if (! is_string($mime) || ! in_array($mime, $this->expectedMimes($category, $targetFormat), true)) {
+            if (! $this->hasValidOutputSignature($category, $targetFormat, $output)) {
                 throw new RuntimeException('Media conversion output does not match the requested format.');
             }
 
-            return ['contents' => $output, 'mime_type' => $mime, 'extension' => $targetFormat];
+            return [
+                'contents' => $output,
+                'mime_type' => $this->canonicalMime($category, $targetFormat),
+                'extension' => $targetFormat,
+            ];
         } finally {
             File::deleteDirectory($directory);
         }
@@ -131,21 +134,30 @@ final class ConvertMediaFile
         return [$binary, '--headless', '-env:UserInstallation='.$profile, '--convert-to', 'pdf', '--outdir', $directory, $input];
     }
 
-    /**
-     * @return array<int, string>
-     */
-    private function expectedMimes(string $category, string $format): array
+    private function hasValidOutputSignature(string $category, string $format, string $contents): bool
     {
-        return match ($category) {
-            'videos' => $format === 'mp4' ? ['video/mp4'] : ['video/webm'],
-            'audio', 'audios' => match ($format) {
-                'mp3' => ['audio/mpeg'],
-                'ogg' => ['audio/ogg', 'application/ogg'],
-                'wav' => ['audio/wav', 'audio/x-wav'],
-                default => [],
-            },
-            'documents' => ['application/pdf'],
-            default => [],
+        return match ([$category, $format]) {
+            ['videos', 'mp4'] => strlen($contents) >= 12 && substr($contents, 4, 4) === 'ftyp',
+            ['videos', 'webm'] => str_starts_with($contents, "\\x1A\\x45\\xDF\\xA3"),
+            ['audio', 'mp3'], ['audios', 'mp3'] => str_starts_with($contents, 'ID3')
+                || (strlen($contents) >= 2 && ord($contents[0]) === 0xFF && (ord($contents[1]) & 0xE0) === 0xE0),
+            ['audio', 'ogg'], ['audios', 'ogg'] => str_starts_with($contents, 'OggS'),
+            ['audio', 'wav'], ['audios', 'wav'] => substr($contents, 0, 4) === 'RIFF' && substr($contents, 8, 4) === 'WAVE',
+            ['documents', 'pdf'] => str_starts_with($contents, '%PDF-'),
+            default => false,
+        };
+    }
+
+    private function canonicalMime(string $category, string $format): string
+    {
+        return match ([$category, $format]) {
+            ['videos', 'mp4'] => 'video/mp4',
+            ['videos', 'webm'] => 'video/webm',
+            ['audio', 'mp3'], ['audios', 'mp3'] => 'audio/mpeg',
+            ['audio', 'ogg'], ['audios', 'ogg'] => 'audio/ogg',
+            ['audio', 'wav'], ['audios', 'wav'] => 'audio/wav',
+            ['documents', 'pdf'] => 'application/pdf',
+            default => throw new RuntimeException('The requested media conversion format is not supported.'),
         };
     }
 }
