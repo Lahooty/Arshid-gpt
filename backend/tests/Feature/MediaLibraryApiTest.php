@@ -1138,6 +1138,47 @@ final class MediaLibraryApiTest extends TestCase
         self::assertTrue(Storage::disk('media_private')->exists((string) $asset->original_path));
     }
 
+    public function test_site_media_purge_preserves_assets_referenced_by_watermark_logos(): void
+    {
+        [$owner, $tenantId] = $this->owner('media-purge-site-watermark-reference@example.com');
+        $upload = $this->actingAs($owner)->postJson('/api/v1/media/site/assets', [
+            'file' => UploadedFile::fake()->image('protected-site-watermark.png', 64, 48)->mimeType('image/png'),
+        ])->assertCreated();
+        $assetId = (int) $upload->json('asset.id');
+        $asset = DB::table('site_media_assets')->where('id', $assetId)->first();
+        self::assertNotNull($asset);
+
+        DB::table('site_media_watermark_presets')->insert([
+            'tenant_id' => $tenantId,
+            'name' => 'Protected site logo',
+            'kind' => 'image',
+            'level' => 'light',
+            'logo_asset_id' => $assetId,
+            'config' => json_encode([], JSON_THROW_ON_ERROR),
+            'is_default' => false,
+            'config_version' => 1,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+        DB::table('site_media_assets')->where('id', $assetId)->update([
+            'deleted_at' => now()->subDays(31),
+        ]);
+
+        (new PurgeMediaAsset('site', $tenantId, (int) $owner->id, $assetId, 'site-watermark-reference-purge-test'))->handle();
+
+        self::assertDatabaseHas('site_media_assets', ['tenant_id' => $tenantId, 'id' => $assetId]);
+        self::assertDatabaseHas('site_media_watermark_presets', [
+            'tenant_id' => $tenantId,
+            'logo_asset_id' => $assetId,
+        ]);
+        Storage::disk('media_private')->assertExists((string) $asset->original_path);
+        self::assertDatabaseMissing('site_media_audit_events', [
+            'tenant_id' => $tenantId,
+            'asset_id' => $assetId,
+            'action' => 'asset.purged',
+        ]);
+    }
+
     public function test_purge_requires_the_dedicated_permission_for_members(): void
     {
         [$owner, $tenantId] = $this->owner('media-purge-permission@example.com');
@@ -1337,6 +1378,58 @@ final class MediaLibraryApiTest extends TestCase
             'id' => $assetId,
         ]);
         self::assertSame($assetId, (int) DB::table('users')->where('id', $owner->id)->value('avatar_asset_id'));
+        Storage::disk('media_private')->assertExists((string) $asset->original_path);
+        self::assertDatabaseMissing('user_media_audit_events', [
+            'tenant_id' => $tenantId,
+            'owner_user_id' => $owner->id,
+            'asset_id' => $assetId,
+            'action' => 'asset.purged',
+        ]);
+    }
+
+    public function test_user_media_purge_preserves_assets_referenced_by_watermark_logos(): void
+    {
+        [$owner, $tenantId] = $this->owner('media-purge-user-watermark-reference@example.com');
+        $upload = $this->actingAs($owner)->postJson('/api/v1/media/user/assets', [
+            'file' => UploadedFile::fake()->image('protected-user-watermark.png', 64, 48)->mimeType('image/png'),
+        ])->assertCreated();
+        $assetId = (int) $upload->json('asset.id');
+        $asset = DB::table('user_media_assets')
+            ->where('tenant_id', $tenantId)
+            ->where('owner_user_id', $owner->id)
+            ->where('id', $assetId)
+            ->first();
+        self::assertNotNull($asset);
+
+        DB::table('user_media_watermark_presets')->insert([
+            'tenant_id' => $tenantId,
+            'owner_user_id' => $owner->id,
+            'name' => 'Protected user logo',
+            'kind' => 'image',
+            'level' => 'light',
+            'logo_asset_id' => $assetId,
+            'config' => json_encode([], JSON_THROW_ON_ERROR),
+            'is_default' => false,
+            'config_version' => 1,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+        DB::table('user_media_assets')->where('id', $assetId)->update([
+            'deleted_at' => now()->subDays(31),
+        ]);
+
+        (new PurgeMediaAsset('user', $tenantId, (int) $owner->id, $assetId, 'user-watermark-reference-purge-test'))->handle();
+
+        self::assertDatabaseHas('user_media_assets', [
+            'tenant_id' => $tenantId,
+            'owner_user_id' => $owner->id,
+            'id' => $assetId,
+        ]);
+        self::assertDatabaseHas('user_media_watermark_presets', [
+            'tenant_id' => $tenantId,
+            'owner_user_id' => $owner->id,
+            'logo_asset_id' => $assetId,
+        ]);
         Storage::disk('media_private')->assertExists((string) $asset->original_path);
         self::assertDatabaseMissing('user_media_audit_events', [
             'tenant_id' => $tenantId,
