@@ -275,6 +275,34 @@ final class MediaAssetPurgeRecoveryTest extends TestCase
             'status' => 'blocked',
         ]);
         Storage::disk('media_private')->assertExists((string) $asset->original_path);
+
+        $userUpload = $this->actingAs($owner)->postJson('/api/v1/media/user/assets', [
+            'file' => UploadedFile::fake()->createWithContent('user-foreign-key-reference.txt', 'user referenced bytes'),
+        ])->assertCreated();
+        $userAssetId = (int) $userUpload->json('asset.id');
+        $userAsset = DB::table('user_media_assets')->where('id', $userAssetId)->first();
+        self::assertNotNull($userAsset);
+        DB::table('user_media_assets')->where('id', $userAssetId)->update([
+            'deleted_at' => now()->subDays(31),
+        ]);
+
+        Schema::create('media_user_external_references', function (Blueprint $table): void {
+            $table->id();
+            $table->string('tenant_id', 100);
+            $table->foreignId('asset_id')->constrained('user_media_assets')->restrictOnDelete();
+        });
+        DB::table('media_user_external_references')->insert([
+            'tenant_id' => $tenantId,
+            'asset_id' => $userAssetId,
+        ]);
+
+        $userJob = new PurgeMediaAsset('user', $tenantId, (int) $owner->id, $userAssetId, 'user-foreign-key-reference-test');
+        $userJob->handle();
+        self::assertDatabaseHas('media_asset_purge_operations', [
+            'operation_key' => hash('sha256', 'user|'.$tenantId.'|'.$userAssetId),
+            'status' => 'blocked',
+        ]);
+        Storage::disk('media_private')->assertExists((string) $userAsset->original_path);
     }
 
     public function test_transfer_cleanup_removes_a_partially_written_destination_object(): void

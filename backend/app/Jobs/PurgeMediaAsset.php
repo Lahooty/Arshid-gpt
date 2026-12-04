@@ -239,13 +239,7 @@ final class PurgeMediaAsset implements ShouldQueue
                 foreach ($manifest as $file) {
                     $disk = Storage::disk($file['disk']);
                     if ($disk->exists($file['path'])) {
-                        $deleted = $disk->delete($file['path']);
-                        if (! $deleted && $disk->exists($file['path'])) {
-                            throw new RuntimeException('Physical media deletion failed.');
-                        }
-                        if ($disk->exists($file['path'])) {
-                            throw new RuntimeException('Physical media deletion could not be verified.');
-                        }
+                        $this->deleteAndVerify($disk, $file['path']);
                     }
                 }
 
@@ -305,6 +299,17 @@ final class PurgeMediaAsset implements ShouldQueue
             }
 
             throw $exception;
+        }
+    }
+
+    private function deleteAndVerify(\\Illuminate\\Filesystem\\FilesystemAdapter $disk, string $path): void
+    {
+        // Treat an already-missing object as a successful retry. The durable manifest
+        // lets the next attempt continue after a partial storage deletion.
+        $disk->delete($path);
+
+        if ($disk->exists($path)) {
+            throw new RuntimeException('Physical media deletion could not be verified.');
         }
     }
 
@@ -385,27 +390,27 @@ final class PurgeMediaAsset implements ShouldQueue
 
     private function hasProtectedReferences(): bool
     {
-        if ($this->library === 'site') {
-            return DB::table('site_media_usages')
+        $hasKnownReference = $this->library === 'site'
+            ? DB::table('site_media_usages')
                 ->where('tenant_id', $this->tenantId)
                 ->where('asset_id', $this->assetId)
                 ->exists()
                 || DB::table('site_media_watermark_presets')
                     ->where('tenant_id', $this->tenantId)
                     ->where('logo_asset_id', $this->assetId)
-                    ->exists();
-        }
-
-        return DB::table('users')
-            ->where('id', $this->ownerUserId)
-            ->where('avatar_asset_id', $this->assetId)
-            ->exists()
-            || DB::table('user_media_watermark_presets')
-                ->where('tenant_id', $this->tenantId)
-                ->where('owner_user_id', $this->ownerUserId)
-                ->where('logo_asset_id', $this->assetId)
+                    ->exists()
+            : DB::table('users')
+                ->where('id', $this->ownerUserId)
+                ->where('avatar_asset_id', $this->assetId)
                 ->exists()
-            || $this->hasUnclassifiedForeignKeyReferences();
+                || DB::table('user_media_watermark_presets')
+                    ->where('tenant_id', $this->tenantId)
+                    ->where('owner_user_id', $this->ownerUserId)
+                    ->where('logo_asset_id', $this->assetId)
+                    ->exists();
+
+        // Apply the schema-driven fail-closed check to both libraries.
+        return $hasKnownReference || $this->hasUnclassifiedForeignKeyReferences();
     }
 
     /**
