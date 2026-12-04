@@ -55,6 +55,7 @@ final class SyncContentPageMediaUsages
             $current = $existingByKey[$usageKey] ?? null;
             if ($current !== null && (int) $current->asset_id === $assetId) {
                 unset($existingByKey[$usageKey]);
+
                 continue;
             }
 
@@ -105,6 +106,7 @@ final class SyncContentPageMediaUsages
 
             if (in_array($keyName, ['asset_id', 'media_asset_id', 'image_id'], true) && $this->validAssetId($child)) {
                 $this->addReference($references, $blockIndex, $childPath, (int) $child);
+
                 continue;
             }
 
@@ -116,6 +118,7 @@ final class SyncContentPageMediaUsages
                         $this->collectReferences($item, $blockIndex, $childPath.'.'.$index, $references);
                     }
                 }
+
                 continue;
             }
 

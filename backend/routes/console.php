@@ -64,6 +64,7 @@ Artisan::command('media:reconcile-purges {--limit=100}', function () {
             if (in_array((string) $operation->status, ['rollback_cleanup_pending', 'rollback_cleanup_failed'], true)) {
                 CleanupMediaTransferSnapshot::dispatch((string) $operation->operation_key);
                 $dispatched++;
+
                 continue;
             }
 
@@ -93,6 +94,7 @@ Artisan::command('media:reconcile-purges {--limit=100}', function () {
                     $operation->request_id !== null ? (string) $operation->request_id : null,
                 );
                 $dispatched++;
+
                 continue;
             }
 

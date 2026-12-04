@@ -30,7 +30,7 @@ final class MediaImageOperationsController extends Controller
             'operation' => ['required', 'in:save,save_and_copy'],
         ]);
 
-        return $this->operate($request, $library, $assetId, $accounts, function (object $asset, string $contents) use ($validated): array {
+        return $this->operate($request, $library, $assetId, $accounts, function (object $asset, string $contents) use ($validated, $library): array {
             $settingsQuery = DB::table($library === 'site' ? 'site_media_library_settings' : 'user_media_library_settings')
                 ->where('tenant_id', (string) $asset->tenant_id);
             if ($library === 'user') {
@@ -82,7 +82,7 @@ final class MediaImageOperationsController extends Controller
             'preset_id' => ['required', 'integer', 'min:1'],
         ]);
 
-        return $this->operate($request, $library, $assetId, $accounts, function (object $asset, string $contents) use ($validated, $library): array {
+        return $this->operate($request, $library, $assetId, $accounts, function (object $asset, string $contents) use ($validated): array {
             $tenantId = (string) $asset->tenant_id;
             $settingsQuery = DB::table('site_media_library_settings')->where('tenant_id', $tenantId);
             $settings = $settingsQuery->first();
