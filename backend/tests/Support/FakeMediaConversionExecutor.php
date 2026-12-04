@@ -13,10 +13,22 @@ final class FakeMediaConversionExecutor extends MediaConversionExecutor
 
     private string $outputName;
 
-    public function __construct(string $output, string $outputName)
+    private string $capturedOutput;
+
+    public function __construct(string $output, string $outputName, string $capturedOutput = '80x60')
     {
         $this->output = $output;
         $this->outputName = $outputName;
+        $this->capturedOutput = $capturedOutput;
+    }
+
+    public function runAndCapture(array $command, int $timeout): string
+    {
+        if ($timeout < 1) {
+            throw new RuntimeException('Conversion timeout must be positive.');
+        }
+
+        return $this->capturedOutput;
     }
 
     public function run(array $command, int $timeout): void
