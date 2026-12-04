@@ -319,7 +319,6 @@ final class MediaVideoOperationsController extends Controller
         }
     }
 
-
     public function watermark(Request $request, string $library, int $assetId, CurrentAccount $accounts): JsonResponse
     {
         abort_unless($library === 'site', 404);
@@ -347,6 +346,7 @@ final class MediaVideoOperationsController extends Controller
         abort_unless(is_array($config), 422, 'تنظیمات قالب واترمارک معتبر نیست.');
 
         $logoBytes = null;
+
         if ($preset->kind === 'image') {
             $logo = DB::table('site_media_assets')->where('tenant_id', $tenantId)->where('id', $preset->logo_asset_id)->whereNull('deleted_at')->where('mime_type', 'like', 'image/%')->first();
             abort_if($logo === null, 422, 'تصویر لوگوی واترمارک در دسترس نیست.');
@@ -366,6 +366,7 @@ final class MediaVideoOperationsController extends Controller
 
             $checksum = hash('sha256', $result['contents']);
             $storedPath = dirname((string) $asset->original_path).'/'.Str::random(40).'.'.$result['extension'];
+
             if (! Storage::disk($disk)->put($storedPath, $result['contents'])) {
                 throw new DomainException('ذخیره ویدئوی واترمارک‌شده ناموفق بود.');
             }
@@ -396,9 +397,11 @@ final class MediaVideoOperationsController extends Controller
                 Storage::disk($disk)->delete($storedPath);
             }
             Log::error('Video watermark operation failed.', ['request_id' => $request->attributes->get('request_id'), 'asset_id' => $assetId, 'exception' => $exception::class]);
+
             if ($exception instanceof DomainException) {
                 return response()->json(['error' => ['code' => 'MEDIA_VIDEO_WATERMARK_REJECTED', 'message' => $exception->getMessage()]], 422);
             }
+
             return response()->json(['error' => ['code' => 'MEDIA_VIDEO_WATERMARK_FAILED', 'message' => 'پردازش واترمارک ویدئو انجام نشد.']], 422);
         }
     }
