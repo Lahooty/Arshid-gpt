@@ -1516,7 +1516,7 @@ final class MediaLibraryApiTest extends TestCase
         Storage::getFacadeRoot()->set('media_private', $realDisk);
         $job->handle();
 
-        self::assertDatabaseMissing('site_media_assets, ['id' => $assetId]);
+        self::assertDatabaseMissing('site_media_assets', ['id' => $assetId]);
         $purgedEvents = DB::table('site_media_audit_events')->where('tenant_id', $tenantId)->where('action', 'asset.purged');
         self::assertSame(1, $purgedEvents->count());
         $audit = $purgedEvents->first();
