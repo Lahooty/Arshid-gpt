@@ -396,32 +396,29 @@ final class TransferUserMediaAssetToSite
 
         if ($requestedOperation === 'move') {
             $result['asset']->refresh();
-            DB::transaction(function () use ($assetId, $result, $tenantId): void {
-                $sourceAudit = DB::table('user_media_audit_events')
-                    ->where('tenant_id', $tenantId)
-                    ->where('owner_user_id', (int) $result['original_owner_user_id'])
-                    ->where('metadata->source_asset_id', $assetId)
-                    ->where('action', 'asset.transfer_staged_to_site_media');
-                $destinationAudit = DB::table('site_media_audit_events')
-                    ->where('tenant_id', $tenantId)
-                    ->where('asset_id', (int) $result['asset']->id)
-                    ->where('action', 'asset.transfer_staged_from_user_media');
-                $sourceAudit->update(['action' => 'asset.transferred_to_site_media']);
-                $destinationAudit->update(['action' => 'asset.received_from_user_media']);
-            });
 
             if ($publishOwnerNotification) {
-                DB::transaction(function () use ($assetId, $result, $actorId, $requestId, $tenantId): void {
-                    app(EventBus::class)->publish(new UserMediaAssetTransferredToSite(
-                        sourceAssetId: $assetId,
-                        destinationAssetId: (int) $result['asset']->id,
-                        originalOwnerUserId: (int) $result['original_owner_user_id'],
-                        operationActorUserId: $actorId,
-                        operation: 'move',
-                        requestId: $requestId,
-                        occurredAt: now()->toDateTimeImmutable(),
-                    ), $tenantId);
-                });
+                try {
+                    DB::transaction(function () use ($assetId, $result, $actorId, $requestId, $tenantId): void {
+                        app(EventBus::class)->publish(new UserMediaAssetTransferredToSite(
+                            sourceAssetId: $assetId,
+                            destinationAssetId: (int) $result['asset']->id,
+                            originalOwnerUserId: (int) $result['original_owner_user_id'],
+                            operationActorUserId: $actorId,
+                            operation: 'move',
+                            requestId: $requestId,
+                            occurredAt: now()->toDateTimeImmutable(),
+                        ), $tenantId);
+                    });
+                } catch (Throwable $notificationException) {
+                    Log::warning('Media transfer completed but its notification could not be published.', [
+                        'tenant_id' => $tenantId,
+                        'source_asset_id' => $assetId,
+                        'destination_asset_id' => (int) $result['asset']->id,
+                        'request_id' => $requestId,
+                        'exception' => $notificationException::class,
+                    ]);
+                }
             }
         }
 
