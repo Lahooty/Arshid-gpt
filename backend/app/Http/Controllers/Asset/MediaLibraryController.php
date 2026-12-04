@@ -671,6 +671,7 @@ final class MediaLibraryController extends Controller
                             $finalContents,
                             (int) $settings->webp_quality,
                             $storedPaths,
+                            $mediaPolicy['processing']['derivatives']['variants'] ?? [],
                         );
                     } catch (Throwable $exception) {
                         $failureAction = ($mediaPolicy['error_handling']['enabled'] ?? true)
@@ -1478,7 +1479,7 @@ final class MediaLibraryController extends Controller
         $downloadMime = (string) $asset->mime_type;
         $downloadName = basename($downloadPath);
         $requestedVariant = $request->validate([
-            'variant' => ['sometimes', 'in:thumbnail,medium,large,webp'],
+            'variant' => ['sometimes', 'in:thumbnail,thumbnail_list,small,medium,large,webp'],
         ])['variant'] ?? 'webp';
         $sourceMime = (string) ($asset->metadata['source_mime_type'] ?? $asset->mime_type);
 
