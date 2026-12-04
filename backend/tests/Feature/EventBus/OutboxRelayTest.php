@@ -16,9 +16,9 @@ use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Schedule;
+use Illuminate\Support\Str;
 use Mockery;
 use RuntimeException;
-use Illuminate\Support\Str;
 use Tests\TestCase;
 
 final class OutboxRelayTest extends TestCase
