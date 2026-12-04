@@ -112,6 +112,7 @@ final class ConvertMediaFile
             'mp3' => [...$base, '-c:a', 'libmp3lame', '-b:a', '192k', $output],
             'ogg' => [...$base, '-c:a', 'libvorbis', '-q:a', '5', $output],
             'wav' => [...$base, '-c:a', 'pcm_s16le', $output],
+            default => throw new RuntimeException('The requested audio format is not supported.'),
         };
     }
 
@@ -141,6 +142,7 @@ final class ConvertMediaFile
                 'mp3' => ['audio/mpeg'],
                 'ogg' => ['audio/ogg', 'application/ogg'],
                 'wav' => ['audio/wav', 'audio/x-wav'],
+                default => [],
             },
             'documents' => ['application/pdf'],
             default => [],
