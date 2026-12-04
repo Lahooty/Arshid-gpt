@@ -241,6 +241,8 @@ final class MediaLibraryController extends Controller
         }
 
         $settings = $this->getOrCreateSettings($tenantId, $library, $userId);
+        $policyRow = DB::table('site_media_processing_settings')->where('tenant_id', $tenantId)->first();
+        $policy = $policyRow === null ? [] : json_decode((string) $policyRow->configuration, true, 512, JSON_THROW_ON_ERROR);
         $isAvatar = ($validated['avatar'] ?? false) === true;
 
         if ($isAvatar && $library !== 'user') {
@@ -292,6 +294,19 @@ final class MediaLibraryController extends Controller
             return $this->failure('FILE_REJECTED_SECURITY', 'این فایل به دلایل امنیتی پذیرفته نشد.', 415);
         }
 
+        $mediaCategory = $this->mediaCategory($sourceMime);
+        $mediaType = match ($mediaCategory) {
+            'audios' => 'audio',
+            'fonts' => 'other',
+            default => $mediaCategory,
+        };
+        $mediaPolicy = $policy['media_types'][$mediaType] ?? [];
+        if (($mediaPolicy['enabled'] ?? true) !== true) {
+            return $this->failure('MEDIA_TYPE_DISABLED', 'بارگذاری این گروه رسانه‌ای توسط مدیر سایت غیرفعال شده است.', 403);
+        }
+        if (($mediaPolicy['upload']['enabled'] ?? true) !== true) {
+            return $this->failure('MEDIA_UPLOAD_DISABLED', 'بارگذاری این نوع رسانه در تنظیمات سایت غیرفعال است.', 403);
+        }
         $mappedExtension = self::MIME_EXTENSIONS[$sourceMime] ?? null;
 
         if ($mappedExtension === null) {
@@ -328,6 +343,20 @@ final class MediaLibraryController extends Controller
 
         $isImage = in_array($sourceMime, self::IMAGE_MIMES, true);
         $sourceExtension = strtolower($file->guessExtension() ?: $mappedExtension);
+        $uploadPolicy = $mediaPolicy['upload'] ?? [];
+        $allowedExtensions = array_map('strtolower', $uploadPolicy['allowed_extensions'] ?? []);
+        $excludedExtensions = array_map('strtolower', $uploadPolicy['excluded_extensions'] ?? []);
+        $extensionAllowed = ($uploadPolicy['mode'] ?? 'allow_all') === 'allow_selected'
+            ? in_array($sourceExtension, $allowedExtensions, true)
+            : ! in_array($sourceExtension, $excludedExtensions, true);
+        if (! $extensionAllowed) {
+            return $this->failure('FILE_EXTENSION_NOT_ALLOWED', 'این پسوند در سیاست بارگذاری رسانه مجاز نیست.', 415);
+        }
+        $conversionPolicy = $mediaPolicy['conversion'] ?? [];
+        $shouldConvertImage = $isImage
+            && (($conversionPolicy['enabled'] ?? ($policyRow === null)) === true)
+            && (($conversionPolicy['mode'] ?? 'convert') === 'convert')
+            && ! in_array($sourceExtension, array_map('strtolower', $conversionPolicy['excluded_extensions'] ?? []), true);
         $sourceContents = file_get_contents($sourcePath);
 
         if (! is_string($sourceContents)) {
@@ -372,7 +401,8 @@ final class MediaLibraryController extends Controller
                     return $this->failure('IMAGE_PPI_INVALID', 'وضوح چاپ تصویر باید در محدوده مجاز تنظیمات باشد.', 422);
                 }
 
-                if ($isAnimatedGif) {
+                if ($shouldConvertImage) {
+                    if ($isAnimatedGif) {
                     [$webpContents, $width, $height] = $this->convertAnimatedGifToWebp(
                         $sourcePath,
                         (int) $settings->max_image_width,
@@ -380,30 +410,31 @@ final class MediaLibraryController extends Controller
                         (int) $settings->webp_quality,
                         (int) $settings->max_gif_frames,
                     );
-                } else {
-                    $manager = new ImageManager(new Driver);
-                    $image = $manager->read($sourcePath)->scaleDown(
+                    } else {
+                        $manager = new ImageManager(new Driver);
+                        $image = $manager->read($sourcePath)->scaleDown(
                         width: (int) $settings->max_image_width,
                         height: (int) $settings->max_image_height,
                     );
-                    $webpContents = $image->toWebp((int) $settings->webp_quality)->toString();
-                    $width = $image->width();
-                    $height = $image->height();
+                        $webpContents = $image->toWebp((int) $settings->webp_quality)->toString();
+                        $width = $image->width();
+                        $height = $image->height();
+                    }
+
+                    $outputMime = (new \finfo(FILEINFO_MIME_TYPE))->buffer($webpContents);
+
+                    if ($outputMime !== 'image/webp' || substr($webpContents, 0, 4) !== 'RIFF' || substr($webpContents, 8, 4) !== 'WEBP') {
+
+                        return $this->failure('IMAGE_PROCESSING_FAILED', 'تبدیل تصویر به WebP کامل نشد؛ لطفاً دوباره تلاش کنید.', 422);
+                    }
+
+                    if ($isAnimatedGif && ! $this->isAnimatedWebp($webpContents)) {
+
+                        return $this->failure('IMAGE_ANIMATION_LOST', 'حفظ فریم‌های تصویر متحرک انجام نشد؛ فایل اصلی بدون تغییر باقی ماند.', 422);
+                    }
+
+                        $outputExtension = 'webp';
                 }
-
-                $outputMime = (new \finfo(FILEINFO_MIME_TYPE))->buffer($webpContents);
-
-                if ($outputMime !== 'image/webp' || substr($webpContents, 0, 4) !== 'RIFF' || substr($webpContents, 8, 4) !== 'WEBP') {
-
-                    return $this->failure('IMAGE_PROCESSING_FAILED', 'تبدیل تصویر به WebP کامل نشد؛ لطفاً دوباره تلاش کنید.', 422);
-                }
-
-                if ($isAnimatedGif && ! $this->isAnimatedWebp($webpContents)) {
-
-                    return $this->failure('IMAGE_ANIMATION_LOST', 'حفظ فریم‌های تصویر متحرک انجام نشد؛ فایل اصلی بدون تغییر باقی ماند.', 422);
-                }
-
-                $outputExtension = 'webp';
             }
         } catch (Throwable $exception) {
             Log::warning('Media upload processing failed.', [
@@ -609,7 +640,9 @@ final class MediaLibraryController extends Controller
                     $asset = UserMediaAsset::query()->create($attributes);
                 }
 
-                if ($webpContents !== null) {
+                $derivativesEnabled = ($mediaPolicy['processing']['enabled'] ?? true) === true
+                    && ($mediaPolicy['processing']['derivatives']['enabled'] ?? true) === true;
+                if ($isImage && $derivativesEnabled && ! $isAnimatedGif) {
                     app(GenerateMediaDerivatives::class)->execute(
                         $library,
                         $tenantId,
