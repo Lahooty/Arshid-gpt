@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace Tests\Integration;
 
 use Modules\Asset\Application\Services\ConvertMediaFile;
-use PHPUnit\Framework\TestCase;
+use Tests\TestCase;
 use RuntimeException;
 use Symfony\Component\Process\Process;
 
