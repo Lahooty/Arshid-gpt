@@ -151,7 +151,7 @@ final class SiteMediaProcessingSettingsTest extends TestCase
         ]];
     }
 
-    /** @return array{0: \\App\\Models\\User, 1: string} */
+    /** @return array{0: User, 1: string} */
     private function owner(string $email): array
     {
         $owner = app(BootstrapOwner::class)->execute('Media Policy Owner', $email, 'password', SiteCountryCode::AZ);
