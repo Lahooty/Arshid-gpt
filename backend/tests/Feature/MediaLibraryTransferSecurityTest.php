@@ -76,7 +76,6 @@ final class MediaLibraryTransferSecurityTest extends TestCase
 
     public function test_site_to_user_transfer_cannot_return_another_users_asset_to_the_actor(): void
     {
-        Queue::fake([PurgeMediaAsset::class]);
 
         [$owner, $tenantId] = $this->owner('media-reverse-owner@example.com');
         $actor = $this->member($tenantId, 'Media Admin');
