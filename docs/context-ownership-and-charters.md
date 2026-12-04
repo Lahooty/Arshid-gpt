@@ -408,7 +408,7 @@ The route count is a snapshot of the audited `backend/routes/api.php`; route own
 
 ### Jobs and scheduled commands
 - `PrepareAutomationCampaignRun`, `DispatchDueAutomationCampaignRuns` → Automation; the job freezes the selected campaign version into a run snapshot, while the command dispatches due runs for preparation. This is not yet the final campaign delivery executor.
-- `PurgeMediaAsset`, `PurgeMediaAssetVersion` → Asset.
+- `PurgeMediaAsset`, `PurgeMediaAssetVersion`, `CleanupMediaTransferSnapshot` → Asset.
 - `ReconcileSiteTypeDowngrade` → Experience; it coordinates approved capability reconciliation and must call other Contexts through contracts.
 - `event-bus:relay` command and `OutboxRelay` → Platform Infrastructure (transport/relay only).
 - `MigrateMediaStorageCommand`, `CleanupMigratedMediaStorageSourcesCommand` → Asset; these operate only on Site/User media storage migration and guarded source cleanup.
