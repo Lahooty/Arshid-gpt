@@ -2140,10 +2140,10 @@ final class MediaLibraryController extends Controller
 
             $results[] = $result;
 
-            if ($library === 'user'
-                && is_int($result['source_owner_user_id'] ?? null)
-                && ! in_array($result['code'] ?? null, ['OWNER_NOT_IN_TENANT', 'MEDIA_PERMISSION_DENIED'], true)) {
-                $reportableByOwner[$result['source_owner_user_id']][] = $result;
+            $reportOwnerId = $result['source_owner_user_id'] ?? null;
+
+            if ($library === 'user' && is_int($reportOwnerId)) {
+                $reportableByOwner[$reportOwnerId][] = $result;
             }
         }
 
