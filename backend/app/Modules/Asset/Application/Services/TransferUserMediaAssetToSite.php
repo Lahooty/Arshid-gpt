@@ -388,7 +388,7 @@ final class TransferUserMediaAssetToSite
                 ->whereKey($assetId)
                 ->exists()) {
                 app(RollbackMediaAssetTransfer::class)->execute(
-                    'user', $tenantId, $sourceOwnerId, $assetId, 'site', 0, (int) $result['asset']->id, $purgeOperationKey, $requestId,
+                    'user', $tenantId, $sourceOwnerId, $assetId, 'site', 0, (int) $result['asset']->id, $purgeOperationKey,
                 );
                 throw new RuntimeException('Transfer was rolled back because the source asset still existed after purge.');
             }

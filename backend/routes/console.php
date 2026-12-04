@@ -91,7 +91,6 @@ Artisan::command('media:reconcile-purges {--limit=100}', function () {
                     (int) ($lineage->destination_owner_user_id ?? 0),
                     (int) $lineage->destination_asset_id,
                     (string) $operation->operation_key,
-                    $operation->request_id !== null ? (string) $operation->request_id : null,
                 );
                 $dispatched++;
 
