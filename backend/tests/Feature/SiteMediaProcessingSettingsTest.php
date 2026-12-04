@@ -34,7 +34,12 @@ final class SiteMediaProcessingSettingsTest extends TestCase
             ->assertJsonPath('data.version', 1)
             ->assertJsonPath('data.media_types.images.enabled', true)
             ->assertJsonPath('data.media_types.videos.crop.enabled', true)
-            ->assertJsonPath('data.media_types.documents.crop.enabled', false);
+            ->assertJsonPath('data.media_types.documents.crop.enabled', false)
+            ->assertJsonPath('data.media_types.images.conversion.enabled', true)
+            ->assertJsonPath('data.media_types.images.conversion.target_format', 'webp')
+            ->assertJsonPath('data.media_types.images.upload.excluded_extensions.0', 'svg')
+            ->assertJsonPath('data.media_types.images.processing.derivatives.variants.full.width', 2400)
+            ->assertJsonPath('data.media_types.images.processing.derivatives.variants.thumbnail_list.width', 96);
     }
 
     public function test_parent_switch_gates_children_without_overwriting_saved_child_preferences(): void
