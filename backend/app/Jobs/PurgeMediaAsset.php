@@ -459,10 +459,7 @@ final class PurgeMediaAsset implements ShouldQueue
                         return true;
                     }
 
-                    $localColumn = $columns[0] ?? '';
-                    if ($localColumn === '') {
-                        return true;
-                    }
+                    $localColumn = $columns[0];
 
                     if (DB::table($tableName)->where($localColumn, $this->assetId)->exists()) {
                         return true;
