@@ -262,7 +262,7 @@ final class TransferSiteMediaAssetToUser
                     'created_at' => now(),
                 ]);
 
-                if ($requestedOperation === 'move' && ($transferredFrom['library'] ?? null) === 'user') {
+                if ($requestedOperation === 'move') {
                     app(EventBus::class)->publish(
                         new UserMediaAssetReturnedToOriginalOwner(
                             sourceAssetId: $assetId,
