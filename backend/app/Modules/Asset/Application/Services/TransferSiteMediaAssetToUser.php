@@ -22,7 +22,7 @@ use Throwable;
 final class TransferSiteMediaAssetToUser
 {
     /**
-     * @return array{asset: UserMediaAsset, operation: string, usage_count: int}
+     * @return array{asset: UserMediaAsset, operation: string, usage_count: int, original_owner_user_id: ?int}
      */
     public function execute(
         string $tenantId,
@@ -38,6 +38,7 @@ final class TransferSiteMediaAssetToUser
         }
 
         $storedPaths = [];
+        $purgeOperationKey = (string) Str::uuid();
 
         try {
             $result = DB::transaction(function () use (
@@ -289,7 +290,7 @@ final class TransferSiteMediaAssetToUser
                     'created_at' => now(),
                 ]);
 
-                if ($requestedOperation === 'move' && $originalOwnerId !== null) {
+                if ($requestedOperation === 'copy' && $originalOwnerId !== null {
                     app(EventBus::class)->publish(
                         new UserMediaAssetReturnedToOriginalOwner(
                             sourceAssetId: $assetId,
@@ -340,47 +341,56 @@ final class TransferSiteMediaAssetToUser
         if ($requestedOperation === 'move') {
             try {
                 PurgeMediaAsset::dispatchSync(
-                    'site', $tenantId, $actorId, $assetId, $requestId, $actorId, true,
+                    'site', $tenantId, $actorId, $assetId, $requestId, $actorId, true, true, $purgeOperationKey,
                 );
             } catch (Throwable $exception) {
                 try {
-                    PurgeMediaAsset::dispatch(
-                        'site', $tenantId, $actorId, $assetId, $requestId, $actorId, true,
+                    app(RollbackMediaAssetTransfer::class)->execute(
+                        'site', $tenantId, $actorId, $assetId, 'user', $destinationOwnerId, (int) $result['asset']->id, $purgeOperationKey,
                     );
-                } catch (Throwable $dispatchException) {
-                    Log::critical('Synchronous post-transfer purge failed and retry dispatch was unavailable.', [
+                } catch (Throwable $rollbackException) {
+                    Log::critical('Media transfer rollback could not be completed; the destination snapshot was retained.', [
                         'tenant_id' => $tenantId,
-                        'asset_id' => $assetId,
-                        'exception' => $exception::class,
-                        'retry_dispatch_exception' => $dispatchException::class,
+                        'source_asset_id' => $assetId,
+                        'destination_asset_id' => (int) $result['asset']->id,
+                        'purge_operation_key' => $purgeOperationKey,
+                        'purge_exception' => $exception::class,
+                        'rollback_exception' => $rollbackException::class,
                     ]);
+                    throw new RuntimeException('Transfer failed and rollback requires recovery; no success response was issued.', 0, $rollbackException);
                 }
 
-                throw new RuntimeException('The destination was stored, but the source hard delete could not be confirmed.', 0, $exception);
+                throw new RuntimeException('Transfer was rolled back to the original Site Gallery. Start a new transfer request.', 0, $exception);
             }
 
             if (SiteMediaAsset::withTrashed()
                 ->where('tenant_id', $tenantId)
                 ->whereKey($assetId)
                 ->exists()) {
-                try {
-                    PurgeMediaAsset::dispatch(
-                        'site', $tenantId, $actorId, $assetId, $requestId, $actorId, true,
-                    );
-                } catch (Throwable $dispatchException) {
-                    Log::critical('Post-transfer source purge remains pending and retry dispatch failed.', [
-                        'tenant_id' => $tenantId,
-                        'asset_id' => $assetId,
-                        'exception' => $dispatchException::class,
-                    ]);
-                }
-
-                throw new RuntimeException('The destination was stored, but the source asset still exists after purge.');
+                app(RollbackMediaAssetTransfer::class)->execute(
+                    'site', $tenantId, $actorId, $assetId, 'user', $destinationOwnerId, (int) $result['asset']->id, $purgeOperationKey,
+                );
+                throw new RuntimeException('Transfer was rolled back because the source asset still existed after purge.');
             }
         }
 
         if ($requestedOperation === 'move') {
             $result['asset']->refresh();
+            if ($result['original_owner_user_id'] !== null) {
+                DB::transaction(function () use ($assetId, $result, $actorId, $requestId, $tenantId): void {
+                    app(EventBus::class)->publish(
+                        new UserMediaAssetReturnedToOriginalOwner(
+                            sourceAssetId: $assetId,
+                            destinationAssetId: (int) $result['asset']->id,
+                            originalOwnerUserId: (int) $result['original_owner_user_id'],
+                            operationActorUserId: $actorId,
+                            requestId: $requestId,
+                            occurredAt: new DateTimeImmutable,
+                        ),
+                        $tenantId,
+                    );
+                });
+            }
         }
 
         return $result;

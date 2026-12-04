@@ -103,6 +103,64 @@ final class MediaAssetPurgeRecoveryTest extends TestCase
         $realDisk->assertMissing($versionPath);
     }
 
+    public function test_failed_move_restores_the_original_and_cancels_the_transfer_generation(): void
+    {
+        [$owner, $tenantId] = $this->owner('media-transfer-rollback@example.com');
+        $sourceUpload = $this->actingAs($owner)->postJson('/api/v1/media/user/assets', [
+            'file' => UploadedFile::fake()->createWithContent('rollback-source.txt', 'rollback canonical bytes'),
+        ])->assertCreated();
+        $sourceAssetId = (int) $sourceUpload->json('asset.id');
+        $sourcePath = (string) DB::table('user_media_assets')->where('id', $sourceAssetId)->value('original_path');
+
+        $realDisk = Storage::disk('media_private');
+        $failingDisk = Mockery::mock($realDisk)->makePartial();
+        $deleteCalls = 0;
+        $failingDisk->shouldReceive('delete')->andReturnUsing(
+            static function (mixed $path) use ($realDisk, &$deleteCalls): bool {
+                $deleteCalls++;
+                if ($deleteCalls === 1) {
+                    return false;
+                }
+
+                return $realDisk->delete($path);
+            },
+        );
+        Storage::getFacadeRoot()->set('media_private', $failingDisk);
+
+        try {
+            app(TransferUserMediaAssetToSite::class)->execute(
+                tenantId: $tenantId,
+                actorId: (int) $owner->id,
+                sourceOwnerId: (int) $owner->id,
+                assetId: $sourceAssetId,
+                destinationFolderId: null,
+                requestedOperation: 'move',
+                requestId: 'failed-move-rollback',
+                publishOwnerNotification: false,
+            );
+            self::fail('A failed source hard delete must abort the transfer.');
+        } catch (RuntimeException $exception) {
+            self::assertStringContainsString('rolled back to the original User Gallery', $exception->getMessage());
+        }
+
+        Storage::getFacadeRoot()->set('media_private', $realDisk);
+
+        self::assertDatabaseHas('user_media_assets', [
+            'id' => $sourceAssetId,
+            'deleted_at' => null,
+        ]);
+        $realDisk->assertExists($sourcePath);
+        self::assertSame('rollback canonical bytes', $realDisk->get($sourcePath));
+        self::assertDatabaseCount('site_media_assets', 0);
+        self::assertDatabaseCount('media_asset_transfer_lineages', 0);
+        self::assertDatabaseHas('media_asset_purge_operations', [
+            'library' => 'user',
+            'asset_id' => $sourceAssetId,
+            'status' => 'cancelled',
+        ]);
+        self::assertSame([], $realDisk->allFiles('site-media/'.$tenantId));
+    }
+
     public function test_all_known_live_reference_types_block_purge_until_the_reference_is_removed(): void
     {
         [$owner, $tenantId] = $this->owner('media-purge-references@example.com');

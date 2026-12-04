@@ -40,6 +40,7 @@ final class PurgeMediaAsset implements ShouldQueue
         public readonly ?string $requestId = null,
         public readonly ?int $actorUserId = null,
         public readonly bool $bypassRetention = false,
+        public readonly bool $finalizeTransferDestination = false,
         ?string $operationKey = null,
     ) {
         if (! in_array($this->library, ['site', 'user'], true)) {
@@ -287,8 +288,10 @@ final class PurgeMediaAsset implements ShouldQueue
                     $asset->forceDelete();
                 }
 
-                // Publish the staged destination only in the source-purge commit.
-                $this->finalizeTransferDestination();
+                // Publish the staged destination only for an explicitly marked transfer purge.
+                if ($this->finalizeTransferDestination) {
+                    $this->finalizeTransferDestination();
+                }
 
                 DB::table('media_asset_purge_operations')->where('operation_key', $operationKey)->update([
                     'status' => 'completed',
@@ -329,7 +332,7 @@ final class PurgeMediaAsset implements ShouldQueue
             ->first();
 
         if ($lineage === null) {
-            return;
+            throw new RuntimeException('The transfer lineage is missing; source purge cannot be committed.');
         }
 
         $destination = $lineage->destination_library === 'site'
@@ -340,14 +343,14 @@ final class PurgeMediaAsset implements ShouldQueue
                 ->find((int) $lineage->destination_asset_id);
 
         if ($destination === null) {
-            return;
+            throw new RuntimeException('The staged transfer destination is missing; source purge cannot be committed.');
         }
 
         $metadata = is_array($destination->metadata) ? $destination->metadata : [];
         $originalStatus = $metadata['transfer_pending_original_status'] ?? null;
 
         if ($destination->processing_status !== 'transfer_pending' || ! is_string($originalStatus) || $originalStatus === '') {
-            return;
+            throw new RuntimeException('The staged transfer destination is not in a valid pending state.');
         }
 
         unset($metadata['transfer_pending_original_status']);
