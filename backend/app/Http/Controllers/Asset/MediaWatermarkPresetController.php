@@ -259,10 +259,10 @@ final class MediaWatermarkPresetController extends Controller
                 'X-Robots-Tag' => 'noindex, nofollow, noarchive',
             ]);
         } catch (\DomainException|\ImagickException $exception) {
-            if (isset($frames) && $frames instanceof \Imagick) {
+            if (isset($frames)) {
                 $frames->clear();
             }
-            if (isset($image) && $image instanceof \Imagick) {
+            if (isset($image)) {
                 $image->clear();
             }
 
