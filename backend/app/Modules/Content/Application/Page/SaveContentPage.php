@@ -6,6 +6,7 @@ namespace Modules\Content\Application\Page;
 
 use App\Infrastructure\EventBus\EventBus;
 use Illuminate\Support\Facades\DB;
+use Modules\Asset\Application\Services\SyncContentPageMediaUsages;
 use Modules\Content\Domain\Page\ContentPage;
 use Modules\Content\Integration\Events\ContentPagePublished;
 use Modules\Content\Integration\Events\ContentPageUnpublished;
@@ -15,6 +16,7 @@ final readonly class SaveContentPage
     public function __construct(
         private ContentPageRepository $pages,
         private EventBus $events,
+        private SyncContentPageMediaUsages $mediaUsages,
     ) {}
 
     /** @param array{title: string, slug: string, blocks: list<array{type: string, data: array<string, mixed>}>, status: string} $attributes */
@@ -36,6 +38,10 @@ final readonly class SaveContentPage
                 status: $attributes['status'],
                 authorUserId: $previous->authorUserId ?? $actorUserId,
             ));
+
+            if ($page->id !== null) {
+                $this->mediaUsages->syncContentPage($tenantId, $page->id, $page->blocks);
+            }
 
             if ($page->id !== null && $page->authorUserId !== null
                 && ($previous === null || $previous->authorUserId !== $page->authorUserId)) {
