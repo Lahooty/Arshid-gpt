@@ -484,6 +484,8 @@ final class MediaLibraryApiTest extends TestCase
 
     public function test_bulk_media_routes_accept_distinct_ids_and_return_per_asset_results(): void
     {
+        Queue::fake([PurgeMediaAsset::class]);
+
         [$owner] = $this->owner('media-bulk-routes@example.com');
         $upload = $this->actingAs($owner)->postJson('/api/v1/media/site/assets', [
             'file' => UploadedFile::fake()->image('bulk-route.jpg', 64, 48)->mimeType('image/jpeg'),
@@ -506,6 +508,8 @@ final class MediaLibraryApiTest extends TestCase
 
     public function test_bulk_delete_reports_partial_failure_and_move_records_audit(): void
     {
+        Queue::fake([PurgeMediaAsset::class]);
+
         [$owner, $tenantId] = $this->owner('media-bulk-partial@example.com');
         $first = $this->actingAs($owner)->postJson('/api/v1/media/site/assets', [
             'file' => UploadedFile::fake()->image('bulk-free.jpg', 64, 48)->mimeType('image/jpeg'),

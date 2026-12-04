@@ -8,6 +8,7 @@ use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Storage;
 use Modules\Identity\Application\Account\CurrentAccount;
 use Modules\Identity\Application\User\BootstrapOwner;
@@ -213,6 +214,8 @@ final class MediaLibraryTransferSecurityTest extends TestCase
 
     public function test_admin_bulk_delete_and_restore_process_each_original_owner_and_schedule_retention(): void
     {
+        Queue::fake([PurgeMediaAsset::class]);
+
         [$owner, $tenantId] = $this->owner('media-bulk-delete-owner@example.com');
         $secondOwner = $this->member($tenantId, 'Second Delete Owner');
         $actor = $this->member($tenantId, 'Delete Admin');
