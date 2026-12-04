@@ -15,6 +15,7 @@ use Illuminate\Support\Facades\Storage;
 use Modules\Identity\Application\Account\CurrentAccount;
 use Modules\Identity\Application\User\BootstrapOwner;
 use Modules\Settings\Domain\Site\SiteCountryCode;
+use ReflectionMethod;
 use Tests\TestCase;
 
 final class MediaLibraryTransferSecurityTest extends TestCase
@@ -205,9 +206,12 @@ final class MediaLibraryTransferSecurityTest extends TestCase
             ],
         ]);
 
-        /** @var object{up(): void} $migration */
         $migration = require database_path('migrations/2026_12_04_000001_reconcile_media_asset_transfer_lineage_owners.php');
-        $migration->up();
+        if (! is_object($migration)) {
+            self::fail('The lineage reconciliation migration did not return an object.');
+        }
+
+        (new ReflectionMethod($migration, 'up'))->invoke($migration);
 
         $siteLineage = DB::table('media_asset_transfer_lineages')
             ->where('tenant_id', $tenantId)
