@@ -24,6 +24,7 @@ final class CleanupMediaTransferSnapshot implements ShouldQueue
 
     public function __construct(public readonly string $operationKey)
     {
+        // The promoted property is the durable identifier for the cleanup manifest.
     }
 
     public function handle(): void
