@@ -18,6 +18,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Schedule;
 use Illuminate\Support\Str;
+use RuntimeException;
 use Tests\TestCase;
 
 final class OutboxRelayTest extends TestCase
