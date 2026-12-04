@@ -1358,6 +1358,9 @@ final class MediaLibraryController extends Controller
         $downloadPath = (string) $asset->original_path;
         $downloadMime = (string) $asset->mime_type;
         $downloadName = basename($downloadPath);
+        $requestedVariant = $request->validate([
+            'variant' => ['sometimes', 'in:thumbnail,medium,large,webp'],
+        ])['variant'] ?? 'webp';
         $sourceMime = (string) ($asset->metadata['source_mime_type'] ?? $asset->mime_type);
 
         if (str_starts_with($sourceMime, 'image/')) {
@@ -1365,13 +1368,23 @@ final class MediaLibraryController extends Controller
             $derivativeQuery = DB::table($derivativeTable)
                 ->where('tenant_id', $tenantId)
                 ->where('asset_id', $assetId)
-                ->where('variant', 'webp')
                 ->where('status', 'ready');
 
             if ($library === 'user') {
                 $derivativeQuery->where('owner_user_id', $userId);
             }
-            $derivative = $derivativeQuery->orderByDesc('created_at')->first();
+            $derivative = (clone $derivativeQuery)
+                ->where('variant', $requestedVariant)
+                ->orderByDesc('created_at')
+                ->first();
+
+            // Small source images may not need a thumbnail derivative. Fall back to canonical WebP.
+            if ($derivative === null && $requestedVariant !== 'webp') {
+                $derivative = (clone $derivativeQuery)
+                    ->where('variant', 'webp')
+                    ->orderByDesc('created_at')
+                    ->first();
+            }
 
             if ($derivative === null) {
                 $isCanonicalOutput = ($asset->metadata['storage_strategy'] ?? null) === 'canonical_output';
@@ -1396,8 +1409,9 @@ final class MediaLibraryController extends Controller
             return $this->failure('ASSET_FILE_MISSING', 'فایل ذخیره‌شده در دسترس نیست.', 404);
         }
 
-        $this->recordAudit($library, $tenantId, $userId, $assetId, null, 'asset.downloaded', $request, [
+        $this->recordAudit($library, $tenantId, $userId, $assetId, null, $requestedVariant === 'webp' ? 'asset.downloaded' : 'asset.previewed', $request, [
             'delivery_mime_type' => $downloadMime,
+            'requested_variant' => $requestedVariant,
         ]);
 
         return response()->streamDownload(
