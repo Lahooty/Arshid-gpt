@@ -3704,7 +3704,10 @@ final class MediaLibraryController extends Controller
             : ['tenant_id' => $tenantId, 'owner_user_id' => $userId];
     }
 
-    /** @return array<string, mixed> */
+    /**
+     * @param array{owner_user_id?: int|null, owner_name?: string|null, usage_count?: int, usage_status?: string} $ownership
+     * @return array<string, mixed>
+     */
     private function assetPayload(SiteMediaAsset|UserMediaAsset $asset, string $library, array $ownership = []): array
     {
         $metadata = is_array($asset->metadata) ? $asset->metadata : [];
