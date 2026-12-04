@@ -162,7 +162,7 @@ final class TransferUserMediaAssetToSite
                                 'asset' => $existingDestination,
                                 'operation' => $requestedOperation,
                                 'usage_count' => $usageCount,
-                                            'original_owner_user_id' => $originalOwnerId,
+                                'original_owner_user_id' => $originalOwnerId,
                             ];
                         }
                     }
