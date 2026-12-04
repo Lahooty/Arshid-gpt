@@ -466,11 +466,17 @@ final class MediaAssetPurgeRecoveryTest extends TestCase
         $realDisk = Storage::disk('media_private');
         $before = $realDisk->allFiles('site-media/'.$tenantId);
         $failingDisk = Mockery::mock($realDisk)->makePartial();
-        $failingDisk->shouldReceive('put')->once()->andReturnUsing(
+        $failingDisk->shouldReceive('put')->andReturnUsing(
             static function (string $path, mixed $contents) use ($realDisk): bool {
-                $realDisk->put($path, $contents);
+                if (str_starts_with($path, 'site-media/')) {
+                    // Simulate a destination write that leaves a partial object.
+                    $realDisk->put($path, $contents);
 
-                return false;
+                    return false;
+                }
+
+                // The durable transfer journal must remain writable.
+                return $realDisk->put($path, $contents);
             },
         );
         Storage::getFacadeRoot()->set('media_private', $failingDisk);
