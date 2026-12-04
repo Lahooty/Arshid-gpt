@@ -48,11 +48,12 @@ final class MediaLibraryApiTest extends TestCase
             ->get()
             ->keyBy('variant');
 
-        self::assertSame(['large', 'medium', 'thumbnail'], $derivatives->keys()->all());
-        self::assertSame([1600, 960, 320], [
-            (int) $derivatives['large']->width,
+        self::assertSame(['medium', 'small', 'thumbnail', 'thumbnail_list'], $derivatives->keys()->all());
+        self::assertSame([960, 480, 320, 96], [
             (int) $derivatives['medium']->width,
+            (int) $derivatives['small']->width,
             (int) $derivatives['thumbnail']->width,
+            (int) $derivatives['thumbnail_list']->width,
         ]);
 
         foreach ($derivatives as $derivative) {
