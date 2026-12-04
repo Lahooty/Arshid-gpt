@@ -38,6 +38,16 @@ final class ContentPageMediaUsageSyncTest extends TestCase
         self::assertNotNull($account);
         $tenantId = (string) $account->tenant_id;
         app(SelectSiteType::class)->execute($tenantId, SiteType::PERSONAL);
+        DB::table('tenant_site_seo')->insert([
+            'tenant_id' => $tenantId,
+            'default_title' => 'Site-wide SEO defaults',
+            'default_description' => 'Editorial defaults must outlive an individual page.',
+            'indexable' => true,
+            'follow_links' => true,
+            'twitter_card' => 'summary_large_image',
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
 
         $firstUpload = $this->actingAs($owner)->postJson('/api/v1/media/site/assets', [
             'file' => UploadedFile::fake()->createWithContent('content-first.txt', 'content first'),
@@ -94,6 +104,10 @@ final class ContentPageMediaUsageSyncTest extends TestCase
             'asset_id' => $secondAssetId,
             'content_type' => 'content_page',
             'content_id' => (string) $pageId,
+        ]);
+        self::assertDatabaseHas('tenant_site_seo', [
+            'tenant_id' => $tenantId,
+            'default_title' => 'Site-wide SEO defaults',
         ]);
     }
 }
