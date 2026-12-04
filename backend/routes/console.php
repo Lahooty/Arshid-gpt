@@ -7,8 +7,8 @@ use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schedule;
-use Modules\Asset\Application\Services\RollbackMediaAssetTransfer;
 use Modules\Asset\Application\Services\MediaTransferArtifactManifest;
+use Modules\Asset\Application\Services\RollbackMediaAssetTransfer;
 
 Artisan::command('inspire', function () {
     $this->comment(Inspiring::quote());
