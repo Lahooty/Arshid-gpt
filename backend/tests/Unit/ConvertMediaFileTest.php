@@ -72,7 +72,7 @@ final class ConvertMediaFileTest extends TestCase
         try {
             (new ConvertMediaFile($executor))->execute('videos', 'source-bytes', 'webm', 'mp4');
             self::fail('Invalid conversion output must be rejected.');
-        } catch (Throwable $exception) {
+        } catch (\Throwable $exception) {
             self::assertSame('Media conversion output does not match the requested format.', $exception->getMessage());
         }
 
