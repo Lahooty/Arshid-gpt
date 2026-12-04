@@ -146,7 +146,7 @@ final class SiteMediaProcessingSettingsController extends Controller
     }
 
     /**
-     * @param array<string, mixed>  $configuration
+     * @param array<string, mixed> $configuration
      * @return array<string, mixed>
      */
     private function effectiveConfiguration(array $configuration): array
@@ -159,7 +159,7 @@ final class SiteMediaProcessingSettingsController extends Controller
     }
 
     /**
-     * @param array<string, mixed>  $node
+     * @param array<string, mixed> $node
      * @return array<string, mixed>
      */
     private function gateNode(array $node, bool $parentEnabled): array
