@@ -671,7 +671,7 @@ final class MediaLibraryController extends Controller
                             $finalContents,
                             (int) $settings->webp_quality,
                             $storedPaths,
-                            $mediaPolicy['processing']['derivatives']['variants'] ?? [],
+                            $mediaPolicy['processing']['derivatives']['variants'] ?? null,
                         );
                     } catch (Throwable $exception) {
                         $failureAction = ($mediaPolicy['error_handling']['enabled'] ?? true)
