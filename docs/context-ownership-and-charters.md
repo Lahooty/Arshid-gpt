@@ -394,7 +394,7 @@ The API route file contains 112 declared routes at the audited revision. Ownersh
 | OtpGatewayController | Identity | `/identity/otp-gateways*` |
 | AutomationCampaignController | Automation | `/automation/campaigns*` |
 | ContentPageController | Content | `/content/pages*` |
-| MediaLibraryController, MediaImageOperationsController, MediaWatermarkPresetController | Asset | `/media/*`, crop, watermark, usage, version, folder and library settings |
+| MediaLibraryController, MediaImageOperationsController, MediaVideoOperationsController, MediaWatermarkPresetController | Asset | `/media/*`, image/video crop, watermark, usage, version, folder and library settings |
 | SiteMediaProcessingSettingsController | Asset | `/settings/media` media upload, conversion and processing policies |
 | BusinessProfileController | CRM | `/business/profile` |
 | SiteSettingsController, SiteTypeMigrationController | Experience | `/settings/site`, site-type migration |
