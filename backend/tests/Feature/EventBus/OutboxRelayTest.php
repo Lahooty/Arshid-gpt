@@ -395,7 +395,7 @@ final class OutboxRelayTest extends TestCase
             $sql = strtolower(ltrim((string) $query->sql));
             if ($failRelay && str_starts_with($sql, 'select') && str_contains($sql, 'outbox_deliveries')) {
                 $failRelay = false;
-                throw new \\RuntimeException('Temporary outbox database outage.');
+                throw new \RuntimeException('Temporary outbox database outage.');
             }
         });
 
