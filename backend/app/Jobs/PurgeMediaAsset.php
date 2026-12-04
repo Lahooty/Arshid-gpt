@@ -30,6 +30,8 @@ final class PurgeMediaAsset implements ShouldQueue
     /** @var array<int> */
     public array $backoff = [60, 300, 900];
 
+    public readonly string $operationKey;
+
     public function __construct(
         public readonly string $library,
         public readonly string $tenantId,
@@ -38,10 +40,20 @@ final class PurgeMediaAsset implements ShouldQueue
         public readonly ?string $requestId = null,
         public readonly ?int $actorUserId = null,
         public readonly bool $bypassRetention = false,
+        ?string $operationKey = null,
     ) {
         if (! in_array($this->library, ['site', 'user'], true)) {
             throw new InvalidArgumentException('Unsupported media library for permanent purge.');
         }
+
+        // A purge is one deletion generation, not a permanent lock on this asset ID.
+        // Request IDs make normal API dispatches deterministic; UUID fallback keeps
+        // manually-created jobs distinct. Recovery dispatch passes the persisted key.
+        $generation = $this->requestId ?? (string) Str::uuid();
+        $this->operationKey = $operationKey ?? hash(
+            'sha256',
+            $this->library.'|'.$this->tenantId.'|'.$this->assetId.'|'.$generation,
+        );
     }
 
     public function handle(): void
@@ -514,7 +526,7 @@ final class PurgeMediaAsset implements ShouldQueue
 
     private function operationKey(): string
     {
-        return hash('sha256', $this->library.'|'.$this->tenantId.'|'.$this->assetId);
+        return $this->operationKey;
     }
 
     private function setOperationStatus(string $operationKey, string $status, string $message): void

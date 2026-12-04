@@ -85,7 +85,7 @@ final class MediaAssetPurgeRecoveryTest extends TestCase
 
         self::assertDatabaseHas('site_media_assets', ['id' => $assetId]);
         self::assertDatabaseHas('media_asset_purge_operations', [
-            'operation_key' => hash('sha256', 'site|'.$tenantId.'|'.$assetId),
+            'operation_key' => $job->operationKey,
             'status' => 'retryable',
         ]);
         Storage::disk('media_private')->assertMissing((string) $asset->original_path);
@@ -96,7 +96,7 @@ final class MediaAssetPurgeRecoveryTest extends TestCase
 
         self::assertDatabaseMissing('site_media_assets', ['id' => $assetId]);
         self::assertDatabaseHas('media_asset_purge_operations', [
-            'operation_key' => hash('sha256', 'site|'.$tenantId.'|'.$assetId),
+            'operation_key' => $job->operationKey,
             'status' => 'completed',
         ]);
         $realDisk->assertMissing((string) $asset->original_path);
@@ -129,7 +129,7 @@ final class MediaAssetPurgeRecoveryTest extends TestCase
         $siteJob = new PurgeMediaAsset('site', $tenantId, $ownerId, $siteAssetId, 'site-reference-test');
         $siteJob->handle();
         self::assertDatabaseHas('media_asset_purge_operations', [
-            'operation_key' => hash('sha256', 'site|'.$tenantId.'|'.$siteAssetId),
+            'operation_key' => $siteJob->operationKey,
             'status' => 'blocked',
         ]);
         Storage::disk('media_private')->assertExists((string) $siteAsset->original_path);
@@ -149,7 +149,7 @@ final class MediaAssetPurgeRecoveryTest extends TestCase
         ]);
         $siteJob->handle();
         self::assertDatabaseHas('media_asset_purge_operations', [
-            'operation_key' => hash('sha256', 'site|'.$tenantId.'|'.$siteAssetId),
+            'operation_key' => $siteJob->operationKey,
             'status' => 'blocked',
         ]);
         DB::table('site_media_watermark_presets')->where('logo_asset_id', $siteAssetId)->delete();
@@ -168,7 +168,7 @@ final class MediaAssetPurgeRecoveryTest extends TestCase
         $userJob = new PurgeMediaAsset('user', $tenantId, $ownerId, $userAssetId, 'user-reference-test');
         $userJob->handle();
         self::assertDatabaseHas('media_asset_purge_operations', [
-            'operation_key' => hash('sha256', 'user|'.$tenantId.'|'.$userAssetId),
+            'operation_key' => $userJob->operationKey,
             'status' => 'blocked',
         ]);
         Storage::disk('media_private')->assertExists((string) $userAsset->original_path);
@@ -189,7 +189,7 @@ final class MediaAssetPurgeRecoveryTest extends TestCase
         ]);
         $userJob->handle();
         self::assertDatabaseHas('media_asset_purge_operations', [
-            'operation_key' => hash('sha256', 'user|'.$tenantId.'|'.$userAssetId),
+            'operation_key' => $userJob->operationKey,
             'status' => 'blocked',
         ]);
         DB::table('user_media_watermark_presets')->where('logo_asset_id', $userAssetId)->delete();
@@ -232,7 +232,7 @@ final class MediaAssetPurgeRecoveryTest extends TestCase
 
         self::assertDatabaseHas('site_media_assets', ['id' => $assetId]);
         self::assertDatabaseHas('media_asset_purge_operations', [
-            'operation_key' => hash('sha256', 'site|'.$tenantId.'|'.$assetId),
+            'operation_key' => $job->operationKey,
             'status' => 'retryable',
         ]);
         Storage::disk('media_private')->assertMissing((string) $asset->original_path);
@@ -241,7 +241,7 @@ final class MediaAssetPurgeRecoveryTest extends TestCase
 
         self::assertDatabaseMissing('site_media_assets', ['id' => $assetId]);
         self::assertDatabaseHas('media_asset_purge_operations', [
-            'operation_key' => hash('sha256', 'site|'.$tenantId.'|'.$assetId),
+            'operation_key' => $job->operationKey,
             'status' => 'completed',
         ]);
     }
@@ -271,7 +271,7 @@ final class MediaAssetPurgeRecoveryTest extends TestCase
         $job->handle();
 
         self::assertDatabaseHas('media_asset_purge_operations', [
-            'operation_key' => hash('sha256', 'site|'.$tenantId.'|'.$assetId),
+            'operation_key' => $job->operationKey,
             'status' => 'blocked',
         ]);
         Storage::disk('media_private')->assertExists((string) $asset->original_path);
@@ -299,7 +299,7 @@ final class MediaAssetPurgeRecoveryTest extends TestCase
         $userJob = new PurgeMediaAsset('user', $tenantId, (int) $owner->id, $userAssetId, 'user-foreign-key-reference-test');
         $userJob->handle();
         self::assertDatabaseHas('media_asset_purge_operations', [
-            'operation_key' => hash('sha256', 'user|'.$tenantId.'|'.$userAssetId),
+            'operation_key' => $userJob->operationKey,
             'status' => 'blocked',
         ]);
         Storage::disk('media_private')->assertExists((string) $userAsset->original_path);
@@ -345,6 +345,45 @@ final class MediaAssetPurgeRecoveryTest extends TestCase
         self::assertSame($before, $realDisk->allFiles('site-media/'.$tenantId));
         self::assertDatabaseHas('user_media_assets', ['id' => $sourceAssetId]);
         self::assertDatabaseMissing('site_media_assets', ['original_name' => 'transfer-source.txt']);
+    }
+
+
+    public function test_a_cancelled_purge_generation_does_not_block_a_later_delete_cycle(): void
+    {
+        [$owner, $tenantId] = $this->owner('media-purge-generation@example.com');
+        $upload = $this->actingAs($owner)->postJson('/api/v1/media/site/assets', [
+            'file' => UploadedFile::fake()->createWithContent('purge-generation.txt', 'generation bytes'),
+        ])->assertCreated();
+        $assetId = (int) $upload->json('asset.id');
+
+        $firstJob = new PurgeMediaAsset(
+            'site', $tenantId, (int) $owner->id, $assetId, 'purge-generation-one',
+        );
+
+        // The worker receives the job after the asset has already been restored.
+        $firstJob->handle();
+
+        self::assertDatabaseHas('media_asset_purge_operations', [
+            'operation_key' => $firstJob->operationKey,
+            'status' => 'cancelled',
+        ]);
+        self::assertDatabaseHas('site_media_assets', ['id' => $assetId]);
+
+        // A later delete is a new lifecycle and must not inherit the cancelled ledger row.
+        DB::table('site_media_assets')->where('id', $assetId)->update([
+            'deleted_at' => now()->subDays(31),
+        ]);
+        $secondJob = new PurgeMediaAsset(
+            'site', $tenantId, (int) $owner->id, $assetId, 'purge-generation-two',
+        );
+        $secondJob->handle();
+
+        self::assertNotSame($firstJob->operationKey, $secondJob->operationKey);
+        self::assertDatabaseHas('media_asset_purge_operations', [
+            'operation_key' => $secondJob->operationKey,
+            'status' => 'completed',
+        ]);
+        self::assertDatabaseMissing('site_media_assets', ['id' => $assetId]);
     }
 
     /** @return array{User, string} */

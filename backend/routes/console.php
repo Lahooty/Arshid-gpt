@@ -52,6 +52,7 @@ Artisan::command('media:reconcile-purges {--limit=100}', function () {
                 $operation->request_id !== null ? (string) $operation->request_id : null,
                 $operation->actor_user_id !== null ? (int) $operation->actor_user_id : null,
                 (bool) $operation->bypass_retention,
+                (string) $operation->operation_key,
             );
             $dispatched++;
         } catch (Throwable $exception) {
