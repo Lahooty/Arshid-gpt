@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Modules\Asset\Application\Services;
 
+use App\Jobs\CleanupMediaTransferSnapshot;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
