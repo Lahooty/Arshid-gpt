@@ -7,8 +7,7 @@ use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
-return new class extends Migration
-{
+return new class extends Migration {
     public function up(): void
     {
         Schema::table('media_asset_transfer_lineages', function (Blueprint $table): void {
@@ -29,7 +28,7 @@ return new class extends Migration
             ->exists();
 
         if ($hasRepeatedDestination) {
-            throw new \RuntimeException(
+            throw new RuntimeException(
                 'Cannot restore one-destination-per-library lineage uniqueness while repeated move history exists.',
             );
         }
