@@ -135,6 +135,100 @@ final class MediaLibraryTransferSecurityTest extends TestCase
         self::assertSame((int) $owner->id, $notificationData['original_owner_user_id']);
     }
 
+    public function test_lineage_reconciliation_uses_transfer_audit_when_original_user_asset_was_purged(): void
+    {
+        [$owner, $tenantId] = $this->owner('media-lineage-reconcile-owner@example.com');
+        $ownerId = (int) $owner->id;
+
+        $sourceUpload = $this->actingAs($owner)->postJson('/api/v1/media/user/assets', [
+            'file' => UploadedFile::fake()->createWithContent('lineage-original.txt', 'original bytes'),
+        ])->assertCreated();
+        $sourceUserAssetId = (int) $sourceUpload->json('asset.id');
+
+        $siteUpload = $this->actingAs($owner)->postJson('/api/v1/media/site/assets', [
+            'file' => UploadedFile::fake()->createWithContent('lineage-site.txt', 'site bytes'),
+        ])->assertCreated();
+        $siteAssetId = (int) $siteUpload->json('asset.id');
+
+        $destinationUpload = $this->actingAs($owner)->postJson('/api/v1/media/user/assets', [
+            'file' => UploadedFile::fake()->createWithContent('lineage-returned.txt', 'returned bytes'),
+        ])->assertCreated();
+        $destinationUserAssetId = (int) $destinationUpload->json('asset.id');
+
+        DB::table('user_media_audit_events')->insert([
+            'tenant_id' => $tenantId,
+            'actor_user_id' => $ownerId,
+            'owner_user_id' => $ownerId,
+            'asset_id' => $sourceUserAssetId,
+            'folder_id' => null,
+            'action' => 'asset.transferred_to_site_media',
+            'request_id' => 'lineage-reconcile-test',
+            'metadata' => json_encode(['operation' => 'move'], JSON_THROW_ON_ERROR),
+            'created_at' => now(),
+        ]);
+
+        DB::table('user_media_assets')->where('id', $sourceUserAssetId)->delete();
+
+        $lineageId = hash('sha256', $tenantId.'|user|'.$sourceUserAssetId);
+        DB::table('media_asset_transfer_lineages')->insert([
+            [
+                'tenant_id' => $tenantId,
+                'lineage_id' => $lineageId,
+                'source_library' => 'user',
+                'source_asset_id' => $sourceUserAssetId,
+                'source_owner_user_id' => $ownerId + 100000,
+                'destination_library' => 'site',
+                'destination_asset_id' => $siteAssetId,
+                'destination_owner_user_id' => null,
+                'original_owner_user_id' => $ownerId + 100000,
+                'operation_actor_user_id' => $ownerId,
+                'operation' => 'move',
+                'request_id' => null,
+                'created_at' => now(),
+                'updated_at' => now(),
+            ],
+            [
+                'tenant_id' => $tenantId,
+                'lineage_id' => $lineageId,
+                'source_library' => 'site',
+                'source_asset_id' => $siteAssetId,
+                'source_owner_user_id' => $ownerId + 100000,
+                'destination_library' => 'user',
+                'destination_asset_id' => $destinationUserAssetId,
+                'destination_owner_user_id' => $ownerId,
+                'original_owner_user_id' => $ownerId + 100000,
+                'operation_actor_user_id' => $ownerId,
+                'operation' => 'move',
+                'request_id' => null,
+                'created_at' => now(),
+                'updated_at' => now(),
+            ],
+        ]);
+
+        /** @var \Illuminate\Database\Migrations\Migration $migration */
+        $migration = require database_path('migrations/2026_12_04_000001_reconcile_media_asset_transfer_lineage_owners.php');
+        $migration->up();
+
+        $siteLineage = DB::table('media_asset_transfer_lineages')
+            ->where('tenant_id', $tenantId)
+            ->where('destination_library', 'site')
+            ->where('destination_asset_id', $siteAssetId)
+            ->first();
+        $userLineage = DB::table('media_asset_transfer_lineages')
+            ->where('tenant_id', $tenantId)
+            ->where('destination_library', 'user')
+            ->where('destination_asset_id', $destinationUserAssetId)
+            ->first();
+
+        self::assertNotNull($siteLineage);
+        self::assertNotNull($userLineage);
+        self::assertSame($ownerId, (int) $siteLineage->original_owner_user_id);
+        self::assertSame($ownerId, (int) $siteLineage->source_owner_user_id);
+        self::assertSame($ownerId, (int) $userLineage->original_owner_user_id);
+        self::assertSame($ownerId, (int) $userLineage->source_owner_user_id);
+        self::assertSame($ownerId, (int) $userLineage->destination_owner_user_id);
+    }
+
     public function test_native_site_asset_import_requires_an_independent_permission_and_original_uploader(): void
     {
         [$owner, $tenantId] = $this->owner('native-site-media-owner@example.com');
