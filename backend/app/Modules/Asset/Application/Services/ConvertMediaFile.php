@@ -10,7 +10,12 @@ use RuntimeException;
 
 final class ConvertMediaFile
 {
-    public function __construct(private readonly MediaConversionExecutor $executor) {}
+    private readonly MediaConversionExecutor $executor;
+
+    public function __construct(MediaConversionExecutor $executor)
+    {
+        $this->executor = $executor;
+    }
 
     /**
      * @return array{contents: string, mime_type: string, extension: string}
