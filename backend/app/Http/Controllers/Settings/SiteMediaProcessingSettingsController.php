@@ -60,7 +60,7 @@ final class SiteMediaProcessingSettingsController extends Controller
             'configuration.media_types.*.processing.watermark.mode' => ['required', 'in:soft,medium,hard'],
             'configuration.media_types.*.processing.derivatives' => ['required', 'array:enabled,variants'],
             'configuration.media_types.*.processing.derivatives.enabled' => ['required', 'boolean'],
-            'configuration.media_types.*.processing.derivatives.variants' => ['required', 'array:full,medium,small,thumbnail_grid,thumbnail_list', 'min:1'],
+            'configuration.media_types.*.processing.derivatives.variants' => ['required', 'array:product_main,full,medium,small,thumbnail_grid,thumbnail_list', 'min:1'],
             'configuration.media_types.*.processing.derivatives.variants.*' => ['required', 'array:enabled,width,height,quality'],
             'configuration.media_types.*.processing.derivatives.variants.*.enabled' => ['required', 'boolean'],
             'configuration.media_types.*.processing.derivatives.variants.*.width' => ['required', 'integer', 'min:1', 'max:12000'],
@@ -206,6 +206,7 @@ final class SiteMediaProcessingSettingsController extends Controller
                 'enabled' => true,
                 'watermark' => ['enabled' => false, 'mode' => 'soft'],
                 'derivatives' => ['enabled' => $crop, 'variants' => [
+                    'product_main' => ['enabled' => true, 'width' => 1200, 'height' => 1200, 'quality' => 88],
                     'full' => ['enabled' => true, 'width' => 2400, 'height' => 2400, 'quality' => 88],
                     'medium' => ['enabled' => true, 'width' => 960, 'height' => 960, 'quality' => 82],
                     'small' => ['enabled' => true, 'width' => 480, 'height' => 480, 'quality' => 78],
