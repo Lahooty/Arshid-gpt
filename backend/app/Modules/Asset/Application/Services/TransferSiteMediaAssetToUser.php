@@ -395,7 +395,7 @@ final class TransferSiteMediaAssetToUser
             DB::transaction(function () use ($assetId, $result, $tenantId): void {
                 $sourceAudit = DB::table('site_media_audit_events')
                     ->where('tenant_id', $tenantId)
-                    ->where('asset_id', $assetId)
+                    ->where('metadata->source_asset_id', $assetId)
                     ->where('action', 'asset.transfer_staged_to_user_media');
                 $destinationAudit = DB::table('user_media_audit_events')
                     ->where('tenant_id', $tenantId)
