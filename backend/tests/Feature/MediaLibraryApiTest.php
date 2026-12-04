@@ -119,6 +119,59 @@ final class MediaLibraryApiTest extends TestCase
             ->assertJsonStructure(['versions', 'derivatives', 'audit_events']);
     }
 
+    public function test_media_owner_lookup_and_combined_site_and_admin_filters_are_scoped_to_the_tenant(): void
+    {
+        [$owner, $tenantId] = $this->owner('media-filter-owner@example.com');
+
+        $siteUpload = $this->actingAs($owner)->postJson('/api/v1/media/site/assets', [
+            'file' => UploadedFile::fake()->image('owner-filter.png', 120, 80)->mimeType('image/png'),
+        ])->assertCreated();
+        $siteAssetId = (int) $siteUpload->json('asset.id');
+
+        $this->actingAs($owner)->getJson('/api/v1/media/site/owners?q=Media')
+            ->assertOk()
+            ->assertJsonFragment(['id' => (int) $owner->id, 'name' => 'Media Owner']);
+
+        $siteFilters = http_build_query([
+            'owner' => 'mine',
+            'type' => 'image',
+            'from' => now()->toDateString(),
+            'to' => now()->toDateString(),
+            'status' => 'ready',
+            'min_size' => 1,
+            'max_size' => 1000000,
+        ]);
+        $this->actingAs($owner)->getJson('/api/v1/media/site/assets?'.$siteFilters)
+            ->assertOk()
+            ->assertJsonPath('assets.total', 1)
+            ->assertJsonPath('assets.data.0.id', $siteAssetId);
+
+        $userUpload = $this->actingAs($owner)->postJson('/api/v1/media/user/assets', [
+            'file' => UploadedFile::fake()->image('central-owner-filter.png', 120, 80)->mimeType('image/png'),
+        ])->assertCreated();
+        $userAssetId = (int) $userUpload->json('asset.id');
+
+        $this->actingAs($owner)->getJson('/api/v1/media/user/admin/owners?q=Media')
+            ->assertOk()
+            ->assertJsonFragment(['id' => (int) $owner->id, 'name' => 'Media Owner']);
+
+        $adminFilters = http_build_query([
+            'owner_user_id' => (int) $owner->id,
+            'type' => 'image',
+            'from' => now()->toDateString(),
+            'to' => now()->toDateString(),
+            'status' => 'ready',
+            'min_size' => 1,
+            'max_size' => 1000000,
+        ]);
+        $this->actingAs($owner)->getJson('/api/v1/media/user/admin/assets?'.$adminFilters)
+            ->assertOk()
+            ->assertJsonPath('assets.total', 1)
+            ->assertJsonPath('assets.data.0.id', $userAssetId);
+
+        self::assertSame($tenantId, (string) DB::table('site_media_assets')->where('id', $siteAssetId)->value('tenant_id'));
+    }
+
     public function test_upload_cleans_partial_canonical_writes_for_both_libraries(): void
     {
         [$owner] = $this->owner('media-partial-canonical-write@example.com');
