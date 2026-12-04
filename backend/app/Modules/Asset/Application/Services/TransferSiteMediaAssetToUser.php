@@ -197,6 +197,10 @@ final class TransferSiteMediaAssetToUser
                 unset($metadata['alt'], $metadata['alt_text']);
                 $metadata['robots'] = 'noindex, nofollow, noarchive';
                 $metadata['transfer_lineage_id'] = $lineageId;
+                if ($requestedOperation === 'move') {
+                    // Stage the destination until source hard deletion commits.
+                    $metadata['transfer_pending_original_status'] = (string) $source->processing_status;
+                }
                 $metadata['transferred_from'] = [
                     'library' => 'site',
                     'asset_id' => (int) $source->id,
@@ -218,7 +222,7 @@ final class TransferSiteMediaAssetToUser
                     'height' => $source->height,
                     'storage_disk' => 'media_private',
                     'original_path' => $destinationPath,
-                    'processing_status' => $source->processing_status,
+                    'processing_status' => $requestedOperation === 'move' ? 'transfer_pending' : $source->processing_status,
                     'metadata' => $metadata,
                 ]);
 
@@ -373,6 +377,10 @@ final class TransferSiteMediaAssetToUser
 
                 throw new RuntimeException('The destination was stored, but the source asset still exists after purge.');
             }
+        }
+
+        if ($requestedOperation === 'move') {
+            $result['asset']->refresh();
         }
 
         return $result;

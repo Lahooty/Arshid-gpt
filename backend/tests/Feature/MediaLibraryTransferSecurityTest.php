@@ -400,6 +400,26 @@ final class MediaLibraryTransferSecurityTest extends TestCase
         $this->actingAs($owner)->getJson('/api/v1/media/user/folders')->assertNotFound();
     }
 
+    public function test_transfer_pending_assets_are_not_exposed_in_gallery_listing(): void
+    {
+        [$owner] = $this->owner('media-transfer-pending-hidden@example.com');
+        $assetId = $this->uploadUserAsset($owner, 'pending-transfer.txt', 'pending bytes');
+
+        DB::table('user_media_assets')->where('id', $assetId)->update([
+            'processing_status' => 'transfer_pending',
+        ]);
+
+        $response = $this->actingAs($owner)->getJson('/api/v1/media/user/assets')
+            ->assertOk()
+            ->assertJsonPath('assets.total', 0);
+
+        self::assertSame([], $response->json('assets.data'));
+        self::assertDatabaseHas('user_media_assets', [
+            'id' => $assetId,
+            'processing_status' => 'transfer_pending',
+        ]);
+    }
+
     /** @return array{0: User, 1: string} */
     private function owner(string $email): array
     {

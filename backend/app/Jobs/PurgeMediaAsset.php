@@ -287,6 +287,9 @@ final class PurgeMediaAsset implements ShouldQueue
                     $asset->forceDelete();
                 }
 
+                // Publish the staged destination only in the source-purge commit.
+                $this->finalizeTransferDestination();
+
                 DB::table('media_asset_purge_operations')->where('operation_key', $operationKey)->update([
                     'status' => 'completed',
                     'completed_at' => now(),
@@ -313,6 +316,45 @@ final class PurgeMediaAsset implements ShouldQueue
 
             throw $exception;
         }
+    }
+
+    private function finalizeTransferDestination(): void
+    {
+        $lineage = DB::table('media_asset_transfer_lineages')
+            ->where('tenant_id', $this->tenantId)
+            ->where('source_library', $this->library)
+            ->where('source_asset_id', $this->assetId)
+            ->where('operation', 'move')
+            ->orderByDesc('created_at')
+            ->first();
+
+        if ($lineage === null) {
+            return;
+        }
+
+        $destination = $lineage->destination_library === 'site'
+            ? SiteMediaAsset::query()->where('tenant_id', $this->tenantId)->find((int) $lineage->destination_asset_id)
+            : UserMediaAsset::query()
+                ->where('tenant_id', $this->tenantId)
+                ->where('owner_user_id', (int) $lineage->destination_owner_user_id)
+                ->find((int) $lineage->destination_asset_id);
+
+        if ($destination === null) {
+            return;
+        }
+
+        $metadata = is_array($destination->metadata) ? $destination->metadata : [];
+        $originalStatus = $metadata['transfer_pending_original_status'] ?? null;
+
+        if ($destination->processing_status !== 'transfer_pending' || ! is_string($originalStatus) || $originalStatus === '') {
+            return;
+        }
+
+        unset($metadata['transfer_pending_original_status']);
+        $destination->forceFill([
+            'processing_status' => $originalStatus,
+            'metadata' => $metadata,
+        ])->save();
     }
 
     private function deleteAndVerify(FilesystemAdapter $disk, string $path): void

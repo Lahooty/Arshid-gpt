@@ -3209,8 +3209,8 @@ final class MediaLibraryController extends Controller
     private function assets(string $library, string $tenantId, int $userId): EloquentBuilder
     {
         return $library === 'site'
-            ? SiteMediaAsset::query()->where('tenant_id', $tenantId)
-            : UserMediaAsset::query()->where('tenant_id', $tenantId)->where('owner_user_id', $userId);
+            ? SiteMediaAsset::query()->where('tenant_id', $tenantId)->where('processing_status', '<>', 'transfer_pending')
+            : UserMediaAsset::query()->where('tenant_id', $tenantId)->where('owner_user_id', $userId)->where('processing_status', '<>', 'transfer_pending');
     }
 
     private function folder(string $library, string $tenantId, int $userId, int $folderId): SiteMediaFolder|UserMediaFolder|null
