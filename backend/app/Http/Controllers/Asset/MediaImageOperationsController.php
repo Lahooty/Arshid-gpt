@@ -133,11 +133,11 @@ final class MediaImageOperationsController extends Controller
             if (! in_array($level, ['random', 'hard', 'light', 'super_light'], true)) {
                 throw new DomainException('سطح واترمارک معتبر نیست.');
             }
-            $defaults = match ($level) {
+            $watermarkMode = $imagePolicy['processing']['watermark']['mode'] ?? 'soft';
+            $defaults = match ($watermarkMode) {
                 'hard' => ['opacity' => 0.82, 'scale' => 0.32, 'tile' => true],
-                'light' => ['opacity' => 0.28, 'scale' => 0.18, 'tile' => false],
-                'super_light' => ['opacity' => 0.12, 'scale' => 0.09, 'tile' => false],
-                default => ['opacity' => 0.35, 'scale' => 0.18, 'tile' => false],
+                'medium' => ['opacity' => 0.48, 'scale' => 0.22, 'tile' => false],
+                default => ['opacity' => 0.18, 'scale' => 0.12, 'tile' => false],
             };
             $opacity = max(0.01, min(1.0, (float) ($config['opacity'] ?? $defaults['opacity'])));
             $scale = max(0.04, min(0.5, (float) ($config['scale'] ?? $defaults['scale'])));
