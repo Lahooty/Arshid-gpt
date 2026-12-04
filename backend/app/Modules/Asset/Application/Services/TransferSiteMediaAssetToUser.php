@@ -40,7 +40,7 @@ final class TransferSiteMediaAssetToUser
         $storedPaths = [];
 
         try {
-            return DB::transaction(function () use (
+            $result = DB::transaction(function () use (
                 $tenantId,
                 $actorId,
                 $destinationOwnerId,
@@ -298,7 +298,7 @@ final class TransferSiteMediaAssetToUser
                 }
 
                 if ($requestedOperation === 'move') {
-                    $this->schedulePermanentSourcePurge($source, $tenantId, $requestId, $actorId);
+                    $this->markSourceForPermanentPurge($source);
                 }
 
                 return [
@@ -314,6 +314,50 @@ final class TransferSiteMediaAssetToUser
 
             throw $exception;
         }
+
+        if ($requestedOperation === 'move') {
+            try {
+                PurgeMediaAsset::dispatchSync(
+                    'site', $tenantId, $actorId, $assetId, $requestId, $actorId, true,
+                );
+            } catch (Throwable $exception) {
+                try {
+                    PurgeMediaAsset::dispatch(
+                        'site', $tenantId, $actorId, $assetId, $requestId, $actorId, true,
+                    );
+                } catch (Throwable $dispatchException) {
+                    Log::critical('Synchronous post-transfer purge failed and retry dispatch was unavailable.', [
+                        'tenant_id' => $tenantId,
+                        'asset_id' => $assetId,
+                        'exception' => $exception::class,
+                        'retry_dispatch_exception' => $dispatchException::class,
+                    ]);
+                }
+
+                throw new RuntimeException('The destination was stored, but the source hard delete could not be confirmed.', 0, $exception);
+            }
+
+            if (SiteMediaAsset::withTrashed()
+                ->where('tenant_id', $tenantId)
+                ->whereKey($assetId)
+                ->exists()) {
+                try {
+                    PurgeMediaAsset::dispatch(
+                        'site', $tenantId, $actorId, $assetId, $requestId, $actorId, true,
+                    );
+                } catch (Throwable $dispatchException) {
+                    Log::critical('Post-transfer source purge remains pending and retry dispatch failed.', [
+                        'tenant_id' => $tenantId,
+                        'asset_id' => $assetId,
+                        'exception' => $dispatchException::class,
+                    ]);
+                }
+
+                throw new RuntimeException('The destination was stored, but the source asset still exists after purge.');
+            }
+        }
+
+        return $result;
     }
 
     /**
@@ -416,34 +460,8 @@ final class TransferSiteMediaAssetToUser
         }
     }
 
-    private function schedulePermanentSourcePurge(
-        SiteMediaAsset $source,
-        string $tenantId,
-        ?string $requestId,
-        int $actorId,
-    ): void {
-        $assetId = (int) $source->id;
+    private function markSourceForPermanentPurge(SiteMediaAsset $source): void
+    {
         $source->delete();
-
-        DB::afterCommit(static function () use ($tenantId, $assetId, $requestId, $actorId): void {
-            try {
-                PurgeMediaAsset::dispatch(
-                    'site',
-                    $tenantId,
-                    $actorId,
-                    $assetId,
-                    $requestId,
-                    $actorId,
-                    true,
-                );
-            } catch (Throwable $exception) {
-                Log::critical('Failed to dispatch post-transfer Site Media purge.', [
-                    'tenant_id' => $tenantId,
-                    'asset_id' => $assetId,
-                    'actor_user_id' => $actorId,
-                    'exception' => $exception::class,
-                ]);
-            }
-        });
     }
 }

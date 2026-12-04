@@ -76,6 +76,8 @@ final class MediaLibraryTransferSecurityTest extends TestCase
 
     public function test_site_to_user_transfer_cannot_return_another_users_asset_to_the_actor(): void
     {
+        Queue::fake([PurgeMediaAsset::class]);
+
         [$owner, $tenantId] = $this->owner('media-reverse-owner@example.com');
         $actor = $this->member($tenantId, 'Media Admin');
         $this->grant($tenantId, (int) $actor->id, [
@@ -86,13 +88,16 @@ final class MediaLibraryTransferSecurityTest extends TestCase
         ]);
 
         $sourceAssetId = $this->uploadUserAsset($owner, 'original-owner.txt', 'original owner bytes');
+        $sourceUserPath = (string) DB::table('user_media_assets')->where('id', $sourceAssetId)->value('original_path');
         $transfer = $this->actingAs($actor)->postJson('/api/v1/media/user/assets/'.$sourceAssetId.'/transfer-to-site', [
             'operation' => 'move',
             'folder_id' => null,
         ])->assertOk();
 
         self::assertDatabaseMissing('user_media_assets', ['id' => $sourceAssetId]);
+        Storage::disk('media_private')->assertMissing($sourceUserPath);
         $siteAssetId = (int) $transfer->json('asset.id');
+        $sourceSitePath = (string) DB::table('site_media_assets')->where('id', $siteAssetId)->value('original_path');
 
         // Deliberately corrupt descriptive metadata. The lineage record must remain authoritative.
         $siteMetadata = json_decode(
@@ -120,6 +125,7 @@ final class MediaLibraryTransferSecurityTest extends TestCase
             'owner_user_id' => (int) $owner->id,
         ]);
         self::assertDatabaseMissing('site_media_assets', ['id' => $siteAssetId]);
+        Storage::disk('media_private')->assertMissing($sourceSitePath);
         self::assertDatabaseCount('media_asset_transfer_lineages', 2);
         app(OutboxRelay::class)->relay();
         self::assertDatabaseHas('notifications', [
