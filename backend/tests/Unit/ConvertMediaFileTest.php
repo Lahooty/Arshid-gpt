@@ -5,9 +5,8 @@ declare(strict_types=1);
 namespace Tests\Unit;
 
 use Modules\Asset\Application\Services\ConvertMediaFile;
-use RuntimeException;
-use Tests\Support\FakeMediaConversionExecutor;
 use Tests\TestCase;
+use Tests\Support\FakeMediaConversionExecutor;
 
 final class ConvertMediaFileTest extends TestCase
 {
@@ -57,7 +56,7 @@ final class ConvertMediaFileTest extends TestCase
         try {
             (new ConvertMediaFile($executor))->execute('videos', 'source-bytes', 'webm', 'mp4');
             self::fail('Expected conversion failure was not raised.');
-        } catch (RuntimeException $exception) {
+        } catch (\\RuntimeException $exception) {
             self::assertSame('Simulated conversion failure.', $exception->getMessage());
         }
 
