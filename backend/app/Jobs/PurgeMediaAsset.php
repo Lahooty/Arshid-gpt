@@ -40,8 +40,8 @@ final class PurgeMediaAsset implements ShouldQueue
         public readonly ?string $requestId = null,
         public readonly ?int $actorUserId = null,
         public readonly bool $bypassRetention = false,
-        public readonly bool $finalizeTransferDestination = false,
         ?string $operationKey = null,
+        public readonly bool $finalizeTransferDestination = false,
     ) {
         if (! in_array($this->library, ['site', 'user'], true)) {
             throw new InvalidArgumentException('Unsupported media library for permanent purge.');

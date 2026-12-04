@@ -290,20 +290,6 @@ final class TransferSiteMediaAssetToUser
                     'created_at' => now(),
                 ]);
 
-                if ($requestedOperation === 'copy' && $originalOwnerId !== null {
-                    app(EventBus::class)->publish(
-                        new UserMediaAssetReturnedToOriginalOwner(
-                            sourceAssetId: $assetId,
-                            destinationAssetId: (int) $destination->id,
-                            originalOwnerUserId: $originalOwnerId,
-                            operationActorUserId: $actorId,
-                            requestId: $requestId,
-                            occurredAt: new \DateTimeImmutable,
-                        ),
-                        $tenantId,
-                    );
-                }
-
                 if ($requestedOperation === 'move') {
                     $this->markSourceForPermanentPurge($source);
                 }
@@ -341,7 +327,7 @@ final class TransferSiteMediaAssetToUser
         if ($requestedOperation === 'move') {
             try {
                 PurgeMediaAsset::dispatchSync(
-                    'site', $tenantId, $actorId, $assetId, $requestId, $actorId, true, true, $purgeOperationKey,
+                    'site', $tenantId, $actorId, $assetId, $requestId, $actorId, true, $purgeOperationKey, true,
                 );
             } catch (Throwable $exception) {
                 try {

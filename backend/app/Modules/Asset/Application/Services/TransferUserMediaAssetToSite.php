@@ -330,7 +330,7 @@ final class TransferUserMediaAssetToSite
         if ($requestedOperation === 'move') {
             try {
                 PurgeMediaAsset::dispatchSync(
-                    'user', $tenantId, $sourceOwnerId, $assetId, $requestId, $actorId, true, true, $purgeOperationKey,
+                    'user', $tenantId, $sourceOwnerId, $assetId, $requestId, $actorId, true, $purgeOperationKey, true,
                 );
             } catch (Throwable $exception) {
                 try {
