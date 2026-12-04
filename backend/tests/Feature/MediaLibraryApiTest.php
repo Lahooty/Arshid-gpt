@@ -1027,7 +1027,7 @@ final class MediaLibraryApiTest extends TestCase
 
     public function test_crop_rejection_uses_the_media_error_envelope_without_leaking_internal_errors(): void
     {
-        if (! class_exists(\\Imagick::class)) {
+        if (! class_exists('Imagick')) {
             self::markTestSkipped('Imagick is required for media image operations.');
         }
 
