@@ -49,7 +49,7 @@ final readonly class UserMediaAssetReturnedToOriginalOwner implements MandatoryI
 
     public function deduplicationKey(): ?string
     {
-        return null;
+        return 'media-transfer:site-to-original-user:'.$this->sourceAssetId.':'.$this->destinationAssetId;
     }
 
     public function correlationId(): ?string

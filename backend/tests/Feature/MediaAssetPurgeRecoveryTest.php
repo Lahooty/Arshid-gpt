@@ -1,0 +1,209 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Tests\Feature;
+
+use App\Jobs\PurgeMediaAsset;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
+use Mockery;
+use Modules\Identity\Application\Account\CurrentAccount;
+use Modules\Identity\Application\User\BootstrapOwner;
+use Modules\Settings\Domain\Site\SiteCountryCode;
+use RuntimeException;
+use Tests\TestCase;
+
+final class MediaAssetPurgeRecoveryTest extends TestCase
+{
+    use RefreshDatabase;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        Storage::fake('media_private');
+    }
+
+    public function test_partial_storage_failure_is_retried_from_the_durable_manifest(): void
+    {
+        [$owner, $tenantId] = $this->owner('media-purge-recovery@example.com');
+        $upload = $this->actingAs($owner)->postJson('/api/v1/media/site/assets', [
+            'file' => UploadedFile::fake()->createWithContent('recoverable.txt', 'canonical media bytes'),
+        ])->assertCreated();
+
+        $assetId = (int) $upload->json('asset.id');
+        $asset = DB::table('site_media_assets')->where('id', $assetId)->first();
+        self::assertNotNull($asset);
+
+        $versionPath = 'site-media/'.$tenantId.'/versions/recovery-version.txt';
+        Storage::disk('media_private')->put($versionPath, 'version bytes');
+        DB::table('site_media_asset_versions')->insert([
+            'tenant_id' => $tenantId,
+            'asset_id' => $assetId,
+            'version_number' => 2,
+            'storage_disk' => 'media_private',
+            'original_path' => $versionPath,
+            'checksum_sha256' => hash('sha256', 'version bytes'),
+            'byte_size' => strlen('version bytes'),
+            'created_by_user_id' => (int) $owner->id,
+            'created_at' => now(),
+        ]);
+
+        DB::table('site_media_assets')->where('id', $assetId)->update([
+            'deleted_at' => now()->subDays(31),
+        ]);
+
+        $realDisk = Storage::disk('media_private');
+        $failingDisk = Mockery::mock($realDisk)->makePartial();
+        $deleteCalls = 0;
+        $failingDisk->shouldReceive('delete')->andReturnUsing(
+            static function (mixed $path) use ($realDisk, &$deleteCalls): bool {
+                $deleteCalls++;
+                if ($deleteCalls === 2) {
+                    return false;
+                }
+
+                return $realDisk->delete($path);
+            },
+        );
+        Storage::getFacadeRoot()->set('media_private', $failingDisk);
+
+        $job = new PurgeMediaAsset('site', $tenantId, (int) $owner->id, $assetId, 'purge-recovery-request');
+        try {
+            $job->handle();
+            self::fail('The simulated second storage deletion must fail.');
+        } catch (RuntimeException $exception) {
+            self::assertSame('Physical media deletion failed.', $exception->getMessage());
+        }
+
+        self::assertDatabaseHas('site_media_assets', ['id' => $assetId]);
+        self::assertDatabaseHas('media_asset_purge_operations', [
+            'operation_key' => hash('sha256', 'site|'.$tenantId.'|'.$assetId),
+            'status' => 'retryable',
+        ]);
+        Storage::disk('media_private')->assertMissing((string) $asset->original_path);
+        $realDisk->assertExists($versionPath);
+
+        Storage::getFacadeRoot()->set('media_private', $realDisk);
+        $job->handle();
+
+        self::assertDatabaseMissing('site_media_assets', ['id' => $assetId]);
+        self::assertDatabaseHas('media_asset_purge_operations', [
+            'operation_key' => hash('sha256', 'site|'.$tenantId.'|'.$assetId),
+            'status' => 'completed',
+        ]);
+        $realDisk->assertMissing((string) $asset->original_path);
+        $realDisk->assertMissing($versionPath);
+    }
+
+    public function test_all_known_live_reference_types_block_purge_until_the_reference_is_removed(): void
+    {
+        [$owner, $tenantId] = $this->owner('media-purge-references@example.com');
+        $ownerId = (int) $owner->id;
+
+        $siteUpload = $this->actingAs($owner)->postJson('/api/v1/media/site/assets', [
+            'file' => UploadedFile::fake()->createWithContent('site-reference.txt', 'site bytes'),
+        ])->assertCreated();
+        $siteAssetId = (int) $siteUpload->json('asset.id');
+        $siteAsset = DB::table('site_media_assets')->where('id', $siteAssetId)->first();
+        self::assertNotNull($siteAsset);
+        DB::table('site_media_assets')->where('id', $siteAssetId)->update(['deleted_at' => now()->subDays(31)]);
+
+        DB::table('site_media_usages')->insert([
+            'tenant_id' => $tenantId,
+            'asset_id' => $siteAssetId,
+            'content_type' => 'content_page',
+            'content_id' => '1',
+            'usage_key' => 'body',
+            'alt_override_set' => false,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+        $siteJob = new PurgeMediaAsset('site', $tenantId, $ownerId, $siteAssetId, 'site-reference-test');
+        $siteJob->handle();
+        self::assertDatabaseHas('media_asset_purge_operations', [
+            'operation_key' => hash('sha256', 'site|'.$tenantId.'|'.$siteAssetId),
+            'status' => 'blocked',
+        ]);
+        Storage::disk('media_private')->assertExists((string) $siteAsset->original_path);
+        DB::table('site_media_usages')->where('asset_id', $siteAssetId)->delete();
+
+        DB::table('site_media_watermark_presets')->insert([
+            'tenant_id' => $tenantId,
+            'name' => 'Protected site logo',
+            'kind' => 'logo',
+            'level' => 'site',
+            'logo_asset_id' => $siteAssetId,
+            'config' => json_encode([], JSON_THROW_ON_ERROR),
+            'is_default' => false,
+            'config_version' => 1,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+        $siteJob->handle();
+        self::assertDatabaseHas('media_asset_purge_operations', [
+            'operation_key' => hash('sha256', 'site|'.$tenantId.'|'.$siteAssetId),
+            'status' => 'blocked',
+        ]);
+        DB::table('site_media_watermark_presets')->where('logo_asset_id', $siteAssetId)->delete();
+        $siteJob->handle();
+        self::assertDatabaseMissing('site_media_assets', ['id' => $siteAssetId]);
+
+        $userUpload = $this->postJson('/api/v1/media/user/assets', [
+            'file' => UploadedFile::fake()->createWithContent('user-reference.txt', 'user bytes'),
+        ])->assertCreated();
+        $userAssetId = (int) $userUpload->json('asset.id');
+        $userAsset = DB::table('user_media_assets')->where('id', $userAssetId)->first();
+        self::assertNotNull($userAsset);
+        DB::table('user_media_assets')->where('id', $userAssetId)->update(['deleted_at' => now()->subDays(31)]);
+        DB::table('users')->where('id', $ownerId)->update(['avatar_asset_id' => $userAssetId]);
+
+        $userJob = new PurgeMediaAsset('user', $tenantId, $ownerId, $userAssetId, 'user-reference-test');
+        $userJob->handle();
+        self::assertDatabaseHas('media_asset_purge_operations', [
+            'operation_key' => hash('sha256', 'user|'.$tenantId.'|'.$userAssetId),
+            'status' => 'blocked',
+        ]);
+        Storage::disk('media_private')->assertExists((string) $userAsset->original_path);
+        DB::table('users')->where('id', $ownerId)->update(['avatar_asset_id' => null]);
+
+        DB::table('user_media_watermark_presets')->insert([
+            'tenant_id' => $tenantId,
+            'owner_user_id' => $ownerId,
+            'name' => 'Protected user logo',
+            'kind' => 'logo',
+            'level' => 'user',
+            'logo_asset_id' => $userAssetId,
+            'config' => json_encode([], JSON_THROW_ON_ERROR),
+            'is_default' => false,
+            'config_version' => 1,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+        $userJob->handle();
+        self::assertDatabaseHas('media_asset_purge_operations', [
+            'operation_key' => hash('sha256', 'user|'.$tenantId.'|'.$userAssetId),
+            'status' => 'blocked',
+        ]);
+        DB::table('user_media_watermark_presets')->where('logo_asset_id', $userAssetId)->delete();
+        $userJob->handle();
+        self::assertDatabaseMissing('user_media_assets', ['id' => $userAssetId]);
+    }
+
+    /** @return array{\App\Models\User, string} */
+    private function owner(string $email): array
+    {
+        $owner = app(BootstrapOwner::class)->execute(
+            'Media Purge Owner',
+            $email,
+            'password',
+            SiteCountryCode::AZ,
+        );
+        $account = app(CurrentAccount::class)->forUser((int) $owner->id);
+        self::assertNotNull($account);
+
+        return [$owner, (string) $account->tenant_id];
+    }
+}

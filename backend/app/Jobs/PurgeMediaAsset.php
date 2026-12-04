@@ -12,8 +12,10 @@ use Illuminate\Queue\SerializesModels;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 use Modules\Asset\Infrastructure\Persistence\Models\SiteMediaAsset;
 use Modules\Asset\Infrastructure\Persistence\Models\UserMediaAsset;
+use RuntimeException;
 use Throwable;
 
 final class PurgeMediaAsset implements ShouldQueue
@@ -41,25 +43,87 @@ final class PurgeMediaAsset implements ShouldQueue
             return;
         }
 
-        $result = DB::transaction(function (): array {
-            if ($this->library === 'user') {
-                DB::table('users')->where('id', $this->ownerUserId)->lockForUpdate()->first();
+        $operationKey = $this->operationKey();
+
+        $prepared = DB::transaction(function () use ($operationKey): array {
+            DB::table('media_asset_purge_operations')->insertOrIgnore([
+                'id' => (string) Str::uuid(),
+                'operation_key' => $operationKey,
+                'library' => $this->library,
+                'tenant_id' => $this->tenantId,
+                'owner_user_id' => $this->library === 'user' ? $this->ownerUserId : null,
+                'asset_id' => $this->assetId,
+                'request_id' => $this->requestId,
+                'actor_user_id' => $this->actorUserId ?? $this->ownerUserId,
+                'bypass_retention' => $this->bypassRetention,
+                'status' => 'pending',
+                'path_manifest' => json_encode([], JSON_THROW_ON_ERROR),
+                'deleted_paths' => json_encode([], JSON_THROW_ON_ERROR),
+                'attempts' => 0,
+                'available_at' => now(),
+                'created_at' => now(),
+                'updated_at' => now(),
+            ]);
+
+            $operation = DB::table('media_asset_purge_operations')
+                ->where('operation_key', $operationKey)
+                ->lockForUpdate()
+                ->first();
+
+            if ($operation === null) {
+                throw new RuntimeException('The durable media purge operation could not be loaded.');
             }
 
-            $query = $this->library === 'site'
-                ? SiteMediaAsset::query()->where('tenant_id', $this->tenantId)
-                : UserMediaAsset::query()->where('tenant_id', $this->tenantId)->where('owner_user_id', $this->ownerUserId);
+            if ($operation->status === 'completed' || $operation->status === 'cancelled') {
+                return ['status' => $operation->status, 'eligible_at' => null];
+            }
 
-            $asset = $query->withTrashed()->lockForUpdate()->find($this->assetId);
-            if ($asset === null || ! $asset->trashed()) {
-                return ['status' => 'missing', 'eligible_at' => null];
+            $asset = $this->assetQuery()->withTrashed()->lockForUpdate()->find($this->assetId);
+
+            if ($asset === null) {
+                $manifest = $this->decodePaths($operation->path_manifest);
+                if ($manifest === []) {
+                    DB::table('media_asset_purge_operations')->where('operation_key', $operationKey)->update([
+                        'status' => 'completed',
+                        'completed_at' => now(),
+                        'available_at' => null,
+                        'updated_at' => now(),
+                    ]);
+
+                    return ['status' => 'completed', 'eligible_at' => null];
+                }
+
+                DB::table('media_asset_purge_operations')->where('operation_key', $operationKey)->update([
+                    'status' => 'deleting',
+                    'attempts' => DB::raw('attempts + 1'),
+                    'started_at' => now(),
+                    'available_at' => null,
+                    'updated_at' => now(),
+                ]);
+
+                return ['status' => 'ready', 'eligible_at' => null];
+            }
+
+            if (! $asset->trashed()) {
+                DB::table('media_asset_purge_operations')->where('operation_key', $operationKey)->update([
+                    'status' => 'cancelled',
+                    'last_error' => 'The asset was restored before physical purge began.',
+                    'available_at' => null,
+                    'updated_at' => now(),
+                ]);
+
+                return ['status' => 'cancelled', 'eligible_at' => null];
             }
 
             if (($asset->metadata['is_system'] ?? false) === true) {
-                return ['status' => 'protected', 'eligible_at' => null];
+                $this->setOperationStatus($operationKey, 'blocked', 'System assets cannot be permanently purged.');
+
+                return ['status' => 'blocked', 'eligible_at' => null];
             }
 
-            $settingsTable = $this->library === 'site' ? 'site_media_library_settings' : 'user_media_library_settings';
+            $settingsTable = $this->library === 'site'
+                ? 'site_media_library_settings'
+                : 'user_media_library_settings';
             $settingsQuery = DB::table($settingsTable)->where('tenant_id', $this->tenantId);
             if ($this->library === 'user') {
                 $settingsQuery->where('owner_user_id', $this->ownerUserId);
@@ -67,78 +131,42 @@ final class PurgeMediaAsset implements ShouldQueue
             $settings = $settingsQuery->first();
             $retentionDays = max(1, (int) ($settings->trash_retention_days ?? 30));
             $eligibleAt = $asset->deleted_at?->copy()->addDays($retentionDays);
-            if (! $this->bypassRetention && $eligibleAt->isFuture()) {
+
+            if (! $this->bypassRetention && $eligibleAt !== null && $eligibleAt->isFuture()) {
+                DB::table('media_asset_purge_operations')->where('operation_key', $operationKey)->update([
+                    'status' => 'waiting_retention',
+                    'available_at' => $eligibleAt,
+                    'updated_at' => now(),
+                ]);
+
                 return ['status' => 'retention', 'eligible_at' => $eligibleAt];
             }
 
-            if ($this->hasReferences()) {
-                return ['status' => 'referenced', 'eligible_at' => null];
+            if ($this->hasProtectedReferences()) {
+                $this->setOperationStatus($operationKey, 'blocked', 'Protected media references still exist.');
+
+                return ['status' => 'blocked', 'eligible_at' => null];
             }
 
-            $paths = [];
-            $this->addPath($paths, (string) $asset->storage_disk, (string) $asset->original_path);
-
-            $versionTable = $this->library === 'site' ? 'site_media_asset_versions' : 'user_media_asset_versions';
-            $versionQuery = DB::table($versionTable)
-                ->where('tenant_id', $this->tenantId)
-                ->where('asset_id', $this->assetId);
-            if ($this->library === 'user') {
-                $versionQuery->where('owner_user_id', $this->ownerUserId);
-            }
-            foreach ($versionQuery->get(['storage_disk', 'original_path']) as $version) {
-                $this->addPath($paths, (string) $version->storage_disk, (string) $version->original_path);
+            $manifest = $this->decodePaths($operation->path_manifest);
+            if ($manifest === []) {
+                $manifest = $this->buildPathManifest($asset);
             }
 
-            $derivativeTable = $this->library === 'site' ? 'site_media_derivatives' : 'user_media_derivatives';
-            $derivativeQuery = DB::table($derivativeTable)
-                ->where('tenant_id', $this->tenantId)
-                ->where('asset_id', $this->assetId);
-            if ($this->library === 'user') {
-                $derivativeQuery->where('owner_user_id', $this->ownerUserId);
-            }
-            foreach ($derivativeQuery->get(['storage_disk', 'storage_path']) as $derivative) {
-                $this->addPath($paths, (string) $derivative->storage_disk, (string) $derivative->storage_path);
-            }
+            DB::table('media_asset_purge_operations')->where('operation_key', $operationKey)->update([
+                'status' => 'deleting',
+                'path_manifest' => json_encode($manifest, JSON_THROW_ON_ERROR),
+                'attempts' => DB::raw('attempts + 1'),
+                'started_at' => now(),
+                'available_at' => null,
+                'last_error' => null,
+                'updated_at' => now(),
+            ]);
 
-            foreach ($paths as $file) {
-                $disk = Storage::disk($file['disk']);
-                if ($disk->exists($file['path']) && ! $disk->delete($file['path'])) {
-                    throw new \RuntimeException('Physical media deletion failed.');
-                }
-            }
-
-            $metadata = json_encode([
-                'purged_asset_id' => $this->assetId,
-                'deleted_file_count' => count($paths),
-                'retention_days' => $retentionDays,
-                'bypass_retention' => $this->bypassRetention,
-                'operation_actor_user_id' => $this->actorUserId ?? $this->ownerUserId,
-            ], JSON_THROW_ON_ERROR);
-
-            $event = [
-                'tenant_id' => $this->tenantId,
-                'actor_user_id' => $this->actorUserId ?? $this->ownerUserId,
-                'asset_id' => $this->assetId,
-                'action' => 'asset.purged',
-                'request_id' => $this->requestId,
-                'metadata' => $metadata,
-                'created_at' => now(),
-            ];
-
-            if ($this->library === 'site') {
-                $event['folder_id'] = $asset->folder_id;
-                DB::table('site_media_audit_events')->insert($event);
-            } else {
-                $event['owner_user_id'] = $this->ownerUserId;
-                DB::table('user_media_audit_events')->insert($event);
-            }
-
-            $asset->forceDelete();
-
-            return ['status' => 'purged', 'eligible_at' => null];
+            return ['status' => 'ready', 'eligible_at' => null];
         });
 
-        if ($result['status'] === 'retention' && $result['eligible_at'] !== null) {
+        if ($prepared['status'] === 'retention' && $prepared['eligible_at'] !== null) {
             self::dispatch(
                 $this->library,
                 $this->tenantId,
@@ -147,19 +175,156 @@ final class PurgeMediaAsset implements ShouldQueue
                 $this->requestId,
                 $this->actorUserId,
                 $this->bypassRetention,
-            )->delay($result['eligible_at']);
+            )->delay($prepared['eligible_at']);
 
             return;
         }
 
-        if (in_array($result['status'], ['protected', 'referenced'], true)) {
-            Log::notice('Media asset permanent purge was blocked.', [
-                'library' => $this->library,
-                'tenant_id' => $this->tenantId,
-                'asset_id' => $this->assetId,
-                'reason' => $result['status'],
-            ]);
+        if ($prepared['status'] !== 'ready') {
+            if ($prepared['status'] === 'blocked') {
+                Log::notice('Media asset permanent purge was blocked.', [
+                    'library' => $this->library,
+                    'tenant_id' => $this->tenantId,
+                    'asset_id' => $this->assetId,
+                ]);
+            }
+
+            return;
         }
+
+        try {
+            DB::transaction(function () use ($operationKey): void {
+                $operation = DB::table('media_asset_purge_operations')
+                    ->where('operation_key', $operationKey)
+                    ->lockForUpdate()
+                    ->first();
+
+                if ($operation === null || $operation->status === 'completed') {
+                    return;
+                }
+
+                $asset = $this->assetQuery()->withTrashed()->lockForUpdate()->find($this->assetId);
+
+                if ($asset !== null && ! $asset->trashed()) {
+                    DB::table('media_asset_purge_operations')->where('operation_key', $operationKey)->update([
+                        'status' => 'cancelled',
+                        'last_error' => 'The asset was restored before physical purge began.',
+                        'available_at' => null,
+                        'updated_at' => now(),
+                    ]);
+
+                    return;
+                }
+
+                // Recheck while holding the asset row lock. FK-backed reference writers
+                // cannot insert a new reference between this check and forceDelete().
+                if ($asset !== null && $this->hasProtectedReferences()) {
+                    DB::table('media_asset_purge_operations')->where('operation_key', $operationKey)->update([
+                        'status' => 'blocked',
+                        'last_error' => 'Protected media references appeared before physical purge.',
+                        'available_at' => null,
+                        'updated_at' => now(),
+                    ]);
+
+                    return;
+                }
+
+                $manifest = $this->decodePaths($operation->path_manifest);
+                foreach ($manifest as $file) {
+                    $disk = Storage::disk($file['disk']);
+                    if ($disk->exists($file['path']) && ! $disk->delete($file['path'])) {
+                        throw new RuntimeException('Physical media deletion failed.');
+                    }
+                }
+
+                if ($asset !== null) {
+                    $metadata = json_encode([
+                        'purged_asset_id' => $this->assetId,
+                        'deleted_file_count' => count($manifest),
+                        'retention_days' => $this->retentionDays(),
+                        'bypass_retention' => $this->bypassRetention,
+                        'operation_actor_user_id' => $this->actorUserId ?? $this->ownerUserId,
+                        'purge_operation_key' => $operationKey,
+                    ], JSON_THROW_ON_ERROR);
+
+                    $event = [
+                        'tenant_id' => $this->tenantId,
+                        'actor_user_id' => $this->actorUserId ?? $this->ownerUserId,
+                        'asset_id' => $this->assetId,
+                        'action' => 'asset.purged',
+                        'request_id' => $this->requestId,
+                        'metadata' => $metadata,
+                        'created_at' => now(),
+                    ];
+
+                    if ($this->library === 'site') {
+                        $event['folder_id'] = $asset->folder_id;
+                        DB::table('site_media_audit_events')->insert($event);
+                    } else {
+                        $event['owner_user_id'] = $this->ownerUserId;
+                        DB::table('user_media_audit_events')->insert($event);
+                    }
+
+                    $asset->forceDelete();
+                }
+
+                DB::table('media_asset_purge_operations')->where('operation_key', $operationKey)->update([
+                    'status' => 'completed',
+                    'completed_at' => now(),
+                    'available_at' => null,
+                    'last_error' => null,
+                    'updated_at' => now(),
+                ]);
+            });
+        } catch (Throwable $exception) {
+            try {
+                DB::table('media_asset_purge_operations')->where('operation_key', $operationKey)->update([
+                    'status' => 'retryable',
+                    'available_at' => now()->addMinute(),
+                    'last_error' => mb_substr($exception->getMessage(), 0, 4000),
+                    'updated_at' => now(),
+                ]);
+            } catch (Throwable $ledgerException) {
+                Log::critical('Media purge failed and its recovery ledger could not be updated.', [
+                    'operation_key' => $operationKey,
+                    'purge_exception' => $exception::class,
+                    'ledger_exception' => $ledgerException::class,
+                ]);
+            }
+
+            throw $exception;
+        }
+    }
+
+    /** @return array<int, array{disk: string, path: string}> */
+    private function buildPathManifest(SiteMediaAsset|UserMediaAsset $asset): array
+    {
+        $paths = [];
+        $this->addPath($paths, (string) $asset->storage_disk, (string) $asset->original_path);
+
+        $versionTable = $this->library === 'site' ? 'site_media_asset_versions' : 'user_media_asset_versions';
+        $versions = DB::table($versionTable)
+            ->where('tenant_id', $this->tenantId)
+            ->where('asset_id', $this->assetId);
+        if ($this->library === 'user') {
+            $versions->where('owner_user_id', $this->ownerUserId);
+        }
+        foreach ($versions->get(['storage_disk', 'original_path']) as $version) {
+            $this->addPath($paths, (string) $version->storage_disk, (string) $version->original_path);
+        }
+
+        $derivativeTable = $this->library === 'site' ? 'site_media_derivatives' : 'user_media_derivatives';
+        $derivatives = DB::table($derivativeTable)
+            ->where('tenant_id', $this->tenantId)
+            ->where('asset_id', $this->assetId);
+        if ($this->library === 'user') {
+            $derivatives->where('owner_user_id', $this->ownerUserId);
+        }
+        foreach ($derivatives->get(['storage_disk', 'storage_path']) as $derivative) {
+            $this->addPath($paths, (string) $derivative->storage_disk, (string) $derivative->storage_path);
+        }
+
+        return array_values($paths);
     }
 
     /** @param array<string, array{disk: string, path: string}> $paths */
@@ -173,7 +338,40 @@ final class PurgeMediaAsset implements ShouldQueue
         $paths[$disk.'|'.$path] = ['disk' => $disk, 'path' => $path];
     }
 
-    private function hasReferences(): bool
+    /** @return array<int, array{disk: string, path: string}> */
+    private function decodePaths(mixed $value): array
+    {
+        if (is_array($value)) {
+            $decoded = $value;
+        } elseif (is_string($value) && trim($value) !== '') {
+            $decoded = json_decode($value, true);
+        } else {
+            $decoded = [];
+        }
+
+        if (! is_array($decoded)) {
+            return [];
+        }
+
+        $paths = [];
+        foreach ($decoded as $item) {
+            if (is_array($item)
+                && isset($item['disk'], $item['path'])
+                && is_string($item['disk'])
+                && is_string($item['path'])
+                && $item['disk'] !== ''
+                && $item['path'] !== '') {
+                $paths[$item['disk'].'|'.$item['path']] = [
+                    'disk' => $item['disk'],
+                    'path' => $item['path'],
+                ];
+            }
+        }
+
+        return array_values($paths);
+    }
+
+    private function hasProtectedReferences(): bool
     {
         if ($this->library === 'site') {
             return DB::table('site_media_usages')
@@ -197,8 +395,57 @@ final class PurgeMediaAsset implements ShouldQueue
                 ->exists();
     }
 
+    /** @return Builder<SiteMediaAsset>|Builder<UserMediaAsset> */\n    private function assetQuery(): Builder
+    {
+        return $this->library === 'site'
+            ? SiteMediaAsset::query()->where('tenant_id', $this->tenantId)
+            : UserMediaAsset::query()->where('tenant_id', $this->tenantId)->where('owner_user_id', $this->ownerUserId);
+    }
+
+    private function retentionDays(): int
+    {
+        $table = $this->library === 'site' ? 'site_media_library_settings' : 'user_media_library_settings';
+        $query = DB::table($table)->where('tenant_id', $this->tenantId);
+        if ($this->library === 'user') {
+            $query->where('owner_user_id', $this->ownerUserId);
+        }
+
+        return max(1, (int) ($query->value('trash_retention_days') ?? 30));
+    }
+
+    private function operationKey(): string
+    {
+        return hash('sha256', $this->library.'|'.$this->tenantId.'|'.$this->assetId);
+    }
+
+    private function setOperationStatus(string $operationKey, string $status, string $message): void
+    {
+        DB::table('media_asset_purge_operations')->where('operation_key', $operationKey)->update([
+            'status' => $status,
+            'last_error' => $message,
+            'available_at' => null,
+            'updated_at' => now(),
+        ]);
+    }
+
     public function failed(Throwable $exception): void
     {
+        try {
+            DB::table('media_asset_purge_operations')->where('operation_key', $this->operationKey())->update([
+                'status' => 'failed',
+                'available_at' => now()->addMinutes(15),
+                'last_error' => mb_substr($exception->getMessage(), 0, 4000),
+                'updated_at' => now(),
+            ]);
+        } catch (Throwable $ledgerException) {
+            Log::critical('Exhausted media purge retries could not be recorded.', [
+                'library' => $this->library,
+                'tenant_id' => $this->tenantId,
+                'asset_id' => $this->assetId,
+                'exception' => $ledgerException::class,
+            ]);
+        }
+
         Log::error('Permanent media purge failed.', [
             'library' => $this->library,
             'tenant_id' => $this->tenantId,

@@ -50,7 +50,7 @@ final readonly class UserMediaAssetTransferredToSite implements MandatoryIntegra
 
     public function deduplicationKey(): ?string
     {
-        return null;
+        return 'media-transfer:user-to-site:'.$this->sourceAssetId.':'.$this->destinationAssetId;
     }
 
     public function correlationId(): ?string
