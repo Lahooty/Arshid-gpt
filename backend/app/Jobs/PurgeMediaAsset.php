@@ -138,7 +138,7 @@ final class PurgeMediaAsset implements ShouldQueue
             $retentionDays = max(1, (int) ($settings->trash_retention_days ?? 30));
             $eligibleAt = $asset->deleted_at?->copy()->addDays($retentionDays);
 
-            if (! $this->bypassRetention && $eligibleAt !== null && $eligibleAt->isFuture()) {
+            if (! $this->bypassRetention && $eligibleAt->isFuture()) {
                 DB::table('media_asset_purge_operations')->where('operation_key', $operationKey)->update([
                     'status' => 'waiting_retention',
                     'available_at' => $eligibleAt,
@@ -435,10 +435,7 @@ final class PurgeMediaAsset implements ShouldQueue
 
         try {
             foreach ($tables as $table) {
-                $tableName = $table['name'] ?? null;
-                if (! is_string($tableName) || $tableName === '') {
-                    continue;
-                }
+                $tableName = $table['name'];
 
                 $normalizedTableName = str_contains($tableName, '.')
                     ? substr($tableName, strrpos($tableName, '.') + 1)
@@ -448,25 +445,26 @@ final class PurgeMediaAsset implements ShouldQueue
                 }
 
                 foreach ($schema->getForeignKeys($tableName) as $foreignKey) {
-                    $foreignTable = $foreignKey['foreign_table'] ?? null;
-                    $normalizedForeignTable = is_string($foreignTable) && str_contains($foreignTable, '.')
-                        ? substr($foreignTable, strrpos($foreignTable, '.') + 1)
+                    $foreignTable = $foreignKey['foreign_table'];
+                    $normalizedForeignTable = str_contains($foreignTable, '.')
+                        ? substr($foreignTable, (int) strrpos($foreignTable, '.') + 1)
                         : $foreignTable;
                     if ($normalizedForeignTable !== $assetTable) {
                         continue;
                     }
 
-                    $columns = $foreignKey['columns'] ?? [];
-                    $foreignColumns = $foreignKey['foreign_columns'] ?? [];
-                    if (! is_array($columns)
-                        || ! is_array($foreignColumns)
-                        || count($columns) !== 1
-                        || ($foreignColumns[0] ?? null) !== 'id'
-                        || ! is_string($columns[0] ?? null)) {
+                    $columns = $foreignKey['columns'];
+                    $foreignColumns = $foreignKey['foreign_columns'];
+                    if (count($columns) !== 1 || ($foreignColumns[0] ?? null) !== 'id') {
                         return true;
                     }
 
-                    $query = DB::table($tableName)->where($columns[0], $this->assetId);
+                    $localColumn = $columns[0] ?? '';
+                    if ($localColumn === '') {
+                        return true;
+                    }
+
+                    $query = DB::table($tableName)->where($localColumn, $this->assetId);
                     $tableColumns = $schema->getColumnListing($tableName);
                     if (in_array('tenant_id', $tableColumns, true)) {
                         $query->where('tenant_id', $this->tenantId);

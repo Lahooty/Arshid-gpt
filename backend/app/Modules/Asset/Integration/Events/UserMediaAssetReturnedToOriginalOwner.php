@@ -47,7 +47,7 @@ final readonly class UserMediaAssetReturnedToOriginalOwner implements MandatoryI
         return $this->occurredAt;
     }
 
-    public function deduplicationKey(): ?string
+    public function deduplicationKey(): string
     {
         return 'media-transfer:site-to-original-user:'.$this->sourceAssetId.':'.$this->destinationAssetId;
     }
