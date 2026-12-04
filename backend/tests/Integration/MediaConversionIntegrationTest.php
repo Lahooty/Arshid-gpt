@@ -61,6 +61,41 @@ final class MediaConversionIntegrationTest extends TestCase
         self::assertSame('video', trim($probe));
     }
 
+    public function test_real_ffmpeg_crops_video_and_ffprobe_confirms_requested_dimensions(): void
+    {
+        $source = $this->workspace.'/crop-source.mp4';
+        $this->runCommand([
+            'ffmpeg', '-hide_banner', '-loglevel', 'error', '-y',
+            '-f', 'lavfi', '-i', 'testsrc2=size=96x64:rate=24:duration=0.8',
+            '-f', 'lavfi', '-i', 'sine=frequency=660:duration=0.8',
+            '-shortest', '-c:v', 'libx264', '-pix_fmt', 'yuv420p',
+            '-c:a', 'aac', '-movflags', '+faststart', $source,
+        ]);
+
+        $result = app(CropMediaVideo::class)->execute(
+            (string) file_get_contents($source),
+            'mp4',
+            8,
+            6,
+            48,
+            32,
+            5 * 1024 * 1024,
+        );
+        $output = $this->workspace.'/cropped.mp4';
+        self::assertSame('video/mp4', $result['mime_type']);
+        self::assertSame('mp4', $result['extension']);
+        self::assertSame(48, $result['width']);
+        self::assertSame(32, $result['height']);
+        self::assertGreaterThan(0, file_put_contents($output, $result['contents']));
+
+        $probe = $this->runCommand([
+            'ffprobe', '-v', 'error', '-select_streams', 'v:0',
+            '-show_entries', 'stream=width,height',
+            '-of', 'csv=s=x:p=0', $output,
+        ]);
+        self::assertSame('48x32', trim($probe));
+    }
+
     public function test_real_ffmpeg_converts_wav_to_mp3_and_ffprobe_reads_audio_stream(): void
     {
         $source = $this->workspace.'/source.wav';
