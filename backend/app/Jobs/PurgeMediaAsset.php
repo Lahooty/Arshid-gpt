@@ -393,7 +393,91 @@ final class PurgeMediaAsset implements ShouldQueue
                 ->where('tenant_id', $this->tenantId)
                 ->where('owner_user_id', $this->ownerUserId)
                 ->where('logo_asset_id', $this->assetId)
-                ->exists();
+                ->exists()
+            || $this->hasUnclassifiedForeignKeyReferences();
+    }
+
+    /**
+     * Fail closed for any FK-backed reference not explicitly classified as an
+     * owned child or retained audit record. This makes future schema additions
+     * visible to purge safety without relying on column-name guesses.
+     */
+    private function hasUnclassifiedForeignKeyReferences(): bool
+    {
+        $assetTable = $this->library === 'site' ? 'site_media_assets' : 'user_media_assets';
+        $ownedTables = [
+            'site_media_asset_versions',
+            'site_media_derivatives',
+            'user_media_asset_versions',
+            'user_media_derivatives',
+            'site_media_audit_events',
+            'user_media_audit_events',
+        ];
+
+        $schema = DB::connection()->getSchemaBuilder();
+        try {
+            $tables = $schema->getTables();
+        } catch (Throwable $exception) {
+            Log::warning('Media purge could not inspect foreign-key references; deletion is blocked.', [
+                'library' => $this->library,
+                'tenant_id' => $this->tenantId,
+                'asset_id' => $this->assetId,
+                'exception' => $exception::class,
+            ]);
+
+            return true;
+        }
+
+        try {
+            foreach ($tables as $table) {
+                $tableName = $table['name'] ?? null;
+                if (! is_string($tableName) || $tableName === '' || in_array($tableName, $ownedTables, true)) {
+                    continue;
+                }
+    
+                foreach ($schema->getForeignKeys($tableName) as $foreignKey) {
+                    if (($foreignKey['foreign_table'] ?? null) !== $assetTable) {
+                        continue;
+                    }
+    
+                    $columns = $foreignKey['columns'] ?? [];
+                    $foreignColumns = $foreignKey['foreign_columns'] ?? [];
+                    if (! is_array($columns)
+                        || ! is_array($foreignColumns)
+                        || count($columns) !== 1
+                        || ($foreignColumns[0] ?? null) !== 'id'
+                        || ! is_string($columns[0] ?? null)) {
+                        return true;
+                    }
+    
+                    $query = DB::table($tableName)->where($columns[0], $this->assetId);
+                    $tableColumns = $schema->getColumnListing($tableName);
+                    if (in_array('tenant_id', $tableColumns, true)) {
+                        $query->where('tenant_id', $this->tenantId);
+                    }
+                    if ($this->library === 'user' && in_array('owner_user_id', $tableColumns, true)) {
+                        $query->where('owner_user_id', $this->ownerUserId);
+                    }
+    
+                    if ($query->exists()) {
+                        return true;
+                    }
+                }
+            }
+    
+    
+        } catch (Throwable $exception) {
+            Log::warning('Media purge foreign-key inspection failed; deletion is blocked.', [
+                'library' => $this->library,
+                'tenant_id' => $this->tenantId,
+                'asset_id' => $this->assetId,
+                'exception' => $exception::class,
+            ]);
+
+            return true;
+        }
+
+        return false;
     }
 
     /** @return Builder<SiteMediaAsset>|Builder<UserMediaAsset> */

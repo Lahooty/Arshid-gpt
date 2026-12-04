@@ -5,9 +5,12 @@ declare(strict_types=1);
 namespace Tests\Feature;
 
 use App\Jobs\PurgeMediaAsset;
+use App\Models\User;
+use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Storage;
 use Mockery;
 use Modules\Identity\Application\Account\CurrentAccount;
@@ -192,7 +195,44 @@ final class MediaAssetPurgeRecoveryTest extends TestCase
         self::assertDatabaseMissing('user_media_assets', ['id' => $userAssetId]);
     }
 
-    /** @return array{\App\Models\User, string} */
+    public function test_unclassified_foreign_key_references_are_discovered_and_block_purge(): void
+    {
+        [$owner, $tenantId] = $this->owner('media-purge-foreign-key@example.com');
+        $upload = $this->actingAs($owner)->postJson('/api/v1/media/site/assets', [
+            'file' => UploadedFile::fake()->createWithContent('foreign-key-reference.txt', 'referenced bytes'),
+        ])->assertCreated();
+        $assetId = (int) $upload->json('asset.id');
+        $asset = DB::table('site_media_assets')->where('id', $assetId)->first();
+        self::assertNotNull($asset);
+        DB::table('site_media_assets')->where('id', $assetId)->update(['deleted_at' => now()->subDays(31)]);
+
+        Schema::create('media_asset_external_references', function (Blueprint $table): void {
+            $table->id();
+            $table->string('tenant_id', 100);
+            $table->foreignId('asset_id')->constrained('site_media_assets')->restrictOnDelete();
+        });
+        DB::table('media_asset_external_references')->insert([
+            'tenant_id' => $tenantId,
+            'asset_id' => $assetId,
+        ]);
+
+        $job = new PurgeMediaAsset('site', $tenantId, (int) $owner->id, $assetId, 'foreign-key-reference-test');
+        $job->handle();
+
+        self::assertDatabaseHas('media_asset_purge_operations', [
+            'operation_key' => hash('sha256', 'site|'.$tenantId.'|'.$assetId),
+            'status' => 'blocked',
+        ]);
+        Storage::disk('media_private')->assertExists((string) $asset->original_path);
+
+        DB::table('media_asset_external_references')->where('asset_id', $assetId)->delete();
+        $job->handle();
+
+        self::assertDatabaseMissing('site_media_assets', ['id' => $assetId]);
+        Schema::dropIfExists('media_asset_external_references');
+    }
+
+    /** @return array{User, string} */
     private function owner(string $email): array
     {
         $owner = app(BootstrapOwner::class)->execute(

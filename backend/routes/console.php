@@ -24,16 +24,8 @@ Artisan::command('media:reconcile-purges {--limit=100}', function () {
         $staleQueuedBefore = $now->copy()->subMinutes(5);
         $rows = DB::table('media_asset_purge_operations')
             ->whereIn('status', ['pending', 'waiting_retention', 'retryable', 'failed', 'deleting', 'queued'])
-            ->where(function ($query) use ($now, $staleQueuedBefore): void {
-                $query->where(function ($due) use ($now): void {
-                    $due->whereNull('available_at')->orWhere('available_at', '<=', $now);
-                })->where(function ($eligible): void {
-                    $eligible->whereIn('status', ['pending', 'waiting_retention', 'retryable', 'failed', 'deleting'])
-                        ->orWhere(function ($queued) use ($staleQueuedBefore): void {
-                            $queued->where('status', 'queued')->where('updated_at', '<=', $staleQueuedBefore);
-                        });
-                });
-            })
+            ->whereRaw('(available_at IS NULL OR available_at <= ?)', [$now])
+            ->whereRaw("(status <> 'queued' OR updated_at <= ?)", [$staleQueuedBefore])
             ->orderBy('updated_at')
             ->limit($limit)
             ->lockForUpdate()
