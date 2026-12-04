@@ -1540,11 +1540,12 @@ final class MediaLibraryController extends Controller
 
     public function adminUserMediaIndex(Request $request, string $library, CurrentAccount $accounts): JsonResponse
     {
-        [$tenantId] = $this->identity($request, $accounts);
+        [$tenantId, $userId] = $this->identity($request, $accounts);
         abort_unless($this->library($library) === 'user', 404);
 
         $filters = $request->validate([
             'q' => ['sometimes', 'string', 'max:160'],
+            'owner' => ['sometimes', 'in:all,mine'],
             'owner_user_id' => ['sometimes', 'integer', 'min:1'],
             'type' => ['sometimes', 'in:image,video,audio,document,font,other'],
             'from' => ['sometimes', 'date'],
@@ -1566,8 +1567,11 @@ final class MediaLibraryController extends Controller
             $query->withTrashed();
         }
 
-        if (isset($filters['owner_user_id'])) {
-            $query->where('owner_user_id', (int) $filters['owner_user_id']);
+        $ownerId = ($filters['owner'] ?? null) === 'mine'
+            ? $userId
+            : (isset($filters['owner_user_id']) ? (int) $filters['owner_user_id'] : null);
+        if ($ownerId !== null) {
+            $query->where('owner_user_id', $ownerId);
         }
 
         if (isset($filters['status'])) {
