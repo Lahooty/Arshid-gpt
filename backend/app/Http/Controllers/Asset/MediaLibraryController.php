@@ -1922,8 +1922,10 @@ final class MediaLibraryController extends Controller
         abort_unless($this->library($library) === 'site', 404);
 
         $authorizationContext = $request->attributes->get('authorization_context', []);
+
         if (! is_array($authorizationContext)
             || ! $authorization->allowsForContext($tenantId, $userId, 'user_media.assets.manage', $authorizationContext)) {
+
             return $this->failure('MEDIA_PERMISSION_DENIED', 'برای کتابخانه مقصد مجوز مدیریت رسانه ندارید.', 403);
         }
 
@@ -1948,6 +1950,7 @@ final class MediaLibraryController extends Controller
                     'operation' => (string) $data['operation'],
                     'code' => 'ASSET_NOT_FOUND',
                 ];
+
                 continue;
             }
 
@@ -1958,6 +1961,7 @@ final class MediaLibraryController extends Controller
                 ->first();
 
             if ($lineage !== null) {
+
                 if ($lineage->source_library !== 'user'
                     || $lineage->original_owner_user_id === null
                     || (int) $lineage->original_owner_user_id < 1) {
@@ -1968,6 +1972,7 @@ final class MediaLibraryController extends Controller
                         'operation' => (string) $data['operation'],
                         'code' => 'MEDIA_ORIGINAL_OWNER_UNKNOWN',
                     ];
+
                     continue;
                 }
 
@@ -1996,6 +2001,7 @@ final class MediaLibraryController extends Controller
                         'operation' => (string) $data['operation'],
                         'code' => 'MEDIA_PERMISSION_DENIED',
                     ];
+
                     continue;
                 }
             } else {
@@ -2010,6 +2016,7 @@ final class MediaLibraryController extends Controller
                         'operation' => (string) $data['operation'],
                         'code' => 'MEDIA_ORIGINAL_OWNER_UNKNOWN',
                     ];
+
                     continue;
                 }
 
@@ -2027,6 +2034,7 @@ final class MediaLibraryController extends Controller
                         'operation' => (string) $data['operation'],
                         'code' => 'MEDIA_PERMISSION_DENIED',
                     ];
+
                     continue;
                 }
 
