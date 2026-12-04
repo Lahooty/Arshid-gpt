@@ -1485,7 +1485,7 @@ final class MediaLibraryApiTest extends TestCase
         $realDisk = Storage::disk('media_private');
         $disk = Mockery::mock($realDisk)->makePartial();
         $deleteCalls = 0;
-        $disk->shouldReceive('delete')->times(4)->andReturnUsing(
+        $disk->shouldReceive('delete')->times(2)->andReturnUsing(
             static function (mixed $path) use ($realDisk, &$deleteCalls): bool {
                 $deleteCalls++;
                 if ($deleteCalls === 2) {

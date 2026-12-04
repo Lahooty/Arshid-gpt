@@ -310,7 +310,7 @@ final class PurgeMediaAsset implements ShouldQueue
         $disk->delete($path);
 
         if ($disk->exists($path)) {
-            throw new RuntimeException('Physical media deletion could not be verified.');
+            throw new RuntimeException('Physical media deletion failed.');
         }
     }
 

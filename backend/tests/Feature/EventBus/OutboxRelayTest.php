@@ -17,7 +17,6 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Schedule;
 use Illuminate\Support\Str;
-use Mockery;
 use Tests\TestCase;
 
 final class OutboxRelayTest extends TestCase
@@ -386,14 +385,17 @@ final class OutboxRelayTest extends TestCase
         $tenantId = '51515151-5151-4151-8151-515151515151';
         $connection = DB::connection();
         $connection->rollBack();
+        $failRelay = true;
+
+        DB::listen(static function (QueryExecuted $query) use (&$failRelay): void {
+            $sql = strtolower(ltrim($query->sql));
+            if ($failRelay && str_starts_with($sql, 'select') && str_contains($sql, 'outbox_deliveries')) {
+                $failRelay = false;
+                throw new \\RuntimeException('Temporary outbox database outage.');
+            }
+        });
 
         try {
-            $relay = Mockery::mock(OutboxRelay::class);
-            $relay->shouldReceive('relay')
-                ->once()
-                ->andThrow(new \RuntimeException('Temporary outbox database outage.'));
-            $this->app->instance(OutboxRelay::class, $relay);
-
             DB::transaction(fn () => app(OutboxMessageWriter::class)->record(
                 new OutboxRelayTestMandatoryIntegrationEvent(Carbon::now()),
                 $tenantId,
