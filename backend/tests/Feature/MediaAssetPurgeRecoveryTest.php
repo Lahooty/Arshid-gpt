@@ -34,6 +34,27 @@ final class MediaAssetPurgeRecoveryTest extends TestCase
         Storage::fake('media_private');
     }
 
+    public function test_reconciliation_preserves_an_active_transfer_lease(): void
+    {
+        [, $tenantId] = $this->owner('media-transfer-active-lease@example.com');
+        $operationKey = (string) Str::uuid();
+        $path = 'site-media/'.$tenantId.'/active-transfer-object.txt';
+        $manifest = app(MediaTransferArtifactManifest::class);
+        $manifest->begin($operationKey, [
+            'tenant_id' => $tenantId,
+            'source_library' => 'user',
+            'source_asset_id' => 900099,
+            'destination_library' => 'site',
+            'operation' => 'copy',
+        ]);
+        $manifest->recordPath($operationKey, 'media_private', $path);
+        Storage::disk('media_private')->put($path, 'active object');
+
+        self::assertSame(0, $manifest->reconcileStale(0));
+        Storage::disk('media_private')->assertExists($path);
+        Storage::disk('media_private')->assertExists('media-transfer-manifests/'.$operationKey.'.json');
+    }
+
     public function test_crash_left_transfer_artifacts_are_cleaned_from_the_durable_storage_journal(): void
     {
         [, $tenantId] = $this->owner('media-transfer-crash-journal@example.com');
@@ -51,6 +72,7 @@ final class MediaAssetPurgeRecoveryTest extends TestCase
         $manifest->recordPath($operationKey, 'media_private', $path);
         Storage::disk('media_private')->put($path, 'object left by a crashed request');
 
+        DB::table('media_asset_transfer_operation_leases')->where('operation_key', $operationKey)->update(['lease_expires_at' => now()->subSecond()]);
         self::assertSame(1, $manifest->reconcileStale(0));
         Storage::disk('media_private')->assertMissing($path);
         Storage::disk('media_private')->assertMissing('media-transfer-manifests/'.$operationKey.'.json');
@@ -86,11 +108,13 @@ final class MediaAssetPurgeRecoveryTest extends TestCase
             'original_owner_user_id' => (int) $owner->id,
             'operation_actor_user_id' => (int) $owner->id,
             'operation' => 'copy',
+            'transfer_operation_key' => $operationKey,
             'request_id' => 'committed-journal-test',
             'created_at' => now(),
             'updated_at' => now(),
         ]);
 
+        DB::table('media_asset_transfer_operation_leases')->where('operation_key', $operationKey)->update(['lease_expires_at' => now()->subSecond()]);
         self::assertSame(1, $manifest->reconcileStale(0));
         Storage::disk('media_private')->assertExists($path);
         Storage::disk('media_private')->assertMissing('media-transfer-manifests/'.$operationKey.'.json');
@@ -242,6 +266,17 @@ final class MediaAssetPurgeRecoveryTest extends TestCase
             'asset_id' => $sourceAssetId,
             'status' => 'cancelled',
         ]);
+        $purgeOperation = DB::table('media_asset_purge_operations')
+            ->where('library', 'user')
+            ->where('asset_id', $sourceAssetId)
+            ->first();
+        $lineageOperationKey = DB::table('media_asset_transfer_lineages')
+            ->where('source_library', 'user')
+            ->where('source_asset_id', $sourceAssetId)
+            ->value('transfer_operation_key');
+        self::assertNotNull($purgeOperation);
+        self::assertNotSame($purgeOperation->operation_key, $lineageOperationKey);
+        self::assertSame($lineageOperationKey, $purgeOperation->transfer_operation_key);
         self::assertSame([], $realDisk->allFiles('site-media/'.$tenantId));
     }
 

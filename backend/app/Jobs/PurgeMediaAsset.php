@@ -42,6 +42,7 @@ final class PurgeMediaAsset implements ShouldQueue
         public readonly bool $bypassRetention = false,
         ?string $operationKey = null,
         public readonly bool $finalizeTransferDestination = false,
+        public readonly ?string $transferOperationKey = null,
     ) {
         if (! in_array($this->library, ['site', 'user'], true)) {
             throw new InvalidArgumentException('Unsupported media library for permanent purge.');
@@ -331,13 +332,17 @@ final class PurgeMediaAsset implements ShouldQueue
 
     private function finalizeTransferDestination(): void
     {
-        $lineage = DB::table('media_asset_transfer_lineages')
+        $lineageQuery = DB::table('media_asset_transfer_lineages')
             ->where('tenant_id', $this->tenantId)
             ->where('source_library', $this->library)
             ->where('source_asset_id', $this->assetId)
-            ->where('operation', 'move')
-            ->orderByDesc('created_at')
-            ->first();
+            ->where('operation', 'move');
+        if ($this->transferOperationKey !== null) {
+            $lineageQuery->where('transfer_operation_key', $this->transferOperationKey);
+        } else {
+            $lineageQuery->whereNull('transfer_operation_key')->orderByDesc('created_at');
+        }
+        $lineage = $lineageQuery->first();
 
         if ($lineage === null) {
             throw new RuntimeException('The transfer lineage is missing; source purge cannot be committed.');

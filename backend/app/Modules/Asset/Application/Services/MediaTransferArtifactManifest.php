@@ -33,6 +33,10 @@ final class MediaTransferArtifactManifest
             'updated_at' => now()->toIso8601String(),
         ];
         $this->write($operationKey, $manifest);
+        DB::table('media_asset_transfer_operation_leases')->updateOrInsert(
+            ['operation_key' => $operationKey],
+            ['heartbeat_at' => now(), 'lease_expires_at' => now()->addHours(6), 'created_at' => now(), 'updated_at' => now()],
+        );
     }
 
     public function recordPath(string $operationKey, string $disk, string $path): void
@@ -42,6 +46,9 @@ final class MediaTransferArtifactManifest
         $manifest['paths'][$key] = ['disk' => $disk, 'path' => $path];
         $manifest['updated_at'] = now()->toIso8601String();
         $this->write($operationKey, $manifest);
+        DB::table('media_asset_transfer_operation_leases')->where('operation_key', $operationKey)->update([
+            'heartbeat_at' => now(), 'lease_expires_at' => now()->addHours(6), 'updated_at' => now(),
+        ]);
     }
 
     public function complete(string $operationKey): void
@@ -62,6 +69,7 @@ final class MediaTransferArtifactManifest
                 'exception' => $exception::class,
             ]);
         }
+        DB::table('media_asset_transfer_operation_leases')->where('operation_key', $operationKey)->delete();
     }
 
     public function cleanup(string $operationKey): void
@@ -90,6 +98,7 @@ final class MediaTransferArtifactManifest
         if (! $disk->delete($journalPath)) {
             throw new RuntimeException('Media transfer artifact journal could not be removed after cleanup.');
         }
+        DB::table('media_asset_transfer_operation_leases')->where('operation_key', $operationKey)->delete();
     }
 
     public function reconcileStale(int $olderThanSeconds = 1800): int
@@ -101,6 +110,13 @@ final class MediaTransferArtifactManifest
         foreach ($disk->allFiles(self::DIRECTORY) as $path) {
             try {
                 if ($disk->lastModified($path) > $cutoff) {
+                    continue;
+                }
+                $operationKeyFromPath = basename($path, '.json');
+                if (DB::table('media_asset_transfer_operation_leases')
+                    ->where('operation_key', $operationKeyFromPath)
+                    ->where('lease_expires_at', '>', now())
+                    ->exists()) {
                     continue;
                 }
 
@@ -117,14 +133,33 @@ final class MediaTransferArtifactManifest
                 }
 
                 $committed = DB::table('media_asset_transfer_lineages')
+                    ->where('transfer_operation_key', (string) $manifest['operation_key'])
                     ->where('tenant_id', (string) $manifest['tenant_id'])
                     ->where('source_library', (string) $manifest['source_library'])
                     ->where('source_asset_id', (int) $manifest['source_asset_id'])
                     ->where('destination_library', (string) $manifest['destination_library'])
                     ->exists();
 
+                if (! $committed) {
+                    // Legacy moves used the same key for transfer and purge; trust only a completed ledger.
+                    $legacyCompleted = DB::table('media_asset_purge_operations')
+                        ->where('operation_key', (string) $manifest['operation_key'])
+                        ->where('tenant_id', (string) $manifest['tenant_id'])
+                        ->where('library', (string) $manifest['source_library'])
+                        ->where('asset_id', (int) $manifest['source_asset_id'])
+                        ->where('status', 'completed')
+                        ->exists();
+                    $committed = $legacyCompleted && DB::table('media_asset_transfer_lineages')
+                        ->whereNull('transfer_operation_key')
+                        ->where('tenant_id', (string) $manifest['tenant_id'])
+                        ->where('source_library', (string) $manifest['source_library'])
+                        ->where('source_asset_id', (int) $manifest['source_asset_id'])
+                        ->where('destination_library', (string) $manifest['destination_library'])
+                        ->exists();
+                }
                 if ($committed) {
                     $disk->delete($path);
+                    DB::table('media_asset_transfer_operation_leases')->where('operation_key', (string) $manifest['operation_key'])->delete();
                     if ($disk->exists($path)) {
                         throw new RuntimeException('Committed media transfer journal could not be removed.');
                     }

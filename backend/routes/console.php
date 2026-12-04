@@ -76,13 +76,17 @@ Artisan::command('media:reconcile-purges {--limit=100}', function () {
                 continue;
             }
 
-            $lineage = DB::table('media_asset_transfer_lineages')
+            $lineageQuery = DB::table('media_asset_transfer_lineages')
                 ->where('tenant_id', (string) $operation->tenant_id)
                 ->where('source_library', (string) $operation->library)
                 ->where('source_asset_id', (int) $operation->asset_id)
-                ->where('operation', 'move')
-                ->orderByDesc('created_at')
-                ->first();
+                ->where('operation', 'move');
+            if ($operation->transfer_operation_key !== null) {
+                $lineageQuery = $lineageQuery->where('transfer_operation_key', (string) $operation->transfer_operation_key);
+            } else {
+                $lineageQuery = $lineageQuery->whereNull('transfer_operation_key')->orderByDesc('created_at');
+            }
+            $lineage = $lineageQuery->first();
 
             $needsRollback = $lineage !== null && (
                 in_array((string) $operation->status, ['retryable', 'failed', 'deleting', 'blocked', 'rollback_failed'], true)
@@ -115,6 +119,7 @@ Artisan::command('media:reconcile-purges {--limit=100}', function () {
                 (bool) $operation->bypass_retention,
                 (string) $operation->operation_key,
                 $lineage !== null,
+                $operation->transfer_operation_key !== null ? (string) $operation->transfer_operation_key : null,
             );
             $dispatched++;
         } catch (Throwable $exception) {

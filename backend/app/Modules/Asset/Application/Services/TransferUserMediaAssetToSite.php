@@ -40,7 +40,7 @@ final class TransferUserMediaAssetToSite
 
         $storedPaths = [];
         $transferOperationKey = (string) Str::uuid();
-        $purgeOperationKey = $transferOperationKey;
+        $purgeOperationKey = (string) Str::uuid();
         $artifactManifest = app(MediaTransferArtifactManifest::class);
 
         try {
@@ -240,6 +240,7 @@ final class TransferUserMediaAssetToSite
                     'original_owner_user_id' => (int) ($originalOwnerId),
                     'operation_actor_user_id' => $actorId,
                     'operation' => $requestedOperation,
+                    'transfer_operation_key' => $transferOperationKey,
                     'request_id' => $requestId,
                     'created_at' => now(),
                     'updated_at' => now(),
@@ -311,6 +312,7 @@ final class TransferUserMediaAssetToSite
                     DB::table('media_asset_purge_operations')->insertOrIgnore([
                         'id' => (string) Str::uuid(),
                         'operation_key' => $purgeOperationKey,
+                        'transfer_operation_key' => $transferOperationKey,
                         'library' => 'user',
                         'tenant_id' => $tenantId,
                         'owner_user_id' => $sourceOwnerId,
@@ -353,7 +355,7 @@ final class TransferUserMediaAssetToSite
         if ($requestedOperation === 'move') {
             try {
                 PurgeMediaAsset::dispatchSync(
-                    'user', $tenantId, $sourceOwnerId, $assetId, $requestId, $actorId, true, $purgeOperationKey, true,
+                    'user', $tenantId, $sourceOwnerId, $assetId, $requestId, $actorId, true, $purgeOperationKey, true, $transferOperationKey,
                 );
             } catch (Throwable $exception) {
                 try {
