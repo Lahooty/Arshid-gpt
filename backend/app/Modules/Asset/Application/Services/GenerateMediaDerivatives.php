@@ -32,6 +32,7 @@ final class GenerateMediaDerivatives
         string $contents,
         int $quality,
         array &$storedPaths,
+        array $configuredVariants = [],
     ): array {
         if (! in_array($library, ['site', 'user'], true)) {
             throw new RuntimeException('Unsupported media library.');
@@ -46,8 +47,33 @@ final class GenerateMediaDerivatives
         $table = $library === 'site' ? 'site_media_derivatives' : 'user_media_derivatives';
         $directory = trim(dirname($originalPath), '.').'/derivatives';
         $created = [];
+        $variants = self::VARIANTS;
+        if ($configuredVariants !== []) {
+            $variants = [];
+            $variantMap = [
+                'large' => 'full',
+                'medium' => 'medium',
+                'small' => 'small',
+                'thumbnail' => 'thumbnail_grid',
+                'thumbnail_list' => 'thumbnail_list',
+            ];
+            foreach ($variantMap as $storedName => $configName) {
+                $config = $configuredVariants[$configName] ?? null;
+                if (! is_array($config) || ($config['enabled'] ?? false) !== true) {
+                    continue;
+                }
+                $width = (int) ($config['width'] ?? 0);
+                $height = (int) ($config['height'] ?? 0);
+                if ($width < 1 || $height < 1) {
+                    continue;
+                }
+                $variants[$storedName] = [$width, $height, (int) ($config['quality'] ?? $quality)];
+            }
+        }
 
-        foreach (self::VARIANTS as $variant => [$maxWidth, $maxHeight]) {
+        foreach ($variants as $variant => $dimensions) {
+            [$maxWidth, $maxHeight] = $dimensions;
+            $variantQuality = (int) ($dimensions[2] ?? $quality);
             $image = $manager->read($contents)->scaleDown(
                 width: $maxWidth,
                 height: $maxHeight,
@@ -61,7 +87,7 @@ final class GenerateMediaDerivatives
                 continue;
             }
 
-            $output = $image->toWebp($quality)->toString();
+            $output = $image->toWebp($variantQuality)->toString();
             if ($output === '' || substr($output, 0, 4) !== 'RIFF' || substr($output, 8, 4) !== 'WEBP') {
                 throw new RuntimeException('Responsive media derivative could not be encoded as WebP.');
             }
