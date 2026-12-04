@@ -1495,7 +1495,7 @@ final class MediaLibraryController extends Controller
         $downloadMime = (string) $asset->mime_type;
         $downloadName = basename($downloadPath);
         $requestedVariant = $request->validate([
-            'variant' => ['sometimes', 'in:thumbnail,thumbnail_list,small,medium,large,webp'],
+            'variant' => ['sometimes', 'in:thumbnail,thumbnail_list,small,medium,large,product_main,webp'],
         ])['variant'] ?? 'webp';
         $sourceMime = (string) ($asset->metadata['source_mime_type'] ?? $asset->mime_type);
 
