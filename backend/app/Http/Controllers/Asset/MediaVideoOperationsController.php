@@ -358,6 +358,10 @@ final class MediaVideoOperationsController extends Controller
         $storedPath = null;
         try {
             $source = Storage::disk($disk)->get((string) $asset->original_path);
+            if (! is_string($source) || $source === '') {
+                throw new DomainException('خواندن فایل ویدئو برای واترمارک ناموفق بود.');
+            }
+
             $result = app(ApplyMediaVideoWatermark::class)->execute($source, (string) $asset->extension, [
                 'id' => (int) $preset->id, 'name' => (string) $preset->name, 'kind' => (string) $preset->kind,
                 'level' => (string) $preset->level, 'text' => $preset->text, 'config' => $config,
