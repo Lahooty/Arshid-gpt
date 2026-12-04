@@ -173,10 +173,7 @@ final class MediaLibraryIsolationTest extends TestCase
             'operation' => 'move',
         ])->assertOk()->assertJsonPath('operation', 'move')->assertJsonPath('usage_count', 0);
 
-        self::assertDatabaseHas('site_media_assets', [
-            'id' => $siteAssetId,
-            'deleted_at' => self::anything(),
-        ]);
+        self::assertNotNull(DB::table('site_media_assets')->where('id', $siteAssetId)->value('deleted_at'));
         self::assertTrue(Storage::disk('media_private')->exists($sourcePath));
         self::assertDatabaseHas('user_media_assets', [
             'tenant_id' => $tenantId,
