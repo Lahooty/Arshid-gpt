@@ -49,6 +49,7 @@ final class TransferUserMediaAssetToSite
                 $destinationFolderId,
                 $requestedOperation,
                 $requestId,
+                $publishOwnerNotification,
                 &$storedPaths,
             ): array {
                 $source = UserMediaAsset::query()
