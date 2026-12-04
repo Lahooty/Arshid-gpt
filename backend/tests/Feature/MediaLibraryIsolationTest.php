@@ -168,7 +168,7 @@ final class MediaLibraryIsolationTest extends TestCase
         $siteAssetId = (int) $upload->json('asset.id');
         $sourcePath = (string) DB::table('site_media_assets')->where('id', $siteAssetId)->value('original_path');
 
-        $this->postJson('/api/v1/media/site/assets/'.$siteAssetId.'/transfer-to-user', [
+        $toUser = $this->postJson('/api/v1/media/site/assets/'.$siteAssetId.'/transfer-to-user', [
             'operation' => 'move',
         ])->assertOk()->assertJsonPath('operation', 'move')->assertJsonPath('usage_count', 0);
 
@@ -179,6 +179,37 @@ final class MediaLibraryIsolationTest extends TestCase
             'original_name' => 'site-move-source.txt',
             'deleted_at' => null,
         ]);
+
+        $userAssetId = (int) $toUser->json('asset.id');
+        $userMetadata = json_decode(
+            (string) DB::table('user_media_assets')->where('id', $userAssetId)->value('metadata'),
+            true,
+            512,
+            JSON_THROW_ON_ERROR,
+        );
+        $userMetadata['transferred_from']['original_owner_user_id'] = (int) $owner->id + 100000;
+        DB::table('user_media_assets')->where('id', $userAssetId)->update([
+            'metadata' => json_encode($userMetadata, JSON_THROW_ON_ERROR),
+        ]);
+
+        $backToSite = $this->postJson('/api/v1/media/user/assets/'.$userAssetId.'/transfer-to-site', [
+            'operation' => 'copy',
+        ])->assertOk();
+        $backToSiteAssetId = (int) $backToSite->json('asset.id');
+        $backMetadata = json_decode(
+            (string) DB::table('site_media_assets')->where('id', $backToSiteAssetId)->value('metadata'),
+            true,
+            512,
+            JSON_THROW_ON_ERROR,
+        );
+
+        self::assertSame((int) $owner->id, $backMetadata['transferred_from']['original_owner_user_id'] ?? null);
+        self::assertSame((int) $owner->id, (int) DB::table('media_asset_transfer_lineages')
+            ->where('tenant_id', $tenantId)
+            ->where('destination_library', 'site')
+            ->where('destination_asset_id', $backToSiteAssetId)
+            ->value('original_owner_user_id'));
+        self::assertDatabaseHas('user_media_assets', ['id' => $userAssetId, 'deleted_at' => null]);
     }
 
     public function test_site_media_move_is_rejected_while_active_usage_exists(): void

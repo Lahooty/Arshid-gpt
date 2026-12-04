@@ -68,26 +68,49 @@ final class TransferUserMediaAssetToSite
                 }
 
                 $sourceMetadata = is_array($source->metadata) ? $source->metadata : [];
-                $lineageId = is_string($sourceMetadata['transfer_lineage_id'] ?? null)
-                    && preg_match('/^[a-f0-9]{64}$/D', $sourceMetadata['transfer_lineage_id']) === 1
-                    ? $sourceMetadata['transfer_lineage_id']
-                    : hash('sha256', $tenantId.'|user|'.$source->id);
+                $sourceOrigin = is_array($sourceMetadata['transferred_from'] ?? null)
+                    ? $sourceMetadata['transferred_from']
+                    : [];
 
-                if (($sourceMetadata['transferred_from']['library'] ?? null) === 'site'
-                    && ! isset($sourceMetadata['transferred_from']['original_owner_user_id'])
-                    && ! isset($sourceMetadata['transferred_from']['owner_user_id'])) {
-                    throw new DomainException('The original owner of this Site-origin User asset cannot be verified; transfer is blocked.');
-                }
+                // The persisted lineage is authoritative for both provenance and original ownership.
+                $sourceLineage = DB::table('media_asset_transfer_lineages')
+                    ->where('tenant_id', $tenantId)
+                    ->where('destination_library', 'user')
+                    ->where('destination_asset_id', $assetId)
+                    ->lockForUpdate()
+                    ->first();
 
-                if (isset($sourceMetadata['transferred_from']['library'], $sourceMetadata['transferred_from']['asset_id'])
-                    && $sourceMetadata['transferred_from']['library'] === 'site') {
-                    $originalSiteAsset = SiteMediaAsset::query()
+                if ($sourceLineage !== null) {
+                    if ($sourceLineage->source_library !== 'site'
+                        || ($sourceLineage->destination_owner_user_id !== null
+                            && (int) $sourceLineage->destination_owner_user_id !== $sourceOwnerId)) {
+                        throw new DomainException('The User Media asset has an invalid or mismatched transfer lineage.');
+                    }
+
+                    $lineageId = (string) $sourceLineage->lineage_id;
+                    $originalOwnerId = $sourceLineage->original_owner_user_id !== null
+                        ? (int) $sourceLineage->original_owner_user_id
+                        : $sourceOwnerId;
+
+                    if ($originalOwnerId !== $sourceOwnerId) {
+                        throw new DomainException('A Site-origin User asset can only be transferred by its verified original owner.');
+                    }
+
+                    $originalSiteAsset = SiteMediaAsset::withTrashed()
                         ->where('tenant_id', $tenantId)
                         ->lockForUpdate()
-                        ->find((int) $sourceMetadata['transferred_from']['asset_id']);
+                        ->find((int) $sourceLineage->source_asset_id);
+
                     if ($originalSiteAsset !== null) {
                         throw new DomainException('The original Site Media asset still exists; transferring this returned copy would create a duplicate.');
                     }
+                } else {
+                    if (isset($sourceMetadata['transfer_lineage_id']) || isset($sourceOrigin['library'])) {
+                        throw new DomainException('The claimed Site Media origin has no verifiable lineage; transfer is blocked.');
+                    }
+
+                    $lineageId = hash('sha256', $tenantId.'|user|'.$source->id);
+                    $originalOwnerId = $sourceOwnerId;
                 }
 
                 if ($destinationFolderId !== null) {
@@ -164,7 +187,7 @@ final class TransferUserMediaAssetToSite
                     'library' => 'user',
                     'asset_id' => (int) $source->id,
                     'owner_user_id' => $sourceOwnerId,
-                    'original_owner_user_id' => $sourceMetadata['transferred_from']['original_owner_user_id'] ?? $sourceOwnerId,
+                    'original_owner_user_id' => $originalOwnerId,
                     'operation_actor_user_id' => $actorId,
                     'operation' => $requestedOperation,
                 ];
@@ -195,7 +218,7 @@ final class TransferUserMediaAssetToSite
                     'destination_library' => 'site',
                     'destination_asset_id' => (int) $destination->id,
                     'destination_owner_user_id' => null,
-                    'original_owner_user_id' => (int) ($sourceMetadata['transferred_from']['original_owner_user_id'] ?? $sourceOwnerId),
+                    'original_owner_user_id' => (int) ($originalOwnerId),
                     'operation_actor_user_id' => $actorId,
                     'operation' => $requestedOperation,
                     'request_id' => $requestId,
@@ -255,7 +278,7 @@ final class TransferUserMediaAssetToSite
                     app(EventBus::class)->publish(new UserMediaAssetTransferredToSite(
                         sourceAssetId: $assetId,
                         destinationAssetId: (int) $destination->id,
-                        originalOwnerUserId: $sourceOwnerId,
+                        originalOwnerUserId: $originalOwnerId,
                         operationActorUserId: $actorId,
                         operation: $requestedOperation,
                         requestId: $requestId,
