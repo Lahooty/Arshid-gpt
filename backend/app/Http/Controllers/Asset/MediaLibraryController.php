@@ -3751,10 +3751,6 @@ final class MediaLibraryController extends Controller
         }
 
         $firstAsset = reset($assets);
-        if ($firstAsset === false) {
-
-            return [];
-        }
         $tenantId = (string) $firstAsset->tenant_id;
         $assetIds = array_values(array_map(static fn (SiteMediaAsset|UserMediaAsset $asset): int => (int) $asset->id, $assets));
         $ownerIds = [];
