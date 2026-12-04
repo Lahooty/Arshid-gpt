@@ -20,6 +20,7 @@ final class CleanupMediaTransferSnapshot implements ShouldQueue
 
     public int $tries = 5;
 
+    /** @var array<int, int> */
     public array $backoff = [60, 300, 900, 1800, 3600];
 
     public function __construct(public readonly string $operationKey)

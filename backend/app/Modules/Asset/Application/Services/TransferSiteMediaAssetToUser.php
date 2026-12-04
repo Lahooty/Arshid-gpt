@@ -393,7 +393,7 @@ final class TransferSiteMediaAssetToUser
                             originalOwnerUserId: (int) $result['original_owner_user_id'],
                             operationActorUserId: $actorId,
                             requestId: $requestId,
-                            occurredAt: new DateTimeImmutable,
+                            occurredAt: new \\DateTimeImmutable(),
                         ),
                         $tenantId,
                     );
