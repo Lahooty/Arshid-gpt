@@ -73,6 +73,28 @@ final class MediaLibraryApiTest extends TestCase
             ->assertHeader('X-Content-Type-Options', 'nosniff');
     }
 
+
+    public function test_user_thumbnail_delivery_remains_owner_scoped(): void
+    {
+        [$owner] = $this->owner('media-user-thumbnail-owner@example.com');
+        [$other] = $this->owner('media-user-thumbnail-other@example.com');
+
+        $upload = $this->actingAs($owner)->postJson('/api/v1/media/user/assets', [
+            'file' => UploadedFile::fake()->image('private-thumbnail.png', 1200, 800)->mimeType('image/png'),
+        ])->assertCreated();
+        $assetId = (int) $upload->json('asset.id');
+
+        $this->actingAs($owner)
+            ->get('/api/v1/media/user/assets/'.$assetId.'/download?variant=thumbnail')
+            ->assertOk()
+            ->assertHeader('Content-Type', 'image/webp');
+
+        $this->actingAs($other)
+            ->getJson('/api/v1/media/user/assets/'.$assetId.'/download?variant=thumbnail')
+            ->assertNotFound()
+            ->assertJsonPath('error.code', 'ASSET_NOT_FOUND');
+    }
+
     public function test_owner_can_list_and_filter_all_user_media_in_their_tenant(): void
     {
         [$owner, $tenantId] = $this->owner('media-central-admin@example.com');
