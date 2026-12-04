@@ -207,17 +207,17 @@ Route::prefix('v1')->middleware('web')->group(function (): void {
                 Route::post('/assets/{assetId}/crop', [MediaImageOperationsController::class, 'crop'])
                     ->whereNumber('assetId')->middleware('media_permission:assets.update')->name('media.assets.crop');
                 Route::post('/assets/{assetId}/watermark', [MediaImageOperationsController::class, 'watermark'])
-                    ->whereNumber('assetId')->middleware('media_permission:assets.update')->name('media.assets.watermark');
+                    ->whereNumber('assetId')->middleware('media_permission:assets.update')->where(['library' => 'site'])->name('media.assets.watermark');
                 Route::post('/watermark-preview', [MediaWatermarkPresetController::class, 'preview'])
-                    ->middleware('media_permission:watermarks.view')->name('media.watermark-preview');
+                    ->middleware('media_permission:watermarks.view')->where(['library' => 'site'])->name('media.watermark-preview');
                 Route::get('/watermark-presets', [MediaWatermarkPresetController::class, 'index'])
-                    ->middleware('media_permission:watermarks.view')->name('media.watermark-presets.index');
+                    ->middleware('media_permission:watermarks.view')->where(['library' => 'site'])->name('media.watermark-presets.index');
                 Route::post('/watermark-presets', [MediaWatermarkPresetController::class, 'store'])
-                    ->middleware('media_permission:watermarks.manage')->name('media.watermark-presets.store');
+                    ->middleware('media_permission:watermarks.manage')->where(['library' => 'site'])->name('media.watermark-presets.store');
                 Route::patch('/watermark-presets/{presetId}', [MediaWatermarkPresetController::class, 'update'])
-                    ->whereNumber('presetId')->middleware('media_permission:watermarks.manage')->name('media.watermark-presets.update');
+                    ->whereNumber('presetId')->middleware('media_permission:watermarks.manage')->where(['library' => 'site'])->name('media.watermark-presets.update');
                 Route::delete('/watermark-presets/{presetId}', [MediaWatermarkPresetController::class, 'destroy'])
-                    ->whereNumber('presetId')->middleware('media_permission:watermarks.manage')->name('media.watermark-presets.destroy');
+                    ->whereNumber('presetId')->middleware('media_permission:watermarks.manage')->where(['library' => 'site'])->name('media.watermark-presets.destroy');
                 Route::post('/assets/{assetId}/transfer-to-user', [MediaLibraryController::class, 'transferToUser'])
                     ->whereNumber('assetId')->middleware('media_permission:assets.manage')->name('media.assets.transfer-to-user');
                 Route::post('/assets/{assetId}/transfer-to-site', [MediaLibraryController::class, 'transferToSite'])

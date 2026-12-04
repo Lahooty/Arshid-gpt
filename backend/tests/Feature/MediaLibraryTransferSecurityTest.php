@@ -420,6 +420,30 @@ final class MediaLibraryTransferSecurityTest extends TestCase
         ]);
     }
 
+    public function test_transfer_pending_user_asset_is_hidden_from_admin_detail_and_download(): void
+    {
+        [$owner, $tenantId] = $this->owner('media-transfer-pending-admin@example.com');
+        $actor = $this->member($tenantId, 'Pending Asset Admin');
+        $this->grant($tenantId, (int) $actor->id, ['user_media.assets.view_all']);
+        $assetId = $this->uploadUserAsset($owner, 'pending-admin.txt', 'pending admin bytes');
+
+        DB::table('user_media_assets')->where('id', $assetId)->update([
+            'processing_status' => 'transfer_pending',
+        ]);
+
+        $this->actingAs($actor)->getJson('/api/v1/media/user/admin/assets/'.$assetId)
+            ->assertNotFound()
+            ->assertJsonPath('error.code', 'ASSET_NOT_FOUND');
+
+        $this->actingAs($actor)->getJson('/api/v1/media/user/admin/assets')
+            ->assertOk()
+            ->assertJsonPath('assets.total', 0);
+
+        $this->actingAs($owner)->getJson('/api/v1/media/user/assets/'.$assetId.'/download')
+            ->assertNotFound()
+            ->assertJsonPath('error.code', 'ASSET_NOT_FOUND');
+    }
+
     /** @return array{0: User, 1: string} */
     private function owner(string $email): array
     {

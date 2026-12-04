@@ -1,6 +1,7 @@
 <?php
 
 use App\Infrastructure\EventBus\OutboxRelay;
+use App\Jobs\CleanupMediaTransferSnapshot;
 use App\Jobs\PurgeMediaAsset;
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
@@ -23,7 +24,7 @@ Artisan::command('media:reconcile-purges {--limit=100}', function () {
         $now = now();
         $staleQueuedBefore = $now->copy()->subMinutes(5);
         $rows = DB::table('media_asset_purge_operations')
-            ->whereIn('status', ['pending', 'waiting_retention', 'retryable', 'failed', 'deleting', 'queued'])
+            ->whereIn('status', ['pending', 'waiting_retention', 'retryable', 'failed', 'deleting', 'queued', 'rollback_cleanup_pending', 'rollback_cleanup_failed'])
             ->whereRaw('(available_at IS NULL OR available_at <= ?)', [$now])
             ->whereRaw("(status <> 'queued' OR updated_at <= ?)", [$staleQueuedBefore])
             ->orderBy('updated_at')
@@ -32,10 +33,12 @@ Artisan::command('media:reconcile-purges {--limit=100}', function () {
             ->get();
 
         foreach ($rows as $row) {
-            DB::table('media_asset_purge_operations')->where('id', $row->id)->update([
-                'status' => 'queued',
-                'updated_at' => $now,
-            ]);
+            if (! in_array((string) $row->status, ['rollback_cleanup_pending', 'rollback_cleanup_failed'], true)) {
+                DB::table('media_asset_purge_operations')->where('id', $row->id)->update([
+                    'status' => 'queued',
+                    'updated_at' => $now,
+                ]);
+            }
         }
 
         return $rows->all();
@@ -44,6 +47,12 @@ Artisan::command('media:reconcile-purges {--limit=100}', function () {
     $dispatched = 0;
     foreach ($operations as $operation) {
         try {
+            if (in_array((string) $operation->status, ['rollback_cleanup_pending', 'rollback_cleanup_failed'], true)) {
+                CleanupMediaTransferSnapshot::dispatch((string) $operation->operation_key);
+                $dispatched++;
+                continue;
+            }
+
             PurgeMediaAsset::dispatch(
                 (string) $operation->library,
                 (string) $operation->tenant_id,
@@ -56,8 +65,11 @@ Artisan::command('media:reconcile-purges {--limit=100}', function () {
             );
             $dispatched++;
         } catch (Throwable $exception) {
+            $recoveryStatus = in_array((string) $operation->status, ['rollback_cleanup_pending', 'rollback_cleanup_failed'], true)
+                ? 'rollback_cleanup_pending'
+                : 'retryable';
             DB::table('media_asset_purge_operations')->where('id', $operation->id)->update([
-                'status' => 'retryable',
+                'status' => $recoveryStatus,
                 'available_at' => now()->addMinute(),
                 'last_error' => mb_substr($exception->getMessage(), 0, 4000),
                 'updated_at' => now(),

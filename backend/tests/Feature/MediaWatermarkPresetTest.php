@@ -100,6 +100,29 @@ final class MediaWatermarkPresetTest extends TestCase
         self::assertDatabaseCount('user_media_watermark_presets', 0);
     }
 
+    public function test_user_gallery_cannot_apply_or_preview_a_watermark(): void
+    {
+        [$owner] = $this->owner('watermark-user-apply@example.com');
+        $asset = $this->actingAs($owner)->postJson('/api/v1/media/user/assets', [
+            'file' => UploadedFile::fake()->image('user-watermark-source.png', 80, 60)->mimeType('image/png'),
+        ])->assertCreated();
+        $assetId = (int) $asset->json('asset.id');
+
+        $this->actingAs($owner)->postJson('/api/v1/media/user/assets/'.$assetId.'/watermark', [
+            'preset_id' => 1,
+        ])->assertNotFound();
+
+        $this->actingAs($owner)->postJson('/api/v1/media/user/watermark-preview', [
+            'asset_id' => $assetId,
+            'kind' => 'text',
+            'level' => 'light',
+            'text' => 'MUST NOT APPLY',
+        ])->assertNotFound();
+
+        self::assertDatabaseCount('user_media_watermark_presets', 0);
+        self::assertDatabaseCount('user_media_derivatives', 0);
+    }
+
     public function test_watermark_preview_returns_webp_without_creating_derivatives_or_audit_events(): void
     {
         [$owner, $tenantId] = $this->owner('watermark-preview@example.com');

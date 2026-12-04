@@ -107,7 +107,7 @@ final class RollbackMediaAssetTransfer
                 ->where('destination_library', $destinationLibrary)
                 ->where('destination_asset_id', $destinationAssetId)
                 ->where('operation', 'move')
-                ->delete();
+                ->update(['operation' => 'rolled_back', 'updated_at' => now()]);
 
             $destination->forceDelete();
 

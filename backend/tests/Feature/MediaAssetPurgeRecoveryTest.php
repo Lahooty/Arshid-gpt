@@ -111,6 +111,19 @@ final class MediaAssetPurgeRecoveryTest extends TestCase
         ])->assertCreated();
         $sourceAssetId = (int) $sourceUpload->json('asset.id');
         $sourcePath = (string) DB::table('user_media_assets')->where('id', $sourceAssetId)->value('original_path');
+        $sourceVersionPath = 'user-media/'.$tenantId.'/'.$owner->id.'/versions/rollback-version.txt';
+        Storage::disk('media_private')->put($sourceVersionPath, 'rollback version bytes');
+        DB::table('user_media_asset_versions')->insert([
+            'tenant_id' => $tenantId,
+            'owner_user_id' => (int) $owner->id,
+            'asset_id' => $sourceAssetId,
+            'version_number' => 2,
+            'storage_disk' => 'media_private',
+            'original_path' => $sourceVersionPath,
+            'checksum_sha256' => hash('sha256', 'rollback version bytes'),
+            'byte_size' => strlen('rollback version bytes'),
+            'created_at' => now(),
+        ]);
 
         $realDisk = Storage::disk('media_private');
         $failingDisk = Mockery::mock($realDisk)->makePartial();
@@ -118,7 +131,7 @@ final class MediaAssetPurgeRecoveryTest extends TestCase
         $failingDisk->shouldReceive('delete')->andReturnUsing(
             static function (mixed $path) use ($realDisk, &$deleteCalls): bool {
                 $deleteCalls++;
-                if ($deleteCalls === 1) {
+                if ($deleteCalls === 2) {
                     return false;
                 }
 
@@ -151,8 +164,14 @@ final class MediaAssetPurgeRecoveryTest extends TestCase
         ]);
         $realDisk->assertExists($sourcePath);
         self::assertSame('rollback canonical bytes', $realDisk->get($sourcePath));
+        $realDisk->assertExists($sourceVersionPath);
+        self::assertSame('rollback version bytes', $realDisk->get($sourceVersionPath));
         self::assertDatabaseCount('site_media_assets', 0);
-        self::assertDatabaseCount('media_asset_transfer_lineages', 0);
+        self::assertDatabaseCount('media_asset_transfer_lineages', 1);
+        self::assertDatabaseHas('media_asset_transfer_lineages', [
+            'source_asset_id' => $sourceAssetId,
+            'operation' => 'rolled_back',
+        ]);
         self::assertDatabaseHas('media_asset_purge_operations', [
             'library' => 'user',
             'asset_id' => $sourceAssetId,

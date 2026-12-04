@@ -1432,7 +1432,9 @@ final class MediaLibraryController extends Controller
             'with_deleted' => ['sometimes', 'boolean'],
         ]);
 
-        $query = UserMediaAsset::query()->where('tenant_id', $tenantId);
+        $query = UserMediaAsset::query()
+            ->where('tenant_id', $tenantId)
+            ->where('processing_status', '<>', 'transfer_pending');
 
         if (($filters['with_deleted'] ?? false) === true) {
             $query->withTrashed();
@@ -1513,6 +1515,7 @@ final class MediaLibraryController extends Controller
 
         $asset = UserMediaAsset::query()
             ->where('tenant_id', $tenantId)
+            ->where('processing_status', '<>', 'transfer_pending')
             ->withTrashed()
             ->find((int) $assetId);
 
