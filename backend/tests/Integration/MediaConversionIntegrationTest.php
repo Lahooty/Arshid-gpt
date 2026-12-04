@@ -42,7 +42,7 @@ final class MediaConversionIntegrationTest extends TestCase
     public function test_real_ffmpeg_converts_video_to_mp4_and_ffprobe_reads_video_stream(): void
     {
         $source = $this->workspace.'/source.mp4';
-        $this->run([
+        $this->runCommand([
             'ffmpeg', '-hide_banner', '-loglevel', 'error', '-y',
             '-f', 'lavfi', '-i', 'color=c=black:s=64x64:d=0.6',
             '-f', 'lavfi', '-i', 'sine=frequency=1000:duration=0.6',
@@ -57,14 +57,14 @@ final class MediaConversionIntegrationTest extends TestCase
         self::assertNotSame('', $result['contents']);
         self::assertGreaterThan(0, file_put_contents($output, $result['contents']));
 
-        $probe = $this->run(['ffprobe', '-v', 'error', '-select_streams', 'v:0', '-show_entries', 'stream=codec_type', '-of', 'default=noprint_wrappers=1:nokey=1', $output]);
+        $probe = $this->runCommand(['ffprobe', '-v', 'error', '-select_streams', 'v:0', '-show_entries', 'stream=codec_type', '-of', 'default=noprint_wrappers=1:nokey=1', $output]);
         self::assertSame('video', trim($probe));
     }
 
     public function test_real_ffmpeg_converts_wav_to_mp3_and_ffprobe_reads_audio_stream(): void
     {
         $source = $this->workspace.'/source.wav';
-        $this->run([
+        $this->runCommand([
             'ffmpeg', '-hide_banner', '-loglevel', 'error', '-y',
             '-f', 'lavfi', '-i', 'sine=frequency=440:duration=0.6',
             '-c:a', 'pcm_s16le', $source,
@@ -77,7 +77,7 @@ final class MediaConversionIntegrationTest extends TestCase
         self::assertNotSame('', $result['contents']);
         self::assertGreaterThan(0, file_put_contents($output, $result['contents']));
 
-        $probe = $this->run(['ffprobe', '-v', 'error', '-select_streams', 'a:0', '-show_entries', 'stream=codec_name', '-of', 'default=noprint_wrappers=1:nokey=1', $output]);
+        $probe = $this->runCommand(['ffprobe', '-v', 'error', '-select_streams', 'a:0', '-show_entries', 'stream=codec_name', '-of', 'default=noprint_wrappers=1:nokey=1', $output]);
         self::assertSame('mp3', trim($probe));
     }
 
@@ -95,7 +95,7 @@ final class MediaConversionIntegrationTest extends TestCase
     }
 
     /** @param array<int, string> $command */
-    private function run(array $command): string
+    private function runCommand(array $command): string
     {
         $process = new Process($command);
         $process->setTimeout(60);
