@@ -11,7 +11,6 @@ use App\Infrastructure\EventBus\OutboxMessageWriter;
 use App\Infrastructure\EventBus\OutboxRelay;
 use App\Infrastructure\EventBus\ProcessingMode;
 use DateTimeImmutable;
-use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
@@ -389,8 +388,11 @@ final class OutboxRelayTest extends TestCase
         $connection->rollBack();
         $failRelay = true;
 
-        DB::listen(static function (QueryExecuted $query) use (&$failRelay): void {
-            $sql = strtolower(ltrim($query->sql));
+        DB::listen(static function ($query) use (&$failRelay): void {
+            if (! is_object($query) || ! property_exists($query, 'sql')) {
+                return;
+            }
+            $sql = strtolower(ltrim((string) $query->sql));
             if ($failRelay && str_starts_with($sql, 'select') && str_contains($sql, 'outbox_deliveries')) {
                 $failRelay = false;
                 throw new \RuntimeException('Temporary outbox database outage.');
