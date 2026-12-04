@@ -1503,7 +1503,7 @@ final class MediaLibraryController extends Controller
             fn (UserMediaAsset $asset): array => [
                 ...$this->assetPayload($asset, 'user', $ownership[(int) $asset->id] ?? []),
                 'original_name' => $asset->original_name,
-                'owner_user_id' => (int) $asset->owner_user_id,
+                'owner_user_id' => (int) $asset->getAttribute('owner_user_id'),
             ],
         ));
 
@@ -1562,7 +1562,7 @@ final class MediaLibraryController extends Controller
             'asset' => [
                 ...$this->assetPayload($asset, 'user'),
                 'original_name' => $asset->original_name,
-                'owner_user_id' => (int) $asset->owner_user_id,
+                'owner_user_id' => (int) $asset->getAttribute('owner_user_id'),
             ],
             'versions' => $versions,
             'derivatives' => $derivatives,
@@ -2514,7 +2514,7 @@ final class MediaLibraryController extends Controller
                             return ['asset_id' => $assetId, 'source_owner_user_id' => null, 'status' => 'failed', 'code' => 'ASSET_NOT_FOUND'];
                         }
 
-                        $ownerId = (int) $asset->owner_user_id;
+                        $ownerId = (int) $asset->getAttribute('owner_user_id');
 
                         if ($ownerId !== $userId
                             && (! is_array($authorizationContext)
@@ -3776,16 +3776,31 @@ final class MediaLibraryController extends Controller
             }
 
             $usageCounts = DB::table('site_media_usages')
-                ->where('tenant_id', $assets[0]->tenant_id)
+                ->where('tenant_id', $tenantId)
                 ->whereIn('asset_id', $assetIds)
                 ->select('asset_id')
                 ->selectRaw('COUNT(*) as usage_count')
                 ->groupBy('asset_id')
                 ->pluck('usage_count', 'asset_id')
                 ->all();
+
+            if (DB::getSchemaBuilder()->hasTable('site_media_watermark_presets')) {
+                $watermarkCounts = DB::table('site_media_watermark_presets')
+                    ->where('tenant_id', $tenantId)
+                    ->whereIn('logo_asset_id', $assetIds)
+                    ->select('logo_asset_id')
+                    ->selectRaw('COUNT(*) as usage_count')
+                    ->groupBy('logo_asset_id')
+                    ->pluck('usage_count', 'logo_asset_id')
+                    ->all();
+
+                foreach ($watermarkCounts as $assetId => $count) {
+                    $usageCounts[$assetId] = (int) ($usageCounts[$assetId] ?? 0) + (int) $count;
+                }
+            }
         } else {
             foreach ($assets as $asset) {
-                $ownerIds[(int) $asset->id] = (int) $asset->owner_user_id;
+                $ownerIds[(int) $asset->id] = (int) $asset->getAttribute('owner_user_id');
             }
 
             $usageCounts = DB::table('users')
@@ -3798,7 +3813,7 @@ final class MediaLibraryController extends Controller
 
             if (DB::getSchemaBuilder()->hasTable('user_media_watermark_presets')) {
                 $watermarkCounts = DB::table('user_media_watermark_presets')
-                    ->where('tenant_id', $assets[0]->tenant_id)
+                    ->where('tenant_id', $tenantId)
                     ->whereIn('logo_asset_id', $assetIds)
                     ->select('logo_asset_id')
                     ->selectRaw('COUNT(*) as usage_count')
