@@ -177,6 +177,13 @@ final class MediaLibraryController extends Controller
                     foreach (['image/%', 'video/%', 'audio/%', 'font/%'] as $pattern) {
                         $builder->orWhere('mime_type', 'like', $pattern);
                     }
+                    $builder->orWhereIn('mime_type', [
+                        'application/pdf', 'text/plain', 'text/csv', 'application/msword',
+                        'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+                        'application/vnd.ms-excel', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+                        'application/vnd.ms-powerpoint',
+                        'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+                    ]);
                 });
             } else {
                 $query->where(function (EloquentBuilder $builder) use ($mimes): void {
@@ -1624,6 +1631,13 @@ final class MediaLibraryController extends Controller
                     foreach (['image/%', 'video/%', 'audio/%', 'font/%'] as $mime) {
                         $builder->orWhere('mime_type', 'like', $mime);
                     }
+                    $builder->orWhereIn('mime_type', [
+                        'application/pdf', 'text/plain', 'text/csv', 'application/msword',
+                        'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+                        'application/vnd.ms-excel', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+                        'application/vnd.ms-powerpoint',
+                        'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+                    ]);
                 });
             }
         }
