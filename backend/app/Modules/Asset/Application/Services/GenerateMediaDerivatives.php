@@ -52,6 +52,7 @@ final class GenerateMediaDerivatives
         if ($configuredVariants !== null) {
             $variants = [];
             $variantMap = [
+                'product_main' => 'product_main',
                 'large' => 'full',
                 'medium' => 'medium',
                 'small' => 'small',
