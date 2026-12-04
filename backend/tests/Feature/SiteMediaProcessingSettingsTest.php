@@ -13,7 +13,6 @@ use Modules\Asset\Application\Services\MediaConversionExecutor;
 use Modules\Identity\Application\Account\CurrentAccount;
 use Modules\Identity\Application\User\BootstrapOwner;
 use Modules\Settings\Domain\Site\SiteCountryCode;
-use Tests\Support\FailingMediaConversionExecutor;
 use Tests\Support\FakeMediaConversionExecutor;
 use Tests\TestCase;
 
@@ -278,7 +277,7 @@ final class SiteMediaProcessingSettingsTest extends TestCase
             'configuration' => $configuration,
         ])->assertOk();
 
-        $this->app->instance(MediaConversionExecutor::class, new FailingMediaConversionExecutor('Disabled conversion must not invoke the executor.'));
+        $this->app->instance(MediaConversionExecutor::class, new \Tests\Support\FailingMediaConversionExecutor('Disabled conversion must not invoke the executor.'));
 
         $this->actingAs($owner)->postJson('/api/v1/media/site/assets', [
             'file' => UploadedFile::fake()->createWithContent('disabled.txt', 'Keep this source unchanged.'),
@@ -299,7 +298,7 @@ final class SiteMediaProcessingSettingsTest extends TestCase
             'configuration' => $configuration,
         ])->assertOk();
 
-        $this->app->instance(MediaConversionExecutor::class, new FailingMediaConversionExecutor('Preserve mode must not invoke the executor.'));
+        $this->app->instance(MediaConversionExecutor::class, new \Tests\Support\FailingMediaConversionExecutor('Preserve mode must not invoke the executor.'));
 
         $this->actingAs($owner)->postJson('/api/v1/media/site/assets', [
             'file' => UploadedFile::fake()->createWithContent('preserved.txt', 'Preserve this source unchanged.'),
@@ -321,7 +320,7 @@ final class SiteMediaProcessingSettingsTest extends TestCase
             'configuration' => $configuration,
         ])->assertOk();
 
-        $this->app->instance(MediaConversionExecutor::class, new FailingMediaConversionExecutor('Simulated conversion failure.'));
+        $this->app->instance(MediaConversionExecutor::class, new \Tests\Support\FailingMediaConversionExecutor('Simulated conversion failure.'));
 
         $source = 'Original document must remain intact.';
         $response = $this->actingAs($owner)->postJson('/api/v1/media/site/assets', [
@@ -353,7 +352,7 @@ final class SiteMediaProcessingSettingsTest extends TestCase
             'configuration' => $configuration,
         ])->assertOk();
 
-        $this->app->instance(MediaConversionExecutor::class, new FailingMediaConversionExecutor('Simulated conversion failure.'));
+        $this->app->instance(MediaConversionExecutor::class, new \Tests\Support\FailingMediaConversionExecutor('Simulated conversion failure.'));
 
         $this->actingAs($owner)->postJson('/api/v1/media/site/assets', [
             'file' => UploadedFile::fake()->createWithContent('rejected.txt', 'Reject this source after conversion fails.'),
@@ -375,7 +374,7 @@ final class SiteMediaProcessingSettingsTest extends TestCase
             'configuration' => $configuration,
         ])->assertOk();
 
-        $this->app->instance(MediaConversionExecutor::class, new FailingMediaConversionExecutor('Excluded files must never reach the converter.'));
+        $this->app->instance(MediaConversionExecutor::class, new \Tests\Support\FailingMediaConversionExecutor('Excluded files must never reach the converter.'));
 
         $this->actingAs($owner)->postJson('/api/v1/media/site/assets', [
             'file' => UploadedFile::fake()->createWithContent('excluded.txt', 'This extension is excluded.'),
