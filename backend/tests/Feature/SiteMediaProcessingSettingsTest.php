@@ -213,9 +213,13 @@ final class SiteMediaProcessingSettingsTest extends TestCase
 
             public function run(array $command, int $timeout): void
             {
-                self::assertGreaterThan(0, $timeout);
+                if ($timeout < 1) {
+                    throw new \\RuntimeException('Conversion timeout must be positive.');
+                }
                 $inputPath = (string) end($command);
-                self::assertNotFalse(file_put_contents(dirname($inputPath).'/source.pdf', $this->pdf));
+                if (file_put_contents(dirname($inputPath).'/source.pdf', $this->pdf) === false) {
+                    throw new \\RuntimeException('Fake PDF output could not be written.');
+                }
             }
         };
         $this->app->instance(MediaConversionExecutor::class, $executor);
