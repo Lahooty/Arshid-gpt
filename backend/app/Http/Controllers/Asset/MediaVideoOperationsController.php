@@ -97,7 +97,7 @@ final class MediaVideoOperationsController extends Controller
                 (int) $validated['y'],
                 (int) $validated['width'],
                 (int) $validated['height'],
-                (int) $settings->max_video_bytes,
+                min((int) $settings->max_video_bytes, (int) $settings->max_file_bytes),
             );
 
             $bytes = $result['contents'];
