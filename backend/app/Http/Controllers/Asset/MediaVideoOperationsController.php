@@ -90,6 +90,10 @@ final class MediaVideoOperationsController extends Controller
 
         try {
             $source = Storage::disk($disk)->get((string) $asset->original_path);
+            if (! is_string($source)) {
+                throw new DomainException('خواندن فایل ویدئو برای برش ناموفق بود.');
+            }
+
             $result = app(CropMediaVideo::class)->execute(
                 $source,
                 (string) $asset->extension,
