@@ -249,7 +249,7 @@ final class TransferUserMediaAssetToSite
                     'actor_user_id' => $actorId,
                     'owner_user_id' => $sourceOwnerId,
                     'asset_id' => $assetId,
-                    'action' => 'asset.transferred_to_site_media',
+                    'action' => $requestedOperation === 'move' ? 'asset.transfer_staged_to_site_media' : 'asset.transferred_to_site_media',
                     'request_id' => $requestId,
                     'metadata' => json_encode([
                         'operation' => $requestedOperation,
@@ -268,7 +268,7 @@ final class TransferUserMediaAssetToSite
                     'tenant_id' => $tenantId,
                     'actor_user_id' => $actorId,
                     'asset_id' => (int) $destination->id,
-                    'action' => 'asset.received_from_user_media',
+                    'action' => $requestedOperation === 'move' ? 'asset.transfer_staged_from_user_media' : 'asset.received_from_user_media',
                     'request_id' => $requestId,
                     'metadata' => json_encode([
                         'operation' => $requestedOperation,
@@ -337,7 +337,7 @@ final class TransferUserMediaAssetToSite
             } catch (Throwable $exception) {
                 try {
                     app(RollbackMediaAssetTransfer::class)->execute(
-                        'user', $tenantId, $sourceOwnerId, $assetId, 'site', 0, (int) $result['asset']->id, $purgeOperationKey,
+                        'user', $tenantId, $sourceOwnerId, $assetId, 'site', 0, (int) $result['asset']->id, $purgeOperationKey, $requestId,
                     );
                 } catch (Throwable $rollbackException) {
                     Log::critical('Media transfer rollback could not be completed; the destination snapshot was retained.', [
@@ -360,7 +360,7 @@ final class TransferUserMediaAssetToSite
                 ->whereKey($assetId)
                 ->exists()) {
                 app(RollbackMediaAssetTransfer::class)->execute(
-                    'user', $tenantId, $sourceOwnerId, $assetId, 'site', 0, (int) $result['asset']->id, $purgeOperationKey,
+                    'user', $tenantId, $sourceOwnerId, $assetId, 'site', 0, (int) $result['asset']->id, $purgeOperationKey, $requestId,
                 );
                 throw new RuntimeException('Transfer was rolled back because the source asset still existed after purge.');
             }
@@ -368,6 +368,26 @@ final class TransferUserMediaAssetToSite
 
         if ($requestedOperation === 'move') {
             $result['asset']->refresh();
+            DB::transaction(function () use ($assetId, $result, $requestId, $tenantId): void {
+                $sourceAudit = DB::table('user_media_audit_events')
+                    ->where('tenant_id', $tenantId)
+                    ->where('asset_id', $assetId)
+                    ->where('action', 'asset.transfer_staged_to_site_media');
+                $destinationAudit = DB::table('site_media_audit_events')
+                    ->where('tenant_id', $tenantId)
+                    ->where('asset_id', (int) $result['asset']->id)
+                    ->where('action', 'asset.transfer_staged_from_user_media');
+                if ($requestId === null) {
+                    $sourceAudit->whereNull('request_id');
+                    $destinationAudit->whereNull('request_id');
+                } else {
+                    $sourceAudit->where('request_id', $requestId);
+                    $destinationAudit->where('request_id', $requestId);
+                }
+                $sourceAudit->update(['action' => 'asset.transferred_to_site_media']);
+                $destinationAudit->update(['action' => 'asset.received_from_user_media']);
+            });
+
             if ($publishOwnerNotification) {
                 DB::transaction(function () use ($assetId, $result, $actorId, $requestId, $tenantId): void {
                     app(EventBus::class)->publish(new UserMediaAssetTransferredToSite(
