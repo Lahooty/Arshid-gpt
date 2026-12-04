@@ -343,7 +343,12 @@ final class MediaLibraryController extends Controller
 
         $isImage = in_array($sourceMime, self::IMAGE_MIMES, true);
         $sourceExtension = strtolower($file->guessExtension() ?: $mappedExtension);
-        $uploadPolicy = $mediaPolicy['upload'] ?? [];
+        $uploadPolicy = $mediaPolicy['upload'] ?? [
+            'enabled' => true,
+            'mode' => 'allow_all',
+            'allowed_extensions' => [],
+            'excluded_extensions' => $isImage && $policyRow === null ? ['svg'] : [],
+        ];
         $allowedExtensions = array_map('strtolower', $uploadPolicy['allowed_extensions'] ?? []);
         $excludedExtensions = array_map('strtolower', $uploadPolicy['excluded_extensions'] ?? []);
         $extensionAllowed = ($uploadPolicy['mode'] ?? 'allow_all') === 'allow_selected'
@@ -352,7 +357,9 @@ final class MediaLibraryController extends Controller
         if (! $extensionAllowed) {
             return $this->failure('FILE_EXTENSION_NOT_ALLOWED', 'این پسوند در سیاست بارگذاری رسانه مجاز نیست.', 415);
         }
-        $conversionPolicy = $mediaPolicy['conversion'] ?? [];
+        $conversionPolicy = $mediaPolicy['conversion'] ?? ($isImage && $policyRow === null
+            ? ['enabled' => true, 'mode' => 'convert', 'target_format' => 'webp', 'excluded_extensions' => ['svg']]
+            : []);
         $shouldConvertImage = $isImage
             && (($conversionPolicy['enabled'] ?? ($policyRow === null)) === true)
             && (($conversionPolicy['mode'] ?? 'convert') === 'convert')
