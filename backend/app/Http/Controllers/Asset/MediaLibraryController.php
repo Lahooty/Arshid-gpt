@@ -11,6 +11,7 @@ use DomainException;
 use Illuminate\Database\Eloquent\Builder as EloquentBuilder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
@@ -1589,7 +1590,7 @@ final class MediaLibraryController extends Controller
         );
     }
 
-    public function publicDownload(Request $request, int|string $assetId): StreamedResponse|JsonResponse|\Illuminate\Http\Response
+    public function publicDownload(Request $request, int|string $assetId): StreamedResponse|JsonResponse|Response
     {
         $hostHeader = trim((string) $request->header('X-Site-Domain', ''));
         $host = strtolower(rtrim(preg_replace('/:\\d+$/', '', $hostHeader) ?? $hostHeader, '.'));
