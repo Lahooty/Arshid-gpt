@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Modules\Asset\Application\Services;
 
 use Illuminate\Support\Facades\File;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
 use RuntimeException;
 
@@ -20,7 +21,7 @@ final class ConvertMediaFile
     /**
      * @return array{contents: string, mime_type: string, extension: string}
      */
-    public function execute(string $category, string $contents, string $sourceExtension, string $targetFormat): array
+    public function execute(string $category, string $contents, string $sourceExtension, string $targetFormat, int $retryCount = 0): array
     {
         $sourceExtension = $this->safeExtension(strtolower($sourceExtension));
         $targetFormat = strtolower($targetFormat);
@@ -51,7 +52,28 @@ final class ConvertMediaFile
                 default => throw new RuntimeException('This media category does not support conversion.'),
             };
 
-            $this->executor->run($command, $timeout);
+            $maxRetries = max(0, min(5, $retryCount));
+            $attempt = 0;
+            while (true) {
+                try {
+                    $this->executor->run($command, $timeout);
+                    break;
+                } catch (\Throwable $exception) {
+                    if ($attempt >= $maxRetries) {
+                        throw $exception;
+                    }
+                    $attempt++;
+                    $delayMicroseconds = min(2_000_000, 100_000 * (2 ** ($attempt - 1)));
+                    Log::warning('Media conversion executor failed; retrying within configured policy.', [
+                        'category' => $category,
+                        'target_format' => $targetFormat,
+                        'attempt' => $attempt,
+                        'max_retries' => $maxRetries,
+                        'exception' => $exception::class,
+                    ]);
+                    usleep($delayMicroseconds);
+                }
+            }
 
             $output = file_get_contents($outputPath);
             if (! is_string($output) || $output === '') {
