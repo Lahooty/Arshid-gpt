@@ -58,7 +58,7 @@ final class ConvertMediaFile
                 try {
                     $this->executor->run($command, $timeout);
                     break;
-                } catch (\RuntimeException $exception) {
+                } catch (RuntimeException $exception) {
                     if ($attempt >= $maxRetries) {
                         throw $exception;
                     }
