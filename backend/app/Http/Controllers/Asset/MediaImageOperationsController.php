@@ -15,6 +15,7 @@ use Illuminate\Support\Str;
 use Imagick;
 use ImagickDraw;
 use ImagickPixel;
+use Modules\Asset\Application\Services\MediaProcessingPolicyResolver;
 use Modules\Identity\Application\Account\CurrentAccount;
 use Throwable;
 
@@ -40,8 +41,7 @@ final class MediaImageOperationsController extends Controller
             if ($settings === null) {
                 throw new DomainException('تنظیمات کتابخانه رسانه در دسترس نیست.');
             }
-            $policyRow = DB::table('site_media_processing_settings')->where('tenant_id', (string) $asset->tenant_id)->first();
-            $policy = $policyRow === null ? [] : json_decode((string) $policyRow->configuration, true, 512, JSON_THROW_ON_ERROR);
+            $policy = app(MediaProcessingPolicyResolver::class)->forLibrary((string) $asset->tenant_id, $library);
             $imagePolicy = $policy['media_types']['images'] ?? [];
             if (($imagePolicy['enabled'] ?? true) !== true || ($imagePolicy['crop']['enabled'] ?? true) !== true) {
                 throw new DomainException('ابزار برش تصویر توسط سیاست رسانه غیرفعال شده است.');
