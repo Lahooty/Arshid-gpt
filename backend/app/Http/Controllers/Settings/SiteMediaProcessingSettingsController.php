@@ -18,7 +18,9 @@ final class SiteMediaProcessingSettingsController extends Controller
     public function show(Request $request, CurrentAccount $accounts): JsonResponse
     {
         [$tenantId] = $this->identity($request, $accounts);
-        $row = DB::table('site_media_processing_settings')->where('tenant_id', $tenantId)->first();
+        $library = $this->library($request);
+        $table = $library === 'site' ? 'site_media_processing_settings' : 'user_media_processing_settings';
+        $row = DB::table($table)->where('tenant_id', $tenantId)->first();
         $configuration = $row === null ? $this->defaults() : json_decode((string) $row->configuration, true, 512, JSON_THROW_ON_ERROR);
         $revision = $row === null ? 0 : (int) $row->revision;
 
@@ -33,6 +35,9 @@ final class SiteMediaProcessingSettingsController extends Controller
     public function update(Request $request, CurrentAccount $accounts): JsonResponse
     {
         [$tenantId, $userId] = $this->identity($request, $accounts);
+        $library = $this->library($request);
+        $table = $library === 'site' ? 'site_media_processing_settings' : 'user_media_processing_settings';
+        $eventsTable = $library === 'site' ? 'site_media_processing_setting_events' : 'user_media_processing_setting_events';
         $validated = Validator::make($request->all(), [
             'revision' => ['required', 'integer', 'min:0'],
             'configuration' => ['required', 'array'],
@@ -107,8 +112,8 @@ final class SiteMediaProcessingSettingsController extends Controller
             return response()->json(['message' => 'حجم تنظیمات رسانه بیش از حد مجاز است.'], 422);
         }
 
-        $result = DB::transaction(function () use ($tenantId, $userId, $validated, $configuration, $request): array {
-            $settingsQuery = DB::table('site_media_processing_settings')->where('tenant_id', $tenantId);
+        $result = DB::transaction(function () use ($tenantId, $userId, $validated, $configuration, $request, $table, $eventsTable): array {
+            $settingsQuery = DB::table($table)->where('tenant_id', $tenantId);
             $row = (clone $settingsQuery)->lockForUpdate()->first();
             if ($row === null) {
                 $now = now();
@@ -140,7 +145,7 @@ final class SiteMediaProcessingSettingsController extends Controller
                 'updated_by_user_id' => $userId,
                 'updated_at' => $now,
             ]);
-            DB::table('site_media_processing_setting_events')->insert([
+            DB::table($eventsTable)->insert([
                 'tenant_id' => $tenantId,
                 'actor_user_id' => $userId,
                 'revision' => $nextRevision,
@@ -165,6 +170,14 @@ final class SiteMediaProcessingSettingsController extends Controller
             'revision' => $result['revision'],
             'effective' => $this->effectiveConfiguration($configuration),
         ]);
+    }
+
+    private function library(Request $request): string
+    {
+        $library = (string) $request->query('library', 'site');
+        abort_unless(in_array($library, ['site', 'user'], true), 404);
+
+        return $library;
     }
 
     /** @return array{0: string, 1: int} */
