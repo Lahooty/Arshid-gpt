@@ -457,4 +457,3 @@ final class SiteMediaProcessingSettingsTest extends TestCase
         ])->assertCreated();
     }
 }
-
