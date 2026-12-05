@@ -248,3 +248,13 @@ Permission assignments remain external to the migration: registering `user_media
 - Each successful rebuild writes an `asset.derivatives_regenerated` audit event. Re-running the command skips assets whose enabled variants, dimensions, MIME type, and stored checksums already match the current policy.
 - Animated WebP sources are skipped to avoid flattening animation. Deleted, non-ready, non-image, and policy-disabled assets are not processed.
 - This command does not run automatically during deployment and does not modify production until explicitly executed in the target environment.
+
+
+## Public website image delivery
+
+- Site Media images are delivered to the public website through `GET /api/v1/public/media/{assetId}?variant=medium`. The endpoint resolves the tenant from the registered primary hostname supplied in `X-Site-Domain`; it never accepts a tenant ID or storage path from the browser.
+- Public delivery is limited to ready, non-deleted image assets in Site Media that are referenced by at least one published `content_page` through `site_media_usages`. Draft-only, unreferenced, deleted, failed, cross-tenant, and User Media assets return 404.
+- Supported variants are `thumbnail`, `thumbnail_list`, `small`, `medium`, `full`, and `webp`. The endpoint serves the ready derivative and falls back to the canonical WebP output only when that canonical output is safe to serve.
+- Responses are streamed from the private storage disk. The storage path is never exposed. Responses include an ETag, a short public cache lifetime, `nosniff`, and inline content disposition.
+- The Next.js public app proxies the same-origin URL `/media/{assetId}?variant=medium` to Laravel, forwarding the incoming website hostname as `X-Site-Domain`. Use the reusable `PublicMediaImage` component for published content blocks; it renders the same-origin URL and avoids exposing the backend API hostname to the browser.
+- The public proxy requires `ARSHIDA_API_BASE_URL` to point to the Laravel API base, for example `https://api.example.test/api`. The incoming host must match the tenant's registered primary hostname.
