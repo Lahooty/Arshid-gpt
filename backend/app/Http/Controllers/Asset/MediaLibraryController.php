@@ -1621,6 +1621,25 @@ final class MediaLibraryController extends Controller
             return $this->failure('PUBLIC_MEDIA_NOT_FOUND', 'تصویر عمومی پیدا نشد.', 404);
         }
 
+        $publishedPageIds = DB::table('site_media_usages')
+            ->where('tenant_id', (string) $site->tenant_id)
+            ->where('asset_id', (int) $asset->id)
+            ->where('content_type', 'content_page')
+            ->pluck('content_id')
+            ->filter(static fn (mixed $contentId): bool => ctype_digit((string) $contentId))
+            ->map(static fn (mixed $contentId): int => (int) $contentId)
+            ->all();
+
+        $isPublishedUsage = $publishedPageIds !== [] && DB::table('content_pages')
+            ->where('tenant_id', (string) $site->tenant_id)
+            ->where('status', 'published')
+            ->whereIn('id', $publishedPageIds)
+            ->exists();
+
+        if (! $isPublishedUsage) {
+            return $this->failure('PUBLIC_MEDIA_NOT_FOUND', 'تصویر عمومی پیدا نشد.', 404);
+        }
+
         $validated = $request->validate([
             'variant' => ['sometimes', 'in:thumbnail,thumbnail_list,small,medium,full,webp'],
         ]);
