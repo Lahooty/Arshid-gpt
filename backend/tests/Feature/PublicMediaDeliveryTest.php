@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Tests\Feature;
 
+use App\Models\User;
+
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
@@ -172,7 +174,7 @@ final class PublicMediaDeliveryTest extends TestCase
             ->assertJsonPath('error.code', 'PUBLIC_SITE_NOT_FOUND');
     }
 
-    private function publishImageUsage(\App\Models\User $owner, int $assetId): void
+    private function publishImageUsage(User $owner, int $assetId): void
     {
         $this->actingAs($owner)->postJson('/api/v1/content/pages', [
             'title' => 'Published media page',
@@ -185,7 +187,7 @@ final class PublicMediaDeliveryTest extends TestCase
         ])->assertCreated();
     }
 
-    /** @return array{0: \App\Models\User, 1: string} */
+    /** @return array{0: User, 1: string} */
     private function owner(string $email): array
     {
         $owner = app(BootstrapOwner::class)->execute(
