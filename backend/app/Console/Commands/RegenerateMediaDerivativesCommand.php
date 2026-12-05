@@ -2,12 +2,11 @@
 
 declare(strict_types=1);
 
-namespace App\\Console\\Commands;
+namespace App\Console\Commands;
 
-use Illuminate\\Console\\Command;
-use Illuminate\\Support\\Facades\\DB;
-use Modules\\Asset\\Application\\Services\\RegenerateMediaDerivatives;
-use Throwable;
+use Illuminate\Console\Command;
+use Illuminate\Support\Facades\DB;
+use Modules\Asset\Application\Services\RegenerateMediaDerivatives;
 
 final class RegenerateMediaDerivativesCommand extends Command
 {
