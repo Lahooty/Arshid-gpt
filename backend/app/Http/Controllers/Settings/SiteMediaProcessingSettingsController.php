@@ -117,7 +117,7 @@ final class SiteMediaProcessingSettingsController extends Controller
             $row = (clone $settingsQuery)->lockForUpdate()->first();
             if ($row === null) {
                 $now = now();
-                DB::table('site_media_processing_settings')->insertOrIgnore([
+                DB::table($table)->insertOrIgnore([
                     'tenant_id' => $tenantId,
                     'configuration' => json_encode($configuration, JSON_THROW_ON_ERROR),
                     'revision' => 0,
@@ -139,7 +139,7 @@ final class SiteMediaProcessingSettingsController extends Controller
             $before = $currentRevision === 0 ? null : json_decode((string) $row->configuration, true, 512, JSON_THROW_ON_ERROR);
             $nextRevision = $currentRevision + 1;
             $now = now();
-            DB::table('site_media_processing_settings')->where('tenant_id', $tenantId)->update([
+            DB::table($table)->where('tenant_id', $tenantId)->update([
                 'configuration' => json_encode($configuration, JSON_THROW_ON_ERROR),
                 'revision' => $nextRevision,
                 'updated_by_user_id' => $userId,
