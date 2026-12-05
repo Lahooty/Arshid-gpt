@@ -13,7 +13,6 @@ use Throwable;
 final class RegenerateMediaDerivatives
 {
     private const DEFAULT_VARIANTS = [
-        'product_main' => ['enabled' => true, 'width' => 1200, 'height' => 1200, 'quality' => 88],
         'full' => ['enabled' => true, 'width' => 2400, 'height' => 2400, 'quality' => 88],
         'medium' => ['enabled' => true, 'width' => 960, 'height' => 960, 'quality' => 82],
         'small' => ['enabled' => true, 'width' => 480, 'height' => 480, 'quality' => 78],
@@ -157,19 +156,14 @@ final class RegenerateMediaDerivatives
         }
 
         $table = $library === 'site' ? 'site_media_derivatives' : 'user_media_derivatives';
+        $assetTable = $library === 'site' ? 'site_media_assets' : 'user_media_assets';
         $auditTable = $library === 'site' ? 'site_media_audit_events' : 'user_media_audit_events';
-        $oldQuery = DB::table($table)
-            ->where('tenant_id', (string) $asset->tenant_id)
-            ->where('asset_id', (int) $asset->id)
-            ->whereNull('version_id')
-            ->whereNull('watermark_preset_key');
-
-        if ($library === 'user') {
-            $oldQuery->where('owner_user_id', (int) $asset->owner_user_id);
+        $variants = $assessment['variants'] ?? null;
+        if (! is_array($variants)) {
+            throw new RuntimeException('The active image derivative policy could not be resolved.');
         }
 
-        $oldRows = $oldQuery->get();
-        $oldIds = $oldRows->pluck('id')->all();
+        $oldRows = collect();
         $storedPaths = [];
         $generated = [];
 
@@ -177,24 +171,58 @@ final class RegenerateMediaDerivatives
             DB::transaction(function () use (
                 $library,
                 $asset,
+                $sourcePath,
+                $checksum,
                 $contents,
-                $assessment,
+                $variants,
                 $table,
+                $assetTable,
                 $auditTable,
-                $oldIds,
+                &$oldRows,
                 &$storedPaths,
                 &$generated,
             ): void {
+                $assetQuery = DB::table($assetTable)
+                    ->where('tenant_id', (string) $asset->tenant_id)
+                    ->where('id', (int) $asset->id)
+                    ->where('processing_status', 'ready')
+                    ->whereNull('deleted_at')
+                    ->lockForUpdate();
+
+                if ($library === 'user') {
+                    $assetQuery->where('owner_user_id', (int) $asset->owner_user_id);
+                }
+
+                $lockedAsset = $assetQuery->first();
+                if ($lockedAsset === null
+                    || (string) $lockedAsset->original_path !== $sourcePath
+                    || ! hash_equals((string) $lockedAsset->checksum_sha256, $checksum)) {
+                    throw new RuntimeException('The image asset changed during regeneration; rerun the command.');
+                }
+
+                $oldQuery = DB::table($table)
+                    ->where('tenant_id', (string) $lockedAsset->tenant_id)
+                    ->where('asset_id', (int) $lockedAsset->id)
+                    ->whereNull('version_id')
+                    ->whereNull('watermark_preset_key');
+
+                if ($library === 'user') {
+                    $oldQuery->where('owner_user_id', (int) $lockedAsset->owner_user_id);
+                }
+
+                $oldRows = $oldQuery->get();
+                $oldIds = $oldRows->pluck('id')->all();
+
                 $generated = app(GenerateMediaDerivatives::class)->execute(
                     $library,
-                    (string) $asset->tenant_id,
-                    $library === 'user' ? (int) $asset->owner_user_id : 0,
-                    (int) $asset->id,
-                    (string) $asset->original_path,
+                    (string) $lockedAsset->tenant_id,
+                    $library === 'user' ? (int) $lockedAsset->owner_user_id : 0,
+                    (int) $lockedAsset->id,
+                    (string) $lockedAsset->original_path,
                     $contents,
-                    82,
+                    $this->defaultQuality($library, $lockedAsset),
                     $storedPaths,
-                    $assessment['variants'],
+                    $variants,
                 );
 
                 if ($oldIds !== []) {
@@ -202,22 +230,22 @@ final class RegenerateMediaDerivatives
                 }
 
                 $audit = [
-                    'tenant_id' => (string) $asset->tenant_id,
+                    'tenant_id' => (string) $lockedAsset->tenant_id,
                     'actor_user_id' => null,
-                    'asset_id' => (int) $asset->id,
+                    'asset_id' => (int) $lockedAsset->id,
                     'action' => 'asset.derivatives_regenerated',
                     'request_id' => null,
                     'metadata' => json_encode([
                         'library' => $library,
                         'generated_variants' => array_keys($generated),
                         'removed_derivative_ids' => $oldIds,
-                        'source_checksum_sha256' => (string) $asset->checksum_sha256,
+                        'source_checksum_sha256' => (string) $lockedAsset->checksum_sha256,
                     ], JSON_THROW_ON_ERROR),
                     'created_at' => now(),
                 ];
 
                 if ($library === 'user') {
-                    $audit['owner_user_id'] = (int) $asset->owner_user_id;
+                    $audit['owner_user_id'] = (int) $lockedAsset->owner_user_id;
                 }
 
                 DB::table($auditTable)->insert($audit);
@@ -236,7 +264,13 @@ final class RegenerateMediaDerivatives
 
         foreach ($oldRows as $oldRow) {
             try {
-                Storage::disk((string) $oldRow->storage_disk)->delete((string) $oldRow->storage_path);
+                $deleted = Storage::disk((string) $oldRow->storage_disk)->delete((string) $oldRow->storage_path);
+                if (! $deleted) {
+                    Log::warning('Old media derivative cleanup failed after successful regeneration.', [
+                        'asset_id' => (int) $asset->id,
+                        'derivative_id' => (int) $oldRow->id,
+                    ]);
+                }
             } catch (Throwable $exception) {
                 Log::warning('Old media derivative cleanup failed after successful regeneration.', [
                     'asset_id' => (int) $asset->id,
