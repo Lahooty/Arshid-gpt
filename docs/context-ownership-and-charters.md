@@ -415,6 +415,7 @@ The route count is a snapshot of the audited `backend/routes/api.php`; route own
 - `ReconcileSiteTypeDowngrade` → Experience; it coordinates approved capability reconciliation and must call other Contexts through contracts.
 - `event-bus:relay` command and `OutboxRelay` → Platform Infrastructure (transport/relay only).
 - `MigrateMediaStorageCommand`, `CleanupMigratedMediaStorageSourcesCommand` → Asset; these operate only on Site/User media storage migration and guarded source cleanup.
+- `RegenerateMediaDerivativesCommand` → Asset; it rebuilds derived image variants from verified Site/User media originals under the current media policy and never changes canonical originals.
 - No Scheduler business booking job is claimed merely because Laravel Scheduler runs the relay command.
 
 ### Event contracts evidenced
