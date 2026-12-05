@@ -55,17 +55,20 @@ final class RegenerateMediaDerivativesCommand extends Command
                             $assessment = $regenerator->assess($library, $asset);
                             if ($assessment['status'] === 'current') {
                                 $totals['current']++;
+
                                 continue;
                             }
 
                             if ($assessment['status'] === 'skipped') {
                                 $totals['skipped']++;
+
                                 continue;
                             }
 
                             if ($assessment['status'] === 'failed') {
                                 $totals['failed']++;
                                 $this->warn(sprintf('%s asset #%d: %s', $library, $asset->id, $assessment['reason']));
+
                                 continue;
                             }
 
