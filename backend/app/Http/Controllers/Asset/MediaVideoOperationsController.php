@@ -14,6 +14,7 @@ use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Modules\Asset\Application\Services\ApplyMediaVideoWatermark;
 use Modules\Asset\Application\Services\CropMediaVideo;
+use Modules\Asset\Application\Services\MediaProcessingPolicyResolver;
 use Modules\Identity\Application\Account\CurrentAccount;
 use Throwable;
 
@@ -71,8 +72,7 @@ final class MediaVideoOperationsController extends Controller
             return response()->json(['message' => 'تنظیمات کتابخانه رسانه در دسترس نیست.'], 422);
         }
 
-        $policyRow = DB::table('site_media_processing_settings')->where('tenant_id', $tenantId)->first();
-        $policy = $policyRow === null ? [] : json_decode((string) $policyRow->configuration, true, 512, JSON_THROW_ON_ERROR);
+        $policy = app(MediaProcessingPolicyResolver::class)->forLibrary($tenantId, $library);
         $videoPolicy = $policy['media_types']['videos'] ?? [];
         $cropPolicy = $videoPolicy['crop'] ?? [];
         if (($videoPolicy['enabled'] ?? true) !== true || ($cropPolicy['enabled'] ?? true) !== true) {
