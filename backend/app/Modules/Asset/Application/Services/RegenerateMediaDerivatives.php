@@ -2,11 +2,11 @@
 
 declare(strict_types=1);
 
-namespace Modules\\Asset\\Application\\Services;
+namespace Modules\Asset\Application\Services;
 
-use Illuminate\\Support\\Facades\\DB;
-use Illuminate\\Support\\Facades\\Log;
-use Illuminate\\Support\\Facades\\Storage;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Storage;
 use RuntimeException;
 use Throwable;
 
