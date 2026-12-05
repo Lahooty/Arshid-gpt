@@ -172,8 +172,6 @@ final class PublicMediaDeliveryTest extends TestCase
             ->assertJsonPath('error.code', 'PUBLIC_SITE_NOT_FOUND');
     }
 
-    /**
-    /** @return array{0: \App\Models\User, 1: string} */
     private function publishImageUsage(\App\Models\User $owner, int $assetId): void
     {
         $this->actingAs($owner)->postJson('/api/v1/content/pages', [
