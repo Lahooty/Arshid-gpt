@@ -2,18 +2,18 @@
 
 declare(strict_types=1);
 
-namespace Tests\\Feature;
+namespace Tests\Feature;
 
-use Illuminate\\Foundation\\Testing\\RefreshDatabase;
-use Illuminate\\Http\\UploadedFile;
-use Illuminate\\Support\\Facades\\DB;
-use Illuminate\\Support\\Facades\\Storage;
-use Modules\\Identity\\Application\\Account\\CurrentAccount;
-use Modules\\Identity\\Application\\User\\BootstrapOwner;
-use Modules\\Settings\\Application\\Site\\SelectSiteType;
-use Modules\\Settings\\Domain\\Site\\SiteCountryCode;
-use Modules\\Settings\\Domain\\Site\\SiteType;
-use Tests\\TestCase;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
+use Modules\Identity\Application\Account\CurrentAccount;
+use Modules\Identity\Application\User\BootstrapOwner;
+use Modules\Settings\Application\Site\SelectSiteType;
+use Modules\Settings\Domain\Site\SiteCountryCode;
+use Modules\Settings\Domain\Site\SiteType;
+use Tests\TestCase;
 
 final class PublicMediaDeliveryTest extends TestCase
 {
@@ -135,7 +135,7 @@ final class PublicMediaDeliveryTest extends TestCase
     }
 
     /**
-     * @return array{0: \\App\\Models\\User, 1: string}
+     * @return array{0: \App\Models\User, 1: string}
      */
     private function owner(string $email): array
     {
