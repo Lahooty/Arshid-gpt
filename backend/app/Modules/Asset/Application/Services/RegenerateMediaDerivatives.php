@@ -68,12 +68,12 @@ final class RegenerateMediaDerivatives
         $expected = [];
         foreach (self::VARIANT_MAP as $storedName => $configName) {
             $config = $variants[$configName] ?? null;
-            if (! is_array($config) || ($config['enabled'] ?? false) !== true) {
+            if (! is_array($config) || $config['enabled'] !== true) {
                 continue;
             }
 
-            $width = (int) ($config['width'] ?? 0);
-            $height = (int) ($config['height'] ?? 0);
+            $width = (int) $config['width'];
+            $height = (int) $config['height'];
             if ($width < 1 || $height < 1) {
                 continue;
             }
@@ -220,7 +220,7 @@ final class RegenerateMediaDerivatives
                     (int) $lockedAsset->id,
                     (string) $lockedAsset->original_path,
                     $contents,
-                    $this->defaultQuality($library, $lockedAsset),
+                    82,
                     $storedPaths,
                     $variants,
                 );
