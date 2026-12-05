@@ -235,3 +235,16 @@ The current implemented route family is `/api/v1/media/{library}`, where `librar
 - User Media list filtering supports `q`, `type`, `from`, `to`, `sort`, `direction`, `per_page`, and `with_deleted`. Name/size/date sorting is server-side; document MIME filtering includes common Office formats as well as PDF/text/CSV.
 
 Permission assignments remain external to the migration: registering `user_media.assets.restore_original_owner` does not automatically grant it to any role or user.
+
+
+## Image derivative regeneration
+
+- The Artisan command `php artisan media:derivatives-regenerate` scans active, ready image assets in Site Media and User Media and compares their base derivative variants with the tenant's current image-processing policy.
+- The command is read-only by default. Run a dry run first, then pass `--apply` only after reviewing the candidate count.
+- Use `--library=site`, `--library=user`, or `--library=all`; `--batch=100` controls the bounded database batch size and `--after-id=N` resumes a library scan from an asset ID.
+- Every canonical source is checked for existence, readability, and SHA-256 before regeneration. A failed verification leaves existing derivative records and files untouched.
+- New derivatives are written and verified through the existing image-derivative service inside a database transaction. Existing base derivatives are retired only after new generation succeeds; watermark-specific derivatives and historical-version derivatives are not modified.
+- The canonical original path, bytes, and checksum are never changed. Old derivative files are deleted only after the replacement records commit. Cleanup failures are logged for later storage reconciliation.
+- Each successful rebuild writes an `asset.derivatives_regenerated` audit event. Re-running the command skips assets whose enabled variants, dimensions, MIME type, and stored checksums already match the current policy.
+- Animated WebP sources are skipped to avoid flattening animation. Deleted, non-ready, non-image, and policy-disabled assets are not processed.
+- This command does not run automatically during deployment and does not modify production until explicitly executed in the target environment.
