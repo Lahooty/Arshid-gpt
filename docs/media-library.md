@@ -53,6 +53,13 @@ All account-owned rows are tenant scoped. Foreign keys remain inside their ownin
 - A manually entered empty string is distinguishable from “no override” if accessibility requires intentional decorative-image semantics; use a separate override flag or a tri-state value.
 - Never use filename alone as the required fallback, and never copy one page's H1 to all usages of the same image.
 
+## Failed media processing retry policy
+
+- `error_handling.retry_count` is the number of additional attempts after the first conversion attempt (0–5), applied to video, audio, and document conversion through the shared conversion service.
+- Retries are bounded and use exponential delays starting at 100 ms and capped at 2 seconds. The configured retry count is ignored when error handling is disabled.
+- Only executor failures are retried. Unsupported formats, invalid source data, and output-signature validation failures are not retried because repeating deterministic validation failures cannot repair the input.
+- Every attempt uses the same isolated temporary workspace and output target; the canonical asset is persisted only after conversion output passes signature validation. Exhausted retries follow the existing configured failure action (`keep_original` or `reject_upload`).
+
 ## WebP conversion and duplicate handling
 
 - Supported raster uploads (JPEG, PNG, BMP, WebP, and GIF) are decoded and converted to WebP before delivery. Animated GIF must become an actual animated WebP sequence, never a flattened still image. The conversion preserves every frame in order, frame delays, loop count (including infinite looping), and transparency; dimensions are scaled proportionally within configured limits. The encoder verifies the output frame count. The configured default frame ceiling is 150 and must be tested at that boundary. Imagick with animated WebP delegate support is a required runtime dependency. SVG and active content remain rejected.
