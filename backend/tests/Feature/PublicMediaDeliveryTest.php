@@ -66,7 +66,7 @@ final class PublicMediaDeliveryTest extends TestCase
             ->assertHeader('Cache-Control', 'public, max-age=300, stale-while-revalidate=600')
             ->assertHeader('Vary', 'X-Site-Domain');
 
-        self::assertSame($expectedBytes, $response->getContent());
+        self::assertSame($expectedBytes, $response->streamedContent());
         self::assertNotEmpty($response->headers->get('ETag'));
 
         $this->withHeader('X-Site-Domain', 'shop.example.test')
