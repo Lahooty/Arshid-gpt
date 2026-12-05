@@ -5,6 +5,15 @@ on:
     branches:
       - backend
   pull_request:
+    branches:
+      - backend
+  paths-ignore:
+    - '**/*.md'
+    - 'docs/**'
+
+concurrency:
+  group: backend-ci-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   bootstrap:
