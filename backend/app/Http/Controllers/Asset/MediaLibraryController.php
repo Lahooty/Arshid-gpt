@@ -449,11 +449,15 @@ final class MediaLibraryController extends Controller
                     $outputExtension = 'webp';
                 }
             } elseif ($shouldConvertMedia) {
+                $retryCount = ($mediaPolicy['error_handling']['enabled'] ?? true) === true
+                    ? (int) ($mediaPolicy['error_handling']['retry_count'] ?? 0)
+                    : 0;
                 $converted = app(ConvertMediaFile::class)->execute(
                     $mediaCategory,
                     $sourceContents,
                     $sourceExtension,
                     (string) ($conversionPolicy['target_format'] ?? ''),
+                    $retryCount,
                 );
                 $processedContents = $converted['contents'];
                 $outputMime = $converted['mime_type'];
