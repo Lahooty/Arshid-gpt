@@ -76,7 +76,7 @@ final class PublicMediaDeliveryTest extends TestCase
     public function test_public_media_lookup_does_not_cross_tenant_boundaries(): void
     {
         [$owner, $tenantId] = $this->owner('public-media-tenant-a@example.com');
-        [$otherOwner, $otherTenantId] = $this->owner('public-media-tenant-b@example.com');
+        [, $otherTenantId] = $this->owner('public-media-tenant-b@example.com');
 
         $upload = $this->actingAs($owner)->postJson('/api/v1/media/site/assets', [
             'file' => UploadedFile::fake()->image('tenant-a.png', 320, 240)->mimeType('image/png'),
@@ -144,7 +144,7 @@ final class PublicMediaDeliveryTest extends TestCase
     {
         $this->actingAs($owner)->postJson('/api/v1/content/pages', [
             'title' => 'Published media page',
-            'slug' => 'published-media-'.bin2hex(random_bytes(4)),
+            'slug' => 'published-media-'.$assetId,
             'status' => 'published',
             'blocks' => [[
                 'type' => 'gallery',
