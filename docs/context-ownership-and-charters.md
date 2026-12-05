@@ -386,7 +386,7 @@ Each charter records purpose, owned data, invariants, commands/queries, events, 
 
 ## 5. API/controller ownership map
 
-The API route file contains 119 declared routes at the audited revision. Ownership is assigned by handler responsibility, not URL prefix alone.
+The API route file contains 120 declared routes at the audited revision. Ownership is assigned by handler responsibility, not URL prefix alone.
 
 | Controller | Owner | Route family |
 |---|---|---|
@@ -394,7 +394,7 @@ The API route file contains 119 declared routes at the audited revision. Ownersh
 | OtpGatewayController | Identity | `/identity/otp-gateways*` |
 | AutomationCampaignController | Automation | `/automation/campaigns*` |
 | ContentPageController | Content | `/content/pages*` |
-| MediaLibraryController, MediaImageOperationsController, MediaVideoOperationsController, MediaWatermarkPresetController | Asset | `/media/*`, image/video crop, watermark, usage, version, folder and library settings |
+| MediaLibraryController, MediaImageOperationsController, MediaVideoOperationsController, MediaWatermarkPresetController | Asset | `/media/*`, `/public/media/*`, image/video crop, watermark, usage, version, folder and library settings |
 | SiteMediaProcessingSettingsController | Asset | `/settings/media` media upload, conversion and processing policies |
 | BusinessProfileController | CRM | `/business/profile` |
 | SiteSettingsController, SiteTypeMigrationController | Experience | `/settings/site`, site-type migration |
