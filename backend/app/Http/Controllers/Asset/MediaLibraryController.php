@@ -1589,7 +1589,7 @@ final class MediaLibraryController extends Controller
         );
     }
 
-    public function publicDownload(Request $request, int|string $assetId): StreamedResponse|JsonResponse
+    public function publicDownload(Request $request, int|string $assetId): StreamedResponse|JsonResponse|\\Illuminate\\Http\\Response
     {
         $hostHeader = trim((string) $request->header('X-Site-Domain', ''));
         $host = strtolower(rtrim(preg_replace('/:\\d+$/', '', $hostHeader) ?? $hostHeader, '.'));
