@@ -21,7 +21,6 @@ use Intervention\Image\ImageManager;
 use Modules\Asset\Application\Services\ConvertMediaFile;
 use Modules\Asset\Application\Services\DeleteMediaAssetVersion;
 use Modules\Asset\Application\Services\GenerateMediaDerivatives;
-use Modules\Asset\Application\Services\MediaProcessingPolicyResolver;
 use Modules\Asset\Application\Services\MediaUsageAltService;
 use Modules\Asset\Application\Services\TransferSiteMediaAssetToUser;
 use Modules\Asset\Application\Services\TransferUserMediaAssetToSite;
@@ -253,7 +252,11 @@ final class MediaLibraryController extends Controller
         }
 
         $settings = $this->getOrCreateSettings($tenantId, $library, $userId);
-        $policy = app(MediaProcessingPolicyResolver::class)->forLibrary($tenantId, $library);
+        $policyTable = $library === 'site' ? 'site_media_processing_settings' : 'user_media_processing_settings';
+        $policyRow = DB::table($policyTable)->where('tenant_id', $tenantId)->first();
+        $policy = $policyRow === null
+            ? []
+            : json_decode((string) $policyRow->configuration, true, 512, JSON_THROW_ON_ERROR);
         $isAvatar = ($validated['avatar'] ?? false) === true;
 
         if ($isAvatar && $library !== 'user') {
