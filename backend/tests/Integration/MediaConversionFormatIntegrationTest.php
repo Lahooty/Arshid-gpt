@@ -97,7 +97,7 @@ final class MediaConversionFormatIntegrationTest extends TestCase
     public function test_real_libreoffice_converts_rtf_document_to_pdf(): void
     {
         $source = $this->workspace.'/notes.rtf';
-        $rtf = "{\\rtf1\\ansi Arshida document conversion integration test.}";
+        $rtf = '{\\rtf1\\ansi Arshida document conversion integration test.}';
         self::assertGreaterThan(0, file_put_contents($source, $rtf));
 
         $result = app(ConvertMediaFile::class)->execute('documents', $rtf, 'rtf', 'pdf');
