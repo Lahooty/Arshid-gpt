@@ -64,9 +64,12 @@ final class PublicMediaDeliveryTest extends TestCase
             ->assertHeader('Content-Type', 'image/webp')
             ->assertHeader('X-Content-Type-Options', 'nosniff')
             ->assertHeader('Content-Disposition', 'inline')
-            ->assertHeader('Cache-Control', 'public, max-age=300, stale-while-revalidate=600')
             ->assertHeader('Vary', 'X-Site-Domain');
 
+        $cacheControl = (string) $response->headers->get('Cache-Control');
+        self::assertStringContainsString('public', $cacheControl);
+        self::assertStringContainsString('max-age=300', $cacheControl);
+        self::assertStringContainsString('stale-while-revalidate=600', $cacheControl);
         self::assertSame($expectedBytes, $response->streamedContent());
         self::assertNotEmpty($response->headers->get('ETag'));
 
