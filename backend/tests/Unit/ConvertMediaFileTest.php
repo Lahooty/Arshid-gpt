@@ -6,6 +6,7 @@ namespace Tests\Unit;
 
 use Modules\Asset\Application\Services\ConvertMediaFile;
 use Tests\Support\FakeMediaConversionExecutor;
+use Tests\Support\RetryingMediaConversionExecutor;
 use Tests\TestCase;
 use Throwable;
 
@@ -36,6 +37,32 @@ final class ConvertMediaFileTest extends TestCase
 
         self::assertSame('pdf', $result['extension']);
         self::assertSame('application/pdf', $result['mime_type']);
+    }
+
+    public function test_conversion_retries_executor_failure_and_succeeds_within_configured_limit(): void
+    {
+        $output = pack('N', 24).'ftypisom'.pack('N', 0x200).'isomiso2';
+        $executor = new RetryingMediaConversionExecutor($output, 'output.mp4', 1);
+
+        $result = (new ConvertMediaFile($executor))->execute('videos', 'source-bytes', 'webm', 'mp4', 1);
+
+        self::assertSame('video/mp4', $result['mime_type']);
+        self::assertSame(2, $executor->attempts);
+    }
+
+    public function test_conversion_stops_after_configured_retry_limit_is_exhausted(): void
+    {
+        $output = pack('N', 24).'ftypisom'.pack('N', 0x200).'isomiso2';
+        $executor = new RetryingMediaConversionExecutor($output, 'output.mp4', 3);
+
+        try {
+            (new ConvertMediaFile($executor))->execute('videos', 'source-bytes', 'webm', 'mp4', 1);
+            self::fail('Conversion should fail after the configured retry limit.');
+        } catch (Throwable $exception) {
+            self::assertSame('Simulated transient conversion failure.', $exception->getMessage());
+        }
+
+        self::assertSame(2, $executor->attempts);
     }
 
     public function test_conversion_workspace_is_removed_after_success(): void
