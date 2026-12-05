@@ -138,9 +138,9 @@ final class PublicMediaDeliveryTest extends TestCase
     }
 
     /**
-     * @return array{0: \App\Models\User, 1: string}
+    /** @return array{0: \App\Models\User, 1: string} */
      */
-    private function publishImageUsage(\App\\Models\\User $owner, int $assetId): void
+    private function publishImageUsage(\App\Models\User $owner, int $assetId): void
     {
         $this->actingAs($owner)->postJson('/api/v1/content/pages', [
             'title' => 'Published media page',
