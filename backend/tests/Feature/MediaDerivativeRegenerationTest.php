@@ -104,6 +104,7 @@ final class MediaDerivativeRegenerationTest extends TestCase
         $medium = DB::table('site_media_derivatives')->where('asset_id', $assetId)->where('variant', 'medium')->first();
         self::assertNotNull($medium);
 
+        DB::table('site_media_derivatives')->where('id', $medium->id)->update(['width' => 1]);
         DB::table('site_media_assets')->where('id', $assetId)->update(['checksum_sha256' => str_repeat('0', 64)]);
 
         Artisan::call('media:derivatives-regenerate', ['--library' => 'site', '--apply' => true]);
