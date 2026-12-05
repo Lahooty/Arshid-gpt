@@ -456,5 +456,4 @@ final class SiteMediaProcessingSettingsTest extends TestCase
             'file' => UploadedFile::fake()->image('site-allowed.png', 64, 64)->mimeType('image/png'),
         ])->assertCreated();
     }
-
 }
