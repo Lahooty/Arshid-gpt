@@ -15,7 +15,9 @@ final class RetryingMediaConversionExecutor extends MediaConversionExecutor
         private readonly string $output,
         private readonly string $outputName,
         private readonly int $failuresBeforeSuccess,
-    ) {}
+    )
+    {
+    }
 
     public function run(array $command, int $timeout): void
     {
