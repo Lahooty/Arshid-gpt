@@ -33,6 +33,8 @@ final class PublicMediaDeliveryTest extends TestCase
         ])->assertCreated();
         $assetId = (int) $upload->json('asset.id');
 
+        $this->publishImageUsage($owner, $assetId);
+
         $derivative = DB::table('site_media_derivatives')
             ->where('tenant_id', $tenantId)
             ->where('asset_id', $assetId)
@@ -80,6 +82,7 @@ final class PublicMediaDeliveryTest extends TestCase
             'file' => UploadedFile::fake()->image('tenant-a.png', 320, 240)->mimeType('image/png'),
         ])->assertCreated();
         $assetId = (int) $upload->json('asset.id');
+        $this->publishImageUsage($owner, $assetId);
 
         foreach ([[$tenantId, 'a.example.test'], [$otherTenantId, 'b.example.test']] as [$domainTenant, $hostname]) {
             DB::table('tenant_site_domains')->insert([
@@ -137,6 +140,19 @@ final class PublicMediaDeliveryTest extends TestCase
     /**
      * @return array{0: \App\Models\User, 1: string}
      */
+    private function publishImageUsage(\\App\\Models\\User $owner, int $assetId): void
+    {
+        $this->actingAs($owner)->postJson('/api/v1/content/pages', [
+            'title' => 'Published media page',
+            'slug' => 'published-media-'.bin2hex(random_bytes(4)),
+            'status' => 'published',
+            'blocks' => [[
+                'type' => 'gallery',
+                'data' => ['images' => [['asset_id' => $assetId]]],
+            ]],
+        ])->assertCreated();
+    }
+
     private function owner(string $email): array
     {
         $owner = app(BootstrapOwner::class)->execute(
