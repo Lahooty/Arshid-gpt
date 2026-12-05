@@ -36,6 +36,8 @@ use Illuminate\Support\Facades\Route;
 Route::prefix('v1')->middleware('web')->group(function (): void {
     Route::post('/auth/login', [AuthenticationController::class, 'login'])->middleware(['guest', RejectFilledHoneypot::class])->name('auth.login');
     Route::post('/identity/invitations/accept', [UserManagementController::class, 'acceptInvitation'])->middleware(['guest', RejectFilledHoneypot::class])->name('identity.invitations.accept');
+    Route::get('/public/media/{assetId}', [MediaLibraryController::class, 'publicDownload'])
+        ->whereNumber('assetId')->middleware('throttle:120,1')->name('public.media.show');
 
     Route::middleware('auth')->group(function (): void {
         Route::get('/settings/media', [SiteMediaProcessingSettingsController::class, 'show'])
