@@ -49,7 +49,7 @@ final class RegenerateMediaDerivatives
             return ['status' => 'skipped', 'reason' => 'asset_not_active'];
         }
 
-        $policy = $this->imagePolicy((string) $asset->tenant_id);
+        $policy = $this->imagePolicy($library, (string) $asset->tenant_id);
         if ($policy === null) {
             return ['status' => 'skipped', 'reason' => 'derivatives_disabled'];
         }
@@ -286,15 +286,17 @@ final class RegenerateMediaDerivatives
     /**
      * @return array<string, mixed>|null
      */
-    private function imagePolicy(string $tenantId): ?array
+    private function imagePolicy(string $library, string $tenantId): ?array
     {
-        if (array_key_exists($tenantId, $this->policyCache)) {
-            return $this->policyCache[$tenantId];
+        $cacheKey = $library.':'.$tenantId;
+        if (array_key_exists($cacheKey, $this->policyCache)) {
+            return $this->policyCache[$cacheKey];
         }
 
-        $row = DB::table('site_media_processing_settings')->where('tenant_id', $tenantId)->first();
+        $settingsTable = $library === 'site' ? 'site_media_processing_settings' : 'user_media_processing_settings';
+        $row = DB::table($settingsTable)->where('tenant_id', $tenantId)->first();
         if ($row === null) {
-            return $this->policyCache[$tenantId] = [
+            return $this->policyCache[$cacheKey] = [
                 'enabled' => true,
                 'processing' => [
                     'enabled' => true,
