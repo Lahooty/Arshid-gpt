@@ -35,7 +35,6 @@ final class RegenerateMediaDerivativesCommand extends Command
 
         $apply = (bool) $this->option('apply');
         $totals = ['scanned' => 0, 'current' => 0, 'needs_regeneration' => 0, 'regenerated' => 0, 'skipped' => 0, 'failed' => 0];
-        $checkpoints = [];
 
         foreach ($selection === 'all' ? ['site', 'user'] : [$selection] as $library) {
             $table = $library === 'site' ? 'site_media_assets' : 'user_media_assets';
@@ -89,7 +88,6 @@ final class RegenerateMediaDerivativesCommand extends Command
                     }
                 }, 'id');
 
-            $checkpoints[$library] = $lastId;
             $this->line(sprintf('Resume checkpoint (%s): --after-id=%d', $library, $lastId));
         }
 
