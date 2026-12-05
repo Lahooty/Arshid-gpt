@@ -1589,6 +1589,113 @@ final class MediaLibraryController extends Controller
         );
     }
 
+    public function publicDownload(Request $request, int|string $assetId): StreamedResponse|JsonResponse
+    {
+        $hostHeader = trim((string) $request->header('X-Site-Domain', ''));
+        $host = strtolower(rtrim(preg_replace('/:\\d+$/', '', $hostHeader) ?? $hostHeader, '.'));
+
+        if (
+            $host === ''
+            || strlen($host) > 253
+            || ! preg_match('/^(?=.{1,253}$)[a-z0-9](?:[a-z0-9.-]*[a-z0-9])?$/D', $host)
+            || str_contains($host, '..')
+        ) {
+            return $this->failure('PUBLIC_SITE_NOT_FOUND', 'وب‌سایت عمومی پیدا نشد.', 404);
+        }
+
+        $site = DB::table('tenant_site_domains')
+            ->whereRaw('LOWER(hostname) = ?', [$host])
+            ->where('is_primary', true)
+            ->first();
+
+        if ($site === null) {
+            return $this->failure('PUBLIC_SITE_NOT_FOUND', 'وب‌سایت عمومی پیدا نشد.', 404);
+        }
+
+        $asset = SiteMediaAsset::query()
+            ->where('tenant_id', (string) $site->tenant_id)
+            ->where('processing_status', 'ready')
+            ->find((int) $assetId);
+
+        if ($asset === null || ! str_starts_with((string) $asset->mime_type, 'image/')) {
+            return $this->failure('PUBLIC_MEDIA_NOT_FOUND', 'تصویر عمومی پیدا نشد.', 404);
+        }
+
+        $validated = $request->validate([
+            'variant' => ['sometimes', 'in:thumbnail,thumbnail_list,small,medium,full,webp'],
+        ]);
+        $variant = (string) ($validated['variant'] ?? 'medium');
+        $derivative = DB::table('site_media_derivatives')
+            ->where('tenant_id', (string) $site->tenant_id)
+            ->where('asset_id', (int) $asset->id)
+            ->where('status', 'ready')
+            ->where('variant', $variant)
+            ->orderByDesc('created_at')
+            ->first();
+
+        if ($derivative === null && $variant !== 'webp') {
+            $derivative = DB::table('site_media_derivatives')
+                ->where('tenant_id', (string) $site->tenant_id)
+                ->where('asset_id', (int) $asset->id)
+                ->where('status', 'ready')
+                ->where('variant', 'webp')
+                ->orderByDesc('created_at')
+                ->first();
+        }
+
+        $downloadPath = (string) $asset->original_path;
+        $downloadMime = (string) $asset->mime_type;
+        $checksum = (string) $asset->checksum_sha256;
+
+        if ($derivative !== null) {
+            $downloadPath = (string) $derivative->storage_path;
+            $downloadMime = (string) $derivative->mime_type;
+            $checksum = (string) $derivative->checksum_sha256;
+        } else {
+            $sourceMime = (string) ($asset->metadata['source_mime_type'] ?? $asset->mime_type);
+            $isCanonicalOutput = ($asset->metadata['storage_strategy'] ?? null) === 'canonical_output';
+
+            if (! $isCanonicalOutput && $sourceMime !== 'image/webp') {
+                return $this->failure('PUBLIC_MEDIA_VARIANT_UNAVAILABLE', 'نسخه بهینه تصویر در دسترس نیست.', 404);
+            }
+        }
+
+        $disk = Storage::disk('media_private');
+
+        if (! $disk->exists($downloadPath)) {
+            return $this->failure('PUBLIC_MEDIA_NOT_FOUND', 'فایل تصویر در دسترس نیست.', 404);
+        }
+
+        $etag = '"'.hash('sha256', $checksum).'"';
+        $headers = [
+            'Content-Type' => $downloadMime,
+            'Content-Length' => (string) $disk->size($downloadPath),
+            'ETag' => $etag,
+            'Cache-Control' => 'public, max-age=300, stale-while-revalidate=600',
+            'Vary' => 'X-Site-Domain',
+            'X-Content-Type-Options' => 'nosniff',
+            'Content-Disposition' => 'inline',
+            'Cross-Origin-Resource-Policy' => 'same-site',
+        ];
+
+        if (trim((string) $request->header('If-None-Match')) === $etag) {
+            return response('', 304, $headers);
+        }
+
+        return response()->stream(
+            static function () use ($disk, $downloadPath): void {
+                $stream = $disk->readStream($downloadPath);
+
+                if (is_resource($stream)) {
+                    fpassthru($stream);
+                    fclose($stream);
+                }
+            },
+            200,
+            $headers,
+        );
+    }
+
     public function siteMediaOwners(Request $request, string $library, CurrentAccount $accounts): JsonResponse
     {
         [$tenantId] = $this->identity($request, $accounts);
