@@ -7,6 +7,7 @@ namespace App\Console\Commands;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\DB;
 use Modules\Asset\Application\Services\RegenerateMediaDerivatives;
+use Throwable;
 
 final class RegenerateMediaDerivativesCommand extends Command
 {
