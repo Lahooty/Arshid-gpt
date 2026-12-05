@@ -55,6 +55,8 @@ final class PublicMediaDeliveryTest extends TestCase
             'updated_at' => now(),
         ]);
 
+        $this->app['auth']->guard()->logout();
+
         $response = $this->withHeader('X-Site-Domain', 'SHOP.EXAMPLE.TEST:443')
             ->get('/api/v1/public/media/'.$assetId.'?variant=thumbnail')
             ->assertOk()
@@ -119,6 +121,39 @@ final class PublicMediaDeliveryTest extends TestCase
         ]);
 
         $this->withHeader('X-Site-Domain', 'private-check.example.test')
+            ->getJson('/api/v1/public/media/'.$assetId)
+            ->assertNotFound()
+            ->assertJsonPath('error.code', 'PUBLIC_MEDIA_NOT_FOUND');
+    }
+
+    public function test_image_referenced_only_by_a_draft_page_is_not_public(): void
+    {
+        [$owner, $tenantId] = $this->owner('public-media-draft-only@example.com');
+        $upload = $this->actingAs($owner)->postJson('/api/v1/media/site/assets', [
+            'file' => UploadedFile::fake()->image('draft-only.png', 120, 80)->mimeType('image/png'),
+        ])->assertCreated();
+        $assetId = (int) $upload->json('asset.id');
+
+        $this->actingAs($owner)->postJson('/api/v1/content/pages', [
+            'title' => 'Draft media page',
+            'slug' => 'draft-media-'.$assetId,
+            'status' => 'draft',
+            'blocks' => [[
+                'type' => 'gallery',
+                'data' => ['images' => [['asset_id' => $assetId]]],
+            ]],
+        ])->assertCreated();
+
+        DB::table('tenant_site_domains')->insert([
+            'tenant_id' => $tenantId,
+            'hostname' => 'draft.example.test',
+            'is_primary' => true,
+            'https_only' => true,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        $this->withHeader('X-Site-Domain', 'draft.example.test')
             ->getJson('/api/v1/public/media/'.$assetId)
             ->assertNotFound()
             ->assertJsonPath('error.code', 'PUBLIC_MEDIA_NOT_FOUND');
