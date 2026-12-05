@@ -425,6 +425,7 @@ final class SiteMediaProcessingSettingsTest extends TestCase
 
         return [$owner, (string) $account->tenant_id];
     }
+
     public function test_personal_media_processing_policy_is_independent_from_site_policy_and_enforced_on_upload(): void
     {
         [$owner, $tenantId] = $this->owner('personal-media-policy-isolation@example.com');
