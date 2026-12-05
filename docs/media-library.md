@@ -258,3 +258,16 @@ Permission assignments remain external to the migration: registering `user_media
 - Responses are streamed from the private storage disk. The storage path is never exposed. Responses include an ETag, a short public cache lifetime, `nosniff`, and inline content disposition.
 - The Next.js public app proxies the same-origin URL `/media/{assetId}?variant=medium` to Laravel, forwarding the incoming website hostname as `X-Site-Domain`. Use the reusable `PublicMediaImage` component for published content blocks; it renders the same-origin URL and avoids exposing the backend API hostname to the browser.
 - The public proxy requires `ARSHIDA_API_BASE_URL` to point to the Laravel API base, for example `https://api.example.test/api`. The incoming host must match the tenant's registered primary hostname.
+
+## Site and Personal Media processing isolation
+
+The media system has two independent libraries: Site Media is the tenant-owned content library, while Personal Media stores assets owned by individual users. Their asset, version, derivative, audit, and base library-settings tables are separate.
+
+Processing policies are also library-scoped:
+- `site_media_processing_settings` and its event table govern Site Media.
+- `user_media_processing_settings` and its event table govern Personal Media for the tenant.
+- The admin processing settings screen selects the library with `?library=site` or `?library=user`. Omitting the parameter preserves the Site Media default for compatibility.
+- Upload, image crop, video crop, and derivative regeneration resolve the policy for the selected library. A Personal Media policy change does not alter Site Media behavior.
+- Existing Site Media processing configuration is copied into the Personal Media policy once during migration, preserving the previous shared behavior as the starting point. Subsequent changes are independent.
+
+Personal Media remains private storage. A processing-policy split does not grant public delivery or publication rights to user assets. Publication approvals must be scoped to a specific usage/context and must not move an asset into Site Media.
