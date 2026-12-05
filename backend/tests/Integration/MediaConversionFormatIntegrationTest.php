@@ -18,7 +18,7 @@ final class MediaConversionFormatIntegrationTest extends TestCase
         parent::setUp();
 
         foreach (['ffmpeg', 'ffprobe', 'soffice'] as $binary) {
-            self::assertNotFalse($this->findBinary($binary), sprintf('%s must be installed for media format integration tests.', $binary));
+            self::assertNotNull($this->findBinary($binary), sprintf('%s must be installed for media format integration tests.', $binary));
         }
 
         $this->workspace = sys_get_temp_dir().'/arshida-media-formats-'.bin2hex(random_bytes(8));
