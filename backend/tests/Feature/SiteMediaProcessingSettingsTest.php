@@ -425,4 +425,35 @@ final class SiteMediaProcessingSettingsTest extends TestCase
 
         return [$owner, (string) $account->tenant_id];
     }
+    public function test_personal_media_processing_policy_is_independent_from_site_policy_and_enforced_on_upload(): void
+    {
+        [$owner, $tenantId] = $this->owner('personal-media-policy-isolation@example.com');
+        $configuration = $this->configuration();
+        $configuration['media_types']['images']['upload']['enabled'] = false;
+
+        $this->actingAs($owner)->putJson('/api/v1/settings/media?library=user', [
+            'revision' => 0,
+            'configuration' => $configuration,
+        ])->assertOk()->assertJsonPath('revision', 1);
+
+        $this->actingAs($owner)->getJson('/api/v1/settings/media?library=user')
+            ->assertOk()
+            ->assertJsonPath('data.media_types.images.upload.enabled', false);
+
+        $this->actingAs($owner)->getJson('/api/v1/settings/media?library=site')
+            ->assertOk()
+            ->assertJsonPath('data.media_types.images.upload.enabled', true);
+
+        self::assertSame(1, DB::table('user_media_processing_setting_events')->where('tenant_id', $tenantId)->count());
+        self::assertSame(0, DB::table('site_media_processing_setting_events')->where('tenant_id', $tenantId)->count());
+
+        $this->actingAs($owner)->postJson('/api/v1/media/user/assets', [
+            'file' => UploadedFile::fake()->image('personal-blocked.png', 64, 64)->mimeType('image/png'),
+        ])->assertForbidden()->assertJsonPath('error.code', 'MEDIA_UPLOAD_DISABLED');
+
+        $this->actingAs($owner)->postJson('/api/v1/media/site/assets', [
+            'file' => UploadedFile::fake()->image('site-allowed.png', 64, 64)->mimeType('image/png'),
+        ])->assertCreated();
+    }
+
 }
