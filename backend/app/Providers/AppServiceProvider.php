@@ -15,6 +15,9 @@ use Modules\Content\Infrastructure\Persistence\EloquentContentPageRepository;
 use Modules\Identity\Application\Authorization\PermissionAssignmentRepository;
 use Modules\Identity\Domain\Authorization\PermissionReducer;
 use Modules\Identity\Infrastructure\Persistence\EloquentPermissionAssignmentRepository;
+use Modules\MalwareScan\Domain\MalwareScanner;
+use Modules\MalwareScan\Infrastructure\ClamAvUnixSocketScanner;
+use Modules\MalwareScan\Infrastructure\Testing\CleanTestMalwareScanner;
 use Modules\Settings\Application\Business\BusinessProfileRepository;
 use Modules\Settings\Application\Geography\SiteRegionRepository;
 use Modules\Settings\Application\Localization\TenantSettingsRepository;
@@ -57,6 +60,11 @@ class AppServiceProvider extends ServiceProvider
     public function register(): void
     {
         $this->app->bind(EventBus::class, DatabaseEventBus::class);
+        $this->app->bind(MalwareScanner::class, function ($app): MalwareScanner {
+            return $app->environment('testing')
+                ? new CleanTestMalwareScanner
+                : $app->make(ClamAvUnixSocketScanner::class);
+        });
         $this->app->bind(SiteRegionRepository::class, JsonSiteRegionRepository::class);
         $this->app->bind(ContentPageRepository::class, EloquentContentPageRepository::class);
         $this->app->bind(SiteProfileRepository::class, EloquentSiteProfileRepository::class);

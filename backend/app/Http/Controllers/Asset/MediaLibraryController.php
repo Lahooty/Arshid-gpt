@@ -33,6 +33,7 @@ use Modules\Asset\Infrastructure\Persistence\Models\UserMediaAsset;
 use Modules\Asset\Infrastructure\Persistence\Models\UserMediaFolder;
 use Modules\Asset\Integration\Events\UserMediaBulkOperationCompleted;
 use Modules\Identity\Application\Account\CurrentAccount;
+use Modules\MalwareScan\Application\MalwareScanService;
 use Modules\Identity\Application\Authorization\AuthorizationService;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 use Throwable;
@@ -412,6 +413,11 @@ final class MediaLibraryController extends Controller
         if (! is_string($sourceContents)) {
 
             return $this->failure('FILE_PROCESSING_FAILED', 'خواندن فایل انجام نشد؛ لطفاً دوباره تلاش کنید.', 422);
+        }
+
+        $scanFailure = $this->scanForMalware($sourcePath, $sourceContents, $library, $tenantId, $userId, $request);
+        if ($scanFailure !== null) {
+            return $scanFailure;
         }
 
         $width = null;
@@ -1000,6 +1006,12 @@ final class MediaLibraryController extends Controller
 
             return $this->failure('FILE_PROCESSING_FAILED', 'خواندن فایل جایگزین انجام نشد.', 422);
         }
+
+        $scanFailure = $this->scanForMalware($sourcePath, $contents, $library, $tenantId, $userId, $request);
+        if ($scanFailure !== null) {
+            return $scanFailure;
+        }
+
         $sourceChecksum = hash('sha256', $contents);
 
         if (hash_equals((string) ($asset->source_checksum_sha256 ?? ''), $sourceChecksum)) {
@@ -4357,6 +4369,48 @@ final class MediaLibraryController extends Controller
     }
 
     /** @param array<string, mixed> $details */
+    private function scanForMalware(
+        string $sourcePath,
+        string $contents,
+        string $library,
+        string $tenantId,
+        int $actorUserId,
+        Request $request,
+    ): ?JsonResponse {
+        try {
+            $requestId = $request->attributes->get('request_id');
+            $result = app(MalwareScanService::class)->scan(
+                $sourcePath,
+                $library,
+                $tenantId,
+                $actorUserId,
+                is_string($requestId) ? $requestId : null,
+            );
+        } catch (Throwable $exception) {
+            Log::warning('Media malware scan could not be completed.', [
+                'request_id' => $request->attributes->get('request_id'),
+                'library' => $library,
+                'exception' => $exception::class,
+            ]);
+
+            return $this->failure('MALWARE_SCAN_UNAVAILABLE', 'بررسی امنیتی فایل انجام نشد؛ فایل پذیرفته نشد. لطفاً بعداً دوباره تلاش کنید.', 503);
+        }
+
+        if ($result->status === 'infected') {
+            return $this->failure('FILE_REJECTED_MALWARE', 'فایل بارگذاری‌شده به‌عنوان بدافزار شناسایی شد و پذیرفته نشد.', 422);
+        }
+
+        if (! $result->isClean()) {
+            return $this->failure('MALWARE_SCAN_UNAVAILABLE', 'بررسی امنیتی فایل انجام نشد؛ فایل پذیرفته نشد. لطفاً بعداً دوباره تلاش کنید.', 503);
+        }
+
+        if (! is_string($result->sha256) || ! hash_equals($result->sha256, hash('sha256', $contents))) {
+            return $this->failure('MALWARE_SCAN_INTEGRITY_FAILED', 'محتوای فایل هنگام بررسی امنیتی تغییر کرده است؛ فایل پذیرفته نشد.', 503);
+        }
+
+        return null;
+    }
+
     private function failure(string $code, string $message, int $status, array $details = []): JsonResponse
     {
         return response()->json([

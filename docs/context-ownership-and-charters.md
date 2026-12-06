@@ -71,6 +71,7 @@ The following is the authoritative logical owner register for current business t
 | `outbox_deliveries` | Integration | Event delivery attempts and status |
 | `notifications`, `notification_delivery_policies` | Notification | Database notification records and delivery policy |
 | `outbox_messages` | Platform Infrastructure | Transactional outbox transport record; not a domain aggregate |
+| `media_malware_scan_records` | Platform Infrastructure | Malware Scan technical audit of pending, clean, infected and failed file scans; stores content hashes and scanner outcomes, not media ownership |
 | `cache`, `cache_locks`, `sessions` | Platform Infrastructure | Laravel cache and session runtime |
 | `jobs`, `job_batches`, `failed_jobs` | Platform Infrastructure | Queue runtime |
 | `site_media_folders`, `site_media_assets`, `site_media_asset_versions` | Asset | Site media library |
@@ -116,6 +117,13 @@ The mixed `tenant_settings` row is assigned to Scheduling because its principal 
 There is no twenty-third URL Context. The canonical URL/routing capability is assigned to **Website Builder**, because it owns the site's presentation/routing contract across published resource types. Website Builder owns URL identities, canonical paths, slug/pattern policy, redirects, short links, tombstones and sitemap policy/output. Content and future resource Contexts provide resource identity and lifecycle facts; they do not write URL tables directly. The existing Content → URL event consumer is retained as the current integration adapter and must be migrated to the Website Builder public contract when that Context's vertical slice is implemented.
 
 The existing `Modules/Url` root is therefore a transitional code location for Website Builder-owned capability, not a new Context. This is a logical ownership decision only; no code move, table rename or schema migration is part of Phase 1.
+
+### Malware Scan
+
+Modules/MalwareScan is a supporting security module, not a twenty-third bounded context. It owns the scanner contract, ClamAV adapter and technical scan-attempt audit. The media_malware_scan_records table is Platform Infrastructure-owned technical persistence; it records the file hash, library context, verdict and scanner failure without taking ownership of Site or Personal Media assets.
+
+Asset calls Malware Scan through its public application contract. Both Site Media and Personal Media use the same scanner implementation, while their asset ownership, storage, permissions, quotas and publication lifecycles remain separate. A scan must return a hash-matched clean verdict before media processing can begin. Infected, unavailable, timed-out or indeterminate scans fail closed.
+
 
 ## 4. The 22 Context charters
 

@@ -72,7 +72,7 @@ The platform is partitioned into exactly **22 bounded contexts**. Each owns its 
 
 **Platform Infrastructure is not a bounded context.** It provides cross-cutting technical capabilities such as logging, cache, queue/runtime support, Event Bus plumbing, Outbox relay, monitoring, and tracing. It does not own domain data or business rules.
 
-**Supporting modules resolved by ADR 0012:** Settings and URL are not bounded contexts. Their current code roots are transitional implementation locations; logical data and operation ownership is assigned to the existing 22 contexts in `docs/context-ownership-and-charters.md`. URL/routing capability is owned by Website Builder. This classification does not authorize runtime code or schema moves.
+**Supporting modules resolved by ADR 0012:** Settings, URL and Malware Scan are not bounded contexts. Their code roots are supporting implementation modules, not additions to the canonical 22-context inventory. URL/routing capability is owned by Website Builder. Malware Scan is a cross-cutting security capability under Platform Infrastructure; Asset consumes its public scan contract and does not own scanner implementation. This classification does not authorize unrelated runtime or schema moves.
 
 ## 5. Non-negotiable rules
 
