@@ -21,7 +21,7 @@ final class SiteMediaProcessingSettingsController extends Controller
         $library = $this->library($request);
         $table = $library === 'site' ? 'site_media_processing_settings' : 'user_media_processing_settings';
         $row = DB::table($table)->where('tenant_id', $tenantId)->first();
-        $configuration = $row === null ? $this->defaults() : json_decode((string) $row->configuration, true, 512, JSON_THROW_ON_ERROR);
+        $configuration = $row === null ? $this->defaults() : json_decode((string) $row->configuration, true, 512, JSON_THROW_ON_ERROR);\n        $configuration = MediaCropRatioPolicy::normalizeConfiguration($configuration);
         $revision = $row === null ? 0 : (int) $row->revision;
 
         return response()->json([
@@ -74,7 +74,7 @@ final class SiteMediaProcessingSettingsController extends Controller
             'configuration.media_types.*.crop' => ['required', 'array:enabled,mode,aspect_ratio,width,height,preserve_original'],
             'configuration.media_types.*.crop.enabled' => ['required', 'boolean'],
             'configuration.media_types.*.crop.mode' => ['required', 'in:free,fixed'],
-            'configuration.media_types.*.crop.aspect_ratio' => ['required', 'in:original,1:1,3:4,4:3,16:9,9:16'],
+            'configuration.media_types.*.crop.aspect_ratio' => ['required', 'in:'.implode(',', MediaCropRatioPolicy::SUPPORTED)],
             'configuration.media_types.*.crop.width' => ['nullable', 'integer', 'min:1', 'max:12000'],
             'configuration.media_types.*.crop.height' => ['nullable', 'integer', 'min:1', 'max:12000'],
             'configuration.media_types.*.crop.preserve_original' => ['required', 'boolean'],
