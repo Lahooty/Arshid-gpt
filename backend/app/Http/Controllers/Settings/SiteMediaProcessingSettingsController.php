@@ -176,7 +176,7 @@ final class SiteMediaProcessingSettingsController extends Controller
 
     private function library(Request $request): string
     {
-        $library = (string) $request->query('library', 'site');
+        $library = (string) $request->route('library', $request->query('library', 'site'));
         abort_unless(in_array($library, ['site', 'user'], true), 404);
 
         return $library;
