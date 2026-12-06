@@ -914,9 +914,14 @@ final class MediaLibraryController extends Controller
         $metadata = is_array($asset->metadata) ? $asset->metadata : [];
         $expectedSourceMime = (string) ($metadata['source_mime_type'] ?? $asset->mime_type);
 
-        if (! is_string($sourceMime) || $sourceMime === '' || $sourceMime !== $expectedSourceMime) {
+        $editorPngOutput = $editorOutput
+            && $sourceMime === 'image/png'
+            && in_array($expectedSourceMime, self::IMAGE_MIMES, true);
 
-            return $this->failure('FILE_TYPE_NOT_ALLOWED', 'فرمت فایل جایگزین باید با فرمت منبع فایل فعلی یکسان باشد.', 415);
+        if (! is_string($sourceMime) || $sourceMime === ''
+            || ($sourceMime !== $expectedSourceMime && ! $editorPngOutput)) {
+
+            return $this->failure('FILE_TYPE_NOT_ALLOWED', 'فرمت فایل جایگزین باید با فرمت منبع فایل فعلی یکسان باشد؛ خروجی PNG ویرایشگر تصویر نیز پذیرفته می‌شود.', 415);
         }
 
         $isImage = in_array($sourceMime, self::IMAGE_MIMES, true);
