@@ -31,6 +31,7 @@ final class MediaImageOperationsTest extends TestCase
             'file' => UploadedFile::fake()->image('editor-source.png', 80, 60)->mimeType('image/png'),
         ])->assertCreated();
         $assetId = (int) $upload->json('asset.id');
+        $originalPath = DB::table('site_media_assets')->where('id', $assetId)->value('original_path');
 
         $settings = $this->actingAs($owner)->getJson('/api/v1/settings/media')->assertOk();
         $configuration = $settings->json('data');
@@ -61,10 +62,7 @@ final class MediaImageOperationsTest extends TestCase
             'editor_crop_height' => '30',
         ])->assertUnprocessable()->assertJsonPath('error.code', 'MEDIA_CROP_POLICY_VIOLATION');
 
-        self::assertSame(
-            $upload->json('asset.original_path'),
-            DB::table('site_media_assets')->where('id', $assetId)->value('original_path'),
-        );
+        self::assertSame($originalPath, DB::table('site_media_assets')->where('id', $assetId)->value('original_path'));
     }
 
     public function test_crop_save_replaces_asset_and_preserves_previous_version(): void
