@@ -4368,7 +4368,6 @@ final class MediaLibraryController extends Controller
         DB::table('user_media_audit_events')->insert($event);
     }
 
-    /** @param array<string, mixed> $details */
     private function scanForMalware(
         string $sourcePath,
         string $contents,
@@ -4411,6 +4410,7 @@ final class MediaLibraryController extends Controller
         return null;
     }
 
+    /** @param array<string, mixed> $details */
     private function failure(string $code, string $message, int $status, array $details = []): JsonResponse
     {
         return response()->json([
