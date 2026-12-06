@@ -426,6 +426,30 @@ final class SiteMediaProcessingSettingsTest extends TestCase
         return [$owner, (string) $account->tenant_id];
     }
 
+    public function test_crop_ratio_contract_accepts_all_supported_ratios_and_rejects_legacy_ratio_for_both_libraries(): void
+    {
+        [$owner] = $this->owner('media-policy-crop-ratios@example.com');
+
+        foreach (['site', 'user'] as $library) {
+            $configuration = $this->configuration();
+            $configuration['media_types']['images']['crop']['aspect_ratio'] = '3:4';
+            $configuration['media_types']['images']['crop']['mode'] = 'fixed';
+            $configuration['media_types']['videos']['crop']['aspect_ratio'] = '9:16';
+            $configuration['media_types']['videos']['crop']['mode'] = 'fixed';
+
+            $this->actingAs($owner)->putJson('/api/v1/settings/media?library='.$library, [
+                'revision' => 0,
+                'configuration' => $configuration,
+            ])->assertOk();
+
+            $configuration['media_types']['images']['crop']['aspect_ratio'] = '3:2';
+            $this->actingAs($owner)->putJson('/api/v1/settings/media?library='.$library, [
+                'revision' => 1,
+                'configuration' => $configuration,
+            ])->assertUnprocessable();
+        }
+    }
+
     public function test_personal_media_processing_policy_is_independent_from_site_policy_and_enforced_on_upload(): void
     {
         [$owner, $tenantId] = $this->owner('personal-media-policy-isolation@example.com');
