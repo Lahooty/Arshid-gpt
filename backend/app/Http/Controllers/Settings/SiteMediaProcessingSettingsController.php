@@ -9,6 +9,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
+use Modules\Asset\Application\Services\MediaCropRatioPolicy;
 use Modules\Identity\Application\Account\CurrentAccount;
 
 final class SiteMediaProcessingSettingsController extends Controller
@@ -21,7 +22,8 @@ final class SiteMediaProcessingSettingsController extends Controller
         $library = $this->library($request);
         $table = $library === 'site' ? 'site_media_processing_settings' : 'user_media_processing_settings';
         $row = DB::table($table)->where('tenant_id', $tenantId)->first();
-        $configuration = $row === null ? $this->defaults() : json_decode((string) $row->configuration, true, 512, JSON_THROW_ON_ERROR);\n        $configuration = MediaCropRatioPolicy::normalizeConfiguration($configuration);
+        $configuration = $row === null ? $this->defaults() : json_decode((string) $row->configuration, true, 512, JSON_THROW_ON_ERROR);
+        $configuration = MediaCropRatioPolicy::normalizeConfiguration($configuration);
         $revision = $row === null ? 0 : (int) $row->revision;
 
         return response()->json([
