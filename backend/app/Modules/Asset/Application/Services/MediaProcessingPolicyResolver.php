@@ -17,8 +17,10 @@ final class MediaProcessingPolicyResolver
             : 'user_media_processing_settings';
         $row = DB::table($table)->where('tenant_id', $tenantId)->first();
 
-        return $row === null
+        $configuration = $row === null
             ? []
             : json_decode((string) $row->configuration, true, 512, JSON_THROW_ON_ERROR);
+
+        return MediaCropRatioPolicy::normalizeConfiguration($configuration);
     }
 }
