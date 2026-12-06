@@ -50,6 +50,40 @@ final class MediaImageOperationsTest extends TestCase
         );
     }
 
+    public function test_image_editor_refuses_to_flatten_animated_assets_for_version_and_copy(): void
+    {
+        [$owner] = $this->owner('media-editor-animation-guard@example.com');
+        $upload = $this->actingAs($owner)->postJson('/api/v1/media/site/assets', [
+            'file' => UploadedFile::fake()->image('animated-source.png', 80, 60)->mimeType('image/png'),
+        ])->assertCreated();
+        $assetId = (int) $upload->json('asset.id');
+        $asset = DB::table('site_media_assets')->where('id', $assetId)->first();
+        $metadata = json_decode((string) $asset->metadata, true, 512, JSON_THROW_ON_ERROR);
+        $metadata['is_animated'] = true;
+        DB::table('site_media_assets')->where('id', $assetId)->update([
+            'metadata' => json_encode($metadata, JSON_THROW_ON_ERROR),
+        ]);
+
+        $editorFields = [
+            'editor_output' => '1',
+            'editor_crop_applied' => '0',
+            'editor_crop_ratio' => 'original',
+            'editor_crop_width' => '80',
+            'editor_crop_height' => '60',
+        ];
+
+        $this->actingAs($owner)->post('/api/v1/media/site/assets/'.$assetId.'/versions', [
+            'file' => UploadedFile::fake()->image('animated-edited.png', 80, 60)->mimeType('image/png'),
+            ...$editorFields,
+        ])->assertUnprocessable()->assertJsonPath('error.code', 'ANIMATED_IMAGE_EDITOR_UNSUPPORTED');
+
+        $this->actingAs($owner)->post('/api/v1/media/site/assets', [
+            'file' => UploadedFile::fake()->image('animated-copy.png', 80, 60)->mimeType('image/png'),
+            'editor_source_asset_id' => (string) $assetId,
+            ...$editorFields,
+        ])->assertUnprocessable()->assertJsonPath('error.code', 'ANIMATED_IMAGE_EDITOR_UNSUPPORTED');
+    }
+
     public function test_editor_save_paths_enforce_the_library_crop_ratio_policy(): void
     {
         [$owner] = $this->owner('media-editor-crop-policy@example.com');
@@ -82,6 +116,7 @@ final class MediaImageOperationsTest extends TestCase
         $this->actingAs($owner)->post('/api/v1/media/site/assets', [
             'file' => UploadedFile::fake()->image('editor-copy.png', 40, 30)->mimeType('image/png'),
             'editor_output' => '1',
+            'editor_source_asset_id' => (string) $assetId,
             'editor_crop_applied' => '1',
             'editor_crop_ratio' => '4:3',
             'editor_crop_width' => '40',
