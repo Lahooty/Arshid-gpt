@@ -238,6 +238,7 @@ final class MediaLibraryController extends Controller
             'context_id' => ['sometimes', 'nullable', 'string', 'max:100'],
             'avatar' => ['sometimes', 'boolean'],
             'editor_output' => ['sometimes', 'boolean'],
+            'editor_source_asset_id' => ['required_if:editor_output,1', 'integer', 'min:1'],
             'editor_crop_applied' => ['required_if:editor_output,1', 'boolean'],
             'editor_crop_ratio' => ['required_if:editor_output,1', 'in:'.implode(',', MediaCropRatioPolicy::SUPPORTED)],
             'editor_crop_width' => ['required_if:editor_output,1', 'integer', 'min:1'],
@@ -326,6 +327,15 @@ final class MediaLibraryController extends Controller
         $editorOutput = filter_var($validated['editor_output'] ?? false, FILTER_VALIDATE_BOOLEAN);
         if ($editorOutput && ! str_starts_with($sourceMime, 'image/')) {
             return $this->failure('EDITOR_OUTPUT_INVALID', 'خروجی ویرایشگر فقط برای تصویر پذیرفته می‌شود.', 422);
+        }
+        if ($editorOutput) {
+            $sourceAsset = $this->assets($library, $tenantId, $userId)->find((int) $validated['editor_source_asset_id']);
+            if ($sourceAsset === null) {
+                return $this->failure('EDITOR_SOURCE_ASSET_NOT_FOUND', 'تصویر مبدأ ویرایشگر در این کتابخانه پیدا نشد.', 404);
+            }
+            if ($this->isAnimatedMediaAsset($sourceAsset)) {
+                return $this->failure('ANIMATED_IMAGE_EDITOR_UNSUPPORTED', 'ویرایشگر فعلی فریم‌های تصویر متحرک را حفظ نمی‌کند؛ ذخیره این خروجی برای جلوگیری از حذف انیمیشن متوقف شد.', 422);
+            }
         }
         if ($editorOutput && filter_var($validated['editor_crop_applied'] ?? false, FILTER_VALIDATE_BOOLEAN)
             && ! MediaCropRatioPolicy::allowsEditorSelection(
@@ -693,6 +703,7 @@ final class MediaLibraryController extends Controller
                         'context_type' => $validated['context_type'] ?? null,
                         'context_id' => $validated['context_id'] ?? null,
                         'source_mime_type' => $sourceMime,
+                        'is_animated' => $isAnimatedGif,
                         'source_extension' => $sourceExtension,
                         'source_checksum_sha256' => $sourceChecksum,
                         'source_byte_size' => strlen($sourceContents),
@@ -928,6 +939,9 @@ final class MediaLibraryController extends Controller
 
         if ($editorOutput && ! $isImage) {
             return $this->failure('EDITOR_OUTPUT_INVALID', 'خروجی ویرایشگر فقط برای تصویر پذیرفته می‌شود.', 422);
+        }
+        if ($editorOutput && $this->isAnimatedMediaAsset($asset)) {
+            return $this->failure('ANIMATED_IMAGE_EDITOR_UNSUPPORTED', 'ویرایشگر فعلی فریم‌های تصویر متحرک را حفظ نمی‌کند؛ ذخیره این خروجی برای جلوگیری از حذف انیمیشن متوقف شد.', 422);
         }
 
         if ($library === 'site' && $isImage) {
@@ -4169,6 +4183,7 @@ final class MediaLibraryController extends Controller
             'id' => $asset->id,
             'name' => $asset->original_name,
             'mime_type' => $asset->mime_type,
+            'is_animated' => $this->isAnimatedMediaAsset($asset),
             'extension' => $asset->extension,
             'size' => $asset->byte_size,
             'width' => $asset->width,
@@ -4184,6 +4199,18 @@ final class MediaLibraryController extends Controller
             'usage_count' => $usageCount,
             'usage_status' => $ownership['usage_status'] ?? ($usageCount > 0 ? 'used' : 'unused'),
         ];
+    }
+
+    private function isAnimatedMediaAsset(SiteMediaAsset|UserMediaAsset $asset): bool
+    {
+        $metadata = is_array($asset->metadata) ? $asset->metadata : [];
+        if (($metadata['is_animated'] ?? false) === true) {
+            return true;
+        }
+
+        $sourceMime = (string) ($metadata['source_mime_type'] ?? $asset->mime_type);
+
+        return $sourceMime === 'image/gif' && ! array_key_exists('is_animated', $metadata);
     }
 
     /**
