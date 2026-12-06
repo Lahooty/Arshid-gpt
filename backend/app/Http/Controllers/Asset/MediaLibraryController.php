@@ -21,6 +21,8 @@ use Intervention\Image\ImageManager;
 use Modules\Asset\Application\Services\ConvertMediaFile;
 use Modules\Asset\Application\Services\DeleteMediaAssetVersion;
 use Modules\Asset\Application\Services\GenerateMediaDerivatives;
+use Modules\Asset\Application\Services\MediaCropRatioPolicy;
+use Modules\Asset\Application\Services\MediaProcessingPolicyResolver;
 use Modules\Asset\Application\Services\MediaUsageAltService;
 use Modules\Asset\Application\Services\TransferSiteMediaAssetToUser;
 use Modules\Asset\Application\Services\TransferUserMediaAssetToSite;
@@ -235,6 +237,11 @@ final class MediaLibraryController extends Controller
             'context_type' => ['sometimes', 'nullable', 'in:class'],
             'context_id' => ['sometimes', 'nullable', 'string', 'max:100'],
             'avatar' => ['sometimes', 'boolean'],
+            'editor_output' => ['sometimes', 'boolean'],
+            'editor_crop_applied' => ['required_if:editor_output,1', 'boolean'],
+            'editor_crop_ratio' => ['required_if:editor_output,1', 'in:'.implode(',', MediaCropRatioPolicy::SUPPORTED)],
+            'editor_crop_width' => ['required_if:editor_output,1', 'integer', 'min:1'],
+            'editor_crop_height' => ['required_if:editor_output,1', 'integer', 'min:1'],
         ]);
 
         $file = $request->file('file');
@@ -257,6 +264,7 @@ final class MediaLibraryController extends Controller
         $policy = $policyRow === null
             ? []
             : json_decode((string) $policyRow->configuration, true, 512, JSON_THROW_ON_ERROR);
+        $policy = MediaCropRatioPolicy::normalizeConfiguration($policy);
         $isAvatar = ($validated['avatar'] ?? false) === true;
 
         if ($isAvatar && $library !== 'user') {
@@ -315,6 +323,19 @@ final class MediaLibraryController extends Controller
             default => $mediaCategory,
         };
         $mediaPolicy = $policy['media_types'][$mediaType] ?? [];
+        $editorOutput = filter_var($validated['editor_output'] ?? false, FILTER_VALIDATE_BOOLEAN);
+        if ($editorOutput && ! str_starts_with($sourceMime, 'image/')) {
+            return $this->failure('EDITOR_OUTPUT_INVALID', 'خروجی ویرایشگر فقط برای تصویر پذیرفته می‌شود.', 422);
+        }
+        if ($editorOutput && filter_var($validated['editor_crop_applied'] ?? false, FILTER_VALIDATE_BOOLEAN)
+            && ! MediaCropRatioPolicy::allowsEditorSelection(
+                $mediaPolicy['crop'] ?? [],
+                (string) $validated['editor_crop_ratio'],
+                (int) $validated['editor_crop_width'],
+                (int) $validated['editor_crop_height'],
+            )) {
+            return $this->failure('MEDIA_CROP_POLICY_VIOLATION', 'محدوده برش با سیاست این کتابخانه مطابقت ندارد.', 422);
+        }
         if (($mediaPolicy['enabled'] ?? true) !== true) {
             return $this->failure('MEDIA_TYPE_DISABLED', 'بارگذاری این گروه رسانه‌ای توسط مدیر سایت غیرفعال شده است.', 403);
         }
@@ -857,7 +878,16 @@ final class MediaLibraryController extends Controller
         $assetId = (int) $assetId;
         [$tenantId, $userId] = $this->identity($request, $accounts);
         $library = $this->library($library);
-        $validated = $request->validate(['file' => ['required', 'file']]);
+        $validated = $request->validate([
+            'file' => ['required', 'file'],
+            'editor_output' => ['sometimes', 'boolean'],
+            'editor_crop_applied' => ['required_if:editor_output,1', 'boolean'],
+            'editor_crop_ratio' => ['required_if:editor_output,1', 'in:'.implode(',', MediaCropRatioPolicy::SUPPORTED)],
+            'editor_crop_width' => ['required_if:editor_output,1', 'integer', 'min:1'],
+            'editor_crop_height' => ['required_if:editor_output,1', 'integer', 'min:1'],
+        ]);
+        $editorOutput = filter_var($validated['editor_output'] ?? false, FILTER_VALIDATE_BOOLEAN);
+        $editorCropApplied = filter_var($validated['editor_crop_applied'] ?? false, FILTER_VALIDATE_BOOLEAN);
         $file = $request->file('file');
 
         if ($file === null || ! $file->isValid()) {
@@ -890,6 +920,10 @@ final class MediaLibraryController extends Controller
         }
 
         $isImage = in_array($sourceMime, self::IMAGE_MIMES, true);
+
+        if ($editorOutput && ! $isImage) {
+            return $this->failure('EDITOR_OUTPUT_INVALID', 'خروجی ویرایشگر فقط برای تصویر پذیرفته می‌شود.', 422);
+        }
 
         if ($library === 'site' && $isImage) {
             $usageCount = SiteMediaUsage::query()
@@ -973,6 +1007,19 @@ final class MediaLibraryController extends Controller
 
                 $width = (int) $dimensions[0];
                 $height = (int) $dimensions[1];
+
+                if ($editorOutput && $editorCropApplied) {
+                    $processingPolicy = app(MediaProcessingPolicyResolver::class)->forLibrary($tenantId, $library);
+                    $cropPolicy = $processingPolicy['media_types']['images']['crop'] ?? [];
+                    if (! MediaCropRatioPolicy::allowsEditorSelection(
+                        $cropPolicy,
+                        (string) $validated['editor_crop_ratio'],
+                        (int) $validated['editor_crop_width'],
+                        (int) $validated['editor_crop_height'],
+                    )) {
+                        return $this->failure('MEDIA_CROP_POLICY_VIOLATION', 'محدوده برش با سیاست این کتابخانه مطابقت ندارد.', 422);
+                    }
+                }
 
                 if (
                     $width < 1
