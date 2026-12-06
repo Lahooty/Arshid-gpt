@@ -135,6 +135,12 @@ final class MediaLibrarySettingsIsolationTest extends TestCase
             ->assertOk()
             ->assertJsonPath('settings.webp_quality', 82);
 
+        $this->getJson('/api/v1/media/user/processing-policy')
+            ->assertOk()
+            ->assertJsonPath('data.version', 1);
+
+        $this->getJson('/api/v1/media/site/processing-policy')->assertForbidden();
+
         self::assertDatabaseHas('user_media_library_settings', [
             'tenant_id' => $tenantId,
             'owner_user_id' => $owner->id,
