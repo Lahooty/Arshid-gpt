@@ -191,6 +191,8 @@ Route::prefix('v1')->middleware('web')->group(function (): void {
             ->where(['library' => 'site|user'])
             ->middleware(MediaErrorEnvelope::class)
             ->group(function (): void {
+                Route::get('/processing-policy', [SiteMediaProcessingSettingsController::class, 'show'])
+                    ->middleware('media_permission:assets.view')->name('media.processing-policy.show');
                 Route::get('/owners', [MediaLibraryController::class, 'siteMediaOwners'])
                     ->middleware('media_permission:assets.view')->name('media.site.owners.index');
                 Route::get('/admin/owners', [MediaLibraryController::class, 'adminUserMediaOwners'])
