@@ -24,6 +24,49 @@ final class MediaImageOperationsTest extends TestCase
         Storage::fake('media_private');
     }
 
+    public function test_editor_save_paths_enforce_the_library_crop_ratio_policy(): void
+    {
+        [$owner] = $this->owner('media-editor-crop-policy@example.com');
+        $upload = $this->actingAs($owner)->postJson('/api/v1/media/site/assets', [
+            'file' => UploadedFile::fake()->image('editor-source.png', 80, 60)->mimeType('image/png'),
+        ])->assertCreated();
+        $assetId = (int) $upload->json('asset.id');
+
+        $settings = $this->actingAs($owner)->getJson('/api/v1/settings/media')->assertOk();
+        $configuration = $settings->json('data');
+        $configuration['media_types']['images']['crop']['enabled'] = true;
+        $configuration['media_types']['images']['crop']['mode'] = 'fixed';
+        $configuration['media_types']['images']['crop']['aspect_ratio'] = '3:4';
+
+        $this->actingAs($owner)->putJson('/api/v1/settings/media', [
+            'revision' => $settings->json('revision'),
+            'configuration' => $configuration,
+        ])->assertOk();
+
+        $this->actingAs($owner)->post('/api/v1/media/site/assets/'.$assetId.'/versions', [
+            'file' => UploadedFile::fake()->image('editor-version.png', 40, 30)->mimeType('image/png'),
+            'editor_output' => '1',
+            'editor_crop_applied' => '1',
+            'editor_crop_ratio' => '4:3',
+            'editor_crop_width' => '40',
+            'editor_crop_height' => '30',
+        ])->assertUnprocessable()->assertJsonPath('error.code', 'MEDIA_CROP_POLICY_VIOLATION');
+
+        $this->actingAs($owner)->post('/api/v1/media/site/assets', [
+            'file' => UploadedFile::fake()->image('editor-copy.png', 40, 30)->mimeType('image/png'),
+            'editor_output' => '1',
+            'editor_crop_applied' => '1',
+            'editor_crop_ratio' => '4:3',
+            'editor_crop_width' => '40',
+            'editor_crop_height' => '30',
+        ])->assertUnprocessable()->assertJsonPath('error.code', 'MEDIA_CROP_POLICY_VIOLATION');
+
+        self::assertSame(
+            $upload->json('asset.original_path'),
+            DB::table('site_media_assets')->where('id', $assetId)->value('original_path'),
+        );
+    }
+
     public function test_crop_save_replaces_asset_and_preserves_previous_version(): void
     {
         [$owner, $tenantId] = $this->owner('media-crop-save@example.com');
