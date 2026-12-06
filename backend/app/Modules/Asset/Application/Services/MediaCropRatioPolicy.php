@@ -78,7 +78,6 @@ final class MediaCropRatioPolicy
 
         [$ratioWidth, $ratioHeight] = array_map('floatval', explode(':', $ratio, 2));
 
-        return $ratioHeight > 0
-            && abs(($width / $height) - ($ratioWidth / $ratioHeight)) <= 0.02;
+        return abs(($width / $height) - ($ratioWidth / $ratioHeight)) <= 0.02;
     }
 }
