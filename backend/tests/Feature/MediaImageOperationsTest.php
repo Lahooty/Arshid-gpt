@@ -24,6 +24,32 @@ final class MediaImageOperationsTest extends TestCase
         Storage::fake('media_private');
     }
 
+    public function test_image_editor_png_output_can_replace_any_supported_image_source(): void
+    {
+        [$owner] = $this->owner('media-editor-png-output@example.com');
+        $upload = $this->actingAs($owner)->postJson('/api/v1/media/site/assets', [
+            'file' => UploadedFile::fake()->image('editor-source.jpg', 80, 60)->mimeType('image/jpeg'),
+        ])->assertCreated();
+        $assetId = (int) $upload->json('asset.id');
+
+        $this->actingAs($owner)->post('/api/v1/media/site/assets/'.$assetId.'/versions', [
+            'file' => UploadedFile::fake()->image('editor-output.png', 80, 60)->mimeType('image/png'),
+            'editor_output' => '1',
+            'editor_crop_applied' => '0',
+            'editor_crop_ratio' => 'original',
+            'editor_crop_width' => '80',
+            'editor_crop_height' => '60',
+        ])->assertOk();
+
+        $asset = DB::table('site_media_assets')->where('id', $assetId)->first();
+        self::assertNotNull($asset);
+        self::assertSame('image/webp', $asset->mime_type);
+        self::assertSame(
+            'image/png',
+            json_decode((string) $asset->metadata, true, 512, JSON_THROW_ON_ERROR)['source_mime_type'],
+        );
+    }
+
     public function test_editor_save_paths_enforce_the_library_crop_ratio_policy(): void
     {
         [$owner] = $this->owner('media-editor-crop-policy@example.com');
