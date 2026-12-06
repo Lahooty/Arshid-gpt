@@ -15,6 +15,7 @@ use Illuminate\Support\Str;
 use Imagick;
 use ImagickDraw;
 use ImagickPixel;
+use Modules\Asset\Application\Services\MediaCropRatioPolicy;
 use Modules\Asset\Application\Services\MediaProcessingPolicyResolver;
 use Modules\Identity\Application\Account\CurrentAccount;
 use Throwable;
@@ -47,12 +48,8 @@ final class MediaImageOperationsController extends Controller
                 throw new DomainException('ابزار برش تصویر توسط سیاست رسانه غیرفعال شده است.');
             }
             $cropPolicy = $imagePolicy['crop'] ?? [];
-            if (($cropPolicy['mode'] ?? 'free') === 'fixed' && ($cropPolicy['aspect_ratio'] ?? 'original') !== 'original') {
-                [$ratioWidth, $ratioHeight] = array_map('floatval', explode(':', (string) $cropPolicy['aspect_ratio'], 2));
-                $requestedRatio = $validated['width'] / $validated['height'];
-                if ($ratioHeight <= 0 || abs($requestedRatio - ($ratioWidth / $ratioHeight)) > 0.02) {
-                    throw new DomainException('نسبت ابعاد برش با سیاست ثابت رسانه مطابقت ندارد.');
-                }
+            if (! MediaCropRatioPolicy::allowsCropDimensions($cropPolicy, $validated['width'], $validated['height'])) {
+                throw new DomainException('نسبت ابعاد برش با سیاست رسانه مطابقت ندارد.');
             }
             if ($validated['width'] > (int) $settings->max_image_width || $validated['height'] > (int) $settings->max_image_height) {
                 throw new DomainException('ابعاد برش از سقف تنظیم‌شده برای این کتابخانه بیشتر است.');
