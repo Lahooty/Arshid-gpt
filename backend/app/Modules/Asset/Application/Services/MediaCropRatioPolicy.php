@@ -8,8 +8,9 @@ final class MediaCropRatioPolicy
 {
     public const SUPPORTED = ['original', '1:1', '3:4', '4:3', '16:9', '9:16'];
 
-    /** @param array<string, mixed> $configuration
-     *  @return array<string, mixed>
+    /**
+     * @param array<string, mixed> $configuration
+     * @return array<string, mixed>
      */
     public static function normalizeConfiguration(array $configuration): array
     {
