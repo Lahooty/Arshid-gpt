@@ -27,4 +27,58 @@ final class MediaCropRatioPolicy
 
         return $configuration;
     }
+
+    /**
+     * @param array<string, mixed> $cropPolicy
+     */
+    public static function allowsCropDimensions(array $cropPolicy, int $width, int $height): bool
+    {
+        if ($width < 1 || $height < 1 || ($cropPolicy['enabled'] ?? true) !== true) {
+            return false;
+        }
+
+        if (($cropPolicy['mode'] ?? 'free') !== 'fixed') {
+            return true;
+        }
+
+        $ratio = (string) ($cropPolicy['aspect_ratio'] ?? 'original');
+
+        return $ratio === 'original' || self::matchesRatio($width, $height, $ratio);
+    }
+
+    /**
+     * @param array<string, mixed> $cropPolicy
+     */
+    public static function allowsEditorSelection(
+        array $cropPolicy,
+        string $selectedRatio,
+        int $width,
+        int $height,
+    ): bool {
+        if (! self::allowsCropDimensions($cropPolicy, $width, $height)
+            || ! in_array($selectedRatio, self::SUPPORTED, true)) {
+            return false;
+        }
+
+        $configuredRatio = (string) ($cropPolicy['aspect_ratio'] ?? 'original');
+        if (($cropPolicy['mode'] ?? 'free') === 'fixed'
+            && $configuredRatio !== 'original'
+            && $selectedRatio !== $configuredRatio) {
+            return false;
+        }
+
+        return $selectedRatio === 'original' || self::matchesRatio($width, $height, $selectedRatio);
+    }
+
+    private static function matchesRatio(int $width, int $height, string $ratio): bool
+    {
+        if (! in_array($ratio, self::SUPPORTED, true) || $ratio === 'original' || $height < 1) {
+            return false;
+        }
+
+        [$ratioWidth, $ratioHeight] = array_map('floatval', explode(':', $ratio, 2));
+
+        return $ratioHeight > 0
+            && abs(($width / $height) - ($ratioWidth / $ratioHeight)) <= 0.02;
+    }
 }
