@@ -33,7 +33,6 @@ use Modules\Asset\Infrastructure\Persistence\Models\UserMediaAsset;
 use Modules\Asset\Infrastructure\Persistence\Models\UserMediaFolder;
 use Modules\Asset\Integration\Events\UserMediaBulkOperationCompleted;
 use Modules\Identity\Application\Account\CurrentAccount;
-use Modules\MalwareScan\Application\MalwareScanService;
 use Modules\Identity\Application\Authorization\AuthorizationService;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 use Throwable;
@@ -4379,7 +4378,7 @@ final class MediaLibraryController extends Controller
     ): ?JsonResponse {
         try {
             $requestId = $request->attributes->get('request_id');
-            $result = app(MalwareScanService::class)->scan(
+            $result = app(\Modules\MalwareScan\Application\MalwareScanService::class)->scan(
                 $sourcePath,
                 $library,
                 $tenantId,
