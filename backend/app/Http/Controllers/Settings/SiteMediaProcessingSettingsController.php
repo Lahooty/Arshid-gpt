@@ -74,7 +74,7 @@ final class SiteMediaProcessingSettingsController extends Controller
             'configuration.media_types.*.crop' => ['required', 'array:enabled,mode,aspect_ratio,width,height,preserve_original'],
             'configuration.media_types.*.crop.enabled' => ['required', 'boolean'],
             'configuration.media_types.*.crop.mode' => ['required', 'in:free,fixed'],
-            'configuration.media_types.*.crop.aspect_ratio' => ['required', 'in:original,1:1,4:3,3:2,16:9,9:16'],
+            'configuration.media_types.*.crop.aspect_ratio' => ['required', 'in:original,1:1,3:4,4:3,16:9,9:16'],
             'configuration.media_types.*.crop.width' => ['nullable', 'integer', 'min:1', 'max:12000'],
             'configuration.media_types.*.crop.height' => ['nullable', 'integer', 'min:1', 'max:12000'],
             'configuration.media_types.*.crop.preserve_original' => ['required', 'boolean'],
