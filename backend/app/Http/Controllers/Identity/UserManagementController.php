@@ -12,6 +12,7 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
+use Modules\Asset\Application\Services\ResolveUserAvatar;
 use Modules\Identity\Application\Account\CurrentAccount;
 use Modules\Identity\Application\Person\PersistPerson;
 use Modules\Identity\Application\Person\RegisterPersonEmailIdentity;
@@ -207,10 +208,9 @@ final class UserManagementController extends Controller
             'avatar_asset_id' => ['sometimes', 'nullable', 'integer', 'min:1'],
         ]);
         $tenantId = $this->tenantId($request, $accounts);
-        $actorId = (int) $request->user()->getAuthIdentifier();
         $avatarProvided = array_key_exists('avatar_asset_id', $validated);
 
-        $member = DB::transaction(function () use ($request, $userId, $tenantId, $actorId, $validated, $avatarProvided, $avatars): array {
+        $member = DB::transaction(function () use ($request, $userId, $tenantId, $validated, $avatarProvided, $avatars): array {
             $account = DB::table('accounts')->where('tenant_id', $tenantId)->lockForUpdate()->first();
             abort_if($account === null, 404, 'Account not found.');
             abort_if((int) $account->owner_user_id === $userId, 403, 'The account owner profile is protected.');
