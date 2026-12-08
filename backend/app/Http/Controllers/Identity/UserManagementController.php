@@ -201,7 +201,7 @@ final class UserManagementController extends Controller
         return response()->json(['status' => 'accepted', 'user' => $acceptedUser]);
     }
 
-    public function updateMemberProfile(Request $request, int $userId, CurrentAccount $accounts, \Modules\Asset\Application\Services\ResolveUserAvatar $avatars): JsonResponse
+    public function updateMemberProfile(Request $request, int $userId, CurrentAccount $accounts, ResolveUserAvatar $avatars): JsonResponse
     {
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:160'],
