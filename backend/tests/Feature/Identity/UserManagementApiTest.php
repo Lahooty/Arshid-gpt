@@ -399,4 +399,55 @@ final class UserManagementApiTest extends TestCase
 
         $this->assertDatabaseHas('users', ['id' => $owner->id, 'status' => 'active']);
     }
+    public function test_owner_can_edit_member_profile_with_audited_field_changes(): void
+    {
+        $owner = app(BootstrapOwner::class)->execute('Profile Editor Owner', 'profile-editor-owner@example.test', 'password', SiteCountryCode::AZ);
+        $member = User::factory()->create(['name' => 'Before Edit', 'email' => 'profile-edit-member@example.test']);
+        $tenantId = (string) DB::table('accounts')->where('owner_user_id', $owner->id)->value('tenant_id');
+        DB::table('identity_memberships')->insert([
+            'tenant_id' => $tenantId,
+            'user_id' => $member->id,
+            'status' => 'active',
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        $this->actingAs($owner)->patchJson('/api/v1/identity/users/'.$member->id, [
+            'name' => 'After Edit',
+        ])->assertOk()
+            ->assertJsonPath('member.id', $member->id)
+            ->assertJsonPath('member.name', 'After Edit')
+            ->assertJsonPath('member.changed_fields', ['name']);
+
+        $this->assertDatabaseHas('users', ['id' => $member->id, 'name' => 'After Edit']);
+        $this->assertDatabaseHas('identity_activity_logs', [
+            'tenant_id' => $tenantId,
+            'actor_user_id' => $owner->id,
+            'target_user_id' => $member->id,
+            'event_key' => 'identity.member.profile_updated',
+        ]);
+
+        $this->actingAs($owner)->patchJson('/api/v1/identity/users/'.$owner->id, [
+            'name' => 'Attempted Owner Change',
+        ])->assertForbidden();
+
+        $this->assertDatabaseHas('users', ['id' => $owner->id, 'name' => 'Profile Editor Owner']);
+    }
+
+    public function test_admin_member_profile_update_rejects_invalid_name_and_non_members(): void
+    {
+        $owner = app(BootstrapOwner::class)->execute('Profile Validation Owner', 'profile-validation-owner@example.test', 'password', SiteCountryCode::AZ);
+        $foreign = User::factory()->create(['name' => 'Foreign Profile', 'email' => 'foreign-profile@example.test']);
+
+        $this->actingAs($owner)->patchJson('/api/v1/identity/users/'.$foreign->id, [
+            'name' => '',
+        ])->assertUnprocessable();
+
+        $this->patchJson('/api/v1/identity/users/'.$foreign->id, [
+            'name' => 'Should Not Update',
+        ])->assertNotFound();
+
+        $this->assertDatabaseHas('users', ['id' => $foreign->id, 'name' => 'Foreign Profile']);
+    }
+
 }
