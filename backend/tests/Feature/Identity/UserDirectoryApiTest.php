@@ -70,6 +70,40 @@ final class UserDirectoryApiTest extends TestCase
         $this->get((string) $profile->json('avatar.url'))->assertOk()->assertHeader('Content-Type', 'image/webp');
         DB::table('identity_memberships')->where('tenant_id', $tenantId)->where('user_id', $member->id)->update(['status' => 'inactive', 'updated_at' => now()]);
 
+        $roleId = DB::table('identity_roles')->insertGetId([
+            'tenant_id' => $tenantId,
+            'name' => 'Content Editor',
+            'code' => 'directory-content-editor',
+            'role_class' => 'custom',
+            'level' => 0,
+            'is_system' => false,
+            'grants_all_permissions' => false,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+        $groupId = DB::table('identity_groups')->insertGetId([
+            'tenant_id' => $tenantId,
+            'name' => 'Editorial Team',
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+        DB::table('identity_group_roles')->insert([
+            'group_id' => $groupId,
+            'role_id' => $roleId,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+        $membershipId = (int) DB::table('identity_memberships')
+            ->where('tenant_id', $tenantId)
+            ->where('user_id', $member->id)
+            ->value('id');
+        DB::table('identity_user_groups')->insert([
+            'membership_id' => $membershipId,
+            'group_id' => $groupId,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
         $response = $this->actingAs($owner)->getJson('/api/v1/identity/users?per_page=10')->assertOk();
 
         $response->assertJsonPath('per_page', 10);
@@ -88,6 +122,11 @@ final class UserDirectoryApiTest extends TestCase
                 'url' => route('identity.users.avatar', ['userId' => $member->id]),
             ],
         ]);
+        $response->assertJsonPath('data.0.role_id', $roleId);
+        $response->assertJsonPath('data.0.role_name', 'Content Editor');
+        $response->assertJsonPath('data.0.roles.0.name', 'Content Editor');
+        $response->assertJsonPath('data.0.groups.0.name', 'Editorial Team');
+        $response->assertJsonPath('data.1.roles.0.name', 'System Owner');
         $response->assertJsonMissing(['email' => 'directory-other-owner@example.test']);
         $response->assertJsonMissingPath('data.0.password');
         $response->assertJsonMissingPath('data.0.avatar_asset_id');
