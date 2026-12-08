@@ -222,6 +222,46 @@ final class UserManagementApiTest extends TestCase
         ]);
     }
 
+    public function test_activity_api_supports_date_range_and_ascending_or_descending_order(): void
+    {
+        $owner = app(BootstrapOwner::class)->execute('Activity Sort Owner', 'activity-sort-owner@example.test', 'password', SiteCountryCode::AZ);
+        $tenantId = (string) DB::table('accounts')->where('owner_user_id', $owner->id)->value('tenant_id');
+        $olderAt = now()->subDay()->startOfSecond();
+        $newerAt = now()->startOfSecond();
+
+        DB::table('identity_activity_logs')->insert([
+            [
+                'tenant_id' => $tenantId,
+                'actor_user_id' => $owner->id,
+                'target_user_id' => $owner->id,
+                'event_key' => 'test.activity.older',
+                'metadata' => json_encode(['source' => 'test'], JSON_THROW_ON_ERROR),
+                'created_at' => $olderAt,
+            ],
+            [
+                'tenant_id' => $tenantId,
+                'actor_user_id' => $owner->id,
+                'target_user_id' => $owner->id,
+                'event_key' => 'test.activity.newer',
+                'metadata' => json_encode(['source' => 'test'], JSON_THROW_ON_ERROR),
+                'created_at' => $newerAt,
+            ],
+        ]);
+
+        $baseQuery = '/api/v1/identity/activity?per_page=10&from='.$olderAt->toISOString().'&to='.$newerAt->toISOString();
+        $this->actingAs($owner)->getJson($baseQuery.'&direction=asc')
+            ->assertOk()
+            ->assertJsonPath('data.0.event_key', 'test.activity.older')
+            ->assertJsonPath('data.1.event_key', 'test.activity.newer')
+            ->assertJsonPath('data.0.actor_user_id', $owner->id)
+            ->assertJsonPath('data.0.target_user_id', $owner->id);
+
+        $this->actingAs($owner)->getJson($baseQuery.'&direction=desc')
+            ->assertOk()
+            ->assertJsonPath('data.0.event_key', 'test.activity.newer')
+            ->assertJsonPath('data.1.event_key', 'test.activity.older');
+    }
+
     public function test_non_owner_cannot_manage_roles_groups_or_invitations(): void
     {
         $owner = app(BootstrapOwner::class)->execute('Management Owner', 'management-owner@example.test', 'password', SiteCountryCode::AZ);
