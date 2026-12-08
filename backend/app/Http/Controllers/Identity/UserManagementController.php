@@ -486,13 +486,14 @@ final class UserManagementController extends Controller
             'user_id' => ['sometimes', 'integer', 'min:1'],
             'from' => ['sometimes', 'date'],
             'to' => ['sometimes', 'date'],
+            'direction' => ['sometimes', 'in:asc,desc'],
             'per_page' => ['sometimes', 'integer', 'min:1', 'max:100'],
         ]);
         $query = DB::table('identity_activity_logs as l')
             ->leftJoin('users as actor', 'actor.id', '=', 'l.actor_user_id')
             ->leftJoin('users as target', 'target.id', '=', 'l.target_user_id')
             ->where('l.tenant_id', $tenantId)
-            ->select(['l.id', 'l.event_key', 'l.metadata', 'l.ip_address', 'l.created_at', 'actor.name as actor_name', 'target.name as target_name']);
+            ->select(['l.id', 'l.actor_user_id', 'l.target_user_id', 'l.event_key', 'l.metadata', 'l.ip_address', 'l.created_at', 'actor.name as actor_name', 'target.name as target_name']);
 
         if (isset($validated['event_key'])) {
             $query->where('l.event_key', $validated['event_key']);
@@ -510,7 +511,12 @@ final class UserManagementController extends Controller
             $query->where('l.created_at', '<=', $validated['to']);
         }
 
-        return response()->json($query->orderByDesc('l.created_at')->paginate((int) ($validated['per_page'] ?? 25)));
+        $direction = $validated['direction'] ?? 'desc';
+
+        return response()->json($query
+            ->orderBy('l.created_at', $direction)
+            ->orderBy('l.id', $direction)
+            ->paginate((int) ($validated['per_page'] ?? 25)));
     }
 
     public function settings(Request $request, CurrentAccount $accounts): JsonResponse
