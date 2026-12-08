@@ -399,6 +399,7 @@ final class UserManagementApiTest extends TestCase
 
         $this->assertDatabaseHas('users', ['id' => $owner->id, 'status' => 'active']);
     }
+
     public function test_owner_can_edit_member_profile_with_audited_field_changes(): void
     {
         $owner = app(BootstrapOwner::class)->execute('Profile Editor Owner', 'profile-editor-owner@example.test', 'password', SiteCountryCode::AZ);
