@@ -450,5 +450,4 @@ final class UserManagementApiTest extends TestCase
 
         $this->assertDatabaseHas('users', ['id' => $foreign->id, 'name' => 'Foreign Profile']);
     }
-
 }
