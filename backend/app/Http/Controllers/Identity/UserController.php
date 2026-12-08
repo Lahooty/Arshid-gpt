@@ -48,6 +48,7 @@ final class UserController extends Controller
                 'u.group_code',
                 'u.status as identity_status',
                 'u.avatar_asset_id',
+                'm.id as membership_id',
                 'm.status as membership_status',
                 'm.created_at as joined_at',
             ]);
@@ -93,9 +94,49 @@ final class UserController extends Controller
         $members->orderBy($sortColumn, $validated['direction'] ?? 'asc')->orderBy('u.id');
 
         $results = $members->paginate((int) ($validated['per_page'] ?? 25))->withQueryString();
-        $results->through(function (object $member) use ($avatars, $account): array {
+        $membershipIds = $results->getCollection()->pluck('membership_id')->map(static fn ($id): int => (int) $id)->all();
+        $assignments = DB::table('identity_user_groups as ug')
+            ->join('identity_groups as g', 'g.id', '=', 'ug.group_id')
+            ->join('identity_group_roles as gr', 'gr.group_id', '=', 'g.id')
+            ->join('identity_roles as r', 'r.id', '=', 'gr.role_id')
+            ->whereIn('ug.membership_id', $membershipIds)
+            ->where('g.tenant_id', (string) $account->tenant_id)
+            ->where('r.tenant_id', (string) $account->tenant_id)
+            ->orderBy('g.name')
+            ->orderBy('r.name')
+            ->get([
+                'ug.membership_id',
+                'g.id as group_id',
+                'g.name as group_name',
+                'r.id as role_id',
+                'r.name as role_name',
+                'r.role_class',
+                'r.is_system',
+            ])
+            ->groupBy('membership_id');
+
+        $results->through(function (object $member) use ($avatars, $account, $assignments): array {
+            $membershipAssignments = $assignments->get((int) $member->membership_id, collect());
+            $memberRoles = $membershipAssignments->unique('role_id')->map(static fn (object $assignment): array => [
+                'id' => (int) $assignment->role_id,
+                'name' => (string) $assignment->role_name,
+                'role_class' => (string) $assignment->role_class,
+                'is_system' => (bool) $assignment->is_system,
+            ])->values()->all();
+            $memberGroups = $membershipAssignments->unique('group_id')->map(static fn (object $assignment): array => [
+                'id' => (int) $assignment->group_id,
+                'name' => (string) $assignment->group_name,
+            ])->values()->all();
+
+            $member->roles = $memberRoles;
+            $member->groups = $memberGroups;
+            $member->role_id = count($memberRoles) === 1 ? $memberRoles[0]['id'] : null;
+            $member->role_name = $memberRoles === []
+                ? null
+                : implode('، ', array_column($memberRoles, 'name'));
+
             $avatarAssetId = $member->avatar_asset_id === null ? null : (int) $member->avatar_asset_id;
-            unset($member->avatar_asset_id);
+            unset($member->avatar_asset_id, $member->membership_id);
             $member->avatar = $avatars->payload($avatarAssetId, (string) $account->tenant_id, (int) $member->id);
             if ($member->avatar !== null) {
                 $member->avatar['url'] = route('identity.users.avatar', ['userId' => (int) $member->id]);
