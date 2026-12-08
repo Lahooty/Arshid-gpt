@@ -58,6 +58,8 @@ Route::prefix('v1')->middleware('web')->group(function (): void {
             ->whereNumber('userId')->middleware('permission:identity.members.view')->name('identity.users.avatar');
         Route::patch('/identity/users/{userId}/status', [UserManagementController::class, 'changeMemberStatus'])
             ->whereNumber('userId')->middleware('permission:identity.members.manage')->name('identity.users.status.update');
+        Route::patch('/identity/users/{userId}', [UserManagementController::class, 'updateMemberProfile'])
+            ->whereNumber('userId')->middleware('permission:identity.members.manage')->name('identity.users.profile.update');
         Route::patch('/identity/users/{userId}/group', [UserController::class, 'changeGroup'])
             ->whereNumber('userId')->name('identity.users.group.update');
         Route::get('/account', [AccountController::class, 'show'])->name('account.show');
