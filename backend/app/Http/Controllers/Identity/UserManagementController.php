@@ -200,6 +200,84 @@ final class UserManagementController extends Controller
         return response()->json(['status' => 'accepted', 'user' => $acceptedUser]);
     }
 
+    public function updateMemberProfile(Request $request, int $userId, CurrentAccount $accounts, \Modules\Asset\Application\Services\ResolveUserAvatar $avatars): JsonResponse
+    {
+        $validated = $request->validate([
+            'name' => ['required', 'string', 'max:160'],
+            'avatar_asset_id' => ['sometimes', 'nullable', 'integer', 'min:1'],
+        ]);
+        $tenantId = $this->tenantId($request, $accounts);
+        $actorId = (int) $request->user()->getAuthIdentifier();
+        $avatarProvided = array_key_exists('avatar_asset_id', $validated);
+
+        $member = DB::transaction(function () use ($request, $userId, $tenantId, $actorId, $validated, $avatarProvided, $avatars): array {
+            $account = DB::table('accounts')->where('tenant_id', $tenantId)->lockForUpdate()->first();
+            abort_if($account === null, 404, 'Account not found.');
+            abort_if((int) $account->owner_user_id === $userId, 403, 'The account owner profile is protected.');
+
+            $membership = DB::table('identity_memberships')->where('tenant_id', $tenantId)
+                ->where('user_id', $userId)->lockForUpdate()->first();
+            abort_if($membership === null, 404, 'Membership not found in this account.');
+
+            $target = User::query()->whereKey($userId)->lockForUpdate()->first();
+            abort_if($target === null, 404, 'User not found.');
+
+            $beforeName = (string) $target->name;
+            $beforeAvatarAssetId = $target->avatar_asset_id === null ? null : (int) $target->avatar_asset_id;
+            $nextAvatarAssetId = $beforeAvatarAssetId;
+
+            if ($avatarProvided) {
+                $nextAvatarAssetId = $validated['avatar_asset_id'] === null ? null : (int) $validated['avatar_asset_id'];
+                if ($nextAvatarAssetId !== null) {
+                    $avatars->assertUsable($nextAvatarAssetId, $tenantId, $userId);
+                }
+            }
+
+            $changedFields = [];
+            if ($beforeName !== trim($validated['name'])) {
+                $changedFields[] = 'name';
+            }
+            if ($avatarProvided && $beforeAvatarAssetId !== $nextAvatarAssetId) {
+                $changedFields[] = 'avatar';
+            }
+
+            if ($changedFields !== []) {
+                $target->forceFill([
+                    'name' => trim($validated['name']),
+                    'avatar_asset_id' => $nextAvatarAssetId,
+                ])->save();
+
+                $metadata = [
+                    'changed_fields' => $changedFields,
+                    'before' => ['name' => $beforeName],
+                    'after' => ['name' => trim($validated['name'])],
+                ];
+                if (in_array('avatar', $changedFields, true)) {
+                    $metadata['before']['avatar_asset_id'] = $beforeAvatarAssetId;
+                    $metadata['after']['avatar_asset_id'] = $nextAvatarAssetId;
+                }
+
+                $this->log($request, $tenantId, 'identity.member.profile_updated', $userId, $metadata);
+            }
+
+            return [
+                'id' => $userId,
+                'name' => (string) $target->fresh()->name,
+                'avatar_asset_id' => $nextAvatarAssetId,
+                'changed_fields' => $changedFields,
+            ];
+        });
+
+        return response()->json([
+            'member' => [
+                'id' => $member['id'],
+                'name' => $member['name'],
+                'avatar' => $avatars->payload($member['avatar_asset_id'], $tenantId, $userId),
+                'changed_fields' => $member['changed_fields'],
+            ],
+        ]);
+    }
+
     public function changeMemberStatus(Request $request, int $userId, CurrentAccount $accounts): JsonResponse
     {
         $validated = $request->validate([
