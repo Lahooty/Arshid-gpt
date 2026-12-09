@@ -372,11 +372,16 @@ final class UserManagementController extends Controller
             ];
         });
 
+        $avatarPayload = $avatars->payload($member['avatar_asset_id'], $tenantId, $userId);
+        if ($avatarPayload !== null) {
+            $avatarPayload['url'] = route('identity.users.avatar', ['userId' => $userId]);
+        }
+
         return response()->json([
             'member' => [
                 'id' => $member['id'],
                 'name' => $member['name'],
-                'avatar' => $avatars->payload($member['avatar_asset_id'], $tenantId, $userId),
+                'avatar' => $avatarPayload,
                 'changed_fields' => $member['changed_fields'],
             ],
         ]);
