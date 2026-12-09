@@ -190,11 +190,11 @@ final class UserController extends Controller
 
         $target = DB::table('users')->where('id', $userId)->first(['avatar_asset_id']);
         abort_if($target === null || $target->avatar_asset_id === null, 404);
-        $asset = $avatars->assertUsable((int) $target->avatar_asset_id, (string) $account->tenant_id, $userId);
+        $asset = $avatars->assertReferenced((int) $target->avatar_asset_id, (string) $account->tenant_id);
 
         $derivative = DB::table('user_media_derivatives')
             ->where('tenant_id', (string) $account->tenant_id)
-            ->where('owner_user_id', $userId)
+            ->where('owner_user_id', (int) $asset->owner_user_id)
             ->where('asset_id', (int) $asset->id)
             ->where('variant', 'webp')
             ->where('status', 'ready')
