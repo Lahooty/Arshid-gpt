@@ -771,20 +771,25 @@ final class UserManagementController extends Controller
 
         $actorName = (string) DB::table('users')->where('id', $actorId)->value('name');
         $targetName = (string) DB::table('users')->where('id', $targetUserId)->value('name');
+        $assetOwnerName = (string) DB::table('users')->where('id', $assetOwnerUserId)->value('name');
         $data = [
             'event' => 'identity.member.avatar_used',
             'tenant_id' => $tenantId,
             'asset_id' => $assetId,
             'asset_owner_user_id' => $assetOwnerUserId,
+            'asset_owner_name' => $assetOwnerName,
             'operation_actor_user_id' => $actorId,
             'operation_actor_name' => $actorName,
             'target_user_id' => $targetUserId,
             'target_user_name' => $targetName,
             'asset_original_name' => (string) $asset->original_name,
-            'message' => sprintf('تصویر متعلق به شما توسط %s برای آواتار %s استفاده شد.', $actorName, $targetName),
         ];
 
         foreach (array_values(array_unique([$assetOwnerUserId, $targetUserId])) as $recipientId) {
+            $data['message'] = $recipientId === $assetOwnerUserId
+                ? sprintf('تصویر متعلق به شما توسط %s برای آواتار %s استفاده شد.', $actorName, $targetName)
+                : sprintf('تصویر متعلق به %s توسط %s برای آواتار شما ثبت شد.', $assetOwnerName, $actorName);
+
             DB::table('notifications')->insert([
                 'id' => (string) Str::uuid(),
                 'type' => 'identity.member.avatar_used',
