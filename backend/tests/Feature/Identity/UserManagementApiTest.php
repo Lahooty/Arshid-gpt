@@ -472,7 +472,9 @@ final class UserManagementApiTest extends TestCase
             ->assertOk()
             ->assertJsonPath('assets.total', 2);
 
-        $visibleAssetIds = collect($options->json('assets.data'))->pluck('id')->all();
+        /** @var array<int, array{id: int|string}> $assetRows */
+        $assetRows = $options->json('assets.data');
+        $visibleAssetIds = array_map(static fn (array $asset): int => (int) $asset['id'], $assetRows);
         self::assertContains((int) $managerAsset, $visibleAssetIds);
         self::assertContains((int) $targetAsset, $visibleAssetIds);
         self::assertNotContains((int) $unrelatedAsset, $visibleAssetIds);
