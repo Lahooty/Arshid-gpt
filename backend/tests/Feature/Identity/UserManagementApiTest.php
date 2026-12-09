@@ -479,6 +479,11 @@ final class UserManagementApiTest extends TestCase
 
         $this->actingAs($owner)->patchJson('/api/v1/identity/users/'.$member->id, [
             'name' => 'Avatar Target',
+            'avatar_asset_id' => (int) $unrelatedAsset,
+        ])->assertUnprocessable();
+
+        $this->actingAs($owner)->patchJson('/api/v1/identity/users/'.$member->id, [
+            'name' => 'Avatar Target',
             'avatar_asset_id' => (int) $managerAsset,
         ])->assertOk()
             ->assertJsonPath('member.avatar.id', (int) $managerAsset);
