@@ -9,6 +9,8 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Http\UploadedFile;
 use Modules\Identity\Application\User\BootstrapOwner;
 use Modules\Identity\Domain\Person\PersonIdentityKey;
 use Modules\Identity\Domain\Person\PersonIdentityType;
@@ -433,6 +435,84 @@ final class UserManagementApiTest extends TestCase
         ])->assertForbidden();
 
         $this->assertDatabaseHas('users', ['id' => $owner->id, 'name' => 'Profile Editor Owner']);
+    }
+
+    public function test_avatar_picker_is_scoped_to_actor_and_target_and_notifies_asset_owner_and_target(): void
+    {
+        Storage::fake('media_private');
+        $owner = app(BootstrapOwner::class)->execute('Avatar Manager', 'avatar-manager@example.test', 'password', SiteCountryCode::AZ);
+        $member = User::factory()->create(['name' => 'Avatar Target', 'email' => 'avatar-target@example.test']);
+        $other = User::factory()->create(['name' => 'Unrelated Member', 'email' => 'avatar-unrelated@example.test']);
+        $tenantId = (string) DB::table('accounts')->where('owner_user_id', $owner->id)->value('tenant_id');
+
+        foreach ([$member, $other] as $user) {
+            DB::table('identity_memberships')->insert([
+                'tenant_id' => $tenantId,
+                'user_id' => $user->id,
+                'status' => 'active',
+                'created_at' => now(),
+                'updated_at' => now(),
+            ]);
+        }
+
+        $managerAsset = $this->actingAs($owner)->postJson('/api/v1/media/user/assets', [
+            'file' => UploadedFile::fake()->image('manager-avatar.png', 128, 128)->mimeType('image/png'),
+        ])->assertCreated()->json('asset.id');
+
+        $targetAsset = $this->actingAs($member)->postJson('/api/v1/media/user/assets', [
+            'file' => UploadedFile::fake()->image('target-avatar.png', 128, 128)->mimeType('image/png'),
+        ])->assertCreated()->json('asset.id');
+
+        $unrelatedAsset = $this->actingAs($other)->postJson('/api/v1/media/user/assets', [
+            'file' => UploadedFile::fake()->image('unrelated-avatar.png', 128, 128)->mimeType('image/png'),
+        ])->assertCreated()->json('asset.id');
+
+        $options = $this->actingAs($owner)
+            ->getJson('/api/v1/identity/users/'.$member->id.'/avatar-options')
+            ->assertOk()
+            ->assertJsonPath('assets.total', 2);
+
+        $visibleAssetIds = collect($options->json('assets.data'))->pluck('id')->all();
+        self::assertContains((int) $managerAsset, $visibleAssetIds);
+        self::assertContains((int) $targetAsset, $visibleAssetIds);
+        self::assertNotContains((int) $unrelatedAsset, $visibleAssetIds);
+
+        $this->actingAs($owner)->patchJson('/api/v1/identity/users/'.$member->id, [
+            'name' => 'Avatar Target',
+            'avatar_asset_id' => (int) $managerAsset,
+        ])->assertOk()
+            ->assertJsonPath('member.avatar.id', (int) $managerAsset);
+
+        $this->assertDatabaseHas('users', ['id' => $member->id, 'avatar_asset_id' => (int) $managerAsset]);
+        $this->assertDatabaseHas('user_media_assets', [
+            'id' => (int) $managerAsset,
+            'owner_user_id' => (int) $owner->id,
+        ]);
+        $this->assertDatabaseHas('identity_activity_logs', [
+            'tenant_id' => $tenantId,
+            'actor_user_id' => (int) $owner->id,
+            'target_user_id' => (int) $member->id,
+            'event_key' => 'identity.member.avatar_assigned',
+        ]);
+
+        foreach ([(int) $owner->id, (int) $member->id] as $recipientId) {
+            $notification = DB::table('notifications')
+                ->where('notifiable_type', User::class)
+                ->where('notifiable_id', $recipientId)
+                ->where('type', 'identity.member.avatar_used')
+                ->first();
+
+            self::assertNotNull($notification);
+            $payload = json_decode((string) $notification->data, true, 512, JSON_THROW_ON_ERROR);
+            self::assertSame((int) $owner->id, $payload['asset_owner_user_id']);
+            self::assertSame((int) $owner->id, $payload['operation_actor_user_id']);
+            self::assertSame((int) $member->id, $payload['target_user_id']);
+            self::assertSame((int) $managerAsset, $payload['asset_id']);
+        }
+
+        $this->actingAs($owner)->get('/api/v1/identity/users/'.$member->id.'/avatar')
+            ->assertOk()
+            ->assertHeader('Content-Type', 'image/webp');
     }
 
     public function test_admin_member_profile_update_rejects_invalid_name_and_non_members(): void
