@@ -201,6 +201,93 @@ final class UserManagementController extends Controller
         return response()->json(['status' => 'accepted', 'user' => $acceptedUser]);
     }
 
+    public function avatarOptions(Request $request, int $userId, CurrentAccount $accounts): JsonResponse
+    {
+        $tenantId = $this->tenantId($request, $accounts);
+        $actorId = (int) $request->user()->getAuthIdentifier();
+        abort_unless(DB::table('identity_memberships')->where('tenant_id', $tenantId)->where('user_id', $userId)->exists(), 404);
+
+        $filters = $request->validate([
+            'q' => ['sometimes', 'string', 'max:160'],
+            'per_page' => ['sometimes', 'integer', 'min:1', 'max:100'],
+        ]);
+
+        $query = UserMediaAsset::query()
+            ->where('tenant_id', $tenantId)
+            ->whereIn('owner_user_id', array_values(array_unique([$actorId, $userId])))
+            ->where('mime_type', 'like', 'image/%')
+            ->where('processing_status', 'ready');
+
+        if (isset($filters['q']) && trim($filters['q']) !== '') {
+            $query->where('original_name', 'like', '%'.addcslashes(trim($filters['q']), '%_\\\\').'%');
+        }
+
+        $assets = $query->orderByDesc('created_at')
+            ->orderByDesc('id')
+            ->paginate((int) ($filters['per_page'] ?? 30));
+
+        $assets->through(static fn (UserMediaAsset $asset): array => [
+            'id' => (int) $asset->id,
+            'owner_user_id' => (int) $asset->owner_user_id,
+            'original_name' => $asset->original_name,
+            'mime_type' => $asset->mime_type,
+            'width' => $asset->width,
+            'height' => $asset->height,
+            'created_at' => $asset->created_at,
+            'preview_url' => route('identity.users.avatar-options.preview', ['userId' => $userId, 'assetId' => $asset->id]),
+        ]);
+
+        return response()->json(['assets' => $assets]);
+    }
+
+    public function avatarOptionPreview(
+        Request $request,
+        int $userId,
+        int $assetId,
+        CurrentAccount $accounts,
+    ): StreamedResponse {
+        $tenantId = $this->tenantId($request, $accounts);
+        $actorId = (int) $request->user()->getAuthIdentifier();
+        abort_unless(DB::table('identity_memberships')->where('tenant_id', $tenantId)->where('user_id', $userId)->exists(), 404);
+
+        $asset = UserMediaAsset::query()
+            ->where('tenant_id', $tenantId)
+            ->whereIn('owner_user_id', array_values(array_unique([$actorId, $userId])))
+            ->where('mime_type', 'like', 'image/%')
+            ->where('processing_status', 'ready')
+            ->findOrFail($assetId);
+
+        $derivative = DB::table('user_media_derivatives')
+            ->where('tenant_id', $tenantId)
+            ->where('owner_user_id', (int) $asset->owner_user_id)
+            ->where('asset_id', (int) $asset->id)
+            ->where('variant', 'thumbnail')
+            ->where('status', 'ready')
+            ->orderByDesc('created_at')
+            ->first();
+
+        $path = $derivative === null ? (string) $asset->original_path : (string) $derivative->storage_path;
+        $disk = Storage::disk('media_private');
+        abort_unless($disk->exists($path), 404);
+
+        return response()->stream(
+            static function () use ($disk, $path): void {
+                $stream = $disk->readStream($path);
+                if (is_resource($stream)) {
+                    fpassthru($stream);
+                    fclose($stream);
+                }
+            },
+            200,
+            [
+                'Content-Type' => $derivative === null ? (string) $asset->mime_type : 'image/webp',
+                'X-Content-Type-Options' => 'nosniff',
+                'X-Robots-Tag' => 'noindex, nofollow, noarchive',
+                'Cache-Control' => 'private, max-age=60',
+            ],
+        );
+    }
+
     public function updateMemberProfile(Request $request, int $userId, CurrentAccount $accounts, ResolveUserAvatar $avatars): JsonResponse
     {
         $validated = $request->validate([
@@ -209,8 +296,9 @@ final class UserManagementController extends Controller
         ]);
         $tenantId = $this->tenantId($request, $accounts);
         $avatarProvided = array_key_exists('avatar_asset_id', $validated);
+        $actorId = (int) $request->user()->getAuthIdentifier();
 
-        $member = DB::transaction(function () use ($request, $userId, $tenantId, $validated, $avatarProvided, $avatars): array {
+        $member = DB::transaction(function () use ($request, $userId, $tenantId, $validated, $avatarProvided, $avatars, $actorId): array {
             $account = DB::table('accounts')->where('tenant_id', $tenantId)->lockForUpdate()->first();
             abort_if($account === null, 404, 'Account not found.');
             abort_if((int) $account->owner_user_id === $userId, 403, 'The account owner profile is protected.');
@@ -225,11 +313,13 @@ final class UserManagementController extends Controller
             $beforeName = (string) $target->name;
             $beforeAvatarAssetId = $target->avatar_asset_id === null ? null : (int) $target->avatar_asset_id;
             $nextAvatarAssetId = $beforeAvatarAssetId;
+            $avatarAssetOwnerId = null;
 
             if ($avatarProvided) {
                 $nextAvatarAssetId = $validated['avatar_asset_id'] === null ? null : (int) $validated['avatar_asset_id'];
                 if ($nextAvatarAssetId !== null) {
-                    $avatars->assertUsable($nextAvatarAssetId, $tenantId, $userId);
+                    $avatarAsset = $avatars->assertSelectableForTarget($nextAvatarAssetId, $tenantId, $actorId, $userId, true);
+                    $avatarAssetOwnerId = (int) $avatarAsset->owner_user_id;
                 }
             }
 
@@ -258,6 +348,20 @@ final class UserManagementController extends Controller
                 }
 
                 $this->log($request, $tenantId, 'identity.member.profile_updated', $userId, $metadata);
+
+                if (in_array('avatar', $changedFields, true)) {
+                    $this->log($request, $tenantId, 'identity.member.avatar_assigned', $userId, [
+                        'asset_id_before' => $beforeAvatarAssetId,
+                        'asset_id_after' => $nextAvatarAssetId,
+                        'asset_owner_user_id' => $avatarAssetOwnerId,
+                        'operation_actor_user_id' => $actorId,
+                        'target_user_id' => $userId,
+                    ]);
+
+                    if ($nextAvatarAssetId !== null && $avatarAssetOwnerId !== null) {
+                        $this->notifyAvatarUsage($tenantId, $actorId, $userId, $avatarAssetOwnerId, $nextAvatarAssetId);
+                    }
+                }
             }
 
             return [
@@ -645,6 +749,50 @@ final class UserManagementController extends Controller
     }
 
     /** @param array<string, mixed> $metadata */
+    private function notifyAvatarUsage(
+        string $tenantId,
+        int $actorId,
+        int $targetUserId,
+        int $assetOwnerUserId,
+        int $assetId,
+    ): void {
+        $asset = UserMediaAsset::query()
+            ->where('tenant_id', $tenantId)
+            ->where('owner_user_id', $assetOwnerUserId)
+            ->find($assetId);
+        if ($asset === null) {
+            return;
+        }
+
+        $actorName = (string) DB::table('users')->where('id', $actorId)->value('name');
+        $targetName = (string) DB::table('users')->where('id', $targetUserId)->value('name');
+        $data = [
+            'event' => 'identity.member.avatar_used',
+            'tenant_id' => $tenantId,
+            'asset_id' => $assetId,
+            'asset_owner_user_id' => $assetOwnerUserId,
+            'operation_actor_user_id' => $actorId,
+            'operation_actor_name' => $actorName,
+            'target_user_id' => $targetUserId,
+            'target_user_name' => $targetName,
+            'asset_original_name' => (string) $asset->original_name,
+            'message' => sprintf('تصویر متعلق به شما توسط %s برای آواتار %s استفاده شد.', $actorName, $targetName),
+        ];
+
+        foreach (array_values(array_unique([$assetOwnerUserId, $targetUserId])) as $recipientId) {
+            DB::table('notifications')->insert([
+                'id' => (string) Str::uuid(),
+                'type' => 'identity.member.avatar_used',
+                'notifiable_type' => User::class,
+                'notifiable_id' => $recipientId,
+                'data' => json_encode($data, JSON_THROW_ON_ERROR),
+                'read_at' => null,
+                'created_at' => now(),
+                'updated_at' => now(),
+            ]);
+        }
+    }
+
     private function log(Request $request, string $tenantId, string $eventKey, ?int $targetUserId, array $metadata): void
     {
         DB::table('identity_activity_logs')->insert([
