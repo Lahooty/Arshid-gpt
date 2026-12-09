@@ -11,8 +11,10 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Modules\Asset\Application\Services\ResolveUserAvatar;
+use Modules\Asset\Infrastructure\Persistence\Models\UserMediaAsset;
 use Modules\Identity\Application\Account\CurrentAccount;
 use Modules\Identity\Application\Person\PersistPerson;
 use Modules\Identity\Application\Person\RegisterPersonEmailIdentity;
@@ -22,6 +24,7 @@ use Modules\Identity\Domain\Authorization\OwnerOnlyPermission;
 use Modules\Identity\Domain\Person\Person;
 use Modules\Identity\Domain\Person\PersonIdentityStatus;
 use Modules\Settings\Domain\Site\SiteCountryCode;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 final class UserManagementController extends Controller
 {
@@ -753,7 +756,6 @@ final class UserManagementController extends Controller
         return (string) $account->tenant_id;
     }
 
-    /** @param array<string, mixed> $metadata */
     private function notifyAvatarUsage(
         string $tenantId,
         int $actorId,
@@ -803,6 +805,7 @@ final class UserManagementController extends Controller
         }
     }
 
+    /** @param array<string, mixed> $metadata */
     private function log(Request $request, string $tenantId, string $eventKey, ?int $targetUserId, array $metadata): void
     {
         DB::table('identity_activity_logs')->insert([
