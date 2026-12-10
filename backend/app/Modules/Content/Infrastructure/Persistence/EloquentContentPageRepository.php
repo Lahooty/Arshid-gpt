@@ -180,6 +180,10 @@ final class EloquentContentPageRepository implements ContentPageRepository
             status: (string) $model->status,
             authorUserId: $model->author_user_id === null ? null : (int) $model->author_user_id,
             currentOwnerUserId: $model->current_owner_user_id === null ? null : (int) $model->current_owner_user_id,
+            reviewNote: $model->review_note === null ? null : (string) $model->review_note,
+            reviewedByUserId: $model->reviewed_by_user_id === null ? null : (int) $model->reviewed_by_user_id,
+            reviewedAt: $model->reviewed_at === null ? null : (string) $model->reviewed_at,
+            submittedAt: $model->submitted_at === null ? null : (string) $model->submitted_at,
         );
     }
 }

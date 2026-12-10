@@ -5,11 +5,10 @@ declare(strict_types=1);
 namespace Modules\Content\Application\Page;
 
 use Illuminate\Support\Facades\DB;
-use Symfony\Component\HttpKernel\Exception\HttpException;
 
 final readonly class SubmitContentPage
 {
-    public function __construct(private ContentPageRepository $pages) {}
+    public function __construct() {}
 
     public function execute(string $tenantId, int $pageId, int $actorUserId): array
     {
