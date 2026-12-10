@@ -118,6 +118,14 @@ final class ContentCommentsApiTest extends TestCase
             'body' => 'Nested reply is not allowed',
             'parent_comment_id' => $replyId,
         ])->assertUnprocessable();
+
+        $this->deleteJson('/api/v1/content/comments/'.$parentId)->assertOk();
+        $this->assertSoftDeleted('content_comments', ['id' => $parentId]);
+        $this->assertSoftDeleted('content_comments', ['id' => $replyId]);
+        $this->getJson('/api/v1/content/comments/'.$replyId.'/moderation-history')
+            ->assertOk()
+            ->assertJsonPath('history.1.to_status', 'deleted')
+            ->assertJsonPath('history.1.note', 'Parent comment deleted.');
     }
 
     public function test_deleted_author_is_anonymous_in_display_but_original_identity_is_retained(): void

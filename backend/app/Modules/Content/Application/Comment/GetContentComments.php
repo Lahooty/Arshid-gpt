@@ -89,7 +89,7 @@ final readonly class GetContentComments
     /** @return array<string, mixed> */
     private function serialize(object $row, array $attachmentAssetIds): array
     {
-        $isDeletedAuthor = $row->live_author_status === 'deleted' || $row->live_author_deleted_at !== null;
+        $isDeletedAuthor = $row->author_user_id === null || $row->live_author_status === 'deleted' || $row->live_author_deleted_at !== null;
         $authorName = (string) $row->author_name_snapshot;
 
         return [

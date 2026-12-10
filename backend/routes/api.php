@@ -166,8 +166,8 @@ Route::prefix('v1')->middleware('web')->group(function (): void {
             ->whereNumber('userId')->name('identity.permissions.owner-only.update');
 
         Route::get('/content/pages/{pageId}/comments', [ContentCommentController::class, 'index'])->whereNumber('pageId')->middleware('permission:content.comments.view')->name('content.comments.index');
-        Route::post('/content/pages/{pageId}/comments', [ContentCommentController::class, 'store'])->whereNumber('pageId')->middleware('permission:content.comments.create')->name('content.comments.store');
-        Route::patch('/content/comments/{commentId}', [ContentCommentController::class, 'update'])->whereNumber('commentId')->middleware('permission:content.comments.update')->name('content.comments.update');
+        Route::post('/content/pages/{pageId}/comments', [ContentCommentController::class, 'store'])->whereNumber('pageId')->middleware(['permission:content.comments.create', 'throttle:20,1'])->name('content.comments.store');
+        Route::patch('/content/comments/{commentId}', [ContentCommentController::class, 'update'])->whereNumber('commentId')->middleware(['permission:content.comments.update', 'throttle:20,1'])->name('content.comments.update');
         Route::post('/content/comments/{commentId}/review', [ContentCommentController::class, 'review'])->whereNumber('commentId')->middleware('permission:content.comments.review')->name('content.comments.review');
         Route::get('/content/comments/{commentId}/moderation-history', [ContentCommentController::class, 'history'])->whereNumber('commentId')->middleware('permission:content.comments.view')->name('content.comments.history');
         Route::delete('/content/comments/{commentId}', [ContentCommentController::class, 'destroy'])->whereNumber('commentId')->middleware('permission:content.comments.delete')->name('content.comments.destroy');
