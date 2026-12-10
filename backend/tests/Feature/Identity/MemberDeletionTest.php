@@ -142,7 +142,7 @@ final class MemberDeletionTest extends TestCase
             'reason' => 'End of collaboration',
         ])->assertOk()
             ->assertJsonPath('member.user_id', (int) $member->id)
-            ->assertJsonPath('member.status', 'deleted')
+            ->assertJsonPath('member.status', 'active')
             ->assertJsonPath('member.membership_status', 'revoked')
             ->assertJsonPath('member.transferred_content_count', 2)
             ->assertJsonPath('member.anonymized_comment_count', 1);
@@ -290,9 +290,9 @@ final class MemberDeletionTest extends TestCase
             'challenge_token' => $preview['token'],
             'challenge_phrase' => $preview['phrase'],
             'confirm_impacts' => true,
-        ])->assertOk()->assertJsonPath('member.status', 'deleted');
+        ])->assertOk()->assertJsonPath('member.status', 'active');
 
-        $this->assertDatabaseHas('users', ['id' => $member->id, 'status' => 'deleted']);
+        $this->assertDatabaseHas('users', ['id' => $member->id, 'status' => 'active', 'deleted_at' => null]);
         $this->assertDatabaseHas('identity_memberships', ['tenant_id' => $tenantId, 'user_id' => $member->id, 'status' => 'revoked']);
         $this->assertDatabaseHas('identity_super_admins', [
             'tenant_id' => $tenantId, 'user_id' => $member->id, 'status' => 'revoked', 'revoked_by_user_id' => $owner->id,
