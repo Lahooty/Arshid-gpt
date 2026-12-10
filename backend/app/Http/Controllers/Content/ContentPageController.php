@@ -62,7 +62,22 @@ final class ContentPageController extends Controller
         return response()->json(['page' => $page->toArray()]);
     }
 
-    public function submit(Request $request, int $pageId, CurrentAccount $accounts, SelectSiteType $siteTypes, SubmitContentPage $submitPage): JsonResponse\n    {\n        $tenantId = $this->tenantId($request, $accounts);\n        $this->ensurePagesEnabled($tenantId, $siteTypes);\n        return response()->json(['submission' => $submitPage->execute($tenantId, $pageId, (int) $request->user()->getAuthIdentifier())]);\n    }\n\n    public function review(Request $request, int $pageId, CurrentAccount $accounts, SelectSiteType $siteTypes, ReviewContentPage $reviewPage): JsonResponse\n    {\n        $validated = $request->validate(['decision' => ['required', 'string', 'in:approve,reject'], 'note' => ['nullable', 'string', 'max:5000']]);\n        $tenantId = $this->tenantId($request, $accounts);\n        $this->ensurePagesEnabled($tenantId, $siteTypes);\n        return response()->json(['review' => $reviewPage->execute($tenantId, $pageId, (int) $request->user()->getAuthIdentifier(), $validated['decision'], $validated['note'] ?? null)]);\n    }\n\n    public function ownershipHistory(
+    public function submit(Request $request, int $pageId, CurrentAccount $accounts, SelectSiteType $siteTypes, SubmitContentPage $submitPage): JsonResponse
+    {
+        $tenantId = $this->tenantId($request, $accounts);
+        $this->ensurePagesEnabled($tenantId, $siteTypes);
+        return response()->json(['submission' => $submitPage->execute($tenantId, $pageId, (int) $request->user()->getAuthIdentifier())]);
+    }
+
+    public function review(Request $request, int $pageId, CurrentAccount $accounts, SelectSiteType $siteTypes, ReviewContentPage $reviewPage): JsonResponse
+    {
+        $validated = $request->validate(['decision' => ['required', 'string', 'in:approve,reject'], 'note' => ['nullable', 'string', 'max:5000']]);
+        $tenantId = $this->tenantId($request, $accounts);
+        $this->ensurePagesEnabled($tenantId, $siteTypes);
+        return response()->json(['review' => $reviewPage->execute($tenantId, $pageId, (int) $request->user()->getAuthIdentifier(), $validated['decision'], $validated['note'] ?? null)]);
+    }
+
+    public function ownershipHistory(
         Request $request,
         int $pageId,
         CurrentAccount $accounts,
