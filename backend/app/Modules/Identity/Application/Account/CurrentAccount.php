@@ -17,6 +17,10 @@ final class CurrentAccount
      */
     public function forUser(int $userId): ?Account
     {
+        if (DB::table('users')->where('id', $userId)->value('status') !== 'active') {
+            return null;
+        }
+
         $memberships = DB::table('identity_memberships')
             ->where('user_id', $userId)
             ->where('status', 'active')
