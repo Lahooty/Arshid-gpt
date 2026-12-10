@@ -24,7 +24,7 @@ return new class extends Migration
 
         $obsoleteTables = $tables->filter(static fn (string $table): bool =>
             str_contains($table, 'membership')
-            || in_array($table, ['accounts'], true)
+            || in_array($table, ['accounts', 'identity_user_groups'], true)
         )->all();
 
         // Remove foreign keys pointing at obsolete membership/account tables
