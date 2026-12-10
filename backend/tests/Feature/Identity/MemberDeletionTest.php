@@ -151,16 +151,16 @@ final class MemberDeletionTest extends TestCase
             'id' => $member->id,
             'name' => 'Historical Author',
             'email' => 'historical-author@example.test',
-            'status' => 'deleted',
-            'deleted_by_user_id' => $owner->id,
-            'remember_token' => null,
+            'status' => 'active',
+            'deleted_at' => null,
+            'remember_token' => 'remember-me-token',
         ]);
         $this->assertDatabaseHas('identity_memberships', [
             'tenant_id' => $tenantId,
             'user_id' => $member->id,
             'status' => 'revoked',
         ]);
-        $this->assertDatabaseMissing('sessions', ['id' => 'member-active-session']);
+        $this->assertDatabaseHas('sessions', ['id' => 'member-active-session', 'user_id' => $member->id]);
         $this->assertDatabaseHas('user_media_assets', [
             'id' => $personalAssetId,
             'owner_user_id' => $member->id,
@@ -198,13 +198,14 @@ final class MemberDeletionTest extends TestCase
         ]);
         $commentView = app(\\Modules\\Content\\Application\\Comment\\GetContentComments::class)->forPage($tenantId, $pageIds[0]);
         $this->assertSame('Anonymous User', $commentView['items'][0]['author_display_name']);
-        $this->assertTrue($commentView['items'][0]['author_identity_deleted']);
+        $this->assertFalse($commentView['items'][0]['author_identity_deleted']);
+        $this->assertTrue($commentView['items'][0]['author_membership_revoked']);
 
         $this->assertDatabaseHas('identity_activity_logs', [
             'tenant_id' => $tenantId,
             'actor_user_id' => $owner->id,
             'target_user_id' => $member->id,
-            'event_key' => 'identity.member.deleted',
+            'event_key' => 'identity.member.removed_from_site',
         ]);
 
         $this->actingAs($owner)
@@ -219,7 +220,7 @@ final class MemberDeletionTest extends TestCase
             ->assertOk()
             ->assertJsonFragment([
                 'username' => 'historicalauthor',
-                'identity_status' => 'deleted',
+                'identity_status' => 'active',
                 'membership_status' => 'revoked',
                 'name' => 'Historical Author',
             ]);
@@ -227,16 +228,17 @@ final class MemberDeletionTest extends TestCase
         $this->actingAs($owner)
             ->getJson('/api/v1/identity/users/by-username/historicalauthor')
             ->assertOk()
-            ->assertJsonPath('user.identity_status', 'deleted')
+            ->assertJsonPath('user.identity_status', 'active')
             ->assertJsonPath('user.membership_status', 'revoked')
             ->assertJsonPath('user.deleted_by_user_id', (int) $owner->id)
-            ->assertJsonPath('user.activity.0.event_key', 'identity.member.deleted');
+            ->assertJsonPath('user.activity.0.event_key', 'identity.member.removed_from_site');
 
+        $this->assertDatabaseHas('users', ['id' => $member->id, 'status' => 'active', 'deleted_at' => null]);
         auth()->logout();
         $this->postJson('/api/v1/auth/login', [
             'email' => 'historical-author@example.test',
             'password' => 'MemberPass9!',
-        ])->assertUnprocessable();
+        ])->assertOk();
     }
 
     public function test_account_owner_cannot_be_deleted_through_member_management(): void

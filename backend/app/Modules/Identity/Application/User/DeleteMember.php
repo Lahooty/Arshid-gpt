@@ -4,9 +4,7 @@ declare(strict_types=1);
 
 namespace Modules\Identity\Application\User;
 
-use App\Models\User;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Schema;
 use Modules\Content\Application\Ownership\TransferContentOwnershipForDepartingMember;
 
 final readonly class DeleteMember
@@ -84,33 +82,14 @@ final readonly class DeleteMember
                 'updated_at' => $now,
             ]);
 
-            DB::table('users')->where('id', $targetUserId)->update([
-                'status' => 'deleted',
-                'deleted_at' => $now,
-                'deleted_by_user_id' => $actorUserId,
-                'remember_token' => null,
-                'updated_at' => $now,
-            ]);
-
-            DB::table('sessions')->where('user_id', $targetUserId)->delete();
-            DB::table('password_reset_tokens')->where('email', $user->email)->delete();
-
-            if (Schema::hasTable('personal_access_tokens')) {
-                DB::table('personal_access_tokens')
-                    ->where('tokenable_type', User::class)
-                    ->where('tokenable_id', $targetUserId)
-                    ->delete();
-            }
-
             DB::table('identity_activity_logs')->insert([
                 'tenant_id' => $tenantId,
                 'actor_user_id' => $actorUserId,
                 'target_user_id' => $targetUserId,
-                'event_key' => 'identity.member.deleted',
+                'event_key' => 'identity.member.removed_from_site',
                 'metadata' => json_encode([
-                    'previous_identity_status' => $user->status,
+                    'identity_status_preserved' => $user->status,
                     'previous_membership_status' => $membership->status,
-                    'new_identity_status' => 'deleted',
                     'new_membership_status' => 'revoked',
                     'transferred_content_count' => $transferredContentCount,
                     'anonymized_comment_count' => $commentCountBeforeDelete,
@@ -125,11 +104,11 @@ final readonly class DeleteMember
 
             return [
                 'user_id' => $targetUserId,
-                'status' => 'deleted',
+                'status' => (string) $user->status,
                 'membership_status' => 'revoked',
                 'transferred_content_count' => $transferredContentCount,
                 'anonymized_comment_count' => $commentCountBeforeDelete,
-                'deleted_at' => $now->toISOString(),
+                'removed_from_site_at' => $now->toISOString(),
             ];
         });
     }

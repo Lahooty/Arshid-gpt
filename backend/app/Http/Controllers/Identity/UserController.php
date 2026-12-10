@@ -29,7 +29,7 @@ final class UserController extends Controller
         $validated = $request->validate([
             'per_page' => ['sometimes', 'integer', 'min:1', 'max:100'],
             'q' => ['sometimes', 'string', 'max:160'],
-            'status' => ['sometimes', 'in:active,inactive,suspended,pending,deleted'],
+            'status' => ['sometimes', 'in:active,inactive,suspended,pending,revoked,deleted'],
             'group_code' => ['sometimes', 'string', 'size:4'],
             'role_id' => ['sometimes', 'integer', 'min:1'],
             'joined_from' => ['sometimes', 'date'],
