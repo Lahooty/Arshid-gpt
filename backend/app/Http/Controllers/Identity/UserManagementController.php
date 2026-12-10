@@ -213,7 +213,8 @@ final class UserManagementController extends Controller
     {
         $tenantId = $this->tenantId($request, $accounts);
         $actorId = (int) $request->user()->getAuthIdentifier();
-        abort_unless(DB::table('identity_memberships')->where('tenant_id', $tenantId)->where('user_id', $userId)->exists(), 404);
+        $membershipStatus = DB::table('identity_memberships')->where('tenant_id', $tenantId)->where('user_id', $userId)->value('status');
+        abort_unless(in_array($membershipStatus, ['active', 'suspended'], true), 404);
 
         $filters = $request->validate([
             'q' => ['sometimes', 'string', 'max:160'],
@@ -256,7 +257,8 @@ final class UserManagementController extends Controller
     ): StreamedResponse {
         $tenantId = $this->tenantId($request, $accounts);
         $actorId = (int) $request->user()->getAuthIdentifier();
-        abort_unless(DB::table('identity_memberships')->where('tenant_id', $tenantId)->where('user_id', $userId)->exists(), 404);
+        $membershipStatus = DB::table('identity_memberships')->where('tenant_id', $tenantId)->where('user_id', $userId)->value('status');
+        abort_unless(in_array($membershipStatus, ['active', 'suspended'], true), 404);
 
         $asset = UserMediaAsset::query()
             ->where('tenant_id', $tenantId)
@@ -314,6 +316,7 @@ final class UserManagementController extends Controller
             $membership = DB::table('identity_memberships')->where('tenant_id', $tenantId)
                 ->where('user_id', $userId)->lockForUpdate()->first();
             abort_if($membership === null, 404, 'Membership not found in this account.');
+            abort_unless(in_array($membership->status, ['active', 'suspended'], true), 409, 'This membership is no longer active in this site.');
 
             $target = User::query()->whereKey($userId)->lockForUpdate()->first();
             abort_if($target === null, 404, 'User not found.');
