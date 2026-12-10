@@ -145,8 +145,26 @@ final class ContentCommentsApiTest extends TestCase
             'updated_at' => now(),
         ]);
 
+        $siteAssetId = DB::table('site_media_assets')->insertGetId([
+            'tenant_id' => $tenantId,
+            'uploaded_by_user_id' => $owner->id,
+            'original_name' => 'comment-attachment.jpg',
+            'mime_type' => 'image/jpeg',
+            'extension' => 'jpg',
+            'byte_size' => 2048,
+            'checksum_sha256' => str_repeat('b', 64),
+            'source_checksum_sha256' => str_repeat('b', 64),
+            'source_byte_size' => 2048,
+            'storage_disk' => 'media_private',
+            'original_path' => 'site/comment-attachment.jpg',
+            'processing_status' => 'ready',
+            'metadata' => json_encode([], JSON_THROW_ON_ERROR),
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
         $comment = $this->actingAs($member)->postJson('/api/v1/content/pages/'.$pageId.'/comments', [
             'body' => 'Keep my words but hide my public identity.',
+            'attachment_asset_ids' => [$siteAssetId],
         ])->assertCreated();
         $commentId = (int) $comment->json('comment.id');
 
@@ -162,11 +180,55 @@ final class ContentCommentsApiTest extends TestCase
             ->assertJsonPath('comments.0.author_name', 'Original Comment Author')
             ->assertJsonPath('comments.0.author_username', 'originalcommentauthor');
 
+        $this->assertDatabaseHas('site_media_usages', [
+            'tenant_id' => $tenantId,
+            'asset_id' => $siteAssetId,
+            'content_type' => 'content_comment',
+            'content_id' => (string) $commentId,
+        ]);
         $this->assertDatabaseHas('content_comments', [
             'id' => $commentId,
             'author_user_id' => $member->id,
             'author_name_snapshot' => 'Original Comment Author',
             'author_username_snapshot' => 'originalcommentauthor',
+        ]);
+    }
+
+    public function test_personal_gallery_assets_cannot_be_attached_to_site_comments(): void
+    {
+        [$owner, $tenantId, $pageId] = $this->createPublishedPage('comments-personal-gallery@example.test');
+        $personalAssetId = 990001;
+        DB::table('user_media_assets')->insert([
+            'id' => $personalAssetId,
+            'tenant_id' => $tenantId,
+            'owner_user_id' => $owner->id,
+            'original_name' => 'private-personal-photo.jpg',
+            'mime_type' => 'image/jpeg',
+            'byte_size' => 1024,
+            'checksum_sha256' => str_repeat('c', 64),
+            'source_checksum_sha256' => str_repeat('c', 64),
+            'source_byte_size' => 1024,
+            'storage_disk' => 'media_private',
+            'original_path' => 'private/personal-photo.jpg',
+            'processing_status' => 'ready',
+            'metadata' => json_encode([], JSON_THROW_ON_ERROR),
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        $this->actingAs($owner)->postJson('/api/v1/content/pages/'.$pageId.'/comments', [
+            'body' => 'This must not expose a personal gallery file.',
+            'attachment_asset_ids' => [$personalAssetId],
+        ])->assertUnprocessable();
+
+        $this->assertDatabaseMissing('content_comments', [
+            'tenant_id' => $tenantId,
+            'body' => 'This must not expose a personal gallery file.',
+        ]);
+        $this->assertDatabaseMissing('site_media_usages', [
+            'tenant_id' => $tenantId,
+            'asset_id' => $personalAssetId,
+            'content_type' => 'content_comment',
         ]);
     }
 
