@@ -202,7 +202,7 @@ final class UserController extends Controller
         if ($phoneIdentity !== null) {
             try {
                 $phone = Crypt::decryptString((string) $phoneIdentity->identifier_ciphertext);
-            } catch (\\Throwable) {
+            } catch (\Throwable) {
                 $phone = null;
             }
         }
@@ -219,14 +219,14 @@ final class UserController extends Controller
         if ($nationalDocument !== null) {
             try {
                 $nationalId = Crypt::decryptString((string) $nationalDocument->document_number_ciphertext);
-            } catch (\\Throwable) {
+            } catch (\Throwable) {
                 $nationalId = null;
             }
         }
 
         $passwordChangedAt = $member->password_changed_at === null
             ? null
-            : \\Illuminate\\Support\\Carbon::parse((string) $member->password_changed_at);
+            : \Illuminate\Support\Carbon::parse((string) $member->password_changed_at);
         $passwordAgeDays = $passwordChangedAt === null
             ? null
             : max(0, (int) $passwordChangedAt->diffInDays(now()));
