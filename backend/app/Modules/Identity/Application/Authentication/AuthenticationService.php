@@ -2,22 +2,20 @@
 
 declare(strict_types=1);
 
-namespace Modules\\Identity\\Application\\Authentication;
+namespace Modules\Identity\Application\Authentication;
 
-use App\\Models\\User;
-use Illuminate\\Support\\Facades\\Auth;
-use Illuminate\\Support\\Facades\\DB;
-use Illuminate\\Support\\Facades\\Schema;
-use Illuminate\\Validation\\ValidationException;
-use Modules\\Identity\\Application\\Account\\CurrentAccount;
+use App\Models\User;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
+use Illuminate\Validation\ValidationException;
+use Modules\Identity\Application\Account\CurrentAccount;
 
 final class AuthenticationService
 {
     public function __construct(private CurrentAccount $accounts) {}
 
     /**
-     * Authenticate credentials and enforce the active installation identity boundary.
-     *
      * @param array{email: string, password: string} $credentials
      */
     public function authenticate(array $credentials, ?string $ipAddress = null, ?string $userAgent = null): User
