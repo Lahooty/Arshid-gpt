@@ -36,6 +36,7 @@ final class EloquentPermissionAssignmentRepository implements PermissionAssignme
         if ($roleIds === []) {
             return [];
         }
+
         $rows = DB::table('identity_role_permissions')
             ->join('identity_permissions', 'identity_permissions.id', '=', 'identity_role_permissions.permission_id')
             ->join('identity_roles', 'identity_roles.id', '=', 'identity_role_permissions.role_id')
