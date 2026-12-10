@@ -460,6 +460,24 @@ final class UserManagementController extends Controller
         return response()->json(['member' => $result]);
     }
 
+    public function deleteMember(Request $request, int $userId, CurrentAccount $accounts, DeleteMember $deleteMember): JsonResponse
+    {
+        $validated = $request->validate([
+            'reason' => ['sometimes', 'nullable', 'string', 'max:1000'],
+        ]);
+
+        $result = $deleteMember->execute(
+            $this->tenantId($request, $accounts),
+            (int) $request->user()->getAuthIdentifier(),
+            $userId,
+            isset($validated['reason']) ? trim((string) $validated['reason']) : null,
+            $request->ip(),
+            $request->userAgent(),
+        );
+
+        return response()->json(['member' => $result]);
+    }
+
     public function roles(Request $request, CurrentAccount $accounts): JsonResponse
     {
         $tenantId = $this->tenantId($request, $accounts);
