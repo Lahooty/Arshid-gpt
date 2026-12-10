@@ -169,6 +169,7 @@ final class UserManagementController extends Controller
                 $registerEmailIdentity->execute($person, $email, PersonIdentityStatus::VERIFIED);
                 $user->forceFill([
                     'email_verified_at' => now(),
+                    'password_changed_at' => now(),
                     'group_code' => GroupCode::SITE_MEMBER->value,
                     'sid' => $sidGenerator->generateUnique($username, GroupCode::SITE_MEMBER, $user->created_at),
                 ])->save();
