@@ -148,6 +148,69 @@ final class UserController extends Controller
         return response()->json($results);
     }
 
+    public function memberProfile(Request $request, int $userId, CurrentAccount $accounts, ResolveUserAvatar $avatars): JsonResponse
+    {
+        $account = $accounts->forUser((int) $request->user()->getAuthIdentifier());
+        abort_if($account === null, 403, 'Account access denied.');
+
+        $member = DB::table('identity_memberships as m')
+            ->join('users as u', 'u.id', '=', 'm.user_id')
+            ->where('m.tenant_id', (string) $account->tenant_id)
+            ->where('m.user_id', $userId)
+            ->first([
+                'u.id',
+                'u.username',
+                'u.name',
+                'u.email',
+                'u.status as identity_status',
+                'u.group_code',
+                'u.email_verified_at',
+                'u.created_at',
+                'u.updated_at',
+                'm.status as membership_status',
+                'm.created_at as joined_at',
+                'u.avatar_asset_id',
+            ]);
+
+        abort_if($member === null, 404, 'Member not found in this account.');
+
+        $roles = DB::table('identity_user_groups as ug')
+            ->join('identity_group_roles as gr', 'gr.group_id', '=', 'ug.group_id')
+            ->join('identity_roles as r', 'r.id', '=', 'gr.role_id')
+            ->where('ug.membership_id', (int) $member->id)
+            ->where('r.tenant_id', (string) $account->tenant_id)
+            ->orderBy('r.name')
+            ->get(['r.id', 'r.name', 'r.role_class']);
+
+        $avatar = $avatars->payload(
+            $member->avatar_asset_id === null ? null : (int) $member->avatar_asset_id,
+            (string) $account->tenant_id,
+            (int) $member->id,
+        );
+        if ($avatar !== null) {
+            $avatar['url'] = route('identity.users.avatar', ['userId' => (int) $member->id]);
+        }
+
+        return response()->json([
+            'user' => [
+                'id' => (int) $member->id,
+                'username' => (string) $member->username,
+                'name' => (string) $member->name,
+                'email' => (string) $member->email,
+                'identity_status' => (string) $member->identity_status,
+                'membership_status' => (string) $member->membership_status,
+                'group_code' => $member->group_code,
+                'email_verified' => $member->email_verified_at !== null,
+                'email_verified_at' => $member->email_verified_at,
+                'joined_at' => $member->joined_at,
+                'created_at' => $member->created_at,
+                'updated_at' => $member->updated_at,
+                'roles' => $roles,
+                'avatar' => $avatar,
+            ],
+        ]);
+    }
+
     public function show(Request $request, CurrentAccount $accounts, ResolveUserAvatar $avatars): JsonResponse
     {
         $user = $request->user();
