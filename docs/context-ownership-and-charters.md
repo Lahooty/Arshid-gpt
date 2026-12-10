@@ -28,6 +28,7 @@ The following is the authoritative logical owner register for current business t
 | `identity_groups` | Identity | `Modules/Identity` |
 | `identity_group_roles` | Identity | `Modules/Identity` |
 | `identity_user_groups` | Identity | `Modules/Identity` |
+| `identity_membership_roles` | Identity | Per-membership primary role assignment; overrides legacy group-derived roles |
 | `identity_user_permission_overrides` | Identity | `Modules/Identity` |
 | `identity_responsibilities` | Identity | Responsibility policy |
 | `identity_responsibility_permissions` | Identity | Permission assignment |

@@ -18,6 +18,7 @@ use Modules\Asset\Infrastructure\Persistence\Models\UserMediaAsset;
 use Modules\Identity\Application\Account\CurrentAccount;
 use Modules\Identity\Application\Person\PersistPerson;
 use Modules\Identity\Application\Person\RegisterPersonEmailIdentity;
+use Modules\Identity\Application\User\ReplaceMembershipRole;
 use Modules\Identity\Application\User\SidGenerator;
 use Modules\Identity\Domain\Authorization\GroupCode;
 use Modules\Identity\Domain\Authorization\OwnerOnlyPermission;
@@ -389,6 +390,21 @@ final class UserManagementController extends Controller
                 'changed_fields' => $member['changed_fields'],
             ],
         ]);
+    }
+
+    public function replaceMemberRole(Request $request, int $userId, CurrentAccount $accounts, ReplaceMembershipRole $replaceRole): JsonResponse
+    {
+        $validated = $request->validate(['role_id' => ['required', 'integer', 'min:1']]);
+        $result = $replaceRole->execute(
+            $this->tenantId($request, $accounts),
+            (int) $request->user()->getAuthIdentifier(),
+            $userId,
+            (int) $validated['role_id'],
+            $request->ip(),
+            $request->userAgent(),
+        );
+
+        return response()->json(['member' => $result]);
     }
 
     public function changeMemberStatus(Request $request, int $userId, CurrentAccount $accounts): JsonResponse
