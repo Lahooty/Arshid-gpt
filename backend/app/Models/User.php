@@ -26,6 +26,7 @@ class User extends Authenticatable
             'password' => 'hashed',
             'last_login_at' => 'datetime',
             'password_changed_at' => 'datetime',
+            'deleted_at' => 'datetime',
         ];
     }
 }
