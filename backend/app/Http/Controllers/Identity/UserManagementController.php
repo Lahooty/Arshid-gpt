@@ -533,7 +533,7 @@ final class UserManagementController extends Controller
 
         try {
             $challenge = json_decode(Crypt::decryptString($validated['challenge_token']), true, 512, JSON_THROW_ON_ERROR);
-        } catch (\\Illuminate\\Contracts\\Encryption\\DecryptException|\\JsonException $exception) {
+        } catch (DecryptException|\JsonException $exception) {
             abort(422, 'The deletion confirmation has expired or is invalid.');
         }
 
