@@ -183,6 +183,28 @@ final class UserController extends Controller
             ->orderBy('r.name')
             ->get(['r.id', 'r.name', 'r.role_class']);
 
+        $activity = DB::table('identity_activity_logs as l')
+            ->leftJoin('users as actor', 'actor.id', '=', 'l.actor_user_id')
+            ->where('l.tenant_id', (string) $account->tenant_id)
+            ->where('l.target_user_id', (int) $member->id)
+            ->orderByDesc('l.created_at')
+            ->limit(10)
+            ->get([
+                'l.id',
+                'l.event_key',
+                'l.metadata',
+                'l.created_at',
+                'actor.name as actor_name',
+            ])
+            ->map(static fn (object $event): array => [
+                'id' => (int) $event->id,
+                'event_key' => (string) $event->event_key,
+                'metadata' => $event->metadata,
+                'created_at' => $event->created_at,
+                'actor_name' => $event->actor_name,
+            ])
+            ->values();
+
         $avatar = $avatars->payload(
             $member->avatar_asset_id === null ? null : (int) $member->avatar_asset_id,
             (string) $account->tenant_id,
@@ -207,6 +229,7 @@ final class UserController extends Controller
                 'updated_at' => $member->updated_at,
                 'roles' => $roles,
                 'avatar' => $avatar,
+                'activity' => $activity,
             ],
         ]);
     }
