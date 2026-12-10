@@ -190,7 +190,7 @@ final class MemberDeletionTest extends TestCase
         );
 
         $this->actingAs($owner)
-            ->deleteJson('/api/v1/identity/users/'.$owner->id)
+            ->deleteJson('/api/v1/identity/users/'.$owner->id, ['username_confirmation' => (string) $owner->username])
             ->assertForbidden();
 
         $this->assertDatabaseHas('users', [
@@ -267,7 +267,7 @@ final class MemberDeletionTest extends TestCase
             'OwnerPass9!',
             SiteCountryCode::AZ,
         );
-        $memberB = User::factory()->create(['name' => 'Foreign Tenant Member']);
+        $memberB = User::factory()->create(['name' => 'Foreign Tenant Member', 'username' => 'foreigntenantmember']);
         $tenantB = (string) DB::table('accounts')->where('owner_user_id', $ownerB->id)->value('tenant_id');
         DB::table('identity_memberships')->insert([
             'tenant_id' => $tenantB,
@@ -278,7 +278,7 @@ final class MemberDeletionTest extends TestCase
         ]);
 
         $this->actingAs($ownerA)
-            ->deleteJson('/api/v1/identity/users/'.$memberB->id)
+            ->deleteJson('/api/v1/identity/users/'.$memberB->id, ['username_confirmation' => 'foreigntenantmember'])
             ->assertNotFound();
 
         $this->assertDatabaseHas('users', ['id' => $memberB->id, 'status' => 'active']);
