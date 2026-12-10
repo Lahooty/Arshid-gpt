@@ -49,7 +49,7 @@ final class EloquentContentPageRepository implements ContentPageRepository
 
     public function ownershipHistoryForPage(string $tenantId, int $pageId): ?array
     {
-        $exists = StoredContentPage::query()->where('tenant_id', $tenantId)->whereKey($pageId)->exists();
+        $exists = StoredContentPage::withTrashed()->where('tenant_id', $tenantId)->whereKey($pageId)->exists();
         if (! $exists) {
             return null;
         }
@@ -95,7 +95,7 @@ final class EloquentContentPageRepository implements ContentPageRepository
 
     public function transferPageOwnership(string $tenantId, int $pageId, int $newOwnerUserId, int $actorUserId, string $reason): ?array
     {
-        $page = StoredContentPage::query()
+        $page = StoredContentPage::withTrashed()
             ->where('tenant_id', $tenantId)
             ->whereKey($pageId)
             ->lockForUpdate()
@@ -128,7 +128,7 @@ final class EloquentContentPageRepository implements ContentPageRepository
 
     public function transferOwnershipForUser(string $tenantId, int $departingUserId, int $ownerUserId, int $actorUserId, string $reason): int
     {
-        $pages = StoredContentPage::query()
+        $pages = StoredContentPage::withTrashed()
             ->where('tenant_id', $tenantId)
             ->where(static function ($query) use ($departingUserId): void {
                 $query->where('current_owner_user_id', $departingUserId)
