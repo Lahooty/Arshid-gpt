@@ -4,16 +4,14 @@ declare(strict_types=1);
 
 namespace Modules\Identity\Application\User;
 
+use App\Models\User;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Modules\Content\Application\Ownership\TransferContentOwnershipForDepartingMember;
-use App\Models\User;
 
 final readonly class DeleteMember
 {
-    public function __construct(
-        private TransferContentOwnershipForDepartingMember $contentOwnership,
-    ) {}
+    public function __construct(private TransferContentOwnershipForDepartingMember $contentOwnership) {}
 
     /** @return array{user_id: int, status: string, membership_status: string, transferred_content_count: int, deleted_at: string} */
     public function execute(
