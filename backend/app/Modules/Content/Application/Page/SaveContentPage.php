@@ -37,7 +37,7 @@ final readonly class SaveContentPage
                 blocks: $attributes['blocks'],
                 status: $attributes['status'],
                 authorUserId: $previous->authorUserId ?? $actorUserId,
-                currentOwnerUserId: $previous?->currentOwnerUserId ?? $previous?->authorUserId ?? $actorUserId,
+                currentOwnerUserId: $previous->currentOwnerUserId ?? $previous->authorUserId ?? $actorUserId,
             ));
 
             if ($page->id !== null) {
