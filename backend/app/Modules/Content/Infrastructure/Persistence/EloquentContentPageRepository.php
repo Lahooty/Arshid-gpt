@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Modules\Content\Infrastructure\Persistence;
 
+use Illuminate\Support\Facades\DB;
 use Modules\Content\Application\Page\ContentPageRepository;
 use Modules\Content\Domain\Page\ContentPage;
 use Modules\Content\Infrastructure\Persistence\Models\StoredContentPage;
