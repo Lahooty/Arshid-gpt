@@ -54,8 +54,8 @@ Route::prefix('v1')->middleware('web')->group(function (): void {
         Route::patch('/user/password', [UserController::class, 'changePassword'])->middleware('throttle:6,1')->name('user.password.update');
         Route::get('/identity/users', [UserController::class, 'index'])
             ->middleware('permission:identity.members.view')->name('identity.users.index');
-        Route::get('/identity/users/{userId}', [UserController::class, 'memberProfile'])
-            ->whereNumber('userId')->middleware('permission:identity.members.view')->name('identity.users.show');
+        Route::get('/identity/users/by-username/{username}', [UserController::class, 'memberProfile'])
+            ->where('username', '[A-Za-z0-9._-]+')->middleware('permission:identity.members.view')->name('identity.users.show');
         Route::get('/identity/users/{userId}/avatar', [UserController::class, 'directoryAvatar'])
             ->whereNumber('userId')->middleware('permission:identity.members.view')->name('identity.users.avatar');
         Route::get('/identity/users/{userId}/avatar-options', [UserManagementController::class, 'avatarOptions'])
