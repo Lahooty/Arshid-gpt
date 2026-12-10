@@ -1,0 +1,44 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Modules\Content\Application\Comment;
+
+use Illuminate\Support\Facades\DB;
+
+final readonly class DeleteContentComment
+{
+    public function execute(string $tenantId, int $commentId, int $actorUserId): bool
+    {
+        return DB::transaction(function () use ($tenantId, $commentId, $actorUserId): bool {
+            $comment = DB::table('content_comments')
+                ->where('tenant_id', $tenantId)
+                ->where('id', $commentId)
+                ->whereNull('deleted_at')
+                ->lockForUpdate()
+                ->first();
+            if ($comment === null) {
+                return false;
+            }
+
+            $actorName = DB::table('users')->where('id', $actorUserId)->value('name');
+            DB::table('content_comment_moderation_history')->insert([
+                'tenant_id' => $tenantId,
+                'comment_id' => $commentId,
+                'comment_reference_id' => $commentId,
+                'actor_user_id' => $actorUserId,
+                'actor_name_snapshot' => $actorName,
+                'from_status' => (string) $comment->status,
+                'to_status' => 'deleted',
+                'note' => null,
+                'created_at' => now(),
+            ]);
+            DB::table('content_comments')->where('id', $commentId)->update([
+                'deleted_at' => now(),
+                'updated_at' => now(),
+            ]);
+
+            return true;
+        });
+    }
+}

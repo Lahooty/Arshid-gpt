@@ -9,6 +9,7 @@ use App\Http\Controllers\Asset\MediaWatermarkPresetController;
 use App\Http\Controllers\Automation\AutomationCampaignController;
 use App\Http\Controllers\Business\BusinessProfileController;
 use App\Http\Controllers\Content\ContentPageController;
+use App\Http\Controllers\Content\ContentCommentController;
 use App\Http\Controllers\Identity\AccountController;
 use App\Http\Controllers\Identity\AuthenticationController;
 use App\Http\Controllers\Identity\OtpGatewayController;
@@ -164,6 +165,12 @@ Route::prefix('v1')->middleware('web')->group(function (): void {
         Route::put('/identity/permissions/owner-only/{userId}', [OwnerPermissionController::class, 'update'])
             ->whereNumber('userId')->name('identity.permissions.owner-only.update');
 
+        Route::get('/content/pages/{pageId}/comments', [ContentCommentController::class, 'index'])->whereNumber('pageId')->middleware('permission:content.comments.view')->name('content.comments.index');
+        Route::post('/content/pages/{pageId}/comments', [ContentCommentController::class, 'store'])->whereNumber('pageId')->middleware('permission:content.comments.create')->name('content.comments.store');
+        Route::patch('/content/comments/{commentId}', [ContentCommentController::class, 'update'])->whereNumber('commentId')->middleware('permission:content.comments.update')->name('content.comments.update');
+        Route::post('/content/comments/{commentId}/review', [ContentCommentController::class, 'review'])->whereNumber('commentId')->middleware('permission:content.comments.review')->name('content.comments.review');
+        Route::get('/content/comments/{commentId}/moderation-history', [ContentCommentController::class, 'history'])->whereNumber('commentId')->middleware('permission:content.comments.view')->name('content.comments.history');
+        Route::delete('/content/comments/{commentId}', [ContentCommentController::class, 'destroy'])->whereNumber('commentId')->middleware('permission:content.comments.delete')->name('content.comments.destroy');
         Route::get('/content/pages', [ContentPageController::class, 'index'])->middleware('permission:content.pages.view')->name('content.pages.index');
         Route::post('/content/pages', [ContentPageController::class, 'store'])->middleware('permission:content.pages.create')->name('content.pages.store');
         Route::get('/content/pages/{pageId}', [ContentPageController::class, 'show'])->whereNumber('pageId')->middleware('permission:content.pages.view')->name('content.pages.show');
