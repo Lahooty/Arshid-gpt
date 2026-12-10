@@ -29,7 +29,7 @@ final class UserController extends Controller
         $validated = $request->validate([
             'per_page' => ['sometimes', 'integer', 'min:1', 'max:100'],
             'q' => ['sometimes', 'string', 'max:160'],
-            'status' => ['sometimes', 'in:active,inactive,suspended,pending'],
+            'status' => ['sometimes', 'in:active,inactive,suspended,pending,deleted'],
             'group_code' => ['sometimes', 'string', 'size:4'],
             'role_id' => ['sometimes', 'integer', 'min:1'],
             'joined_from' => ['sometimes', 'date'],
@@ -51,6 +51,8 @@ final class UserController extends Controller
                 'u.username',
                 'u.group_code',
                 'u.status as identity_status',
+                'u.deleted_at',
+                'u.deleted_by_user_id',
                 'u.avatar_asset_id',
                 'm.id as membership_id',
                 'm.status as membership_status',
@@ -66,7 +68,11 @@ final class UserController extends Controller
             });
         }
         if (isset($validated['status'])) {
-            $members->where('m.status', $validated['status']);
+            if ($validated['status'] === 'deleted') {
+                $members->where('u.status', 'deleted')->where('m.status', 'revoked');
+            } else {
+                $members->where('m.status', $validated['status']);
+            }
         }
         if (isset($validated['group_code'])) {
             $members->where('u.group_code', $validated['group_code']);
@@ -186,6 +192,8 @@ final class UserController extends Controller
                 'u.name',
                 'u.email',
                 'u.status as identity_status',
+                'u.deleted_at',
+                'u.deleted_by_user_id',
                 'u.group_code',
                 'u.email_verified_at',
                 'u.person_id',
@@ -306,6 +314,8 @@ final class UserController extends Controller
                 'email' => (string) $member->email,
                 'identity_status' => (string) $member->identity_status,
                 'membership_status' => (string) $member->membership_status,
+                'deleted_at' => $member->deleted_at,
+                'deleted_by_user_id' => $member->deleted_by_user_id === null ? null : (int) $member->deleted_by_user_id,
                 'group_code' => $member->group_code,
                 'email_verified' => $member->email_verified_at !== null,
                 'email_verified_at' => $member->email_verified_at,
