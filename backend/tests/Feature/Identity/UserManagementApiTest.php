@@ -25,6 +25,7 @@ final class UserManagementApiTest extends TestCase
     {
         $owner = app(BootstrapOwner::class)->execute('Person Owner', 'person-owner@example.test', 'password', SiteCountryCode::AZ);
         $personId = (string) $owner->getAttribute('person_id');
+        self::assertNotNull($owner->fresh()->password_changed_at);
 
         $this->assertDatabaseHas('persons', ['id' => $personId, 'country_code' => 'AZ']);
         $identity = DB::table('person_login_identities')->where('person_id', $personId)->where('identity_type', 'email')->first();
