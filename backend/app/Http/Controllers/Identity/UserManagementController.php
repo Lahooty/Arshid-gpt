@@ -492,7 +492,7 @@ final class UserManagementController extends Controller
                     });
             })->count();
         $commentCount = DB::table('content_comments')
-            ->where('tenant_id', $tenantId)->where('author_user_id', $userId)->count();
+            ->where('tenant_id', $tenantId)->where('author_user_id', $userId)->whereNull('deleted_at')->count();
 
         $phrase = Str::upper(Str::random(10));
         $expiresAt = now()->addMinutes(10);

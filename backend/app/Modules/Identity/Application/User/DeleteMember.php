@@ -59,7 +59,7 @@ final readonly class DeleteMember
                 })->count();
             $commentCountBeforeDelete = DB::table('content_comments')
                 ->where('tenant_id', $tenantId)->where('author_user_id', $targetUserId)
-                ->orderBy('id')->lockForUpdate()->get(['id'])->count();
+                ->whereNull('deleted_at')->orderBy('id')->lockForUpdate()->get(['id'])->count();
             abort_unless($contentCountBeforeDelete === $expectedTransferredContentCount
                 && $commentCountBeforeDelete === $expectedAnonymizedCommentCount,
                 409, 'Member data changed after the deletion preview. Generate a new preview before continuing.');

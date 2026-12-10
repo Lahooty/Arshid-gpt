@@ -88,6 +88,26 @@ final class MemberDeletionTest extends TestCase
             'deleted_at' => null,
         ]);
 
+        DB::table('content_comments')->insert([
+            'tenant_id' => $tenantId,
+            'content_page_id' => $pageIds[0],
+            'content_page_reference_id' => $pageIds[0],
+            'page_title_snapshot' => 'owned-page',
+            'page_slug_snapshot' => 'owned-page',
+            'parent_comment_id' => null,
+            'author_user_id' => $member->id,
+            'author_name_snapshot' => 'Historical Author',
+            'author_username_snapshot' => 'historicalauthor',
+            'body' => 'A soft-deleted comment that must not be counted.',
+            'status' => 'published',
+            'review_note' => null,
+            'reviewed_by_user_id' => null,
+            'reviewed_at' => null,
+            'created_at' => now(),
+            'updated_at' => now(),
+            'deleted_at' => now(),
+        ]);
+
         $personalAssetId = DB::table('user_media_assets')->insertGetId([
             'tenant_id' => $tenantId,
             'owner_user_id' => $member->id,
