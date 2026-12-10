@@ -38,6 +38,6 @@ final readonly class ContentPage
     /** @return array<string, mixed> */
     public function toArray(): array
     {
-        return ['id' => $this->id, 'title' => $this->title, 'slug' => $this->slug, 'blocks' => $this->blocks, 'status' => $this->status, 'author_user_id' => $this->authorUserId, 'current_owner_user_id' => $this->currentOwnerUserId];
+        return ['id' => $this->id, 'title' => $this->title, 'slug' => $this->slug, 'blocks' => $this->blocks, 'status' => $this->status, 'author_user_id' => $this->authorUserId];
     }
 }
