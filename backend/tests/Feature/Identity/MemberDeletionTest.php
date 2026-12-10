@@ -246,6 +246,9 @@ final class MemberDeletionTest extends TestCase
             'created_at' => now(), 'updated_at' => now(),
         ]);
 
+        $this->actingAs($owner)->deleteJson('/api/v1/identity/users/'.$member->id)
+            ->assertUnprocessable();
+
         $this->actingAs($owner)->deleteJson('/api/v1/identity/users/'.$member->id, [
             'username_confirmation' => 'Titan',
         ])->assertUnprocessable();
