@@ -9,6 +9,7 @@ use Illuminate\Database\Query\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
+use Modules\Content\Application\Ownership\GetContentPageOwnershipHistory;
 use Modules\Content\Application\Ownership\TransferContentPageOwnership;
 use Modules\Content\Application\Page\ContentPageRepository;
 use Modules\Content\Application\Page\DeleteContentPage;
@@ -57,6 +58,19 @@ final class ContentPageController extends Controller
         abort_if($page === null, 404, 'Page not found.');
 
         return response()->json(['page' => $page->toArray()]);
+    }
+
+    public function ownershipHistory(
+        Request $request,
+        int $pageId,
+        CurrentAccount $accounts,
+        SelectSiteType $siteTypes,
+        GetContentPageOwnershipHistory $ownershipHistory,
+    ): JsonResponse {
+        $tenantId = $this->tenantId($request, $accounts);
+        $this->ensurePagesEnabled($tenantId, $siteTypes);
+
+        return response()->json(['history' => $ownershipHistory->execute($tenantId, $pageId)]);
     }
 
     public function transferOwnership(
