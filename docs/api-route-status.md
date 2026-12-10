@@ -3,7 +3,7 @@
 **Branch:** `backend`  
 **Review type:** Static route/controller/service trace against the current branch; not a claim that the security acceptance suite has passed.  
 **Review date:** 2026-10-09  
-**Scope:** All 37 routes declared in `backend/routes/api.php`.
+**Scope:** All 38 routes declared in `backend/routes/api.php`.
 
 ## Status legend
 
@@ -23,6 +23,7 @@ Do not interpret “baseline present” as “fully secure”. For these routes,
 | 3 | `GET /api/v1/user` | `UserController::show` | `auth`; returns the authenticated user and derived workspace | **Partial.** No active membership/account check in this handler; decide and test whether profile access remains valid for users without active membership. Review serialized user fields. |
 | 4 | `PATCH /api/v1/user` | `UserController::update` | `auth`; validates name; updates authenticated user through `UpdateUserProfile` | **Baseline present.** Verify only the actor's profile can be changed and model serialization does not expose private fields. |
 | 5 | `PATCH /api/v1/identity/users/{userId}/group` | `UserController::changeGroup` → `ChangeUserGroup` | `auth`; service requires persisted account Owner, active target membership, valid site-type group; protects Owner and Super Admin invariants; regenerates SID | **Owner/service guard.** Add negative tests for non-owner, cross-account/inactive target, Owner reassignment, forged group code and Super Admin bypass. |
+| 6 | `PATCH /api/v1/identity/users/{userId}/role` | `UserManagementController::replaceMemberRole` → `ReplaceMembershipRole` | `auth` + `permission:identity.members.manage`; tenant-scoped active membership and role; immutable Owner and active Super Admin target guards; atomic per-membership replacement; activity log | **Pilot implementation.** Feature tests cover replacement, old-role permission removal, new-role permission grant, override/group preservation and cross-tenant role denial; full CI and operational verification pending. |
 | 6 | `GET /api/v1/account` | `AccountController::show` | `auth`; derives account via `CurrentAccount`; database unique index now enforces one membership row per `user_id` | **Invariant implemented; verification pending.** Feature tests cover missing/ambiguous memberships and database uniqueness. Confirm the tests and full CI pass; review serialized account fields. |
 | 7 | `GET /api/v1/settings/site-type-migration` | `SiteTypeMigrationController::show` | `auth`; controller requires persisted Owner identity and filters migration by account tenant | **Owner/service guard.** Test non-owner, absent account, and cross-account migration isolation. |
 | 8 | `POST /api/v1/settings/site-type-migration/retry` | `SiteTypeMigrationController::retry` | `auth`; Owner-only; selects latest failed migration and attempts to mark it running before dispatch | **Partial.** Conditional update does not check affected-row count before dispatch. Add concurrency/idempotency handling and a test proving simultaneous retries cannot enqueue duplicate work. |
