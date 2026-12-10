@@ -168,10 +168,12 @@ final class ContentCommentsApiTest extends TestCase
         ])->assertCreated();
         $commentId = (int) $comment->json('comment.id');
 
-        DB::table('users')->where('id', $member->id)->update([
-            'status' => 'deleted',
-            'deleted_at' => now(),
-        ]);
+        $this->actingAs($owner)->deleteJson('/api/v1/identity/users/'.$member->id, [
+            'username_confirmation' => 'originalcommentauthor',
+            'reason' => 'Author requested account deletion.',
+        ])->assertOk()
+            ->assertJsonPath('member.status', 'deleted')
+            ->assertJsonPath('member.membership_status', 'revoked');
 
         $this->actingAs($owner)->getJson('/api/v1/content/pages/'.$pageId.'/comments')
             ->assertOk()
