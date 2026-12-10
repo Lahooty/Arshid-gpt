@@ -271,6 +271,7 @@ final class ContentPagesApiTest extends TestCase
         $this->patchJson('/api/v1/content/pages/'.$pageId, $this->payload('Cannot edit while pending', 'moderated-page'))->assertStatus(409);
         $this->postJson('/api/v1/content/pages/'.$pageId.'/review', ['decision' => 'reject', 'note' => 'Please revise the introduction.'])
             ->assertOk()->assertJsonPath('review.status', 'rejected');
+        $this->postJson('/api/v1/content/pages/'.$pageId.'/submit')->assertStatus(409);
         $this->patchJson('/api/v1/content/pages/'.$pageId, $this->payload('Revised page', 'moderated-page'))
             ->assertOk()->assertJsonPath('page.status', 'draft')->assertJsonPath('page.review_note', null);
         $this->postJson('/api/v1/content/pages/'.$pageId.'/submit')->assertOk()->assertJsonPath('submission.status', 'waiting');

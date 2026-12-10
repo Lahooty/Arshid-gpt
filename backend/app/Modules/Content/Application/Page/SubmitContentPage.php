@@ -15,7 +15,7 @@ final readonly class SubmitContentPage
         return DB::transaction(function () use ($tenantId, $pageId, $actorUserId): array {
             $page = DB::table('content_pages')->where('tenant_id', $tenantId)->where('id', $pageId)->whereNull('deleted_at')->lockForUpdate()->first();
             if ($page === null) abort(404, 'Page not found.');
-            if (! in_array($page->status, ['draft', 'rejected'], true)) abort(409, 'Only draft or rejected content can be submitted.');
+            if ($page->status !== 'draft') abort(409, 'Only draft content can be submitted. Return rejected content to draft before resubmitting.');
             $from = (string) $page->status;
             DB::table('content_pages')->where('id', $pageId)->update([
                 'status' => 'waiting', 'submitted_at' => now(), 'review_note' => null,
