@@ -9,6 +9,7 @@ use Illuminate\Database\Query\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
+use Modules\Content\Application\Ownership\TransferContentPageOwnership;
 use Modules\Content\Application\Page\ContentPageRepository;
 use Modules\Content\Application\Page\DeleteContentPage;
 use Modules\Content\Application\Page\SaveContentPage;
