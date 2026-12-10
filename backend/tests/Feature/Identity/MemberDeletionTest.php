@@ -1,0 +1,227 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Tests\Feature\Identity;
+
+use App\Models\User;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Hash;
+use Modules\Identity\Application\User\BootstrapOwner;
+use Modules\Settings\Domain\Site\SiteCountryCode;
+use Tests\TestCase;
+
+final class MemberDeletionTest extends TestCase
+{
+    use RefreshDatabase;
+
+    public function test_owner_deletes_member_without_erasing_identity_or_authorship_and_transfers_current_content_ownership(): void
+    {
+        $owner = app(BootstrapOwner::class)->execute(
+            'Deletion Owner',
+            'deletion-owner@example.test',
+            'OwnerPass9!',
+            SiteCountryCode::AZ,
+        );
+        $member = User::factory()->create([
+            'name' => 'Historical Author',
+            'email' => 'historical-author@example.test',
+            'password' => Hash::make('MemberPass9!'),
+            'status' => 'active',
+            'remember_token' => 'remember-me-token',
+        ]);
+        $tenantId = (string) DB::table('accounts')->where('owner_user_id', $owner->id)->value('tenant_id');
+        DB::table('identity_memberships')->insert([
+            'tenant_id' => $tenantId,
+            'user_id' => $member->id,
+            'status' => 'active',
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        $pageIds = [];
+        foreach ([['owned-page', $member->id], ['legacy-page', null]] as [$slug, $currentOwnerId]) {
+            $pageIds[] = DB::table('content_pages')->insertGetId([
+                'tenant_id' => $tenantId,
+                'title' => $slug,
+                'slug' => $slug,
+                'blocks' => json_encode([['type' => 'text', 'data' => ['text' => 'Preserved content']]], JSON_THROW_ON_ERROR),
+                'status' => 'published',
+                'author_user_id' => $member->id,
+                'current_owner_user_id' => $currentOwnerId,
+                'created_at' => now(),
+                'updated_at' => now(),
+            ]);
+        }
+        foreach ($pageIds as $pageId) {
+            DB::table('content_page_author_history')->insert([
+                'tenant_id' => $tenantId,
+                'content_page_id' => $pageId,
+                'author_user_id' => $member->id,
+                'assigned_by_user_id' => $member->id,
+                'assigned_at' => now(),
+            ]);
+        }
+
+        DB::table('sessions')->insert([
+            'id' => 'member-active-session',
+            'user_id' => $member->id,
+            'ip_address' => '127.0.0.1',
+            'user_agent' => 'Member test session',
+            'payload' => 'test-session-payload',
+            'last_activity' => now()->timestamp,
+        ]);
+
+        $this->actingAs($owner)->deleteJson('/api/v1/identity/users/'.$member->id, [
+            'reason' => 'End of collaboration',
+        ])->assertOk()
+            ->assertJsonPath('member.user_id', (int) $member->id)
+            ->assertJsonPath('member.status', 'deleted')
+            ->assertJsonPath('member.membership_status', 'revoked')
+            ->assertJsonPath('member.transferred_content_count', 2);
+
+        $this->assertDatabaseHas('users', [
+            'id' => $member->id,
+            'name' => 'Historical Author',
+            'email' => 'historical-author@example.test',
+            'status' => 'deleted',
+            'deleted_by_user_id' => $owner->id,
+            'remember_token' => null,
+        ]);
+        $this->assertDatabaseHas('identity_memberships', [
+            'tenant_id' => $tenantId,
+            'user_id' => $member->id,
+            'status' => 'revoked',
+        ]);
+        $this->assertDatabaseMissing('sessions', ['id' => 'member-active-session']);
+
+        foreach ($pageIds as $pageId) {
+            $this->assertDatabaseHas('content_pages', [
+                'id' => $pageId,
+                'author_user_id' => $member->id,
+                'current_owner_user_id' => $owner->id,
+                'status' => 'published',
+            ]);
+            $this->assertDatabaseHas('content_page_author_history', [
+                'tenant_id' => $tenantId,
+                'content_page_id' => $pageId,
+                'author_user_id' => $member->id,
+            ]);
+            $this->assertDatabaseHas('content_page_ownership_history', [
+                'tenant_id' => $tenantId,
+                'content_page_id' => $pageId,
+                'previous_owner_user_id' => $member->id,
+                'new_owner_user_id' => $owner->id,
+                'transferred_by_user_id' => $owner->id,
+                'reason' => 'member_deleted',
+            ]);
+        }
+
+        $this->assertDatabaseHas('identity_activity_logs', [
+            'tenant_id' => $tenantId,
+            'actor_user_id' => $owner->id,
+            'target_user_id' => $member->id,
+            'event_key' => 'identity.member.deleted',
+        ]);
+
+        auth()->logout();
+        $this->postJson('/api/v1/auth/login', [
+            'email' => 'historical-author@example.test',
+            'password' => 'MemberPass9!',
+        ])->assertUnprocessable();
+    }
+
+    public function test_account_owner_cannot_be_deleted_through_member_management(): void
+    {
+        $owner = app(BootstrapOwner::class)->execute(
+            'Protected Owner',
+            'protected-delete-owner@example.test',
+            'OwnerPass9!',
+            SiteCountryCode::AZ,
+        );
+
+        $this->actingAs($owner)
+            ->deleteJson('/api/v1/identity/users/'.$owner->id)
+            ->assertForbidden();
+
+        $this->assertDatabaseHas('users', [
+            'id' => $owner->id,
+            'status' => 'active',
+            'deleted_at' => null,
+        ]);
+    }
+
+    public function test_active_super_admin_must_be_revoked_before_account_deletion(): void
+    {
+        $owner = app(BootstrapOwner::class)->execute(
+            'Super Admin Protection Owner',
+            'super-admin-protection-owner@example.test',
+            'OwnerPass9!',
+            SiteCountryCode::AZ,
+        );
+        $member = User::factory()->create(['name' => 'Protected Super Admin']);
+        $tenantId = (string) DB::table('accounts')->where('owner_user_id', $owner->id)->value('tenant_id');
+        DB::table('identity_memberships')->insert([
+            'tenant_id' => $tenantId,
+            'user_id' => $member->id,
+            'status' => 'active',
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+        DB::table('identity_super_admins')->insert([
+            'tenant_id' => $tenantId,
+            'user_id' => $member->id,
+            'previous_group_code' => '1000',
+            'assigned_by_user_id' => $owner->id,
+            'revoked_by_user_id' => null,
+            'status' => 'active',
+            'assigned_at' => now(),
+            'revoked_at' => null,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        $this->actingAs($owner)
+            ->deleteJson('/api/v1/identity/users/'.$member->id)
+            ->assertForbidden();
+
+        $this->assertDatabaseHas('users', ['id' => $member->id, 'status' => 'active']);
+        $this->assertDatabaseHas('identity_memberships', [
+            'tenant_id' => $tenantId,
+            'user_id' => $member->id,
+            'status' => 'active',
+        ]);
+    }
+
+    public function test_member_from_another_account_cannot_be_deleted(): void
+    {
+        $ownerA = app(BootstrapOwner::class)->execute(
+            'Deletion Tenant A',
+            'deletion-tenant-a@example.test',
+            'OwnerPass9!',
+            SiteCountryCode::AZ,
+        );
+        $ownerB = app(BootstrapOwner::class)->execute(
+            'Deletion Tenant B',
+            'deletion-tenant-b@example.test',
+            'OwnerPass9!',
+            SiteCountryCode::AZ,
+        );
+        $memberB = User::factory()->create(['name' => 'Foreign Tenant Member']);
+        $tenantB = (string) DB::table('accounts')->where('owner_user_id', $ownerB->id)->value('tenant_id');
+        DB::table('identity_memberships')->insert([
+            'tenant_id' => $tenantB,
+            'user_id' => $memberB->id,
+            'status' => 'active',
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        $this->actingAs($ownerA)
+            ->deleteJson('/api/v1/identity/users/'.$memberB->id)
+            ->assertNotFound();
+
+        $this->assertDatabaseHas('users', ['id' => $memberB->id, 'status' => 'active']);
+    }
+}
