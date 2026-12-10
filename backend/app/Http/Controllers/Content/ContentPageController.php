@@ -138,7 +138,7 @@ final class ContentPageController extends Controller
             'blocks' => ['required', 'array', 'min:1', 'max:100'],
             'blocks.*.type' => ['required', 'string', 'in:hero,text,faq,cta,gallery,product_grid,contact_form,testimonial'],
             'blocks.*.data' => ['required', 'array'],
-            'status' => ['sometimes', 'string', 'in:draft,waiting,published,rejected'],
+            'status' => ['sometimes', 'string', 'in:draft,published'],
         ]);
         /** @var list<array{type: string, data: array<string, mixed>}> $blocks */
         $blocks = $validated['blocks'];
