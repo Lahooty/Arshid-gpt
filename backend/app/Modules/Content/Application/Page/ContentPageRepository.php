@@ -15,6 +15,9 @@ interface ContentPageRepository
 
     public function save(ContentPage $page): ContentPage;
 
+    /** @return array{previous_owner_user_id: int|null, changed: bool}|null */
+    public function transferPageOwnership(string $tenantId, int $pageId, int $newOwnerUserId, int $actorUserId, string $reason): ?array;
+
     public function transferOwnershipForUser(string $tenantId, int $departingUserId, int $ownerUserId, int $actorUserId, string $reason): int;
 
     public function deleteForTenant(string $tenantId, int $pageId): bool;
