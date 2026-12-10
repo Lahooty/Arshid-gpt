@@ -216,7 +216,7 @@ final class MemberDeletionTest extends TestCase
             ->assertJsonPath('history.0.reason', 'member_deleted');
 
         $this->actingAs($owner)
-            ->getJson('/api/v1/identity/users?status=deleted')
+            ->getJson('/api/v1/identity/users?status=revoked')
             ->assertOk()
             ->assertJsonFragment([
                 'username' => 'historicalauthor',
@@ -234,6 +234,10 @@ final class MemberDeletionTest extends TestCase
             ->assertJsonPath('user.activity.0.event_key', 'identity.member.removed_from_site');
 
         $this->assertDatabaseHas('users', ['id' => $member->id, 'status' => 'active', 'deleted_at' => null]);
+        $this->actingAs($owner)->patchJson('/api/v1/identity/users/'.$member->id, [
+            'name' => 'Should Not Update Former Member',
+        ])->assertStatus(409);
+        $this->actingAs($owner)->getJson('/api/v1/identity/users/'.$member->id.'/avatar-options')->assertNotFound();
         auth()->logout();
         $this->postJson('/api/v1/auth/login', [
             'email' => 'historical-author@example.test',
@@ -367,6 +371,42 @@ final class MemberDeletionTest extends TestCase
 
         $this->assertDatabaseHas('users', ['id' => $member->id, 'status' => 'active', 'deleted_at' => null]);
         $this->assertDatabaseHas('content_pages', ['id' => $pageId, 'current_owner_user_id' => $member->id]);
+    }
+
+
+    public function test_membership_removal_challenge_expires_after_ten_minutes(): void
+    {
+        $owner = app(BootstrapOwner::class)->execute(
+            'Expired Challenge Owner',
+            'expired-challenge-owner@example.test',
+            'OwnerPass9!',
+            SiteCountryCode::AZ,
+        );
+        $member = User::factory()->create(['username' => 'expiredmember', 'status' => 'active']);
+        $tenantId = (string) DB::table('accounts')->where('owner_user_id', $owner->id)->value('tenant_id');
+        DB::table('identity_memberships')->insert([
+            'tenant_id' => $tenantId,
+            'user_id' => $member->id,
+            'status' => 'active',
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        $challenge = $this->actingAs($owner)
+            ->postJson('/api/v1/identity/users/'.$member->id.'/deletion-preview')
+            ->assertOk()
+            ->json('challenge');
+
+        $this->travel(11)->minutes();
+
+        $this->actingAs($owner)->deleteJson('/api/v1/identity/users/'.$member->id, [
+            'challenge_token' => $challenge['token'],
+            'challenge_phrase' => $challenge['phrase'],
+            'confirm_impacts' => true,
+        ])->assertUnprocessable();
+
+        $this->assertDatabaseHas('users', ['id' => $member->id, 'status' => 'active', 'deleted_at' => null]);
+        $this->assertDatabaseHas('identity_memberships', ['tenant_id' => $tenantId, 'user_id' => $member->id, 'status' => 'active']);
     }
 
     public function test_member_from_another_account_cannot_be_deleted(): void
