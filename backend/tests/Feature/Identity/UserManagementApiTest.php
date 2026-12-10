@@ -227,7 +227,7 @@ final class UserManagementApiTest extends TestCase
             'email' => 'profile-details-member@example.test',
             'username' => 'profiledetails',
         ]);
-        $personId = (string) \Illuminate\Support\Str::uuid();
+        $personId = (string) Str::uuid();
         DB::table('persons')->insert([
             'id' => $personId,
             'country_code' => 'IR',
@@ -243,7 +243,7 @@ final class UserManagementApiTest extends TestCase
             'created_at' => now(), 'updated_at' => now(),
         ]);
         DB::table('person_login_identities')->insert([
-            'id' => (string) \Illuminate\Support\Str::uuid(),
+            'id' => (string) Str::uuid(),
             'person_id' => $personId,
             'identity_type' => 'phone',
             'provider' => null,
@@ -257,7 +257,7 @@ final class UserManagementApiTest extends TestCase
             'updated_at' => now(),
         ]);
         DB::table('person_identity_documents')->insert([
-            'id' => (string) \Illuminate\Support\Str::uuid(),
+            'id' => (string) Str::uuid(),
             'person_id' => $personId,
             'document_type' => 'national_id',
             'country_code' => 'IR',
@@ -299,7 +299,7 @@ final class UserManagementApiTest extends TestCase
             'email' => 'profile-reader@example.test',
             'username' => 'profilereader',
         ]);
-        $personId = (string) \Illuminate\Support\Str::uuid();
+        $personId = (string) Str::uuid();
         DB::table('persons')->insert([
             'id' => $personId, 'country_code' => 'IR', 'date_of_birth' => '1990-04-12',
             'gender' => 'female', 'created_at' => now(), 'updated_at' => now(),
@@ -338,7 +338,7 @@ final class UserManagementApiTest extends TestCase
 
     public function test_member_profile_password_security_thresholds_are_45_46_95_and_96_days(): void
     {
-        \Illuminate\Support\Carbon::setTestNow('2026-12-10 12:00:00');
+        Carbon::setTestNow('2026-12-10 12:00:00');
         try {
             $owner = app(BootstrapOwner::class)->execute('Password Age Owner', 'password-age-owner@example.test', 'StrongPass9!', SiteCountryCode::AZ);
             $member = User::factory()->create([
@@ -370,7 +370,7 @@ final class UserManagementApiTest extends TestCase
                 ->assertJsonPath('user.password_age_days', null)
                 ->assertJsonPath('user.password_security_state', 'red');
         } finally {
-            \Illuminate\Support\Carbon::setTestNow();
+            Carbon::setTestNow();
         }
     }
 
