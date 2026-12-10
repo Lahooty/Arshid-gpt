@@ -68,7 +68,7 @@ final class ContentCommentController extends Controller
             $commentId,
             (int) $request->user()->getAuthIdentifier(),
             $validated['body'],
-            array_map('intval', $validated['attachment_asset_ids'] ?? []),
+            array_key_exists('attachment_asset_ids', $validated) ? array_map('intval', $validated['attachment_asset_ids']) : null,
         )]);
     }
 

@@ -14,7 +14,7 @@ final readonly class GetContentComments
     /** @return list<array<string, mixed>> */
     public function forPage(string $tenantId, int $pageId): array
     {
-        return DB::table('content_comments as comment')
+        $rows = DB::table('content_comments as comment')
             ->leftJoin('users as author', 'author.id', '=', 'comment.author_user_id')
             ->where('comment.tenant_id', $tenantId)
             ->where('comment.content_page_reference_id', $pageId)
@@ -38,8 +38,10 @@ final readonly class GetContentComments
                 'comment.created_at',
                 'comment.updated_at',
             ])
-            ->map(fn (object $row): array => $this->serialize($tenantId, $row))
             ->all();
+        $assets = $this->mediaUsages->listCommentAssetIdsForComments($tenantId, array_map(static fn (object $row): int => (int) $row->id, $rows));
+
+        return array_map(fn (object $row): array => $this->serialize($row, $assets[(int) $row->id] ?? []), $rows);
     }
 
     /** @return array<string, mixed>|null */
@@ -68,11 +70,11 @@ final readonly class GetContentComments
                 'comment.updated_at',
             ]);
 
-        return $row === null ? null : $this->serialize($tenantId, $row);
+        return $row === null ? null : $this->serialize($row, $this->mediaUsages->listCommentAssetIds($tenantId, $commentId));
     }
 
     /** @return array<string, mixed> */
-    private function serialize(string $tenantId, object $row): array
+    private function serialize(object $row, array $attachmentAssetIds): array
     {
         $isDeletedAuthor = $row->live_author_status === 'deleted' || $row->live_author_deleted_at !== null;
         $authorName = (string) $row->author_name_snapshot;
@@ -91,7 +93,7 @@ final readonly class GetContentComments
             'review_note' => $row->review_note,
             'reviewed_by_user_id' => $row->reviewed_by_user_id === null ? null : (int) $row->reviewed_by_user_id,
             'reviewed_at' => $row->reviewed_at,
-            'attachment_asset_ids' => $this->mediaUsages->listCommentAssetIds($tenantId, (int) $row->id),
+            'attachment_asset_ids' => $attachmentAssetIds,
             'created_at' => (string) $row->created_at,
             'updated_at' => (string) $row->updated_at,
         ];

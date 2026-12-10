@@ -56,6 +56,28 @@ final class SyncContentCommentMediaUsages
         }
     }
 
+    /** @param list<int> $commentIds
+     * @return array<int, list<int>>
+     */
+    public function listCommentAssetIdsForComments(string $tenantId, array $commentIds): array
+    {
+        if ($commentIds === []) {
+            return [];
+        }
+
+        $result = [];
+        foreach (DB::table('site_media_usages')
+            ->where('tenant_id', $tenantId)
+            ->where('content_type', 'content_comment')
+            ->whereIn('content_id', array_map('strval', $commentIds))
+            ->orderBy('usage_key')
+            ->get(['content_id', 'asset_id']) as $usage) {
+            $result[(int) $usage->content_id][] = (int) $usage->asset_id;
+        }
+
+        return $result;
+    }
+
     /** @return list<int> */
     public function listCommentAssetIds(string $tenantId, int $commentId): array
     {

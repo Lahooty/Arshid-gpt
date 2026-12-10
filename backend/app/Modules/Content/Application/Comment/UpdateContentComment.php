@@ -12,7 +12,7 @@ final readonly class UpdateContentComment
     public function __construct(private SyncContentCommentMediaUsages $mediaUsages) {}
 
     /** @param list<int> $attachmentAssetIds */
-    public function execute(string $tenantId, int $commentId, int $actorUserId, string $body, array $attachmentAssetIds): array
+    public function execute(string $tenantId, int $commentId, int $actorUserId, string $body, ?array $attachmentAssetIds): array
     {
         return DB::transaction(function () use ($tenantId, $commentId, $actorUserId, $body, $attachmentAssetIds): array {
             $comment = DB::table('content_comments')
@@ -37,7 +37,9 @@ final readonly class UpdateContentComment
                 'reviewed_at' => null,
                 'updated_at' => now(),
             ]);
-            $this->mediaUsages->syncComment($tenantId, $commentId, $attachmentAssetIds);
+            if ($attachmentAssetIds !== null) {
+                $this->mediaUsages->syncComment($tenantId, $commentId, $attachmentAssetIds);
+            }
             DB::table('content_comment_moderation_history')->insert([
                 'tenant_id' => $tenantId,
                 'comment_id' => $commentId,
