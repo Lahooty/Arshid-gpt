@@ -21,15 +21,16 @@ final readonly class ReviewContentPage
             abort_unless($page->status === 'waiting', 409, 'Only content waiting for review can be reviewed.');
             abort_unless(in_array($decision, ['approve', 'reject'], true), 422, 'Invalid review decision.');
             if ($decision === 'reject') abort_if(trim((string) $note) === '', 422, 'A rejection reason is required.');
+            $normalizedNote = $note === null ? null : trim($note);
             $status = $decision === 'approve' ? 'published' : 'rejected';
             $now = now();
             DB::table('content_pages')->where('id', $pageId)->update([
-                'status' => $status, 'review_note' => $note, 'reviewed_by_user_id' => $actorUserId,
+                'status' => $status, 'review_note' => $normalizedNote, 'reviewed_by_user_id' => $actorUserId,
                 'reviewed_at' => $now, 'updated_at' => $now,
             ]);
             DB::table('content_page_moderation_history')->insert([
                 'tenant_id' => $tenantId, 'content_page_id' => $pageId, 'actor_user_id' => $actorUserId,
-                'from_status' => 'waiting', 'to_status' => $status, 'note' => $note, 'created_at' => $now,
+                'from_status' => 'waiting', 'to_status' => $status, 'note' => $normalizedNote, 'created_at' => $now,
             ]);
             if ($status === 'published') {
                 $this->events->publish(new ContentPagePublished(
@@ -37,7 +38,7 @@ final readonly class ReviewContentPage
                     publishedAt: new \DateTimeImmutable,
                 ), $tenantId);
             }
-            return ['page_id' => $pageId, 'status' => $status, 'review_note' => $note, 'reviewed_at' => $now->toISOString()];
+            return ['page_id' => $pageId, 'status' => $status, 'review_note' => $normalizedNote, 'reviewed_at' => $now->toISOString()];
         });
     }
 }

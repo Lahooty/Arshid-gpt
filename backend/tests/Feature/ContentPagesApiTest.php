@@ -280,8 +280,8 @@ final class ContentPagesApiTest extends TestCase
 
         $this->deleteJson('/api/v1/content/pages/'.$pageId)->assertOk();
         $this->assertSoftDeleted('content_pages', ['tenant_id' => $tenantId, 'id' => $pageId]);
-        $this->getJson('/api/v1/content/pages/'.$pageId.'/moderation-history')->assertOk()->assertJsonCount(5, 'history');
-        self::assertSame(5, DB::table('content_page_moderation_history')->where('tenant_id', $tenantId)->where('content_page_id', $pageId)->count());
+        $this->getJson('/api/v1/content/pages/'.$pageId.'/moderation-history')->assertOk()->assertJsonCount(6, 'history')->assertJsonPath('history.5.to_status', 'deleted');
+        self::assertSame(6, DB::table('content_page_moderation_history')->where('tenant_id', $tenantId)->where('content_page_id', $pageId)->count());
     }
 
     public function test_deleting_published_page_preserves_non_indexable_url_history(): void

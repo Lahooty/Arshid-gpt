@@ -18,7 +18,7 @@ final readonly class DeleteContentPage
         private SyncContentPageMediaUsages $mediaUsages,
     ) {}
 
-    public function execute(string $tenantId, int $pageId): bool
+    public function execute(string $tenantId, int $pageId, int $actorUserId): bool
     {
         return DB::transaction(function () use ($tenantId, $pageId): bool {
             $page = $this->pages->findForTenant($tenantId, $pageId);
@@ -26,6 +26,16 @@ final readonly class DeleteContentPage
             if ($page === null) {
                 return false;
             }
+
+            DB::table('content_page_moderation_history')->insert([
+                'tenant_id' => $tenantId,
+                'content_page_id' => $pageId,
+                'actor_user_id' => $actorUserId,
+                'from_status' => $page->status,
+                'to_status' => 'deleted',
+                'note' => null,
+                'created_at' => now(),
+            ]);
 
             // Always publish the deletion tombstone. The URL consumer may already
             // hold an identity from an earlier publication, even if the page was

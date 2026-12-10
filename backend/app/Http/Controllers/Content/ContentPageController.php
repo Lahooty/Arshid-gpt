@@ -136,7 +136,7 @@ final class ContentPageController extends Controller
     {
         $tenantId = $this->tenantId($request, $accounts);
         $this->ensurePagesEnabled($tenantId, $siteTypes);
-        abort_unless($deletePage->execute($tenantId, $pageId), 404, 'Page not found.');
+        abort_unless($deletePage->execute($tenantId, $pageId, (int) $request->user()->getAuthIdentifier()), 404, 'Page not found.');
 
         return response()->json(['deleted' => true]);
     }
