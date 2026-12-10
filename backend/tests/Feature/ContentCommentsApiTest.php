@@ -1,0 +1,200 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Tests\Feature;
+
+use App\Models\User;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
+use Modules\Identity\Application\Account\CurrentAccount;
+use Modules\Identity\Application\User\BootstrapOwner;
+use Modules\Settings\Application\Site\SelectSiteType;
+use Modules\Settings\Domain\Site\SiteCountryCode;
+use Modules\Settings\Domain\Site\SiteType;
+use Tests\TestCase;
+
+final class ContentCommentsApiTest extends TestCase
+{
+    use RefreshDatabase;
+
+    /** @return array{0: User, 1: string, 2: int} */
+    private function createPublishedPage(string $email): array
+    {
+        $owner = app(BootstrapOwner::class)->execute('Comment Owner', $email, 'OwnerPass9!', SiteCountryCode::AZ);
+        $account = app(CurrentAccount::class)->forUser((int) $owner->getAuthIdentifier());
+        self::assertNotNull($account);
+        $tenantId = (string) $account->tenant_id;
+        app(SelectSiteType::class)->execute($tenantId, SiteType::PERSONAL);
+
+        $response = $this->actingAs($owner)->postJson('/api/v1/content/pages', [
+            'title' => 'Comments page',
+            'slug' => 'comments-page',
+            'status' => 'published',
+            'blocks' => [['type' => 'text', 'data' => ['body' => 'Public page']]],
+        ])->assertCreated();
+
+        return [$owner, $tenantId, (int) $response->json('page.id')];
+    }
+
+    public function test_comment_requires_moderation_can_be_revised_and_keeps_full_history_after_delete(): void
+    {
+        [$owner, $tenantId, $pageId] = $this->createPublishedPage('comments-lifecycle@example.test');
+
+        $created = $this->actingAs($owner)->postJson('/api/v1/content/pages/'.$pageId.'/comments', [
+            'body' => '  First version of the comment  ',
+        ])->assertCreated()
+            ->assertJsonPath('comment.body', 'First version of the comment')
+            ->assertJsonPath('comment.status', 'waiting');
+        $commentId = (int) $created->json('comment.id');
+
+        $this->postJson('/api/v1/content/comments/'.$commentId.'/review', [
+            'decision' => 'reject',
+            'note' => 'Please add more detail.',
+        ])->assertOk()->assertJsonPath('review.status', 'rejected');
+
+        $this->patchJson('/api/v1/content/comments/'.$commentId, [
+            'body' => 'Revised comment with more detail.',
+        ])->assertOk()->assertJsonPath('comment.status', 'waiting');
+
+        $this->postJson('/api/v1/content/comments/'.$commentId.'/review', [
+            'decision' => 'approve',
+        ])->assertOk()->assertJsonPath('review.status', 'published');
+
+        $this->getJson('/api/v1/content/pages/'.$pageId.'/comments')
+            ->assertOk()
+            ->assertJsonCount(1, 'comments')
+            ->assertJsonPath('comments.0.status', 'published')
+            ->assertJsonPath('comments.0.body', 'Revised comment with more detail.');
+
+        $this->getJson('/api/v1/content/comments/'.$commentId.'/moderation-history')
+            ->assertOk()
+            ->assertJsonCount(4, 'history')
+            ->assertJsonPath('history.1.to_status', 'rejected')
+            ->assertJsonPath('history.1.note', 'Please add more detail.')
+            ->assertJsonPath('history.2.from_status', 'rejected')
+            ->assertJsonPath('history.2.to_status', 'waiting');
+
+        $this->deleteJson('/api/v1/content/comments/'.$commentId)->assertOk();
+        $this->getJson('/api/v1/content/comments/'.$commentId.'/moderation-history')
+            ->assertOk()
+            ->assertJsonCount(5, 'history')
+            ->assertJsonPath('history.4.to_status', 'deleted');
+
+        $this->assertSoftDeleted('content_comments', [
+            'tenant_id' => $tenantId,
+            'id' => $commentId,
+        ]);
+        self::assertSame(5, DB::table('content_comment_moderation_history')
+            ->where('tenant_id', $tenantId)
+            ->where('comment_reference_id', $commentId)
+            ->count());
+    }
+
+    public function test_replies_are_limited_to_one_level_and_require_a_published_parent(): void
+    {
+        [$owner, , $pageId] = $this->createPublishedPage('comments-replies@example.test');
+
+        $parent = $this->actingAs($owner)->postJson('/api/v1/content/pages/'.$pageId.'/comments', [
+            'body' => 'Parent comment',
+        ])->assertCreated();
+        $parentId = (int) $parent->json('comment.id');
+
+        $this->postJson('/api/v1/content/pages/'.$pageId.'/comments', [
+            'body' => 'Cannot reply while parent is waiting',
+            'parent_comment_id' => $parentId,
+        ])->assertStatus(409);
+
+        $this->postJson('/api/v1/content/comments/'.$parentId.'/review', ['decision' => 'approve'])->assertOk();
+
+        $reply = $this->postJson('/api/v1/content/pages/'.$pageId.'/comments', [
+            'body' => 'First-level reply',
+            'parent_comment_id' => $parentId,
+        ])->assertCreated()->assertJsonPath('comment.parent_comment_id', $parentId);
+        $replyId = (int) $reply->json('comment.id');
+
+        $this->postJson('/api/v1/content/pages/'.$pageId.'/comments', [
+            'body' => 'Nested reply is not allowed',
+            'parent_comment_id' => $replyId,
+        ])->assertUnprocessable();
+    }
+
+    public function test_deleted_author_is_anonymous_in_display_but_original_identity_is_retained(): void
+    {
+        [$owner, $tenantId, $pageId] = $this->createPublishedPage('comments-anonymous@example.test');
+        $member = User::factory()->create([
+            'name' => 'Original Comment Author',
+            'username' => 'originalcommentauthor',
+            'status' => 'active',
+        ]);
+        DB::table('identity_memberships')->insert([
+            'tenant_id' => $tenantId,
+            'user_id' => $member->id,
+            'status' => 'active',
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+        $permissionId = DB::table('identity_permissions')->where('key', 'content.comments.create')->value('id');
+        self::assertNotNull($permissionId);
+        DB::table('identity_user_permission_overrides')->insert([
+            'tenant_id' => $tenantId,
+            'user_id' => $member->id,
+            'permission_id' => (int) $permissionId,
+            'effect' => 'allow',
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        $comment = $this->actingAs($member)->postJson('/api/v1/content/pages/'.$pageId.'/comments', [
+            'body' => 'Keep my words but hide my public identity.',
+        ])->assertCreated();
+        $commentId = (int) $comment->json('comment.id');
+
+        DB::table('users')->where('id', $member->id)->update([
+            'status' => 'deleted',
+            'deleted_at' => now(),
+        ]);
+
+        $this->actingAs($owner)->getJson('/api/v1/content/pages/'.$pageId.'/comments')
+            ->assertOk()
+            ->assertJsonPath('comments.0.author_display_name', 'Anonymous User')
+            ->assertJsonPath('comments.0.author_identity_deleted', true)
+            ->assertJsonPath('comments.0.author_name', 'Original Comment Author')
+            ->assertJsonPath('comments.0.author_username', 'originalcommentauthor');
+
+        $this->assertDatabaseHas('content_comments', [
+            'id' => $commentId,
+            'author_user_id' => $member->id,
+            'author_name_snapshot' => 'Original Comment Author',
+            'author_username_snapshot' => 'originalcommentauthor',
+        ]);
+    }
+
+    public function test_comment_endpoints_enforce_permissions_and_tenant_isolation(): void
+    {
+        [$owner, $tenantId, $pageId] = $this->createPublishedPage('comments-security@example.test');
+        $member = User::factory()->create(['status' => 'active']);
+        DB::table('identity_memberships')->insert([
+            'tenant_id' => $tenantId,
+            'user_id' => $member->id,
+            'status' => 'active',
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        $this->actingAs($member)->postJson('/api/v1/content/pages/'.$pageId.'/comments', [
+            'body' => 'No permission comment',
+        ])->assertForbidden();
+
+        $other = app(BootstrapOwner::class)->execute('Other Comment Owner', 'comments-other@example.test', 'OwnerPass9!', SiteCountryCode::AZ);
+        $otherAccount = app(CurrentAccount::class)->forUser((int) $other->getAuthIdentifier());
+        self::assertNotNull($otherAccount);
+        app(SelectSiteType::class)->execute((string) $otherAccount->tenant_id, SiteType::PERSONAL);
+
+        $this->actingAs($other)->getJson('/api/v1/content/pages/'.$pageId.'/comments')->assertNotFound();
+        $this->assertDatabaseMissing('content_comments', [
+            'tenant_id' => $tenantId,
+            'body' => 'No permission comment',
+        ]);
+    }
+}
