@@ -82,6 +82,20 @@ final readonly class DeleteMember
                 'updated_at' => $now,
             ]);
 
+            // The identity remains valid globally, but every active credential for this
+            // single-site deployment is revoked when site membership is removed.
+            DB::table('users')->where('id', $targetUserId)->update([
+                'remember_token' => null,
+                'updated_at' => $now,
+            ]);
+            DB::table('sessions')->where('user_id', $targetUserId)->delete();
+            if (Schema::hasTable('personal_access_tokens')) {
+                DB::table('personal_access_tokens')
+                    ->where('tokenable_type', User::class)
+                    ->where('tokenable_id', $targetUserId)
+                    ->delete();
+            }
+
             DB::table('identity_activity_logs')->insert([
                 'tenant_id' => $tenantId,
                 'actor_user_id' => $actorUserId,

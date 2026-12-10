@@ -160,7 +160,7 @@ final class MemberDeletionTest extends TestCase
             'user_id' => $member->id,
             'status' => 'revoked',
         ]);
-        $this->assertDatabaseHas('sessions', ['id' => 'member-active-session', 'user_id' => $member->id]);
+        $this->assertDatabaseMissing('sessions', ['id' => 'member-active-session']);
         $this->assertDatabaseHas('user_media_assets', [
             'id' => $personalAssetId,
             'owner_user_id' => $member->id,
@@ -238,7 +238,7 @@ final class MemberDeletionTest extends TestCase
         $this->postJson('/api/v1/auth/login', [
             'email' => 'historical-author@example.test',
             'password' => 'MemberPass9!',
-        ])->assertOk();
+        ])->assertUnprocessable();
     }
 
     public function test_account_owner_cannot_be_deleted_through_member_management(): void
