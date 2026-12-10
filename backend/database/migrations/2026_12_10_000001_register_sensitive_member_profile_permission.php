@@ -12,7 +12,6 @@ return new class extends Migration
 
     public function up(): void
     {
-        [$resource, $action] = explode('.', self::PERMISSION, 2);
         $exists = DB::table('identity_permissions')->where('key', self::PERMISSION)->exists();
         if (! $exists) {
             DB::table('identity_permissions')->insert([
