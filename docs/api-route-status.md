@@ -98,6 +98,7 @@ The following Identity API routes were added to the backend branch and are prote
 | GET | /api/v1/identity/activity | identity.activity.view | Read account-scoped audit events |
 | GET / PATCH | /api/v1/identity/settings | identity.settings.view / identity.settings.manage | Read and persist user policy settings |
 | DELETE | /api/v1/identity/users/{userId} | identity.members.delete | Retain identity/history, revoke access, and transfer supported content ownership to Owner |
+| POST | /api/v1/content/pages/{pageId}/ownership | content.pages.ownership.transfer | Independently transfer current page ownership to another active member; preserve original authorship and append ownership history |
 
 The member directory also supports q, status, group_code, role_id, joined_from, joined_to, sort, direction, and capped per_page filters. Role-based filtering includes the current account's role scope.
 
