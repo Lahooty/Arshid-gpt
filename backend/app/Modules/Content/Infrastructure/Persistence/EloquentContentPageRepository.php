@@ -43,6 +43,39 @@ final class EloquentContentPageRepository implements ContentPageRepository
         return $this->toDomain($model);
     }
 
+    public function transferPageOwnership(string $tenantId, int $pageId, int $newOwnerUserId, int $actorUserId, string $reason): ?array
+    {
+        $page = StoredContentPage::query()
+            ->where('tenant_id', $tenantId)
+            ->whereKey($pageId)
+            ->lockForUpdate()
+            ->first();
+
+        if ($page === null) {
+            return null;
+        }
+
+        $previousOwnerId = $page->current_owner_user_id ?? $page->author_user_id;
+        $previousOwnerId = $previousOwnerId === null ? null : (int) $previousOwnerId;
+        if ($previousOwnerId === $newOwnerUserId) {
+            return ['previous_owner_user_id' => $previousOwnerId, 'changed' => false];
+        }
+
+        DB::table('content_page_ownership_history')->insert([
+            'tenant_id' => $tenantId,
+            'content_page_id' => $pageId,
+            'previous_owner_user_id' => $previousOwnerId,
+            'new_owner_user_id' => $newOwnerUserId,
+            'transferred_by_user_id' => $actorUserId,
+            'reason' => $reason,
+            'transferred_at' => now(),
+        ]);
+
+        $page->forceFill(['current_owner_user_id' => $newOwnerUserId])->save();
+
+        return ['previous_owner_user_id' => $previousOwnerId, 'changed' => true];
+    }
+
     public function transferOwnershipForUser(string $tenantId, int $departingUserId, int $ownerUserId, int $actorUserId, string $reason): int
     {
         $pages = StoredContentPage::query()
