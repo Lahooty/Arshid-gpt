@@ -98,7 +98,7 @@ final readonly class GetContentComments
     private function serialize(object $row, array $attachmentAssetIds): array
     {
         $isDeletedAuthor = $row->author_user_id === null || $row->live_author_status === 'deleted' || $row->live_author_deleted_at !== null;
-        $isMembershipRevoked = $row->live_membership_status !== 'active';
+        $isMembershipRevoked = $row->live_membership_status === null || $row->live_membership_status === 'revoked';
         $isAnonymous = $isDeletedAuthor || $isMembershipRevoked;
         $authorName = (string) $row->author_name_snapshot;
 
