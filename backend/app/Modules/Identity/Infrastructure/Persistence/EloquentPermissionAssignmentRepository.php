@@ -17,36 +17,39 @@ final class EloquentPermissionAssignmentRepository implements PermissionAssignme
 
     public function roleDecisions(string $tenantId, int $userId): array
     {
+        $membership = DB::table('identity_memberships')->where('tenant_id', $tenantId)
+            ->where('user_id', $userId)->where('status', 'active')->first(['id']);
+        if ($membership === null) {
+            return [];
+        }
+
+        $directRoleId = DB::table('identity_membership_roles')->where('tenant_id', $tenantId)
+            ->where('membership_id', $membership->id)->value('role_id');
+        $roleIds = $directRoleId !== null
+            ? [(int) $directRoleId]
+            : DB::table('identity_user_groups as ug')
+                ->join('identity_group_roles as gr', 'gr.group_id', '=', 'ug.group_id')
+                ->join('identity_groups as g', 'g.id', '=', 'ug.group_id')
+                ->where('ug.membership_id', $membership->id)->where('g.tenant_id', $tenantId)
+                ->pluck('gr.role_id')->map(static fn ($id): int => (int) $id)->all();
+
+        if ($roleIds === []) {
+            return [];
+        }
         $rows = DB::table('identity_role_permissions')
             ->join('identity_permissions', 'identity_permissions.id', '=', 'identity_role_permissions.permission_id')
             ->join('identity_roles', 'identity_roles.id', '=', 'identity_role_permissions.role_id')
-            ->join('identity_group_roles', 'identity_group_roles.role_id', '=', 'identity_role_permissions.role_id')
-            ->join('identity_groups', 'identity_groups.id', '=', 'identity_group_roles.group_id')
-            ->join('identity_user_groups', 'identity_user_groups.group_id', '=', 'identity_group_roles.group_id')
-            ->join('identity_memberships', 'identity_memberships.id', '=', 'identity_user_groups.membership_id')
-            ->where('identity_memberships.tenant_id', $tenantId)
-            ->where('identity_roles.tenant_id', $tenantId)
+            ->whereIn('identity_roles.id', $roleIds)->where('identity_roles.tenant_id', $tenantId)
             ->where('identity_roles.role_class', '!=', 'owner')
-            ->where('identity_groups.tenant_id', $tenantId)
-            ->where('identity_memberships.user_id', $userId)
-            ->where('identity_memberships.status', 'active')
-            ->select('identity_permissions.key', 'identity_role_permissions.effect')
-            ->get();
+            ->select('identity_permissions.key', 'identity_role_permissions.effect')->get();
 
         $decisions = [];
-
         foreach ($rows as $row) {
             $decision = PermissionDecision::from($row->effect);
             $current = $decisions[$row->key] ?? null;
-
-            $decisions[$row->key] = (
-                $current === PermissionDecision::DENY
-                || $decision === PermissionDecision::DENY
-            )
-                ? PermissionDecision::DENY
-                : PermissionDecision::ALLOW;
+            $decisions[$row->key] = ($current === PermissionDecision::DENY || $decision === PermissionDecision::DENY)
+                ? PermissionDecision::DENY : PermissionDecision::ALLOW;
         }
-
         return $decisions;
     }
 
@@ -114,19 +117,24 @@ final class EloquentPermissionAssignmentRepository implements PermissionAssignme
 
     public function roleGrantsAllPermissions(string $tenantId, int $userId): bool
     {
-        return DB::table('identity_roles')
-            ->join('identity_group_roles', 'identity_group_roles.role_id', '=', 'identity_roles.id')
-            ->join('identity_groups', 'identity_groups.id', '=', 'identity_group_roles.group_id')
-            ->join('identity_user_groups', 'identity_user_groups.group_id', '=', 'identity_group_roles.group_id')
-            ->join('identity_memberships', 'identity_memberships.id', '=', 'identity_user_groups.membership_id')
-            ->where('identity_memberships.tenant_id', $tenantId)
-            ->where('identity_roles.tenant_id', $tenantId)
-            ->where('identity_roles.role_class', '!=', 'owner')
-            ->where('identity_groups.tenant_id', $tenantId)
-            ->where('identity_memberships.user_id', $userId)
-            ->where('identity_memberships.status', 'active')
-            ->where('identity_roles.grants_all_permissions', true)
-            ->exists();
+        $membership = DB::table('identity_memberships')->where('tenant_id', $tenantId)
+            ->where('user_id', $userId)->where('status', 'active')->first(['id']);
+        if ($membership === null) {
+            return false;
+        }
+        $directRoleId = DB::table('identity_membership_roles')->where('tenant_id', $tenantId)
+            ->where('membership_id', $membership->id)->value('role_id');
+        $roleIds = $directRoleId !== null
+            ? [(int) $directRoleId]
+            : DB::table('identity_user_groups as ug')
+                ->join('identity_group_roles as gr', 'gr.group_id', '=', 'ug.group_id')
+                ->join('identity_groups as g', 'g.id', '=', 'ug.group_id')
+                ->where('ug.membership_id', $membership->id)->where('g.tenant_id', $tenantId)
+                ->pluck('gr.role_id')->map(static fn ($id): int => (int) $id)->all();
+
+        return $roleIds !== [] && DB::table('identity_roles')->whereIn('id', $roleIds)
+            ->where('tenant_id', $tenantId)->where('role_class', '!=', 'owner')
+            ->where('grants_all_permissions', true)->exists();
     }
 
     public function userBelongsToTenant(string $tenantId, int $userId): bool

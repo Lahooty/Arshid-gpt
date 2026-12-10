@@ -63,6 +63,8 @@ Route::prefix('v1')->middleware('web')->group(function (): void {
         Route::get('/identity/users/{userId}/avatar-options/{assetId}', [UserManagementController::class, 'avatarOptionPreview'])
             ->whereNumber('userId')->whereNumber('assetId')
             ->middleware('permission:identity.members.manage')->name('identity.users.avatar-options.preview');
+        Route::patch('/identity/users/{userId}/role', [UserManagementController::class, 'replaceMemberRole'])
+            ->whereNumber('userId')->middleware('permission:identity.members.manage')->name('identity.users.role.update');
         Route::patch('/identity/users/{userId}/status', [UserManagementController::class, 'changeMemberStatus'])
             ->whereNumber('userId')->middleware('permission:identity.members.manage')->name('identity.users.status.update');
         Route::patch('/identity/users/{userId}', [UserManagementController::class, 'updateMemberProfile'])
