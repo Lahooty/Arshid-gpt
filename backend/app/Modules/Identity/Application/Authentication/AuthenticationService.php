@@ -70,7 +70,6 @@ final class AuthenticationService
         }
 
         DB::table('identity_activity_logs')->insert([
-            'tenant_id' => null,
             'actor_user_id' => $userId,
             'target_user_id' => $userId,
             'event_key' => $eventKey,
