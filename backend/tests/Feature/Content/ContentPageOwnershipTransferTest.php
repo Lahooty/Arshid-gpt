@@ -86,6 +86,14 @@ final class ContentPageOwnershipTransferTest extends TestCase
         ]);
 
         $this->actingAs($owner)
+            ->getJson('/api/v1/content/pages/'.$pageId.'/ownership-history')
+            ->assertOk()
+            ->assertJsonPath('history.0.previous_owner_name', 'Page Owner')
+            ->assertJsonPath('history.0.new_owner_name', 'New Content Owner')
+            ->assertJsonPath('history.0.transferred_by_name', 'Page Owner')
+            ->assertJsonPath('history.0.reason', 'manual_transfer');
+
+        $this->actingAs($owner)
             ->postJson('/api/v1/content/pages/'.$pageId.'/ownership', [
                 'new_owner_user_id' => $target->id,
             ])
