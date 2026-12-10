@@ -47,7 +47,7 @@ Laravel version policy: use the current stable major release at implementation t
 
 The platform is partitioned into exactly **22 bounded contexts**. Each owns its domain data, invariants, and public contracts. This is the canonical inventory; other documents must refer to this list rather than maintain competing numbered inventories.
 
-1. **Identity** — users, credentials, memberships, roles, permissions, authentication, and account membership.
+1. **Identity** — users, credentials, roles, permissions, authentication, and user lifecycle within the one installation.
 2. **Content** — editorial pages/posts, categories, versions, and publication lifecycle.
 3. **Website Builder** — page composition, structured page data, sections/blocks/components, reusable components, themes/templates, and preview/published presentation state. It is independent from Content (ADR 0007).
 4. **Experience** — customer-facing experiential offerings and their configuration.
@@ -81,7 +81,7 @@ The canonical numbered list lives only in this section of `MASTER_CONTEXT.md`. `
 - Domain richness lives in the domain layer; controllers and repositories stay thin (rules 1, 2, 10, 11).
 - Contexts are strictly encapsulated: no shared tables, no cross-context joins; integration via public contracts and domain events through the Event Bus (rules 3–6).
 - `OutboxMessage` is infrastructure, not a domain aggregate (rule 7).
-- Arshida V1 manages one site per deployment/account; do not introduce site collections, cross-site administration, or multi-site provisioning. A retained `tenant_id` is an internal account/data-isolation boundary for that single site, not a mechanism for managing multiple websites. It must be derived from authenticated server-side membership/context, never client input.
+- Arshida V1 manages exactly one site per installation and one independent database per installation. Do not introduce site collections, tenant identifiers, memberships, cross-site administration, or multi-site provisioning. The installation database itself is the site-data boundary; no per-row tenant scoping or tenant-context resolution is required.
 - AI is permission-controlled, with no unrestricted DB access and no arbitrary SQL (rules 12–14).
 - Production changes require human approval and flow only through application migrations (rules 15–17).
 - Critical tests are never deleted or weakened (rule 18).

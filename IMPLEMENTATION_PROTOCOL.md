@@ -32,13 +32,13 @@ Infrastructure (Eloquent models, mappers, repositories, Event Bus, Outbox)
 - Eloquent models live in infrastructure and are never passed across context boundaries (rule 2).
 - Cross-context access: application contracts and events only (rules 3–5). No shared tables, no joins (rules 3–4).
 
-## 4. Account isolation and single-site scope in code
+## 4. Single-installation, single-site scope in code
 
-- Arshida V1 manages one website per deployment/account. Do not implement a site registry, multiple website records under one account, cross-site administration, or per-request switching among site databases.
-- Within the single site's database, retained tenant-owned tables may carry `tenant_id` as an internal account/data-isolation boundary, with appropriate constraints and indexes. This is not a multi-site CMS mechanism.
-- Tenant context is resolved from authenticated membership and bound into request/application context. Middleware and repository scoping enforce it.
-- Client-supplied tenant identifiers are untrusted and must never drive data access on their own.
-- Tests must include isolation cases: a user must never read or mutate data outside their authorized account scope.
+- Each deployment is one independent CMS installation with one website and one database.
+- Do not add tenant IDs, membership records, account/site registries, cross-site administration, per-request website switching, or tenant-scoped repositories.
+- Website configuration and all business records belong directly to the one installation. The canonical hostname is a setting of that website, not a tenant lookup key.
+- Authorization is based on the authenticated user, role, permissions, overrides, and resource-specific rules inside this installation.
+- Tests must prove that unauthenticated users cannot access protected data, users cannot exceed their permissions, and personal media remains isolated from site media.
 
 ## 5. AI integration rules
 
@@ -50,7 +50,7 @@ Infrastructure (Eloquent models, mappers, repositories, Event Bus, Outbox)
 ## 6. Data and migrations
 
 - Schema changes only via Laravel Migrations, committed with the code that needs them (rule 17).
-- Migrations are reviewed for tenant scoping, constraints, indexes, and reversibility.
+- Migrations are reviewed for single-installation invariants, constraints, indexes, data preservation, and reversibility.
 - Production database changes happen only through the application's migration path (rule 16). No console access to mutate production data.
 
 ## 7. Testing requirements
@@ -60,7 +60,7 @@ Infrastructure (Eloquent models, mappers, repositories, Event Bus, Outbox)
 | Unit | Domain objects, value objects, domain services | Module-local (`backend/tests` / module boundary) | All domain logic |
 | Feature / integration | Application contracts, HTTP endpoints, event dispatch, outbox | Module-local | All use cases |
 | Cross-context contract | Provider/consumer contract tests for each public contract | Module-local (consumer side may live in root suite) | Every published contract |
-| Tenant isolation | Cross-tenant access attempts | Module-local | Every tenant-owned endpoint/operation |
+| Installation boundary | Authentication and permission boundaries within the one installation | Module-local | Every protected endpoint/operation |
 | Architecture / boundary | Module dependency rules (no cross-context imports) | Root `tests/` | Every module, in CI |
 | Full integration / E2E | Concerns genuinely spanning modules; critical business flows | Root `tests/` | Roadmap-defined critical paths |
 
@@ -82,6 +82,6 @@ Compliant with Section 2 of `AGENTS.md`; tested per Section 6 here; migrations i
 
 ## 10. Owner invariant and permission-complete feature delivery
 
-Follow the mandatory Owner and permission rules in `AGENTS.md`. The first successful site-creation transaction records exactly one Owner in `accounts.owner_user_id`; no ordinary application action can transfer that ownership or promote another member into it. Actual Owner identity comes from the account record, never a role or privilege flag. The real Owner has full control regardless of role-level denies. Owner-class roles must not confer wildcard or explicit role grants to non-owners.
+Follow the mandatory Owner and permission rules in `AGENTS.md`. The first successful site-creation transaction records exactly one Owner in the installation's singleton site record; no ordinary application action can transfer that ownership or promote another user into it. Actual Owner identity comes from the account record, never a role or privilege flag. The real Owner has full control regardless of role-level denies. Owner-class roles must not confer wildcard or explicit role grants to non-owners.
 
-**Permission completeness is part of the definition of done for every feature.** In the same slice, register every stable permission key and resource/action metadata through a reversible migration, define defaults and delegation semantics, enforce permissions on the server for every operation, update the permission matrix/API contract, and add tests for owner, allowed member, denied member, and cross-tenant attempts. Use the central `identity_permissions` registry and shared assignment tables; do not make a separate SQL permission table per feature without a genuine domain-data reason. No feature is complete while its permission registry entries, enforcement, tests, or documentation are missing.
+**Permission completeness is part of the definition of done for every feature.** In the same slice, register every stable permission key and resource/action metadata through a reversible migration, define defaults and delegation semantics, enforce permissions on the server for every operation, update the permission matrix/API contract, and add tests for owner, allowed member, denied member, and unauthorized-user and out-of-scope resource attempts. Use the central `identity_permissions` registry and shared assignment tables; do not make a separate SQL permission table per feature without a genuine domain-data reason. No feature is complete while its permission registry entries, enforcement, tests, or documentation are missing.

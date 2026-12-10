@@ -31,11 +31,11 @@ Before changing anything, read in this order:
 6. **Repositories work with Aggregate Roots only.** One repository per aggregate root. No repositories for entities inside an aggregate.
 7. **`OutboxMessage` is infrastructure/integration persistence.** It is not a domain aggregate and carries no business invariants.
 
-### Account isolation and single-site scope
+### Single-installation, single-site scope
 
-8. **Arshida V1 manages one website per deployment/account.** Do not add a multi-site registry, multiple site records per account, cross-site administration, or runtime site/database switching.
-9. **Internal tenant/account isolation is mandatory.** Every tenant-owned record is scoped to its authenticated account context; every query is scoped accordingly.
-10. **Tenant identity comes from authenticated membership/context.** Never from a client-supplied tenant id, header, or route parameter alone.
+8. **Every Arshida installation manages exactly one website.** The installation database is the boundary; there is no site registry, account collection, tenant, membership-based site selection, cross-site administration, or runtime site/database switching.
+9. **Do not introduce tenant identifiers or tenant-scoped persistence.** Business records belong directly to the one website represented by the current installation.
+10. **The active website is implicit in the installation.** Never resolve a website from a tenant header, tenant route parameter, membership, or domain-to-tenant lookup. The configured canonical hostname is the sole public hostname for this installation.
 
 ### Business logic placement
 
