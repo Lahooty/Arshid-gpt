@@ -9,7 +9,9 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Modules\Identity\Application\User\BootstrapOwner;
+use Modules\Settings\Application\Site\SelectSiteType;
 use Modules\Settings\Domain\Site\SiteCountryCode;
+use Modules\Settings\Domain\Site\SiteType;
 use Tests\TestCase;
 
 final class MemberDeletionTest extends TestCase
@@ -33,6 +35,7 @@ final class MemberDeletionTest extends TestCase
             'remember_token' => 'remember-me-token',
         ]);
         $tenantId = (string) DB::table('accounts')->where('owner_user_id', $owner->id)->value('tenant_id');
+        app(SelectSiteType::class)->execute($tenantId, SiteType::PERSONAL);
         DB::table('identity_memberships')->insert([
             'tenant_id' => $tenantId,
             'user_id' => $member->id,
