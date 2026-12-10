@@ -5,9 +5,12 @@ declare(strict_types=1);
 namespace Modules\Content\Application\Comment;
 
 use Illuminate\Support\Facades\DB;
+use Modules\Asset\Application\Services\SyncContentCommentMediaUsages;
 
 final readonly class DeleteContentComment
 {
+    public function __construct(private SyncContentCommentMediaUsages $mediaUsages) {}
+
     public function execute(string $tenantId, int $commentId, int $actorUserId): bool
     {
         return DB::transaction(function () use ($tenantId, $commentId, $actorUserId): bool {
@@ -31,6 +34,8 @@ final readonly class DeleteContentComment
                 'from_status' => (string) $comment->status,
                 'to_status' => 'deleted',
                 'note' => null,
+                'body_snapshot' => (string) $comment->body,
+                'attachment_asset_ids_snapshot' => json_encode($this->mediaUsages->listCommentAssetIds($tenantId, $commentId), JSON_THROW_ON_ERROR),
                 'created_at' => now(),
             ]);
             DB::table('content_comments')->where('id', $commentId)->update([

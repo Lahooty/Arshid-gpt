@@ -5,9 +5,12 @@ declare(strict_types=1);
 namespace Modules\Content\Application\Comment;
 
 use Illuminate\Support\Facades\DB;
+use Modules\Asset\Application\Services\SyncContentCommentMediaUsages;
 
 final readonly class ReviewContentComment
 {
+    public function __construct(private SyncContentCommentMediaUsages $mediaUsages) {}
+
     public function execute(string $tenantId, int $commentId, int $actorUserId, string $decision, ?string $note): array
     {
         return DB::transaction(function () use ($tenantId, $commentId, $actorUserId, $decision, $note): array {

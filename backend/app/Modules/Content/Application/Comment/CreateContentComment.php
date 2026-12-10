@@ -85,6 +85,8 @@ final readonly class CreateContentComment
                 'from_status' => null,
                 'to_status' => 'waiting',
                 'note' => null,
+                'body_snapshot' => $normalizedBody,
+                'attachment_asset_ids_snapshot' => json_encode($this->mediaUsages->listCommentAssetIds($tenantId, $commentId), JSON_THROW_ON_ERROR),
                 'created_at' => now(),
             ]);
 

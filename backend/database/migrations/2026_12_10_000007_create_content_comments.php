@@ -52,6 +52,8 @@ return new class extends Migration
             $table->string('from_status', 20)->nullable();
             $table->string('to_status', 20);
             $table->text('note')->nullable();
+            $table->longText('body_snapshot')->nullable();
+            $table->jsonb('attachment_asset_ids_snapshot')->nullable();
             $table->timestamp('created_at')->useCurrent();
             $table->index(['tenant_id', 'comment_reference_id', 'created_at'], 'content_comment_history_lookup_idx');
         });

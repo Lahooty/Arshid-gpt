@@ -29,6 +29,7 @@ final readonly class UpdateContentComment
 
             $actorName = DB::table('users')->where('id', $actorUserId)->value('name');
             $fromStatus = (string) $comment->status;
+            $previousAttachmentIds = $this->mediaUsages->listCommentAssetIds($tenantId, $commentId);
             DB::table('content_comments')->where('id', $commentId)->update([
                 'body' => $normalizedBody,
                 'status' => 'waiting',
@@ -49,6 +50,8 @@ final readonly class UpdateContentComment
                 'from_status' => $fromStatus,
                 'to_status' => 'waiting',
                 'note' => $comment->review_note,
+                'body_snapshot' => (string) $comment->body,
+                'attachment_asset_ids_snapshot' => json_encode($previousAttachmentIds, JSON_THROW_ON_ERROR),
                 'created_at' => now(),
             ]);
 

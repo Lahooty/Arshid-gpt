@@ -24,7 +24,7 @@ final readonly class GetContentCommentModerationHistory
             ->where('comment_reference_id', $commentId)
             ->orderBy('created_at')
             ->orderBy('id')
-            ->get(['id', 'actor_user_id', 'actor_name_snapshot', 'from_status', 'to_status', 'note', 'created_at'])
+            ->get(['id', 'actor_user_id', 'actor_name_snapshot', 'from_status', 'to_status', 'note', 'body_snapshot', 'attachment_asset_ids_snapshot', 'created_at'])
             ->map(static fn (object $row): array => [
                 'id' => (int) $row->id,
                 'actor_user_id' => $row->actor_user_id === null ? null : (int) $row->actor_user_id,
@@ -32,6 +32,8 @@ final readonly class GetContentCommentModerationHistory
                 'from_status' => $row->from_status,
                 'to_status' => (string) $row->to_status,
                 'note' => $row->note,
+                'body_snapshot' => $row->body_snapshot,
+                'attachment_asset_ids_snapshot' => is_array($decoded = json_decode((string) $row->attachment_asset_ids_snapshot, true)) ? array_map('intval', $decoded) : [],
                 'created_at' => (string) $row->created_at,
             ])
             ->all();
