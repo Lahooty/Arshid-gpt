@@ -271,6 +271,7 @@ final class UserManagementApiTest extends TestCase
         $response = $this->actingAs($owner)
             ->getJson('/api/v1/identity/users/by-username/'.$member->username)
             ->assertOk()
+            ->assertJsonPath('user.sensitive_data_access', true)
             ->assertJsonPath('user.phone', '+989•••••4567')
             ->assertJsonPath('user.phone_verified', true)
             ->assertJsonPath('user.date_of_birth', '1990-04-12')
@@ -281,6 +282,41 @@ final class UserManagementApiTest extends TestCase
         $this->assertStringNotContainsString('+989121234567', $response->getContent());
         $this->assertStringNotContainsString('1234567890', $response->getContent());
         $this->assertStringNotContainsString($personId, $response->getContent());
+    }
+
+    public function test_member_profile_hides_personal_fields_without_sensitive_permission(): void
+    {
+        $owner = app(BootstrapOwner::class)->execute('Restricted Profile Owner', 'restricted-profile-owner@example.test', 'StrongPass9!', SiteCountryCode::AZ);
+        $member = User::factory()->create([
+            'name' => 'Restricted Profile Member',
+            'email' => 'restricted-profile-member@example.test',
+            'username' => 'restrictedprofile',
+        ]);
+        $personId = (string) \\Illuminate\\Support\\Str::uuid();
+        DB::table('persons')->insert([
+            'id' => $personId, 'country_code' => 'IR', 'date_of_birth' => '1990-04-12',
+            'gender' => 'female', 'created_at' => now(), 'updated_at' => now(),
+        ]);
+        DB::table('users')->where('id', $member->id)->update(['person_id' => $personId]);
+        $tenantId = (string) DB::table('accounts')->where('owner_user_id', $owner->id)->value('tenant_id');
+        DB::table('identity_memberships')->insert([
+            'tenant_id' => $tenantId, 'user_id' => $member->id, 'status' => 'active',
+            'created_at' => now(), 'updated_at' => now(),
+        ]);
+
+        $authorization = \\Mockery::mock(AuthorizationService::class);
+        $authorization->shouldReceive('allowsForContext')->andReturn(true);
+        $authorization->shouldReceive('allows')->andReturn(false);
+        $this->app->instance(AuthorizationService::class, $authorization);
+
+        $this->actingAs($owner)
+            ->getJson('/api/v1/identity/users/by-username/'.$member->username)
+            ->assertOk()
+            ->assertJsonPath('user.sensitive_data_access', false)
+            ->assertJsonPath('user.phone', null)
+            ->assertJsonPath('user.date_of_birth', null)
+            ->assertJsonPath('user.gender', null)
+            ->assertJsonPath('user.national_id_masked', null);
     }
 
     public function test_member_profile_password_security_thresholds_are_45_46_95_and_96_days(): void
