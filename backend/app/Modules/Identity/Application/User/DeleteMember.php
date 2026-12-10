@@ -18,11 +18,12 @@ final readonly class DeleteMember
         string $tenantId,
         int $actorUserId,
         int $targetUserId,
+        string $usernameConfirmation,
         ?string $reason,
         ?string $ipAddress,
         ?string $userAgent,
     ): array {
-        return DB::transaction(function () use ($tenantId, $actorUserId, $targetUserId, $reason, $ipAddress, $userAgent): array {
+        return DB::transaction(function () use ($tenantId, $actorUserId, $targetUserId, $usernameConfirmation, $reason, $ipAddress, $userAgent): array {
             $account = DB::table('accounts')->where('tenant_id', $tenantId)->lockForUpdate()->first();
             abort_if($account === null, 404, 'Account not found.');
 
@@ -41,13 +42,14 @@ final readonly class DeleteMember
             abort_if($user->status === 'deleted' || $user->deleted_at !== null, 409, 'This identity has already been deleted.');
             abort_unless(in_array($user->status, ['active', 'suspended'], true), 409, 'This identity is not eligible for deletion.');
             abort_unless(in_array($membership->status, ['active', 'suspended'], true), 409, 'This membership is not eligible for deletion.');
+            abort_unless(is_string($user->username) && hash_equals($user->username, $usernameConfirmation), 422, 'The username confirmation does not match.');
 
             $isActiveSuperAdmin = DB::table('identity_super_admins')
                 ->where('tenant_id', $tenantId)
                 ->where('user_id', $targetUserId)
                 ->where('status', 'active')
                 ->exists();
-            abort_if($isActiveSuperAdmin, 403, 'Super Admin authority must be revoked by the Owner before this identity can be deleted.');
+            abort_if($isActiveSuperAdmin && (int) $account->owner_user_id !== $actorUserId, 403, 'Only the account Owner can delete an active Super Admin.');
 
             $now = now();
             $transferredContentCount = $this->contentOwnership->execute(
@@ -56,6 +58,12 @@ final readonly class DeleteMember
                 (int) $account->owner_user_id,
                 $actorUserId,
             );
+
+            if ($isActiveSuperAdmin) {
+                DB::table('identity_super_admins')->where('tenant_id', $tenantId)->where('user_id', $targetUserId)->where('status', 'active')->update([
+                    'status' => 'revoked', 'revoked_by_user_id' => $actorUserId, 'revoked_at' => $now, 'updated_at' => $now,
+                ]);
+            }
 
             DB::table('identity_memberships')->where('id', $membership->id)->update([
                 'status' => 'revoked',

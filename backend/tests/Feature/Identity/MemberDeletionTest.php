@@ -90,6 +90,7 @@ final class MemberDeletionTest extends TestCase
         ]);
 
         $this->actingAs($owner)->deleteJson('/api/v1/identity/users/'.$member->id, [
+            'username_confirmation' => 'historicalauthor',
             'reason' => 'End of collaboration',
         ])->assertOk()
             ->assertJsonPath('member.user_id', (int) $member->id)
@@ -199,46 +200,57 @@ final class MemberDeletionTest extends TestCase
         ]);
     }
 
-    public function test_active_super_admin_must_be_revoked_before_account_deletion(): void
+    public function test_account_owner_can_delete_active_super_admin_and_authority_is_revoked(): void
     {
         $owner = app(BootstrapOwner::class)->execute(
-            'Super Admin Protection Owner',
-            'super-admin-protection-owner@example.test',
+            'Super Admin Deletion Owner',
+            'super-admin-deletion-owner@example.test',
             'OwnerPass9!',
             SiteCountryCode::AZ,
         );
-        $member = User::factory()->create(['name' => 'Protected Super Admin']);
+        $member = User::factory()->create(['name' => 'Protected Super Admin', 'username' => 'protectedsuperadmin', 'status' => 'active']);
         $tenantId = (string) DB::table('accounts')->where('owner_user_id', $owner->id)->value('tenant_id');
         DB::table('identity_memberships')->insert([
-            'tenant_id' => $tenantId,
-            'user_id' => $member->id,
-            'status' => 'active',
-            'created_at' => now(),
-            'updated_at' => now(),
+            'tenant_id' => $tenantId, 'user_id' => $member->id, 'status' => 'active',
+            'created_at' => now(), 'updated_at' => now(),
         ]);
         DB::table('identity_super_admins')->insert([
-            'tenant_id' => $tenantId,
-            'user_id' => $member->id,
-            'previous_group_code' => '1000',
-            'assigned_by_user_id' => $owner->id,
-            'revoked_by_user_id' => null,
-            'status' => 'active',
-            'assigned_at' => now(),
-            'revoked_at' => null,
-            'created_at' => now(),
-            'updated_at' => now(),
+            'tenant_id' => $tenantId, 'user_id' => $member->id, 'previous_group_code' => '1000',
+            'assigned_by_user_id' => $owner->id, 'revoked_by_user_id' => null, 'status' => 'active',
+            'assigned_at' => now(), 'revoked_at' => null, 'created_at' => now(), 'updated_at' => now(),
         ]);
 
-        $this->actingAs($owner)
-            ->deleteJson('/api/v1/identity/users/'.$member->id)
-            ->assertForbidden();
+        $this->actingAs($owner)->deleteJson('/api/v1/identity/users/'.$member->id, [
+            'username_confirmation' => 'protectedsuperadmin',
+        ])->assertOk()->assertJsonPath('member.status', 'deleted');
+
+        $this->assertDatabaseHas('users', ['id' => $member->id, 'status' => 'deleted']);
+        $this->assertDatabaseHas('identity_memberships', ['tenant_id' => $tenantId, 'user_id' => $member->id, 'status' => 'revoked']);
+        $this->assertDatabaseHas('identity_super_admins', [
+            'tenant_id' => $tenantId, 'user_id' => $member->id, 'status' => 'revoked', 'revoked_by_user_id' => $owner->id,
+        ]);
+    }
+
+    public function test_deletion_requires_exact_username_confirmation(): void
+    {
+        $owner = app(BootstrapOwner::class)->execute(
+            'Username Confirmation Owner',
+            'username-confirmation-owner@example.test',
+            'OwnerPass9!',
+            SiteCountryCode::AZ,
+        );
+        $member = User::factory()->create(['username' => 'titan', 'status' => 'active']);
+        $tenantId = (string) DB::table('accounts')->where('owner_user_id', $owner->id)->value('tenant_id');
+        DB::table('identity_memberships')->insert([
+            'tenant_id' => $tenantId, 'user_id' => $member->id, 'status' => 'active',
+            'created_at' => now(), 'updated_at' => now(),
+        ]);
+
+        $this->actingAs($owner)->deleteJson('/api/v1/identity/users/'.$member->id, [
+            'username_confirmation' => 'Titan',
+        ])->assertUnprocessable();
 
         $this->assertDatabaseHas('users', ['id' => $member->id, 'status' => 'active']);
-        $this->assertDatabaseHas('identity_memberships', [
-            'tenant_id' => $tenantId,
-            'user_id' => $member->id,
-            'status' => 'active',
-        ]);
     }
 
     public function test_member_from_another_account_cannot_be_deleted(): void
