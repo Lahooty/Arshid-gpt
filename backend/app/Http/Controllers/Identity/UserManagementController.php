@@ -18,6 +18,7 @@ use Modules\Asset\Infrastructure\Persistence\Models\UserMediaAsset;
 use Modules\Identity\Application\Account\CurrentAccount;
 use Modules\Identity\Application\Person\PersistPerson;
 use Modules\Identity\Application\Person\RegisterPersonEmailIdentity;
+use Modules\Identity\Application\User\DeleteMember;
 use Modules\Identity\Application\User\ReplaceMembershipRole;
 use Modules\Identity\Application\User\SidGenerator;
 use Modules\Identity\Domain\Authorization\GroupCode;
