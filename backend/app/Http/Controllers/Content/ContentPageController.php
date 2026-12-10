@@ -58,6 +58,32 @@ final class ContentPageController extends Controller
         return response()->json(['page' => $page->toArray()]);
     }
 
+    public function transferOwnership(
+        Request $request,
+        int $pageId,
+        CurrentAccount $accounts,
+        SelectSiteType $siteTypes,
+        TransferContentPageOwnership $transferOwnership,
+    ): JsonResponse {
+        $validated = $request->validate([
+            'new_owner_user_id' => ['required', 'integer', 'min:1'],
+        ]);
+        $tenantId = $this->tenantId($request, $accounts);
+        $this->ensurePagesEnabled($tenantId, $siteTypes);
+
+        $targetAccount = $accounts->forUser((int) $validated['new_owner_user_id']);
+        abort_if($targetAccount === null || (string) $targetAccount->tenant_id !== $tenantId, 404, 'Target member not found in this account.');
+
+        $result = $transferOwnership->execute(
+            $tenantId,
+            $pageId,
+            (int) $validated['new_owner_user_id'],
+            (int) $request->user()->getAuthIdentifier(),
+        );
+
+        return response()->json(['ownership' => $result]);
+    }
+
     public function destroy(Request $request, int $pageId, CurrentAccount $accounts, SelectSiteType $siteTypes, DeleteContentPage $deletePage): JsonResponse
     {
         $tenantId = $this->tenantId($request, $accounts);
