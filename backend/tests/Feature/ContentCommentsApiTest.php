@@ -72,9 +72,11 @@ final class ContentCommentsApiTest extends TestCase
             ->assertJsonCount(4, 'history')
             ->assertJsonPath('history.1.to_status', 'rejected')
             ->assertJsonPath('history.1.note', 'Please add more detail.')
+            ->assertJsonPath('history.1.body_snapshot', 'First version of the comment')
             ->assertJsonPath('history.2.from_status', 'rejected')
             ->assertJsonPath('history.2.to_status', 'waiting')
-            ->assertJsonPath('history.2.body_snapshot', 'First version of the comment');
+            ->assertJsonPath('history.2.body_snapshot', 'First version of the comment')
+            ->assertJsonPath('history.3.body_snapshot', 'Revised comment with more detail.');
 
         $this->deleteJson('/api/v1/content/comments/'.$commentId)->assertOk();
         $this->getJson('/api/v1/content/comments/'.$commentId.'/moderation-history')
