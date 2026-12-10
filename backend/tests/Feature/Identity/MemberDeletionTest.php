@@ -306,6 +306,47 @@ final class MemberDeletionTest extends TestCase
         $this->assertDatabaseHas('users', ['id' => $member->id, 'status' => 'active']);
     }
 
+    public function test_deletion_preview_is_invalidated_when_member_content_changes_before_final_confirmation(): void
+    {
+        $owner = app(BootstrapOwner::class)->execute(
+            'Preview Race Owner',
+            'preview-race-owner@example.test',
+            'OwnerPass9!',
+            SiteCountryCode::AZ,
+        );
+        $member = User::factory()->create(['name' => 'Preview Race Member', 'username' => 'previewracemember', 'status' => 'active']);
+        $tenantId = (string) DB::table('accounts')->where('owner_user_id', $owner->id)->value('tenant_id');
+        app(SelectSiteType::class)->execute($tenantId, SiteType::PERSONAL);
+        DB::table('identity_memberships')->insert([
+            'tenant_id' => $tenantId, 'user_id' => $member->id, 'status' => 'active',
+            'created_at' => now(), 'updated_at' => now(),
+        ]);
+
+        $preview = $this->actingAs($owner)->postJson('/api/v1/identity/users/'.$member->id.'/deletion-preview')
+            ->assertOk()->assertJsonPath('challenge.impacts.content_pages_to_transfer', 0)->json('challenge');
+
+        $pageId = DB::table('content_pages')->insertGetId([
+            'tenant_id' => $tenantId,
+            'title' => 'Created after preview',
+            'slug' => 'created-after-preview',
+            'blocks' => json_encode([['type' => 'text', 'data' => ['text' => 'New content']]], JSON_THROW_ON_ERROR),
+            'status' => 'published',
+            'author_user_id' => $member->id,
+            'current_owner_user_id' => $member->id,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        $this->actingAs($owner)->deleteJson('/api/v1/identity/users/'.$member->id, [
+            'challenge_token' => $preview['token'],
+            'challenge_phrase' => $preview['phrase'],
+            'confirm_impacts' => true,
+        ])->assertStatus(409);
+
+        $this->assertDatabaseHas('users', ['id' => $member->id, 'status' => 'active', 'deleted_at' => null]);
+        $this->assertDatabaseHas('content_pages', ['id' => $pageId, 'current_owner_user_id' => $member->id]);
+    }
+
     public function test_member_from_another_account_cannot_be_deleted(): void
     {
         $ownerA = app(BootstrapOwner::class)->execute(
