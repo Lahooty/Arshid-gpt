@@ -123,6 +123,7 @@ final class EloquentPermissionAssignmentRepository implements PermissionAssignme
         if ($membership === null) {
             return false;
         }
+
         $directRoleId = DB::table('identity_membership_roles')->where('tenant_id', $tenantId)
             ->where('membership_id', $membership->id)->value('role_id');
         $roleIds = $directRoleId !== null

@@ -44,9 +44,9 @@ final class ReplaceMemberRoleTest extends TestCase
         self::assertSame(1, DB::table('identity_user_groups')->where('membership_id', $membershipId)->where('group_id', $group)->count());
         self::assertSame(1, DB::table('identity_user_permission_overrides')->where('tenant_id', $tenantId)->where('user_id', $member->id)->count());
         self::assertSame('identity.member.role_replaced', DB::table('identity_activity_logs')->where('target_user_id', $member->id)->value('event_key'));
-        $authorization = new \Modules\\Identity\\Application\\Authorization\\AuthorizationService(
-            new \Modules\\Identity\\Infrastructure\\Persistence\\EloquentPermissionAssignmentRepository,
-            new \Modules\\Identity\\Domain\\Authorization\\PermissionReducer,
+        $authorization = new \Modules\Identity\Application\Authorization\AuthorizationService(
+            new \Modules\Identity\Infrastructure\Persistence\EloquentPermissionAssignmentRepository,
+            new \Modules\Identity\Domain\Authorization\PermissionReducer,
         );
         self::assertFalse($authorization->allows($tenantId, (int) $member->id, 'test.role.old'));
         self::assertTrue($authorization->allows($tenantId, (int) $member->id, 'test.role.new'));
