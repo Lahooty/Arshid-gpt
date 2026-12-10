@@ -43,6 +43,52 @@ final class EloquentContentPageRepository implements ContentPageRepository
         return $this->toDomain($model);
     }
 
+    public function ownershipHistoryForPage(string $tenantId, int $pageId): ?array
+    {
+        $exists = StoredContentPage::query()->where('tenant_id', $tenantId)->whereKey($pageId)->exists();
+        if (! $exists) {
+            return null;
+        }
+
+        return DB::table('content_page_ownership_history as h')
+            ->leftJoin('users as previous_owner', 'previous_owner.id', '=', 'h.previous_owner_user_id')
+            ->join('users as new_owner', 'new_owner.id', '=', 'h.new_owner_user_id')
+            ->join('users as actor', 'actor.id', '=', 'h.transferred_by_user_id')
+            ->where('h.tenant_id', $tenantId)
+            ->where('h.content_page_id', $pageId)
+            ->orderBy('h.transferred_at')
+            ->orderBy('h.id')
+            ->get([
+                'h.id',
+                'h.previous_owner_user_id',
+                'previous_owner.name as previous_owner_name',
+                'previous_owner.username as previous_owner_username',
+                'h.new_owner_user_id',
+                'new_owner.name as new_owner_name',
+                'new_owner.username as new_owner_username',
+                'h.transferred_by_user_id',
+                'actor.name as transferred_by_name',
+                'actor.username as transferred_by_username',
+                'h.reason',
+                'h.transferred_at',
+            ])
+            ->map(static fn (object $row): array => [
+                'id' => (int) $row->id,
+                'previous_owner_user_id' => $row->previous_owner_user_id === null ? null : (int) $row->previous_owner_user_id,
+                'previous_owner_name' => $row->previous_owner_name,
+                'previous_owner_username' => $row->previous_owner_username,
+                'new_owner_user_id' => (int) $row->new_owner_user_id,
+                'new_owner_name' => (string) $row->new_owner_name,
+                'new_owner_username' => (string) $row->new_owner_username,
+                'transferred_by_user_id' => (int) $row->transferred_by_user_id,
+                'transferred_by_name' => (string) $row->transferred_by_name,
+                'transferred_by_username' => (string) $row->transferred_by_username,
+                'reason' => (string) $row->reason,
+                'transferred_at' => $row->transferred_at,
+            ])
+            ->all();
+    }
+
     public function transferPageOwnership(string $tenantId, int $pageId, int $newOwnerUserId, int $actorUserId, string $reason): ?array
     {
         $page = StoredContentPage::query()
