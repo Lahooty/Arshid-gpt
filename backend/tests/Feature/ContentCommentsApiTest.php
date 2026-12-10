@@ -73,7 +73,8 @@ final class ContentCommentsApiTest extends TestCase
             ->assertJsonPath('history.1.to_status', 'rejected')
             ->assertJsonPath('history.1.note', 'Please add more detail.')
             ->assertJsonPath('history.2.from_status', 'rejected')
-            ->assertJsonPath('history.2.to_status', 'waiting');
+            ->assertJsonPath('history.2.to_status', 'waiting')
+            ->assertJsonPath('history.2.body_snapshot', 'First version of the comment');
 
         $this->deleteJson('/api/v1/content/comments/'.$commentId)->assertOk();
         $this->getJson('/api/v1/content/comments/'.$commentId.'/moderation-history')
@@ -188,6 +189,11 @@ final class ContentCommentsApiTest extends TestCase
             'content_type' => 'content_comment',
             'content_id' => (string) $commentId,
         ]);
+
+        $this->actingAs($owner)->getJson('/api/v1/content/comments/'.$commentId.'/moderation-history')
+            ->assertOk()
+            ->assertJsonPath('history.0.body_snapshot', 'Keep my words but hide my public identity.')
+            ->assertJsonPath('history.0.attachment_asset_ids_snapshot.0', $siteAssetId);
         $this->assertDatabaseHas('content_comments', [
             'id' => $commentId,
             'author_user_id' => $member->id,
