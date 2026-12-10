@@ -101,4 +101,36 @@ final class AuthenticationSecurityTest extends TestCase
         $this->actingAs($user)->postJson('/api/v1/auth/logout')->assertOk();
         $this->getJson('/api/v1/account')->assertUnauthorized();
     }
+    public function test_login_and_logout_work_without_an_account_or_tenant_membership(): void
+    {
+        $user = User::factory()->create([
+            'email' => 'standalone-login@example.test',
+            'password' => Hash::make('correct-password'),
+            'status' => 'active',
+        ]);
+
+        $this->postJson('/api/v1/auth/login', [
+            'email' => 'standalone-login@example.test',
+            'password' => 'correct-password',
+        ])->assertOk()->assertJsonPath('user.id', $user->id);
+
+        $login = DB::table('identity_activity_logs')
+            ->where('event_key', 'identity.auth.login.succeeded')
+            ->where('actor_user_id', $user->id)
+            ->first();
+
+        $this->assertNotNull($login);
+        $this->assertNull($login->tenant_id);
+
+        $this->postJson('/api/v1/auth/logout')->assertOk();
+
+        $logout = DB::table('identity_activity_logs')
+            ->where('event_key', 'identity.auth.logout')
+            ->where('actor_user_id', $user->id)
+            ->first();
+
+        $this->assertNotNull($logout);
+        $this->assertNull($logout->tenant_id);
+    }
+
 }
