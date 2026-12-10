@@ -20,7 +20,7 @@ final readonly class DeleteContentPage
 
     public function execute(string $tenantId, int $pageId, int $actorUserId): bool
     {
-        return DB::transaction(function () use ($tenantId, $pageId): bool {
+        return DB::transaction(function () use ($tenantId, $pageId, $actorUserId): bool {
             $page = $this->pages->findForTenant($tenantId, $pageId);
 
             if ($page === null) {
