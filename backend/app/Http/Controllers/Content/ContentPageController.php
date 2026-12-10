@@ -14,6 +14,8 @@ use Modules\Content\Application\Ownership\TransferContentPageOwnership;
 use Modules\Content\Application\Page\ContentPageRepository;
 use Modules\Content\Application\Page\DeleteContentPage;
 use Modules\Content\Application\Page\SaveContentPage;
+use Modules\Content\Application\Page\SubmitContentPage;
+use Modules\Content\Application\Page\ReviewContentPage;
 use Modules\Content\Domain\Page\ContentPage;
 use Modules\Identity\Application\Account\CurrentAccount;
 use Modules\Settings\Application\Site\SelectSiteType;

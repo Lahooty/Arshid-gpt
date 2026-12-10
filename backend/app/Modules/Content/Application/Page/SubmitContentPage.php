@@ -2,10 +2,10 @@
 
 declare(strict_types=1);
 
-namespace Modules\\Content\\Application\\Page;
+namespace Modules\Content\Application\Page;
 
-use Illuminate\\Support\\Facades\\DB;
-use Symfony\\Component\\HttpKernel\\Exception\\HttpException;
+use Illuminate\Support\Facades\DB;
+use Symfony\Component\HttpKernel\Exception\HttpException;
 
 final readonly class SubmitContentPage
 {

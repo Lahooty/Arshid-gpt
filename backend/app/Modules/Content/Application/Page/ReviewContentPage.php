@@ -2,11 +2,11 @@
 
 declare(strict_types=1);
 
-namespace Modules\\Content\\Application\\Page;
+namespace Modules\Content\Application\Page;
 
-use App\\Infrastructure\\EventBus\\EventBus;
-use Illuminate\\Support\\Facades\\DB;
-use Modules\\Content\\Integration\\Events\\ContentPagePublished;
+use App\Infrastructure\EventBus\EventBus;
+use Illuminate\Support\Facades\DB;
+use Modules\Content\Integration\Events\ContentPagePublished;
 
 final readonly class ReviewContentPage
 {
@@ -34,7 +34,7 @@ final readonly class ReviewContentPage
             if ($status === 'published') {
                 $this->events->publish(new ContentPagePublished(
                     pageId: $pageId, title: (string) $page->title, slug: (string) $page->slug,
-                    publishedAt: new \\DateTimeImmutable,
+                    publishedAt: new \DateTimeImmutable,
                 ), $tenantId);
             }
             return ['page_id' => $pageId, 'status' => $status, 'review_note' => $note, 'reviewed_at' => $now->toISOString()];
