@@ -148,7 +148,7 @@ final class UserController extends Controller
         return response()->json($results);
     }
 
-    public function memberProfile(Request $request, int $userId, CurrentAccount $accounts, ResolveUserAvatar $avatars): JsonResponse
+    public function memberProfile(Request $request, string $username, CurrentAccount $accounts, ResolveUserAvatar $avatars): JsonResponse
     {
         $account = $accounts->forUser((int) $request->user()->getAuthIdentifier());
         abort_if($account === null, 403, 'Account access denied.');
@@ -156,9 +156,10 @@ final class UserController extends Controller
         $member = DB::table('identity_memberships as m')
             ->join('users as u', 'u.id', '=', 'm.user_id')
             ->where('m.tenant_id', (string) $account->tenant_id)
-            ->where('m.user_id', $userId)
+            ->where('u.username', $username)
             ->first([
                 'u.id',
+                'm.id as membership_id',
                 'u.username',
                 'u.name',
                 'u.email',
@@ -177,7 +178,7 @@ final class UserController extends Controller
         $roles = DB::table('identity_user_groups as ug')
             ->join('identity_group_roles as gr', 'gr.group_id', '=', 'ug.group_id')
             ->join('identity_roles as r', 'r.id', '=', 'gr.role_id')
-            ->where('ug.membership_id', (int) $member->id)
+            ->where('ug.membership_id', (int) $member->membership_id)
             ->where('r.tenant_id', (string) $account->tenant_id)
             ->orderBy('r.name')
             ->get(['r.id', 'r.name', 'r.role_class']);
@@ -193,7 +194,6 @@ final class UserController extends Controller
 
         return response()->json([
             'user' => [
-                'id' => (int) $member->id,
                 'username' => (string) $member->username,
                 'name' => (string) $member->name,
                 'email' => (string) $member->email,
