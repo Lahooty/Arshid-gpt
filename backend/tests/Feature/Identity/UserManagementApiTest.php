@@ -183,6 +183,39 @@ final class UserManagementApiTest extends TestCase
         $this->assertStringNotContainsString('"sid"', $profile->getContent());
     }
 
+    public function test_member_profile_is_tenant_scoped_and_exposes_public_id_but_never_sid_or_credentials(): void
+    {
+        $owner = app(BootstrapOwner::class)->execute('Profile Owner', 'profile-owner@example.test', 'StrongPass9!', SiteCountryCode::AZ);
+        $member = User::factory()->create([
+            'name' => 'Profile Member',
+            'email' => 'profile-member@example.test',
+            'username' => 'profilemember',
+            'sid' => 'PRIVATE-SID-DO-NOT-RETURN',
+        ]);
+        $tenantId = (string) DB::table('accounts')->where('owner_user_id', $owner->id)->value('tenant_id');
+        $membershipId = DB::table('identity_memberships')->insertGetId([
+            'tenant_id' => $tenantId,
+            'user_id' => $member->id,
+            'status' => 'active',
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        $response = $this->actingAs($owner)->getJson('/api/v1/identity/users/'.$member->id)->assertOk()
+            ->assertJsonPath('user.id', $member->id)
+            ->assertJsonPath('user.username', 'profilemember')
+            ->assertJsonPath('user.name', 'Profile Member')
+            ->assertJsonPath('user.email', 'profile-member@example.test')
+            ->assertJsonPath('user.membership_status', 'active');
+
+        $this->assertStringNotContainsString('sid', strtolower($response->getContent()));
+        $this->assertStringNotContainsString('password', strtolower($response->getContent()));
+        $this->assertStringNotContainsString('PRIVATE-SID-DO-NOT-RETURN', $response->getContent());
+
+        $this->assertDatabaseHas('identity_memberships', ['id' => $membershipId, 'tenant_id' => $tenantId]);
+        $this->actingAs($owner)->getJson('/api/v1/identity/users/999999999')->assertNotFound();
+    }
+
     public function test_user_can_change_password_only_with_complex_confirmed_password(): void
     {
         $user = User::factory()->create(['email' => 'password-change@example.test', 'password' => 'CurrentPass9!']);
