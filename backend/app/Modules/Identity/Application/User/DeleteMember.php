@@ -18,12 +18,14 @@ final readonly class DeleteMember
         string $tenantId,
         int $actorUserId,
         int $targetUserId,
-        string $usernameConfirmation,
+        string $confirmationPhrase,
+        int $expectedTransferredContentCount,
+        int $expectedAnonymizedCommentCount,
         ?string $reason,
         ?string $ipAddress,
         ?string $userAgent,
     ): array {
-        return DB::transaction(function () use ($tenantId, $actorUserId, $targetUserId, $usernameConfirmation, $reason, $ipAddress, $userAgent): array {
+        return DB::transaction(function () use ($tenantId, $actorUserId, $targetUserId, $confirmationPhrase, $expectedTransferredContentCount, $expectedAnonymizedCommentCount, $reason, $ipAddress, $userAgent): array {
             $account = DB::table('accounts')->where('tenant_id', $tenantId)->lockForUpdate()->first();
             abort_if($account === null, 404, 'Account not found.');
 
@@ -42,14 +44,26 @@ final readonly class DeleteMember
             abort_if($user->status === 'deleted' || $user->deleted_at !== null, 409, 'This identity has already been deleted.');
             abort_unless(in_array($user->status, ['active', 'suspended'], true), 409, 'This identity is not eligible for deletion.');
             abort_unless(in_array($membership->status, ['active', 'suspended'], true), 409, 'This membership is not eligible for deletion.');
-            abort_unless(hash_equals((string) ($user->username ?: $user->email), $usernameConfirmation), 422, 'The username confirmation does not match.');
-
             $isActiveSuperAdmin = DB::table('identity_super_admins')
                 ->where('tenant_id', $tenantId)
                 ->where('user_id', $targetUserId)
                 ->where('status', 'active')
                 ->exists();
             abort_if($isActiveSuperAdmin && (int) $account->owner_user_id !== $actorUserId, 403, 'Only the account Owner can delete an active Super Admin.');
+
+            $contentCountBeforeDelete = DB::table('content_pages')->where('tenant_id', $tenantId)
+                ->where(static function ($query) use ($targetUserId): void {
+                    $query->where('current_owner_user_id', $targetUserId)
+                        ->orWhere(static function ($fallback) use ($targetUserId): void {
+                            $fallback->whereNull('current_owner_user_id')->where('author_user_id', $targetUserId);
+                        });
+                })->count();
+            $commentCountBeforeDelete = DB::table('content_comments')
+                ->where('tenant_id', $tenantId)->where('author_user_id', $targetUserId)
+                ->orderBy('id')->lockForUpdate()->get(['id'])->count();
+            abort_unless($contentCountBeforeDelete === $expectedTransferredContentCount
+                && $commentCountBeforeDelete === $expectedAnonymizedCommentCount,
+                409, 'Member data changed after the deletion preview. Generate a new preview before continuing.');
 
             $now = now();
             $transferredContentCount = $this->contentOwnership->execute(
@@ -58,6 +72,7 @@ final readonly class DeleteMember
                 (int) $account->owner_user_id,
                 $actorUserId,
             );
+            abort_unless($transferredContentCount === $expectedTransferredContentCount, 409, 'Content ownership changed during deletion. The operation was cancelled.');
 
             if ($isActiveSuperAdmin) {
                 DB::table('identity_super_admins')->where('tenant_id', $tenantId)->where('user_id', $targetUserId)->where('status', 'active')->update([
@@ -99,6 +114,8 @@ final readonly class DeleteMember
                     'new_identity_status' => 'deleted',
                     'new_membership_status' => 'revoked',
                     'transferred_content_count' => $transferredContentCount,
+                    'anonymized_comment_count' => $commentCountBeforeDelete,
+                    'confirmation_phrase_used' => true,
                     'reason' => $reason,
                     'personal_gallery_transferred' => false,
                 ], JSON_THROW_ON_ERROR),
@@ -112,6 +129,7 @@ final readonly class DeleteMember
                 'status' => 'deleted',
                 'membership_status' => 'revoked',
                 'transferred_content_count' => $transferredContentCount,
+                'anonymized_comment_count' => $commentCountBeforeDelete,
                 'deleted_at' => $now->toISOString(),
             ];
         });

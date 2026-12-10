@@ -10,6 +10,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
@@ -461,18 +462,98 @@ final class UserManagementController extends Controller
         return response()->json(['member' => $result]);
     }
 
+    public function deletionPreview(Request $request, int $userId, CurrentAccount $accounts): JsonResponse
+    {
+        $tenantId = $this->tenantId($request, $accounts);
+        $actorUserId = (int) $request->user()->getAuthIdentifier();
+        $account = DB::table('accounts')->where('tenant_id', $tenantId)->first();
+        abort_if($account === null, 404, 'Account not found.');
+        abort_if((int) $account->owner_user_id === $userId, 403, 'The account Owner cannot be deleted.');
+        abort_if($actorUserId === $userId, 422, 'You cannot delete your own account through member management.');
+
+        $membership = DB::table('identity_memberships')->where('tenant_id', $tenantId)->where('user_id', $userId)->first();
+        abort_if($membership === null, 404, 'Member not found in this account.');
+        $user = DB::table('users')->where('id', $userId)->first();
+        abort_if($user === null, 404, 'Identity not found.');
+        abort_if($user->status === 'deleted' || $user->deleted_at !== null, 409, 'This identity has already been deleted.');
+        abort_unless(in_array($user->status, ['active', 'suspended'], true), 409, 'This identity is not eligible for deletion.');
+        abort_unless(in_array($membership->status, ['active', 'suspended'], true), 409, 'This membership is not eligible for deletion.');
+
+        $isActiveSuperAdmin = DB::table('identity_super_admins')
+            ->where('tenant_id', $tenantId)->where('user_id', $userId)->where('status', 'active')->exists();
+        abort_if($isActiveSuperAdmin && (int) $account->owner_user_id !== $actorUserId, 403, 'Only the account Owner can delete an active Super Admin.');
+
+        $contentCount = DB::table('content_pages')->where('tenant_id', $tenantId)
+            ->where(static function ($query) use ($userId): void {
+                $query->where('current_owner_user_id', $userId)
+                    ->orWhere(static function ($fallback) use ($userId): void {
+                        $fallback->whereNull('current_owner_user_id')->where('author_user_id', $userId);
+                    });
+            })->count();
+        $commentCount = DB::table('content_comments')
+            ->where('tenant_id', $tenantId)->where('author_user_id', $userId)->count();
+
+        $phrase = Str::upper(Str::random(10));
+        $expiresAt = now()->addMinutes(10);
+        $token = Crypt::encryptString(json_encode([
+            'tenant_id' => $tenantId,
+            'actor_user_id' => $actorUserId,
+            'target_user_id' => $userId,
+            'phrase_hash' => hash('sha256', $phrase),
+            'content_count' => $contentCount,
+            'comment_count' => $commentCount,
+            'expires_at' => $expiresAt->timestamp,
+            'nonce' => Str::random(32),
+        ], JSON_THROW_ON_ERROR));
+
+        return response()->json([
+            'challenge' => [
+                'token' => $token,
+                'phrase' => $phrase,
+                'expires_at' => $expiresAt->toISOString(),
+                'impacts' => [
+                    'content_pages_to_transfer' => $contentCount,
+                    'comments_to_anonymize' => $commentCount,
+                    'personal_gallery_transferred' => false,
+                    'identity_and_activity_history_preserved' => true,
+                ],
+            ],
+        ]);
+    }
+
     public function deleteMember(Request $request, int $userId, CurrentAccount $accounts, DeleteMember $deleteMember): JsonResponse
     {
         $validated = $request->validate([
-            'username_confirmation' => ['required', 'string', 'max:254'],
+            'challenge_token' => ['required', 'string', 'max:12000'],
+            'challenge_phrase' => ['required', 'string', 'max:100'],
+            'confirm_impacts' => ['required', 'accepted'],
             'reason' => ['sometimes', 'nullable', 'string', 'max:1000'],
         ]);
 
+        try {
+            $challenge = json_decode(Crypt::decryptString($validated['challenge_token']), true, 512, JSON_THROW_ON_ERROR);
+        } catch (\\Illuminate\\Contracts\\Encryption\\DecryptException|\\JsonException $exception) {
+            abort(422, 'The deletion confirmation has expired or is invalid.');
+        }
+
+        $tenantId = $this->tenantId($request, $accounts);
+        $actorUserId = (int) $request->user()->getAuthIdentifier();
+        abort_unless(is_array($challenge)
+            && ($challenge['tenant_id'] ?? null) === $tenantId
+            && (int) ($challenge['actor_user_id'] ?? 0) === $actorUserId
+            && (int) ($challenge['target_user_id'] ?? 0) === $userId
+            && (int) ($challenge['expires_at'] ?? 0) >= now()->timestamp
+            && isset($challenge['phrase_hash'])
+            && hash_equals((string) $challenge['phrase_hash'], hash('sha256', $validated['challenge_phrase']))
+            && isset($challenge['content_count'], $challenge['comment_count']), 422, 'The deletion confirmation is invalid or has expired.');
+
         $result = $deleteMember->execute(
-            $this->tenantId($request, $accounts),
-            (int) $request->user()->getAuthIdentifier(),
+            $tenantId,
+            $actorUserId,
             $userId,
-            $validated['username_confirmation'],
+            $validated['challenge_phrase'],
+            (int) $challenge['content_count'],
+            (int) $challenge['comment_count'],
             isset($validated['reason']) ? trim((string) $validated['reason']) : null,
             $request->ip(),
             $request->userAgent(),

@@ -68,6 +68,26 @@ final class MemberDeletionTest extends TestCase
             ]);
         }
 
+        DB::table('content_comments')->insert([
+            'tenant_id' => $tenantId,
+            'content_page_id' => $pageIds[0],
+            'content_page_reference_id' => $pageIds[0],
+            'page_title_snapshot' => 'owned-page',
+            'page_slug_snapshot' => 'owned-page',
+            'parent_comment_id' => null,
+            'author_user_id' => $member->id,
+            'author_name_snapshot' => 'Historical Author',
+            'author_username_snapshot' => 'historicalauthor',
+            'body' => 'A preserved historical comment.',
+            'status' => 'published',
+            'review_note' => null,
+            'reviewed_by_user_id' => null,
+            'reviewed_at' => null,
+            'created_at' => now(),
+            'updated_at' => now(),
+            'deleted_at' => null,
+        ]);
+
         $personalAssetId = DB::table('user_media_assets')->insertGetId([
             'tenant_id' => $tenantId,
             'owner_user_id' => $member->id,
@@ -89,14 +109,23 @@ final class MemberDeletionTest extends TestCase
             'last_activity' => now()->timestamp,
         ]);
 
+        $preview = $this->actingAs($owner)->postJson('/api/v1/identity/users/'.$member->id.'/deletion-preview')
+            ->assertOk()
+            ->assertJsonPath('challenge.impacts.content_pages_to_transfer', 2)
+            ->assertJsonPath('challenge.impacts.comments_to_anonymize', 1)
+            ->json('challenge');
+
         $this->actingAs($owner)->deleteJson('/api/v1/identity/users/'.$member->id, [
-            'username_confirmation' => 'historicalauthor',
+            'challenge_token' => $preview['token'],
+            'challenge_phrase' => $preview['phrase'],
+            'confirm_impacts' => true,
             'reason' => 'End of collaboration',
         ])->assertOk()
             ->assertJsonPath('member.user_id', (int) $member->id)
             ->assertJsonPath('member.status', 'deleted')
             ->assertJsonPath('member.membership_status', 'revoked')
-            ->assertJsonPath('member.transferred_content_count', 2);
+            ->assertJsonPath('member.transferred_content_count', 2)
+            ->assertJsonPath('member.anonymized_comment_count', 1);
 
         $this->assertDatabaseHas('users', [
             'id' => $member->id,
@@ -140,6 +169,16 @@ final class MemberDeletionTest extends TestCase
                 'reason' => 'member_deleted',
             ]);
         }
+
+        $this->assertDatabaseHas('content_comments', [
+            'tenant_id' => $tenantId,
+            'author_user_id' => $member->id,
+            'body' => 'A preserved historical comment.',
+            'deleted_at' => null,
+        ]);
+        $commentView = app(\\Modules\\Content\\Application\\Comment\\GetContentComments::class)->forPage($tenantId, $pageIds[0]);
+        $this->assertSame('Anonymous User', $commentView['items'][0]['author_display_name']);
+        $this->assertTrue($commentView['items'][0]['author_identity_deleted']);
 
         $this->assertDatabaseHas('identity_activity_logs', [
             'tenant_id' => $tenantId,
@@ -190,7 +229,7 @@ final class MemberDeletionTest extends TestCase
         );
 
         $this->actingAs($owner)
-            ->deleteJson('/api/v1/identity/users/'.$owner->id, ['username_confirmation' => (string) $owner->username])
+            ->postJson('/api/v1/identity/users/'.$owner->id.'/deletion-preview')
             ->assertForbidden();
 
         $this->assertDatabaseHas('users', [
@@ -220,8 +259,11 @@ final class MemberDeletionTest extends TestCase
             'assigned_at' => now(), 'revoked_at' => null, 'created_at' => now(), 'updated_at' => now(),
         ]);
 
+        $preview = $this->actingAs($owner)->postJson('/api/v1/identity/users/'.$member->id.'/deletion-preview')->assertOk()->json('challenge');
         $this->actingAs($owner)->deleteJson('/api/v1/identity/users/'.$member->id, [
-            'username_confirmation' => 'protectedsuperadmin',
+            'challenge_token' => $preview['token'],
+            'challenge_phrase' => $preview['phrase'],
+            'confirm_impacts' => true,
         ])->assertOk()->assertJsonPath('member.status', 'deleted');
 
         $this->assertDatabaseHas('users', ['id' => $member->id, 'status' => 'deleted']);
@@ -231,11 +273,11 @@ final class MemberDeletionTest extends TestCase
         ]);
     }
 
-    public function test_deletion_requires_exact_username_confirmation(): void
+    public function test_deletion_requires_server_phrase_and_explicit_second_confirmation(): void
     {
         $owner = app(BootstrapOwner::class)->execute(
-            'Username Confirmation Owner',
-            'username-confirmation-owner@example.test',
+            'Deletion Challenge Owner',
+            'deletion-challenge-owner@example.test',
             'OwnerPass9!',
             SiteCountryCode::AZ,
         );
@@ -246,11 +288,19 @@ final class MemberDeletionTest extends TestCase
             'created_at' => now(), 'updated_at' => now(),
         ]);
 
-        $this->actingAs($owner)->deleteJson('/api/v1/identity/users/'.$member->id)
-            ->assertUnprocessable();
+        $preview = $this->actingAs($owner)->postJson('/api/v1/identity/users/'.$member->id.'/deletion-preview')
+            ->assertOk()->json('challenge');
 
         $this->actingAs($owner)->deleteJson('/api/v1/identity/users/'.$member->id, [
-            'username_confirmation' => 'Titan',
+            'challenge_token' => $preview['token'],
+            'challenge_phrase' => 'WRONGPHRASE',
+            'confirm_impacts' => true,
+        ])->assertUnprocessable();
+
+        $this->actingAs($owner)->deleteJson('/api/v1/identity/users/'.$member->id, [
+            'challenge_token' => $preview['token'],
+            'challenge_phrase' => $preview['phrase'],
+            'confirm_impacts' => false,
         ])->assertUnprocessable();
 
         $this->assertDatabaseHas('users', ['id' => $member->id, 'status' => 'active']);
@@ -281,7 +331,7 @@ final class MemberDeletionTest extends TestCase
         ]);
 
         $this->actingAs($ownerA)
-            ->deleteJson('/api/v1/identity/users/'.$memberB->id, ['username_confirmation' => 'foreigntenantmember'])
+            ->postJson('/api/v1/identity/users/'.$memberB->id.'/deletion-preview')
             ->assertNotFound();
 
         $this->assertDatabaseHas('users', ['id' => $memberB->id, 'status' => 'active']);

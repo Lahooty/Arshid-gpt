@@ -68,6 +68,8 @@ Route::prefix('v1')->middleware('web')->group(function (): void {
             ->whereNumber('userId')->middleware('permission:identity.members.manage')->name('identity.users.role.update');
         Route::patch('/identity/users/{userId}/status', [UserManagementController::class, 'changeMemberStatus'])
             ->whereNumber('userId')->middleware('permission:identity.members.manage')->name('identity.users.status.update');
+        Route::post('/identity/users/{userId}/deletion-preview', [UserManagementController::class, 'deletionPreview'])
+            ->whereNumber('userId')->middleware('permission:identity.members.delete')->name('identity.users.deletion-preview');
         Route::delete('/identity/users/{userId}', [UserManagementController::class, 'deleteMember'])
             ->whereNumber('userId')->middleware('permission:identity.members.delete')->name('identity.users.destroy');
         Route::patch('/identity/users/{userId}', [UserManagementController::class, 'updateMemberProfile'])
