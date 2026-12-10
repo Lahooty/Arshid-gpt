@@ -7,6 +7,7 @@ namespace Modules\Content\Application\Page;
 use App\Infrastructure\EventBus\EventBus;
 use Illuminate\Support\Facades\DB;
 use Modules\Asset\Application\Services\SyncContentPageMediaUsages;
+use Modules\Identity\Application\Authorization\AuthorizationService;
 use Modules\Content\Domain\Page\ContentPage;
 use Modules\Content\Integration\Events\ContentPagePublished;
 use Modules\Content\Integration\Events\ContentPageUnpublished;
@@ -17,6 +18,7 @@ final readonly class SaveContentPage
         private ContentPageRepository $pages,
         private EventBus $events,
         private SyncContentPageMediaUsages $mediaUsages,
+        private AuthorizationService $authorization,
     ) {}
 
     /** @param array{title: string, slug: string, blocks: list<array{type: string, data: array<string, mixed>}>, status: string} $attributes */
@@ -27,6 +29,10 @@ final readonly class SaveContentPage
 
             if ($pageId !== null && $previous === null) {
                 return null;
+            }
+            if ($attributes['status'] === 'published'
+                && ! $this->authorization->allows($tenantId, $actorUserId, 'content.pages.review')) {
+                abort(403, 'Only authorized content reviewers can publish pages.');
             }
             if ($previous?->status === 'waiting') {
                 abort(409, 'Content cannot be edited while it is waiting for review.');

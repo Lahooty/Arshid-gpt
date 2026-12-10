@@ -98,6 +98,9 @@ final class ContentPagesApiTest extends TestCase
         self::assertNotNull($permissionId);
         DB::table('identity_user_permission_overrides')->insert(['tenant_id' => (string) $account->tenant_id, 'user_id' => (int) $member->getAuthIdentifier(), 'permission_id' => (int) $permissionId, 'effect' => 'allow', 'created_at' => now(), 'updated_at' => now()]);
         $this->actingAs($member)->postJson('/api/v1/content/pages', $this->payload())->assertCreated();
+        $publishedPayload = $this->payload('Unauthorized published page', 'unauthorized-published-page');
+        $publishedPayload['status'] = 'published';
+        $this->actingAs($member)->postJson('/api/v1/content/pages', $publishedPayload)->assertForbidden();
         $id = (int) DB::table('content_pages')->where('tenant_id', (string) $account->tenant_id)->value('id');
 
         $other = app(BootstrapOwner::class)->execute('Other Owner', 'pages-other@example.com', 'password', SiteCountryCode::AZ);
