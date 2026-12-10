@@ -168,6 +168,7 @@ Route::prefix('v1')->middleware('web')->group(function (): void {
         Route::post('/content/pages', [ContentPageController::class, 'store'])->middleware('permission:content.pages.create')->name('content.pages.store');
         Route::get('/content/pages/{pageId}', [ContentPageController::class, 'show'])->whereNumber('pageId')->middleware('permission:content.pages.view')->name('content.pages.show');
         Route::patch('/content/pages/{pageId}', [ContentPageController::class, 'update'])->whereNumber('pageId')->middleware('permission:content.pages.update')->name('content.pages.update');
+        Route::post('/content/pages/{pageId}/ownership', [ContentPageController::class, 'transferOwnership'])->whereNumber('pageId')->middleware('permission:content.pages.ownership.transfer')->name('content.pages.ownership.transfer');
         Route::delete('/content/pages/{pageId}', [ContentPageController::class, 'destroy'])->whereNumber('pageId')->middleware('permission:content.pages.delete')->name('content.pages.destroy');
 
         Route::get('/business/profile', [BusinessProfileController::class, 'show'])
