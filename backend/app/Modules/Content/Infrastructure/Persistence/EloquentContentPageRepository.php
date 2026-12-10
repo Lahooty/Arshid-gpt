@@ -35,10 +35,49 @@ final class EloquentContentPageRepository implements ContentPageRepository
             'blocks' => $page->blocks,
             'status' => $page->status,
             'author_user_id' => $page->authorUserId,
+            'current_owner_user_id' => $page->currentOwnerUserId,
         ]);
         $model->save();
 
         return $this->toDomain($model);
+    }
+
+    public function transferOwnershipForUser(string $tenantId, int $departingUserId, int $ownerUserId, int $actorUserId, string $reason): int
+    {
+        $pages = StoredContentPage::query()
+            ->where('tenant_id', $tenantId)
+            ->where(static function ($query) use ($departingUserId): void {
+                $query->where('current_owner_user_id', $departingUserId)
+                    ->orWhere(static function ($fallback) use ($departingUserId): void {
+                        $fallback->whereNull('current_owner_user_id')
+                            ->where('author_user_id', $departingUserId);
+                    });
+            })
+            ->lockForUpdate()
+            ->get();
+
+        $transferred = 0;
+        foreach ($pages as $page) {
+            $previousOwnerId = $page->current_owner_user_id ?? $page->author_user_id;
+            if ((int) $previousOwnerId !== $departingUserId) {
+                continue;
+            }
+
+            DB::table('content_page_ownership_history')->insert([
+                'tenant_id' => $tenantId,
+                'content_page_id' => (int) $page->getKey(),
+                'previous_owner_user_id' => $departingUserId,
+                'new_owner_user_id' => $ownerUserId,
+                'transferred_by_user_id' => $actorUserId,
+                'reason' => $reason,
+                'transferred_at' => now(),
+            ]);
+
+            $page->forceFill(['current_owner_user_id' => $ownerUserId])->save();
+            $transferred++;
+        }
+
+        return $transferred;
     }
 
     public function deleteForTenant(string $tenantId, int $pageId): bool
@@ -60,6 +99,7 @@ final class EloquentContentPageRepository implements ContentPageRepository
             blocks: $blocks,
             status: (string) $model->status,
             authorUserId: $model->author_user_id === null ? null : (int) $model->author_user_id,
+            currentOwnerUserId: $model->current_owner_user_id === null ? null : (int) $model->current_owner_user_id,
         );
     }
 }
