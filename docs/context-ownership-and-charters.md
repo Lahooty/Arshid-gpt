@@ -19,7 +19,7 @@ The following is the authoritative logical owner register for current business t
 
 | Table | Logical owner | Current code location / note |
 |---|---|---|
-| `users`, `password_reset_tokens` | Identity | Laravel user model, authentication and credential recovery |
+| `users`, `password_reset_tokens` | Identity | Laravel user model, authentication, credential recovery and retained deletion metadata |
 | `accounts` | Identity | `Modules/Identity` |
 | `identity_memberships` | Identity | `Modules/Identity` |
 | `identity_permissions` | Identity | Central permission registry |
@@ -48,7 +48,7 @@ The following is the authoritative logical owner register for current business t
 | `person_identity_documents` | Identity | Identity verification documents |
 | `person_identity_audits` | Identity | Identity audit trail |
 | `user_localization_settings` | Identity | Per-user locale/time display preference |
-| `content_pages`, `content_page_author_history` | Content | `Modules/Content`; page-author attribution and history |
+| `content_pages`, `content_page_author_history`, `content_page_ownership_history` | Content | `Modules/Content`; historical authorship is separate from current ownership and ownership-transfer history |
 | `tenant_site_seo` | Content | Site-wide editorial/SEO defaults; page-level SEO remains Content data |
 | `tenant_site_profiles` | Experience | Site-type and enabled experience profile |
 | `tenant_site_countries` | Experience | Site's country selection |
