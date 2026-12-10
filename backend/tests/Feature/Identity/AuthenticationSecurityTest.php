@@ -70,7 +70,7 @@ final class AuthenticationSecurityTest extends TestCase
         $this->getJson('/api/v1/account')->assertUnauthorized();
     }
 
-    public function test_identity_with_suspended_membership_cannot_establish_a_session(): void
+    public function test_login_does_not_depend_on_account_membership_state(): void
     {
         $owner = app(BootstrapOwner::class)->execute(
             'Suspended Membership Owner',
@@ -85,9 +85,7 @@ final class AuthenticationSecurityTest extends TestCase
         $this->postJson('/api/v1/auth/login', [
             'email' => 'suspended-membership@example.test',
             'password' => 'correct-password',
-        ])->assertUnprocessable();
-
-        $this->getJson('/api/v1/account')->assertUnauthorized();
+        ])->assertOk()->assertJsonPath('user.id', $owner->id);
     }
 
     public function test_logout_clears_authenticated_session(): void

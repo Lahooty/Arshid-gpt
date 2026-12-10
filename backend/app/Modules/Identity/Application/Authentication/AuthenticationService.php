@@ -9,12 +9,9 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Validation\ValidationException;
-use Modules\Identity\Application\Account\CurrentAccount;
 
 final class AuthenticationService
 {
-    public function __construct(private CurrentAccount $accounts) {}
-
     /**
      * @param array{email: string, password: string} $credentials
      */
@@ -27,9 +24,8 @@ final class AuthenticationService
         }
 
         $user = Auth::user();
-        $account = $user === null ? null : $this->accounts->forUser((int) $user->getAuthIdentifier());
 
-        if (! $user instanceof User || $user->status !== 'active' || $account === null) {
+        if (! $user instanceof User || $user->status !== 'active') {
             Auth::logout();
 
             throw ValidationException::withMessages([
@@ -40,7 +36,6 @@ final class AuthenticationService
         $user->forceFill(['last_login_at' => now()])->save();
 
         $this->writeActivity(
-            (string) $account->tenant_id,
             (int) $user->getAuthIdentifier(),
             'identity.auth.login.succeeded',
             $ipAddress,
@@ -56,13 +51,7 @@ final class AuthenticationService
             return;
         }
 
-        $account = $this->accounts->forUser((int) $user->getAuthIdentifier());
-        if ($account === null) {
-            return;
-        }
-
         $this->writeActivity(
-            (string) $account->tenant_id,
             (int) $user->getAuthIdentifier(),
             'identity.auth.logout',
             $ipAddress,
@@ -71,7 +60,6 @@ final class AuthenticationService
     }
 
     private function writeActivity(
-        string $tenantId,
         int $userId,
         string $eventKey,
         ?string $ipAddress,
@@ -82,7 +70,7 @@ final class AuthenticationService
         }
 
         DB::table('identity_activity_logs')->insert([
-            'tenant_id' => $tenantId,
+            'tenant_id' => null,
             'actor_user_id' => $userId,
             'target_user_id' => $userId,
             'event_key' => $eventKey,

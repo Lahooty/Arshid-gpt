@@ -41,7 +41,7 @@ return new class extends Migration
 
         Schema::create('identity_activity_logs', function (Blueprint $table): void {
             $table->id();
-            $table->string('tenant_id', 100);
+            $table->string('tenant_id', 100)->nullable();
             $table->foreignId('actor_user_id')->nullable()->constrained('users')->nullOnDelete();
             $table->foreignId('target_user_id')->nullable()->constrained('users')->nullOnDelete();
             $table->string('event_key', 120);
