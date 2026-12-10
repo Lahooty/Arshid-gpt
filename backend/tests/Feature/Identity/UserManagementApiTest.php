@@ -208,11 +208,116 @@ final class UserManagementApiTest extends TestCase
             ->assertJsonPath('user.membership_status', 'active');
 
         $this->assertStringNotContainsString('sid', strtolower($response->getContent()));
-        $this->assertStringNotContainsString('password', strtolower($response->getContent()));
+        $this->assertStringNotContainsString('password_hash', strtolower($response->getContent()));
+        $this->assertStringNotContainsString('"password":', strtolower($response->getContent()));
         $this->assertStringNotContainsString('PRIVATE-SID-DO-NOT-RETURN', $response->getContent());
 
         $this->assertDatabaseHas('identity_memberships', ['id' => $membershipId, 'tenant_id' => $tenantId]);
         $this->actingAs($owner)->getJson('/api/v1/identity/users/by-username/unknownmember')->assertNotFound();
+    }
+
+    public function test_member_profile_returns_masked_phone_and_national_id_and_profile_details(): void
+    {
+        $owner = app(BootstrapOwner::class)->execute('Profile Details Owner', 'profile-details-owner@example.test', 'StrongPass9!', SiteCountryCode::AZ);
+        $member = User::factory()->create([
+            'name' => 'Profile Details Member',
+            'email' => 'profile-details-member@example.test',
+            'username' => 'profiledetails',
+        ]);
+        $personId = (string) \\Illuminate\\Support\\Str::uuid();
+        DB::table('persons')->insert([
+            'id' => $personId,
+            'country_code' => 'IR',
+            'date_of_birth' => '1990-04-12',
+            'gender' => 'female',
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+        DB::table('users')->where('id', $member->id)->update(['person_id' => $personId]);
+        $tenantId = (string) DB::table('accounts')->where('owner_user_id', $owner->id)->value('tenant_id');
+        DB::table('identity_memberships')->insert([
+            'tenant_id' => $tenantId, 'user_id' => $member->id, 'status' => 'active',
+            'created_at' => now(), 'updated_at' => now(),
+        ]);
+        DB::table('person_login_identities')->insert([
+            'id' => (string) \\Illuminate\\Support\\Str::uuid(),
+            'person_id' => $personId,
+            'identity_type' => 'phone',
+            'provider' => null,
+            'identity_key' => hash('sha256', 'profile-details-phone'),
+            'identifier_ciphertext' => Crypt::encryptString('+989121234567'),
+            'country_code' => 'IR',
+            'status' => 'verified',
+            'verified_at' => now(),
+            'revoked_at' => null,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+        DB::table('person_identity_documents')->insert([
+            'id' => (string) \\Illuminate\\Support\\Str::uuid(),
+            'person_id' => $personId,
+            'document_type' => 'national_id',
+            'country_code' => 'IR',
+            'document_key' => hash('sha256', 'profile-details-national-id'),
+            'document_number_ciphertext' => Crypt::encryptString('1234567890'),
+            'status' => 'verified',
+            'verified_at' => now(),
+            'revoked_at' => null,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        $response = $this->actingAs($owner)
+            ->getJson('/api/v1/identity/users/by-username/'.$member->username)
+            ->assertOk()
+            ->assertJsonPath('user.phone', '+989•••••4567')
+            ->assertJsonPath('user.phone_verified', true)
+            ->assertJsonPath('user.date_of_birth', '1990-04-12')
+            ->assertJsonPath('user.gender', 'female')
+            ->assertJsonPath('user.national_id_masked', '12••••••90')
+            ->assertJsonPath('user.national_id_status', 'verified');
+
+        $this->assertStringNotContainsString('+989121234567', $response->getContent());
+        $this->assertStringNotContainsString('1234567890', $response->getContent());
+        $this->assertStringNotContainsString($personId, $response->getContent());
+    }
+
+    public function test_member_profile_password_security_thresholds_are_45_46_95_and_96_days(): void
+    {
+        \\Illuminate\\Support\\Carbon::setTestNow('2026-12-10 12:00:00');
+        try {
+            $owner = app(BootstrapOwner::class)->execute('Password Age Owner', 'password-age-owner@example.test', 'StrongPass9!', SiteCountryCode::AZ);
+            $member = User::factory()->create([
+                'name' => 'Password Age Member',
+                'email' => 'password-age-member@example.test',
+                'username' => 'passwordage',
+            ]);
+            $tenantId = (string) DB::table('accounts')->where('owner_user_id', $owner->id)->value('tenant_id');
+            DB::table('identity_memberships')->insert([
+                'tenant_id' => $tenantId, 'user_id' => $member->id, 'status' => 'active',
+                'created_at' => now(), 'updated_at' => now(),
+            ]);
+
+            foreach ([45 => 'green', 46 => 'yellow', 95 => 'yellow', 96 => 'red'] as $days => $expected) {
+                DB::table('users')->where('id', $member->id)->update([
+                    'password_changed_at' => now()->subDays($days),
+                ]);
+                $this->actingAs($owner)
+                    ->getJson('/api/v1/identity/users/by-username/'.$member->username)
+                    ->assertOk()
+                    ->assertJsonPath('user.password_age_days', $days)
+                    ->assertJsonPath('user.password_security_state', $expected);
+            }
+
+            DB::table('users')->where('id', $member->id)->update(['password_changed_at' => null]);
+            $this->actingAs($owner)
+                ->getJson('/api/v1/identity/users/by-username/'.$member->username)
+                ->assertOk()
+                ->assertJsonPath('user.password_age_days', null)
+                ->assertJsonPath('user.password_security_state', 'red');
+        } finally {
+            \\Illuminate\\Support\\Carbon::setTestNow();
+        }
     }
 
     public function test_user_can_change_password_only_with_complex_confirmed_password(): void
@@ -238,6 +343,7 @@ final class UserManagementApiTest extends TestCase
         ])->assertOk()->assertJsonPath('status', 'password_updated');
 
         $this->assertTrue(Hash::check('NewPass9!', $user->fresh()->password));
+        self::assertNotNull($user->fresh()->password_changed_at);
     }
 
     public function test_successful_login_and_logout_are_recorded_in_activity_log(): void
