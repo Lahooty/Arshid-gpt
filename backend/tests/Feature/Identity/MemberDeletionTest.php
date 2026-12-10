@@ -65,6 +65,18 @@ final class MemberDeletionTest extends TestCase
             ]);
         }
 
+        $personalAssetId = DB::table('user_media_assets')->insertGetId([
+            'tenant_id' => $tenantId,
+            'owner_user_id' => $member->id,
+            'original_name' => 'personal-gallery-image.jpg',
+            'mime_type' => 'image/jpeg',
+            'byte_size' => 1024,
+            'checksum_sha256' => str_repeat('a', 64),
+            'original_path' => 'personal/'.$member->id.'/personal-gallery-image.jpg',
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
         DB::table('sessions')->insert([
             'id' => 'member-active-session',
             'user_id' => $member->id,
@@ -96,6 +108,12 @@ final class MemberDeletionTest extends TestCase
             'status' => 'revoked',
         ]);
         $this->assertDatabaseMissing('sessions', ['id' => 'member-active-session']);
+        $this->assertDatabaseHas('user_media_assets', [
+            'id' => $personalAssetId,
+            'owner_user_id' => $member->id,
+            'original_name' => 'personal-gallery-image.jpg',
+            'deleted_at' => null,
+        ]);
 
         foreach ($pageIds as $pageId) {
             $this->assertDatabaseHas('content_pages', [
