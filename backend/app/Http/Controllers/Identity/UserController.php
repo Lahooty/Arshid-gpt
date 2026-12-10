@@ -7,6 +7,7 @@ namespace App\Http\Controllers\Identity;
 use App\Http\Controllers\Controller;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
@@ -19,6 +20,7 @@ use Modules\Identity\Application\User\ChangeUserGroup;
 use Modules\Identity\Application\User\UpdateUserProfile;
 use Modules\Identity\Domain\Authorization\GroupCode;
 use Symfony\Component\HttpFoundation\StreamedResponse;
+use Throwable;
 
 final class UserController extends Controller
 {
@@ -185,7 +187,6 @@ final class UserController extends Controller
             'identity.members.sensitive.view',
         );
 
-
         $person = ! $canViewSensitive || $member->person_id === null ? null : DB::table('persons')
             ->where('id', (string) $member->person_id)
             ->first(['date_of_birth', 'gender']);
@@ -305,7 +306,6 @@ final class UserController extends Controller
             ],
         ]);
     }
-
 
     private function maskIdentifier(string $value, int $visibleStart, int $visibleEnd): string
     {
