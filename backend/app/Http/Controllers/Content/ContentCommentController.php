@@ -27,7 +27,13 @@ final class ContentCommentController extends Controller
             ->where('tenant_id', $tenantId)->where('id', $pageId)->whereNull('deleted_at')->exists();
         abort_unless($pageExists, 404, 'Page not found.');
 
-        return response()->json(['comments' => $comments->forPage($tenantId, $pageId)]);
+        $validated = $request->validate([
+            'page' => ['sometimes', 'integer', 'min:1'],
+            'per_page' => ['sometimes', 'integer', 'min:1', 'max:100'],
+        ]);
+        $result = $comments->forPage($tenantId, $pageId, (int) ($validated['page'] ?? 1), (int) ($validated['per_page'] ?? 50));
+
+        return response()->json(['comments' => $result['items'], 'pagination' => $result['pagination']]);
     }
 
     public function store(Request $request, int $pageId, CurrentAccount $accounts, SelectSiteType $siteTypes, CreateContentComment $create): JsonResponse

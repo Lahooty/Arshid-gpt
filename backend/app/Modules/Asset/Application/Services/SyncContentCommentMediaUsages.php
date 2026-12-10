@@ -13,7 +13,7 @@ final class SyncContentCommentMediaUsages
     public function syncComment(string $tenantId, int $commentId, array $assetIds): void
     {
         $assetIds = array_values(array_unique(array_map('intval', $assetIds)));
-        if (count($assetIds) > 5 || in_array(0, $assetIds, true) || in_array(-1, $assetIds, true)) {
+        if (count($assetIds) > 5 || array_filter($assetIds, static fn (int $id): bool => $id < 1) !== []) {
             throw ValidationException::withMessages(['attachment_asset_ids' => 'حداکثر پنج رسانه معتبر قابل پیوست است.']);
         }
 
