@@ -17,6 +17,7 @@ final readonly class ContentPage
         public array $blocks,
         public string $status,
         public ?int $authorUserId = null,
+        public ?int $currentOwnerUserId = null,
     ) {
         if (trim($title) === '' || trim($tenantId) === '') {
             throw new InvalidArgumentException('A page requires a tenant and a title.');
@@ -37,6 +38,6 @@ final readonly class ContentPage
     /** @return array<string, mixed> */
     public function toArray(): array
     {
-        return ['id' => $this->id, 'title' => $this->title, 'slug' => $this->slug, 'blocks' => $this->blocks, 'status' => $this->status, 'author_user_id' => $this->authorUserId];
+        return ['id' => $this->id, 'title' => $this->title, 'slug' => $this->slug, 'blocks' => $this->blocks, 'status' => $this->status, 'author_user_id' => $this->authorUserId, 'current_owner_user_id' => $this->currentOwnerUserId];
     }
 }
