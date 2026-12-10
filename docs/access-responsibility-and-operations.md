@@ -258,3 +258,15 @@ The responsibility API now exposes a template catalog and application-append-onl
 - Built-in templates are starter patterns, not additional privilege. Refund request and approval are separate capabilities, and sensitive workflows must still enforce separation of duties.
 
 This is the finalized backend contract for the current identity foundation. A dedicated React/TypeScript management interface and wiring the scoped evaluator into each resource-specific business operation remain separate implementation slices; neither is claimed complete by this backend change.
+
+
+## 14. Implemented member deletion backend slice (2026-12-10)
+
+- `DELETE /api/v1/identity/users/{userId}` is protected by the registered `identity.members.delete` permission.
+- Deletion is retained/soft: the `users` row, original identity fields, user ID, SID, purchase references and audit references are not hard-deleted. The user status becomes `deleted`, `deleted_at` and `deleted_by_user_id` are recorded, and the account membership becomes `revoked`.
+- Owner deletion is denied. An active Super Admin must first have authority revoked by the Owner; ordinary member deletion cannot bypass that authority workflow. Self-deletion through this administrative endpoint is denied.
+- Active database sessions, remember-token state, password-reset tokens and Sanctum personal access tokens (when the table exists) are revoked.
+- The current Content implementation transfers `content_pages.current_owner_user_id` to the immutable account Owner while preserving `author_user_id` and `content_page_author_history`. Every transfer is recorded in `content_page_ownership_history` with previous owner, new owner, actor, reason and timestamp. This slice covers the Content page aggregate currently present in the backend; it does not claim that unimplemented product, class, story, order or other future aggregates have transfer handlers.
+- Personal Gallery assets are deliberately not transferred or deleted. The deletion audit records `personal_gallery_transferred=false`.
+- The current backend tree has no implemented Comments aggregate/table or comment-attachment contract. Public comment anonymization (`Anonymous` / `I don't know`) and comment-file ownership handling therefore remain unimplemented and must be completed with the Comments context rather than guessed through unrelated tables. Purchase and other financial records are preserved by retaining the identity, but no Commerce history-management behavior is claimed by this slice.
+- Frontend work remains out of scope until the backend tests and CI are accepted.
