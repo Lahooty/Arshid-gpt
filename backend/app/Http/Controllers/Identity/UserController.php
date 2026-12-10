@@ -14,6 +14,7 @@ use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rules\Password;
 use Modules\Asset\Application\Services\ResolveUserAvatar;
 use Modules\Identity\Application\Account\CurrentAccount;
+use Modules\Identity\Application\Authorization\AuthorizationService;
 use Modules\Identity\Application\User\ChangeUserGroup;
 use Modules\Identity\Application\User\UpdateUserProfile;
 use Modules\Identity\Domain\Authorization\GroupCode;
@@ -149,7 +150,7 @@ final class UserController extends Controller
         return response()->json($results);
     }
 
-    public function memberProfile(Request $request, string $username, CurrentAccount $accounts, ResolveUserAvatar $avatars): JsonResponse
+    public function memberProfile(Request $request, string $username, CurrentAccount $accounts, ResolveUserAvatar $avatars, AuthorizationService $authorization): JsonResponse
     {
         $account = $accounts->forUser((int) $request->user()->getAuthIdentifier());
         abort_if($account === null, 403, 'Account access denied.');
@@ -178,12 +179,18 @@ final class UserController extends Controller
             ]);
 
         abort_if($member === null, 404, 'Member not found in this account.');
+        $canViewSensitive = $authorization->allows(
+            (string) $account->tenant_id,
+            (int) $request->user()->getAuthIdentifier(),
+            'identity.members.sensitive.view',
+        );
 
-        $person = $member->person_id === null ? null : DB::table('persons')
+
+        $person = ! $canViewSensitive || $member->person_id === null ? null : DB::table('persons')
             ->where('id', (string) $member->person_id)
             ->first(['date_of_birth', 'gender']);
 
-        $phoneIdentity = $member->person_id === null ? null : DB::table('person_login_identities')
+        $phoneIdentity = ! $canViewSensitive || $member->person_id === null ? null : DB::table('person_login_identities')
             ->where('person_id', (string) $member->person_id)
             ->where('identity_type', 'phone')
             ->whereNull('revoked_at')
@@ -200,7 +207,7 @@ final class UserController extends Controller
             }
         }
 
-        $nationalDocument = $member->person_id === null ? null : DB::table('person_identity_documents')
+        $nationalDocument = ! $canViewSensitive || $member->person_id === null ? null : DB::table('person_identity_documents')
             ->where('person_id', (string) $member->person_id)
             ->whereIn('document_type', ['national_id', 'national_identity', 'national-code', 'national_code'])
             ->whereNull('revoked_at')
@@ -276,6 +283,7 @@ final class UserController extends Controller
                 'group_code' => $member->group_code,
                 'email_verified' => $member->email_verified_at !== null,
                 'email_verified_at' => $member->email_verified_at,
+                'sensitive_data_access' => $canViewSensitive,
                 'phone' => $phone === null ? null : $this->maskIdentifier($phone, 3, 4),
                 'phone_verified' => $phoneIdentity !== null && $phoneIdentity->status === 'verified',
                 'phone_verified_at' => $phoneIdentity?->verified_at,
