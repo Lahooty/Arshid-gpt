@@ -143,6 +143,10 @@ final class ContentPagesApiTest extends TestCase
         $payload['status'] = 'published';
         $response = $this->actingAs($owner)->postJson('/api/v1/content/pages', $payload)->assertCreated();
         $pageId = (int) $response->json('page.id');
+        $this->assertDatabaseHas('content_page_moderation_history', [
+            'tenant_id' => $tenantId, 'content_page_id' => $pageId, 'actor_user_id' => $owner->id,
+            'from_status' => 'draft', 'to_status' => 'published',
+        ]);
         app(OutboxRelay::class)->relay();
 
         $identity = DB::table('url_identities')

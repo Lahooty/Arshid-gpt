@@ -57,6 +57,18 @@ final readonly class SaveContentPage
                 submittedAt: $reopeningRejectedContent ? null : $previous?->submittedAt,
             ));
 
+            if ($previous === null && $page->status === 'published' && $page->id !== null) {
+                DB::table('content_page_moderation_history')->insert([
+                    'tenant_id' => $tenantId,
+                    'content_page_id' => $page->id,
+                    'actor_user_id' => $actorUserId,
+                    'from_status' => 'draft',
+                    'to_status' => 'published',
+                    'note' => null,
+                    'created_at' => now(),
+                ]);
+            }
+
             if ($previous !== null && $previous->status !== $page->status && $page->id !== null) {
                 DB::table('content_page_moderation_history')->insert([
                     'tenant_id' => $tenantId,
