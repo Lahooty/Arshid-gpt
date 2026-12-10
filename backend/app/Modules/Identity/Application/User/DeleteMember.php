@@ -11,7 +11,7 @@ final readonly class DeleteMember
 {
     public function __construct(private TransferContentOwnershipForDepartingMember $contentOwnership) {}
 
-    /** @return array{user_id: int, status: string, membership_status: string, transferred_content_count: int, anonymized_comment_count: int, deleted_at: string} */
+    /** @return array{user_id: int, status: string, membership_status: string, transferred_content_count: int, anonymized_comment_count: int, removed_from_site_at: string} */
     public function execute(
         string $tenantId,
         int $actorUserId,
