@@ -249,6 +249,38 @@ final class ContentPagesApiTest extends TestCase
             ->count());
     }
 
+    public function test_content_moderation_lifecycle_records_every_transition_and_preserves_deleted_history(): void
+    {
+        $owner = app(BootstrapOwner::class)->execute('Moderation Owner', 'moderation-owner@example.test', 'password', SiteCountryCode::AZ);
+        $account = app(CurrentAccount::class)->forUser((int) $owner->getAuthIdentifier());
+        self::assertNotNull($account);
+        $tenantId = (string) $account->tenant_id;
+        app(SelectSiteType::class)->execute($tenantId, SiteType::PERSONAL);
+
+        $created = $this->actingAs($owner)->postJson('/api/v1/content/pages', $this->payload('Moderated page', 'moderated-page'))->assertCreated();
+        $pageId = (int) $created->json('page.id');
+
+        $this->postJson('/api/v1/content/pages/'.$pageId.'/submit')->assertOk()->assertJsonPath('submission.status', 'waiting');
+        $this->patchJson('/api/v1/content/pages/'.$pageId, $this->payload('Cannot edit while pending', 'moderated-page'))->assertStatus(409);
+        $this->postJson('/api/v1/content/pages/'.$pageId.'/review', ['decision' => 'reject', 'note' => 'Please revise the introduction.'])
+            ->assertOk()->assertJsonPath('review.status', 'rejected');
+        $this->patchJson('/api/v1/content/pages/'.$pageId, $this->payload('Revised page', 'moderated-page'))
+            ->assertOk()->assertJsonPath('page.status', 'draft')->assertJsonPath('page.review_note', null);
+        $this->postJson('/api/v1/content/pages/'.$pageId.'/submit')->assertOk()->assertJsonPath('submission.status', 'waiting');
+        $this->postJson('/api/v1/content/pages/'.$pageId.'/review', ['decision' => 'approve'])
+            ->assertOk()->assertJsonPath('review.status', 'published');
+
+        $this->getJson('/api/v1/content/pages/'.$pageId.'/moderation-history')
+            ->assertOk()->assertJsonCount(5, 'history')
+            ->assertJsonPath('history.1.to_status', 'rejected')
+            ->assertJsonPath('history.1.note', 'Please revise the introduction.');
+
+        $this->deleteJson('/api/v1/content/pages/'.$pageId)->assertOk();
+        $this->assertSoftDeleted('content_pages', ['tenant_id' => $tenantId, 'id' => $pageId]);
+        $this->getJson('/api/v1/content/pages/'.$pageId.'/moderation-history')->assertOk()->assertJsonCount(5, 'history');
+        self::assertSame(5, DB::table('content_page_moderation_history')->where('tenant_id', $tenantId)->where('content_page_id', $pageId)->count());
+    }
+
     public function test_deleting_published_page_preserves_non_indexable_url_history(): void
     {
         $owner = app(BootstrapOwner::class)->execute('Delete Published Owner', 'pages-delete-published@example.com', 'password', SiteCountryCode::AZ);
@@ -273,7 +305,7 @@ final class ContentPagesApiTest extends TestCase
         $this->actingAs($owner)->deleteJson('/api/v1/content/pages/'.$pageId)->assertOk();
         app(OutboxRelay::class)->relay();
 
-        self::assertDatabaseMissing('content_pages', ['tenant_id' => $tenantId, 'id' => $pageId]);
+        $this->assertSoftDeleted('content_pages', ['tenant_id' => $tenantId, 'id' => $pageId]);
         $identity = DB::table('url_identities')
             ->where('tenant_id', $tenantId)
             ->where('content_type', 'page')

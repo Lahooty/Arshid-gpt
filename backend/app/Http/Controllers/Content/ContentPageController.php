@@ -12,6 +12,7 @@ use Illuminate\Validation\Rule;
 use Modules\Content\Application\Ownership\GetContentPageOwnershipHistory;
 use Modules\Content\Application\Ownership\TransferContentPageOwnership;
 use Modules\Content\Application\Page\ContentPageRepository;
+use Modules\Content\Application\Page\GetContentPageModerationHistory;
 use Modules\Content\Application\Page\DeleteContentPage;
 use Modules\Content\Application\Page\SaveContentPage;
 use Modules\Content\Application\Page\SubmitContentPage;
@@ -75,6 +76,21 @@ final class ContentPageController extends Controller
         $tenantId = $this->tenantId($request, $accounts);
         $this->ensurePagesEnabled($tenantId, $siteTypes);
         return response()->json(['review' => $reviewPage->execute($tenantId, $pageId, (int) $request->user()->getAuthIdentifier(), $validated['decision'], $validated['note'] ?? null)]);
+    }
+
+    public function moderationHistory(
+        Request $request,
+        int $pageId,
+        CurrentAccount $accounts,
+        SelectSiteType $siteTypes,
+        GetContentPageModerationHistory $moderationHistory,
+    ): JsonResponse {
+        $tenantId = $this->tenantId($request, $accounts);
+        $this->ensurePagesEnabled($tenantId, $siteTypes);
+        $history = $moderationHistory->execute($tenantId, $pageId);
+        abort_if($history === null, 404, 'Page not found.');
+
+        return response()->json(['history' => $history]);
     }
 
     public function ownershipHistory(
