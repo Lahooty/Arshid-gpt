@@ -3,7 +3,7 @@
 **Branch:** `backend`  
 **Review type:** Static route/controller/service trace against the current branch; not a claim that the security acceptance suite has passed.  
 **Review date:** 2026-10-09  
-**Scope:** All 38 routes declared in `backend/routes/api.php`.
+**Scope:** Route inventory for `backend/routes/api.php`; member deletion was added on 2026-12-10 and awaits CI verification.
 
 ## Status legend
 
@@ -97,6 +97,7 @@ The following Identity API routes were added to the backend branch and are prote
 | DELETE | /api/v1/identity/invitations/{invitationId} | identity.invitations.manage | Revoke a pending invitation |
 | GET | /api/v1/identity/activity | identity.activity.view | Read account-scoped audit events |
 | GET / PATCH | /api/v1/identity/settings | identity.settings.view / identity.settings.manage | Read and persist user policy settings |
+| DELETE | /api/v1/identity/users/{userId} | identity.members.delete | Retain identity/history, revoke access, and transfer supported content ownership to Owner |
 
 The member directory also supports q, status, group_code, role_id, joined_from, joined_to, sort, direction, and capped per_page filters. Role-based filtering includes the current account's role scope.
 
