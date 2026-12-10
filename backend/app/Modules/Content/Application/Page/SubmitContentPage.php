@@ -13,7 +13,7 @@ final readonly class SubmitContentPage
     public function execute(string $tenantId, int $pageId, int $actorUserId): array
     {
         return DB::transaction(function () use ($tenantId, $pageId, $actorUserId): array {
-            $page = DB::table('content_pages')->where('tenant_id', $tenantId)->where('id', $pageId)->lockForUpdate()->first();
+            $page = DB::table('content_pages')->where('tenant_id', $tenantId)->where('id', $pageId)->whereNull('deleted_at')->lockForUpdate()->first();
             if ($page === null) abort(404, 'Page not found.');
             if (! in_array($page->status, ['draft', 'rejected'], true)) abort(409, 'Only draft or rejected content can be submitted.');
             $from = (string) $page->status;

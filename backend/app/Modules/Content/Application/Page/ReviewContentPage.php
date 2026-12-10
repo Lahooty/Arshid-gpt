@@ -16,7 +16,7 @@ final readonly class ReviewContentPage
     public function execute(string $tenantId, int $pageId, int $actorUserId, string $decision, ?string $note): array
     {
         return DB::transaction(function () use ($tenantId, $pageId, $actorUserId, $decision, $note): array {
-            $page = DB::table('content_pages')->where('tenant_id', $tenantId)->where('id', $pageId)->lockForUpdate()->first();
+            $page = DB::table('content_pages')->where('tenant_id', $tenantId)->where('id', $pageId)->whereNull('deleted_at')->lockForUpdate()->first();
             abort_if($page === null, 404, 'Page not found.');
             abort_unless($page->status === 'waiting', 409, 'Only content waiting for review can be reviewed.');
             abort_unless(in_array($decision, ['approve', 'reject'], true), 422, 'Invalid review decision.');

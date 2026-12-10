@@ -37,6 +37,10 @@ final class EloquentContentPageRepository implements ContentPageRepository
             'status' => $page->status,
             'author_user_id' => $page->authorUserId,
             'current_owner_user_id' => $page->currentOwnerUserId,
+            'review_note' => $page->reviewNote,
+            'reviewed_by_user_id' => $page->reviewedByUserId,
+            'reviewed_at' => $page->reviewedAt,
+            'submitted_at' => $page->submittedAt,
         ]);
         $model->save();
 

@@ -28,6 +28,13 @@ final readonly class SaveContentPage
             if ($pageId !== null && $previous === null) {
                 return null;
             }
+            if ($previous?->status === 'waiting') {
+                abort(409, 'Content cannot be edited while it is waiting for review.');
+            }
+            if ($previous?->status === 'rejected' && $attributes['status'] !== 'draft') {
+                abort(409, 'Rejected content must return to draft before it can be resubmitted.');
+            }
+            $reopeningRejectedContent = $previous?->status === 'rejected' && $attributes['status'] === 'draft';
 
             $page = $this->pages->save(new ContentPage(
                 id: $pageId,
@@ -38,7 +45,23 @@ final readonly class SaveContentPage
                 status: $attributes['status'],
                 authorUserId: $previous->authorUserId ?? $actorUserId,
                 currentOwnerUserId: $previous->currentOwnerUserId ?? $previous->authorUserId ?? $actorUserId,
+                reviewNote: $reopeningRejectedContent ? null : $previous?->reviewNote,
+                reviewedByUserId: $reopeningRejectedContent ? null : $previous?->reviewedByUserId,
+                reviewedAt: $reopeningRejectedContent ? null : $previous?->reviewedAt,
+                submittedAt: $reopeningRejectedContent ? null : $previous?->submittedAt,
             ));
+
+            if ($previous !== null && $previous->status !== $page->status && $page->id !== null) {
+                DB::table('content_page_moderation_history')->insert([
+                    'tenant_id' => $tenantId,
+                    'content_page_id' => $page->id,
+                    'actor_user_id' => $actorUserId,
+                    'from_status' => $previous->status,
+                    'to_status' => $page->status,
+                    'note' => $reopeningRejectedContent ? $previous->reviewNote : null,
+                    'created_at' => now(),
+                ]);
+            }
 
             if ($page->id !== null) {
                 $this->mediaUsages->syncContentPage($tenantId, $page->id, $page->blocks);
