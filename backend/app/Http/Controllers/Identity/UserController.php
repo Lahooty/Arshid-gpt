@@ -7,6 +7,7 @@ namespace App\Http\Controllers\Identity;
 use App\Http\Controllers\Controller;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Storage;
@@ -166,6 +167,9 @@ final class UserController extends Controller
                 'u.status as identity_status',
                 'u.group_code',
                 'u.email_verified_at',
+                'u.person_id',
+                'u.last_login_at',
+                'u.password_changed_at',
                 'u.created_at',
                 'u.updated_at',
                 'm.status as membership_status',
@@ -174,6 +178,54 @@ final class UserController extends Controller
             ]);
 
         abort_if($member === null, 404, 'Member not found in this account.');
+
+        $person = $member->person_id === null ? null : DB::table('persons')
+            ->where('id', (string) $member->person_id)
+            ->first(['date_of_birth', 'gender']);
+
+        $phoneIdentity = $member->person_id === null ? null : DB::table('person_login_identities')
+            ->where('person_id', (string) $member->person_id)
+            ->where('identity_type', 'phone')
+            ->whereNull('revoked_at')
+            ->orderByDesc('verified_at')
+            ->orderByDesc('created_at')
+            ->first(['identifier_ciphertext', 'status', 'verified_at']);
+
+        $phone = null;
+        if ($phoneIdentity !== null) {
+            try {
+                $phone = Crypt::decryptString((string) $phoneIdentity->identifier_ciphertext);
+            } catch (\\Throwable) {
+                $phone = null;
+            }
+        }
+
+        $nationalDocument = $member->person_id === null ? null : DB::table('person_identity_documents')
+            ->where('person_id', (string) $member->person_id)
+            ->whereIn('document_type', ['national_id', 'national_identity', 'national-code', 'national_code'])
+            ->whereNull('revoked_at')
+            ->orderByDesc('verified_at')
+            ->orderByDesc('created_at')
+            ->first(['document_number_ciphertext', 'status', 'verified_at']);
+
+        $nationalId = null;
+        if ($nationalDocument !== null) {
+            try {
+                $nationalId = Crypt::decryptString((string) $nationalDocument->document_number_ciphertext);
+            } catch (\\Throwable) {
+                $nationalId = null;
+            }
+        }
+
+        $passwordChangedAt = $member->password_changed_at === null
+            ? null
+            : \\Illuminate\\Support\\Carbon::parse((string) $member->password_changed_at);
+        $passwordAgeDays = $passwordChangedAt === null
+            ? null
+            : max(0, (int) $passwordChangedAt->diffInDays(now()));
+        $passwordSecurityState = $passwordAgeDays === null || $passwordAgeDays > 95
+            ? 'red'
+            : ($passwordAgeDays > 45 ? 'yellow' : 'green');
 
         $roles = DB::table('identity_user_groups as ug')
             ->join('identity_group_roles as gr', 'gr.group_id', '=', 'ug.group_id')
@@ -224,6 +276,18 @@ final class UserController extends Controller
                 'group_code' => $member->group_code,
                 'email_verified' => $member->email_verified_at !== null,
                 'email_verified_at' => $member->email_verified_at,
+                'phone' => $phone === null ? null : $this->maskIdentifier($phone, 3, 4),
+                'phone_verified' => $phoneIdentity !== null && $phoneIdentity->status === 'verified',
+                'phone_verified_at' => $phoneIdentity?->verified_at,
+                'date_of_birth' => $person?->date_of_birth,
+                'gender' => $person?->gender,
+                'national_id_masked' => $nationalId === null ? null : $this->maskIdentifier($nationalId, 2, 2),
+                'national_id_status' => $nationalDocument?->status,
+                'national_id_verified_at' => $nationalDocument?->verified_at,
+                'last_login_at' => $member->last_login_at,
+                'password_changed_at' => $member->password_changed_at,
+                'password_age_days' => $passwordAgeDays,
+                'password_security_state' => $passwordSecurityState,
                 'joined_at' => $member->joined_at,
                 'created_at' => $member->created_at,
                 'updated_at' => $member->updated_at,
@@ -232,6 +296,26 @@ final class UserController extends Controller
                 'activity' => $activity,
             ],
         ]);
+    }
+
+
+    private function maskIdentifier(string $value, int $visibleStart, int $visibleEnd): string
+    {
+        $digits = preg_replace('/\\D+/', '', $value) ?? '';
+        if ($digits === '') {
+            return '••••';
+        }
+
+        $length = strlen($digits);
+        if ($length <= $visibleStart + $visibleEnd) {
+            return str_repeat('•', max(4, $length));
+        }
+
+        $masked = substr($digits, 0, $visibleStart)
+            .str_repeat('•', max(3, $length - $visibleStart - $visibleEnd))
+            .substr($digits, -$visibleEnd);
+
+        return str_starts_with($value, '+') ? '+'.$masked : $masked;
     }
 
     public function show(Request $request, CurrentAccount $accounts, ResolveUserAvatar $avatars): JsonResponse
@@ -348,7 +432,7 @@ final class UserController extends Controller
         $user = $request->user();
         abort_unless(Hash::check($validated['current_password'], (string) $user->getAuthPassword()), 422, 'رمز فعلی صحیح نیست.');
 
-        $user->forceFill(['password' => $validated['password']])->save();
+        $user->forceFill(['password' => $validated['password'], 'password_changed_at' => now()])->save();
         if ($account !== null && DB::getSchemaBuilder()->hasTable('identity_activity_logs')) {
             DB::table('identity_activity_logs')->insert([
                 'tenant_id' => (string) $account->tenant_id,
