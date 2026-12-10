@@ -27,6 +27,7 @@ final class MemberDeletionTest extends TestCase
         $member = User::factory()->create([
             'name' => 'Historical Author',
             'email' => 'historical-author@example.test',
+            'username' => 'historicalauthor',
             'password' => Hash::make('MemberPass9!'),
             'status' => 'active',
             'remember_token' => 'remember-me-token',
@@ -124,6 +125,24 @@ final class MemberDeletionTest extends TestCase
             'target_user_id' => $member->id,
             'event_key' => 'identity.member.deleted',
         ]);
+
+        $this->actingAs($owner)
+            ->getJson('/api/v1/identity/users?status=deleted')
+            ->assertOk()
+            ->assertJsonFragment([
+                'username' => 'historicalauthor',
+                'identity_status' => 'deleted',
+                'membership_status' => 'revoked',
+                'name' => 'Historical Author',
+            ]);
+
+        $this->actingAs($owner)
+            ->getJson('/api/v1/identity/users/by-username/historicalauthor')
+            ->assertOk()
+            ->assertJsonPath('user.identity_status', 'deleted')
+            ->assertJsonPath('user.membership_status', 'revoked')
+            ->assertJsonPath('user.deleted_by_user_id', (int) $owner->id)
+            ->assertJsonPath('user.activity.0.event_key', 'identity.member.deleted');
 
         auth()->logout();
         $this->postJson('/api/v1/auth/login', [
