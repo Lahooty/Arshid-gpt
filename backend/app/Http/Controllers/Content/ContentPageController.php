@@ -60,7 +60,7 @@ final class ContentPageController extends Controller
         return response()->json(['page' => $page->toArray()]);
     }
 
-    public function ownershipHistory(
+    public function submit(Request $request, int $pageId, CurrentAccount $accounts, SelectSiteType $siteTypes, SubmitContentPage $submitPage): JsonResponse\n    {\n        $tenantId = $this->tenantId($request, $accounts);\n        $this->ensurePagesEnabled($tenantId, $siteTypes);\n        return response()->json(['submission' => $submitPage->execute($tenantId, $pageId, (int) $request->user()->getAuthIdentifier())]);\n    }\n\n    public function review(Request $request, int $pageId, CurrentAccount $accounts, SelectSiteType $siteTypes, ReviewContentPage $reviewPage): JsonResponse\n    {\n        $validated = $request->validate(['decision' => ['required', 'string', 'in:approve,reject'], 'note' => ['nullable', 'string', 'max:5000']]);\n        $tenantId = $this->tenantId($request, $accounts);\n        $this->ensurePagesEnabled($tenantId, $siteTypes);\n        return response()->json(['review' => $reviewPage->execute($tenantId, $pageId, (int) $request->user()->getAuthIdentifier(), $validated['decision'], $validated['note'] ?? null)]);\n    }\n\n    public function ownershipHistory(
         Request $request,
         int $pageId,
         CurrentAccount $accounts,
@@ -136,7 +136,7 @@ final class ContentPageController extends Controller
             'blocks' => ['required', 'array', 'min:1', 'max:100'],
             'blocks.*.type' => ['required', 'string', 'in:hero,text,faq,cta,gallery,product_grid,contact_form,testimonial'],
             'blocks.*.data' => ['required', 'array'],
-            'status' => ['sometimes', 'string', 'in:draft,published'],
+            'status' => ['sometimes', 'string', 'in:draft,waiting,published,rejected'],
         ]);
         /** @var list<array{type: string, data: array<string, mixed>}> $blocks */
         $blocks = $validated['blocks'];

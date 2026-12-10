@@ -25,8 +25,8 @@ final readonly class ContentPage
         if (! preg_match('/^[a-z0-9]+(?:-[a-z0-9]+)*$/', $slug)) {
             throw new InvalidArgumentException('Page slugs must be lowercase URL-safe segments.');
         }
-        if (! in_array($status, ['draft', 'published'], true)) {
-            throw new InvalidArgumentException('Page status must be draft or published.');
+        if (! in_array($status, ['draft', 'waiting', 'published', 'rejected'], true)) {
+            throw new InvalidArgumentException('Page status must be draft, waiting, published, or rejected.');
         }
         foreach ($blocks as $block) {
             if (! is_array($block) || ! isset($block['type'], $block['data']) || ! is_string($block['type']) || ! is_array($block['data'])) {
