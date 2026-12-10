@@ -8,6 +8,7 @@ use App\Http\Controllers\Controller;
 use App\Models\User;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Contracts\Encryption\DecryptException;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Crypt;
@@ -551,7 +552,6 @@ final class UserManagementController extends Controller
             $tenantId,
             $actorUserId,
             $userId,
-            $validated['challenge_phrase'],
             (int) $challenge['content_count'],
             (int) $challenge['comment_count'],
             isset($validated['reason']) ? trim((string) $validated['reason']) : null,

@@ -18,14 +18,13 @@ final readonly class DeleteMember
         string $tenantId,
         int $actorUserId,
         int $targetUserId,
-        string $confirmationPhrase,
         int $expectedTransferredContentCount,
         int $expectedAnonymizedCommentCount,
         ?string $reason,
         ?string $ipAddress,
         ?string $userAgent,
     ): array {
-        return DB::transaction(function () use ($tenantId, $actorUserId, $targetUserId, $confirmationPhrase, $expectedTransferredContentCount, $expectedAnonymizedCommentCount, $reason, $ipAddress, $userAgent): array {
+        return DB::transaction(function () use ($tenantId, $actorUserId, $targetUserId, $expectedTransferredContentCount, $expectedAnonymizedCommentCount, $reason, $ipAddress, $userAgent): array {
             $account = DB::table('accounts')->where('tenant_id', $tenantId)->lockForUpdate()->first();
             abort_if($account === null, 404, 'Account not found.');
 
