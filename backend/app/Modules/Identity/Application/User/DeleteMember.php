@@ -42,7 +42,7 @@ final readonly class DeleteMember
             abort_if($user->status === 'deleted' || $user->deleted_at !== null, 409, 'This identity has already been deleted.');
             abort_unless(in_array($user->status, ['active', 'suspended'], true), 409, 'This identity is not eligible for deletion.');
             abort_unless(in_array($membership->status, ['active', 'suspended'], true), 409, 'This membership is not eligible for deletion.');
-            abort_unless(is_string($user->username) && hash_equals($user->username, $usernameConfirmation), 422, 'The username confirmation does not match.');
+            abort_unless(hash_equals((string) ($user->username ?: $user->email), $usernameConfirmation), 422, 'The username confirmation does not match.');
 
             $isActiveSuperAdmin = DB::table('identity_super_admins')
                 ->where('tenant_id', $tenantId)

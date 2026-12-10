@@ -464,7 +464,7 @@ final class UserManagementController extends Controller
     public function deleteMember(Request $request, int $userId, CurrentAccount $accounts, DeleteMember $deleteMember): JsonResponse
     {
         $validated = $request->validate([
-            'username_confirmation' => ['required', 'string', 'max:80'],
+            'username_confirmation' => ['required', 'string', 'max:254'],
             'reason' => ['sometimes', 'nullable', 'string', 'max:1000'],
         ]);
 
