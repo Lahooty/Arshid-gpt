@@ -183,7 +183,7 @@ final class UserManagementApiTest extends TestCase
         $this->assertStringNotContainsString('"sid"', $profile->getContent());
     }
 
-    public function test_member_profile_is_tenant_scoped_and_exposes_public_id_but_never_sid_or_credentials(): void
+    public function test_member_profile_is_tenant_scoped_and_exposes_username_but_never_sid_or_credentials(): void
     {
         $owner = app(BootstrapOwner::class)->execute('Profile Owner', 'profile-owner@example.test', 'StrongPass9!', SiteCountryCode::AZ);
         $member = User::factory()->create([
@@ -201,8 +201,7 @@ final class UserManagementApiTest extends TestCase
             'updated_at' => now(),
         ]);
 
-        $response = $this->actingAs($owner)->getJson('/api/v1/identity/users/'.$member->id)->assertOk()
-            ->assertJsonPath('user.id', $member->id)
+        $response = $this->actingAs($owner)->getJson('/api/v1/identity/users/by-username/'.$member->username)->assertOk()
             ->assertJsonPath('user.username', 'profilemember')
             ->assertJsonPath('user.name', 'Profile Member')
             ->assertJsonPath('user.email', 'profile-member@example.test')
@@ -213,7 +212,7 @@ final class UserManagementApiTest extends TestCase
         $this->assertStringNotContainsString('PRIVATE-SID-DO-NOT-RETURN', $response->getContent());
 
         $this->assertDatabaseHas('identity_memberships', ['id' => $membershipId, 'tenant_id' => $tenantId]);
-        $this->actingAs($owner)->getJson('/api/v1/identity/users/999999999')->assertNotFound();
+        $this->actingAs($owner)->getJson('/api/v1/identity/users/by-username/unknownmember')->assertNotFound();
     }
 
     public function test_user_can_change_password_only_with_complex_confirmed_password(): void
