@@ -25,6 +25,12 @@ final class ReplaceMemberRoleTest extends TestCase
         ]);
         $oldRole = $this->role($tenantId, 'Old Editorial Role');
         $newRole = $this->role($tenantId, 'New Editorial Role');
+        $oldPermission = DB::table('identity_permissions')->insertGetId(['resource' => 'test', 'action' => 'old-role', 'key' => 'test.role.old', 'created_at' => now(), 'updated_at' => now()]);
+        $newPermission = DB::table('identity_permissions')->insertGetId(['resource' => 'test', 'action' => 'new-role', 'key' => 'test.role.new', 'created_at' => now(), 'updated_at' => now()]);
+        DB::table('identity_role_permissions')->insert([
+            ['role_id' => $oldRole, 'permission_id' => $oldPermission, 'effect' => 'allow', 'created_at' => now(), 'updated_at' => now()],
+            ['role_id' => $newRole, 'permission_id' => $newPermission, 'effect' => 'allow', 'created_at' => now(), 'updated_at' => now()],
+        ]);
         $group = DB::table('identity_groups')->insertGetId(['tenant_id' => $tenantId, 'name' => 'Editorial', 'created_at' => now(), 'updated_at' => now()]);
         DB::table('identity_group_roles')->insert(['group_id' => $group, 'role_id' => $oldRole, 'created_at' => now(), 'updated_at' => now()]);
         DB::table('identity_user_groups')->insert(['membership_id' => $membershipId, 'group_id' => $group, 'created_at' => now(), 'updated_at' => now()]);
@@ -38,6 +44,13 @@ final class ReplaceMemberRoleTest extends TestCase
         self::assertSame(1, DB::table('identity_user_groups')->where('membership_id', $membershipId)->where('group_id', $group)->count());
         self::assertSame(1, DB::table('identity_user_permission_overrides')->where('tenant_id', $tenantId)->where('user_id', $member->id)->count());
         self::assertSame('identity.member.role_replaced', DB::table('identity_activity_logs')->where('target_user_id', $member->id)->value('event_key'));
+        $authorization = new \\Modules\\Identity\\Application\\Authorization\\AuthorizationService(
+            new \\Modules\\Identity\\Infrastructure\\Persistence\\EloquentPermissionAssignmentRepository,
+            new \\Modules\\Identity\\Domain\\Authorization\\PermissionReducer,
+        );
+        self::assertFalse($authorization->allows($tenantId, (int) $member->id, 'test.role.old'));
+        self::assertTrue($authorization->allows($tenantId, (int) $member->id, 'test.role.new'));
+        self::assertTrue($authorization->allows($tenantId, (int) $member->id, 'test.member.override'));
     }
 
     public function test_owner_and_foreign_tenant_roles_are_protected(): void
@@ -52,6 +65,14 @@ final class ReplaceMemberRoleTest extends TestCase
         DB::table('identity_memberships')->insert(['tenant_id' => $tenantId, 'user_id' => $member->id, 'status' => 'active', 'created_at' => now(), 'updated_at' => now()]);
 
         $this->actingAs($owner)->patchJson('/api/v1/identity/users/'.$owner->id.'/role', ['role_id' => $role])->assertForbidden();
+        $super = User::factory()->create(['name' => 'Protected Super Admin']);
+        DB::table('identity_memberships')->insert(['tenant_id' => $tenantId, 'user_id' => $super->id, 'status' => 'active', 'created_at' => now(), 'updated_at' => now()]);
+        DB::table('identity_super_admins')->insert([
+            'tenant_id' => $tenantId, 'user_id' => $super->id, 'previous_group_code' => null,
+            'assigned_by_user_id' => $owner->id, 'status' => 'active', 'assigned_at' => now(),
+            'revoked_at' => null, 'created_at' => now(), 'updated_at' => now(),
+        ]);
+        $this->actingAs($owner)->patchJson('/api/v1/identity/users/'.$super->id.'/role', ['role_id' => $role])->assertForbidden();
         $this->actingAs($owner)->patchJson('/api/v1/identity/users/'.$member->id.'/role', ['role_id' => $foreignRole])->assertNotFound();
     }
 
