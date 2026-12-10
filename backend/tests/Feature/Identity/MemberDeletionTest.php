@@ -145,6 +145,13 @@ final class MemberDeletionTest extends TestCase
         ]);
 
         $this->actingAs($owner)
+            ->getJson('/api/v1/content/pages/'.$pageIds[0].'/ownership-history')
+            ->assertOk()
+            ->assertJsonPath('history.0.previous_owner_name', 'Historical Author')
+            ->assertJsonPath('history.0.new_owner_name', 'Deletion Owner')
+            ->assertJsonPath('history.0.reason', 'member_deleted');
+
+        $this->actingAs($owner)
             ->getJson('/api/v1/identity/users?status=deleted')
             ->assertOk()
             ->assertJsonFragment([
