@@ -292,6 +292,11 @@ final class UserManagementApiTest extends TestCase
             'email' => 'restricted-profile-member@example.test',
             'username' => 'restrictedprofile',
         ]);
+        $viewer = User::factory()->create([
+            'name' => 'Profile Reader',
+            'email' => 'profile-reader@example.test',
+            'username' => 'profilereader',
+        ]);
         $personId = (string) \\Illuminate\\Support\\Str::uuid();
         DB::table('persons')->insert([
             'id' => $personId, 'country_code' => 'IR', 'date_of_birth' => '1990-04-12',
@@ -303,13 +308,23 @@ final class UserManagementApiTest extends TestCase
             'tenant_id' => $tenantId, 'user_id' => $member->id, 'status' => 'active',
             'created_at' => now(), 'updated_at' => now(),
         ]);
+        DB::table('identity_memberships')->insert([
+            'tenant_id' => $tenantId, 'user_id' => $viewer->id, 'status' => 'active',
+            'created_at' => now(), 'updated_at' => now(),
+        ]);
 
-        $authorization = \\Mockery::mock(AuthorizationService::class);
-        $authorization->shouldReceive('allowsForContext')->andReturn(true);
-        $authorization->shouldReceive('allows')->andReturn(false);
-        $this->app->instance(AuthorizationService::class, $authorization);
+        $role = $this->actingAs($owner)->postJson('/api/v1/identity/roles', [
+            'name' => 'Profile Reader Role',
+            'permissions' => [['key' => 'identity.members.view', 'effect' => 'allow']],
+        ])->assertCreated()->json();
+        $group = $this->actingAs($owner)->postJson('/api/v1/identity/groups', [
+            'name' => 'Profile Readers', 'role_ids' => [$role['id']],
+        ])->assertCreated()->json();
+        $this->actingAs($owner)->postJson('/api/v1/identity/groups/'.$group['id'].'/members', [
+            'user_id' => $viewer->id,
+        ])->assertOk();
 
-        $this->actingAs($owner)
+        $this->actingAs($viewer)
             ->getJson('/api/v1/identity/users/by-username/'.$member->username)
             ->assertOk()
             ->assertJsonPath('user.sensitive_data_access', false)
