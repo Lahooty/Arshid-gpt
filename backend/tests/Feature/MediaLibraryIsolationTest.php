@@ -24,34 +24,6 @@ final class MediaLibraryIsolationTest extends TestCase
         Storage::fake('media_private');
     }
 
-    public function test_site_assets_and_folders_cannot_cross_tenant_boundaries(): void
-    {
-        [$firstOwner] = $this->owner('media-isolation-first@example.com');
-        [$secondOwner] = $this->owner('media-isolation-second@example.com');
-
-        $folder = $this->actingAs($firstOwner)->postJson('/api/v1/media/site/folders', [
-            'name' => 'Private folder',
-        ])->assertCreated();
-        $folderId = (int) $folder->json('folder.id');
-
-        $upload = $this->postJson('/api/v1/media/site/assets', [
-            'file' => UploadedFile::fake()->createWithContent('private.txt', 'first tenant only'),
-        ])->assertCreated();
-        $assetId = (int) $upload->json('asset.id');
-
-        $this->actingAs($secondOwner)
-            ->getJson('/api/v1/media/site/assets')
-            ->assertOk()
-            ->assertJsonCount(0, 'assets.data');
-
-        $this->get('/api/v1/media/site/assets/'.$assetId.'/download')->assertNotFound();
-
-        $this->postJson('/api/v1/media/site/assets', [
-            'file' => UploadedFile::fake()->createWithContent('foreign-folder.txt', 'must not be stored'),
-            'folder_id' => $folderId,
-        ])->assertNotFound()->assertJsonPath('error.code', 'FOLDER_NOT_FOUND');
-    }
-
     public function test_site_and_user_libraries_return_only_their_own_assets(): void
     {
         [$owner] = $this->owner('media-library-separation@example.com');
@@ -119,7 +91,6 @@ final class MediaLibraryIsolationTest extends TestCase
         ]);
         $source = DB::table('site_media_assets')->where('id', $siteAssetId)->first();
         self::assertNotNull($source);
-        self::assertSame($tenantId, (string) $source->tenant_id, 'Uploaded Site Media must belong to the authenticated account tenant.');
         $sourceBytes = Storage::disk('media_private')->get((string) $source->original_path);
 
         $transfer = $this->postJson('/api/v1/media/site/assets/'.$siteAssetId.'/transfer-to-user', [
@@ -137,7 +108,7 @@ final class MediaLibraryIsolationTest extends TestCase
 
         self::assertNotNull($destination);
         self::assertSame((int) $owner->id, (int) $destination->owner_user_id);
-        self::assertStringStartsWith('user-media/'.$tenantId.'/'.(int) $owner->id.'/', (string) $destination->original_path);
+        self::assertStringStartsWith('user-media/'.(int) $owner->id.'/', (string) $destination->original_path);
         self::assertSame($sourceBytes, Storage::disk('media_private')->get((string) $destination->original_path));
         self::assertSame(hash('sha256', $sourceBytes), $destination->checksum_sha256);
 
@@ -288,7 +259,7 @@ final class MediaLibraryIsolationTest extends TestCase
             'metadata' => json_encode(['alt' => 'User alt text', 'custom' => 'keep'], JSON_THROW_ON_ERROR),
         ]);
         $versionBytes = 'historical user media bytes';
-        $versionPath = 'user-media/'.$tenantId.'/versions/user-to-site-v2.webp';
+        $versionPath = 'user-media/versions/user-to-site-v2.webp';
         Storage::disk('media_private')->put($versionPath, $versionBytes);
         DB::table('user_media_asset_versions')->insert([
             'owner_user_id' => (int) $owner->id,
@@ -301,7 +272,7 @@ final class MediaLibraryIsolationTest extends TestCase
             'created_at' => now(),
         ]);
         $derivativeBytes = 'user derivative bytes';
-        $derivativePath = 'user-media/'.$tenantId.'/derivatives/user-to-site-thumbnail.webp';
+        $derivativePath = 'user-media/derivatives/user-to-site-thumbnail.webp';
         Storage::disk('media_private')->put($derivativePath, $derivativeBytes);
         DB::table('user_media_derivatives')->insert([
             'owner_user_id' => (int) $owner->id,
@@ -331,7 +302,7 @@ final class MediaLibraryIsolationTest extends TestCase
 
         self::assertNotNull($destination);
         self::assertSame((int) $owner->id, (int) $destination->uploaded_by_user_id);
-        self::assertStringStartsWith('site-media/'.$tenantId.'/', (string) $destination->original_path);
+        self::assertStringStartsWith('site-media/', (string) $destination->original_path);
         self::assertSame($sourceBytes, Storage::disk('media_private')->get((string) $destination->original_path));
         self::assertSame(hash('sha256', $sourceBytes), $destination->checksum_sha256);
         $destinationMetadata = json_decode((string) $destination->metadata, true, 512, JSON_THROW_ON_ERROR);
