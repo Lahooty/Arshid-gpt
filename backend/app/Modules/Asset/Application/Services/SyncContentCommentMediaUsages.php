@@ -10,7 +10,7 @@ use Illuminate\Validation\ValidationException;
 final class SyncContentCommentMediaUsages
 {
     /** @param list<int> $assetIds */
-    public function syncComment(string $tenantId, int $commentId, array $assetIds): void
+    public function syncComment(int $commentId, array $assetIds): void
     {
         $assetIds = array_values(array_unique(array_map('intval', $assetIds)));
         if (count($assetIds) > 5 || array_filter($assetIds, static fn (int $id): bool => $id < 1) !== []) {
@@ -58,7 +58,7 @@ final class SyncContentCommentMediaUsages
     /** @param list<int> $commentIds
      * @return array<int, list<int>>
      */
-    public function listCommentAssetIdsForComments(string $tenantId, array $commentIds): array
+    public function listCommentAssetIdsForComments(array $commentIds): array
     {
         if ($commentIds === []) {
             return [];
@@ -78,7 +78,7 @@ final class SyncContentCommentMediaUsages
     }
 
     /** @return list<int> */
-    public function listCommentAssetIds(string $tenantId, int $commentId): array
+    public function listCommentAssetIds(int $commentId): array
     {
         return DB::table('site_media_usages')
             
