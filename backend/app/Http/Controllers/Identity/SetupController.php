@@ -2,24 +2,24 @@
 
 declare(strict_types=1);
 
-namespace App\\Http\\Controllers\\Identity;
+namespace App\Http\Controllers\Identity;
 
-use App\\Http\\Controllers\\Controller;
-use Illuminate\\Http\\JsonResponse;
-use Illuminate\\Http\\Request;
-use Illuminate\\Support\\Facades\\Auth;
-use Illuminate\\Support\\Facades\\DB;
-use Illuminate\\Validation\\Rule;
-use Modules\\Identity\\Application\\User\\BootstrapOwner;
-use Modules\\Settings\\Application\\Site\\SelectSiteType;
-use Modules\\Settings\\Domain\\Site\\SiteCountryCode;
-use Modules\\Settings\\Domain\\Site\\SiteIdentity;
-use Modules\\Settings\\Domain\\Site\\SiteType;
-use Modules\\Settings\\Application\\Site\\SiteIdentityRepository;
+use App\Http\Controllers\Controller;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\Rule;
+use Modules\Identity\Application\User\BootstrapOwner;
+use Modules\Settings\Application\Site\SelectSiteType;
+use Modules\Settings\Domain\Site\SiteCountryCode;
+use Modules\Settings\Domain\Site\SiteIdentity;
+use Modules\Settings\Domain\Site\SiteType;
+use Modules\Settings\Application\Site\SiteIdentityRepository;
 
 final class SetupController extends Controller
 {
-    public function status(Request $request): JsonResponse|\\Illuminate\\Contracts\\View\\View
+    public function status(Request $request): JsonResponse|\Illuminate\Contracts\View\View
     {
         $installed = DB::table('identity_site_owner')->where('site_key', 'primary')->exists();
 
@@ -58,7 +58,7 @@ final class SetupController extends Controller
             'site_title' => ['nullable', 'string', 'min:2', 'max:180'],
         ]);
 
-        $owner = DB::transaction(function () use ($validated, $bootstrapOwner, $selectSiteType, $siteIdentity): \\App\\Models\\User {
+        $owner = DB::transaction(function () use ($validated, $bootstrapOwner, $selectSiteType, $siteIdentity): \App\Models\User {
             abort_if(
                 DB::table('identity_site_owner')->where('site_key', 'primary')->lockForUpdate()->exists(),
                 409,
