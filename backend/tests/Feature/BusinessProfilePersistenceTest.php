@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace Tests\Feature;
 
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Illuminate\Support\Str;
 use Modules\Settings\Application\Business\BusinessProfileRepository;
 use Modules\Settings\Application\Business\SaveBusinessProfile;
 use Modules\Settings\Domain\Business\BusinessProfile;
@@ -17,7 +16,6 @@ final class BusinessProfilePersistenceTest extends TestCase
 
     public function test_business_profile_persists_and_restores_organization_details(): void
     {
-        $tenantId = (string) Str::uuid();
         $profile = new BusinessProfile(
             entityType: 'organization',
             name: 'Example Store LLC',
@@ -31,40 +29,38 @@ final class BusinessProfilePersistenceTest extends TestCase
             employeeCount: 12,
         );
 
-        app(SaveBusinessProfile::class)->execute($tenantId, $profile);
-        $restored = app(BusinessProfileRepository::class)->get($tenantId);
+        app(SaveBusinessProfile::class)->execute('installation', $profile);
+        $restored = app(BusinessProfileRepository::class)->get('installation');
 
         self::assertNotNull($restored);
         self::assertSame($profile->toArray(), $restored->toArray());
     }
 
-    public function test_business_profiles_are_isolated_per_site(): void
+    public function test_business_profile_is_one_record_for_the_installation(): void
     {
         $profiles = app(BusinessProfileRepository::class);
         $save = app(SaveBusinessProfile::class);
-        $tenantA = (string) Str::uuid();
-        $tenantB = (string) Str::uuid();
 
-        $save->execute($tenantA, new BusinessProfile(
+        $save->execute('legacy-context-a', new BusinessProfile(
             entityType: 'individual',
             name: 'A Store',
             address: 'Address A',
             phone: '+994501111111',
         ));
-        $save->execute($tenantB, new BusinessProfile(
+        $save->execute('legacy-context-b', new BusinessProfile(
             entityType: 'organization',
             name: 'B Store',
             address: 'Address B',
             phone: '+994502222222',
         ));
 
-        $profileA = $profiles->get($tenantA);
-        $profileB = $profiles->get($tenantB);
+        $profileA = $profiles->get('legacy-context-a');
+        $profileB = $profiles->get('legacy-context-b');
         self::assertNotNull($profileA);
         self::assertNotNull($profileB);
-        self::assertSame('A Store', $profileA->name);
+        self::assertSame('B Store', $profileA->name);
         self::assertSame('B Store', $profileB->name);
-        self::assertSame('individual', $profileA->entityType);
+        self::assertSame('organization', $profileA->entityType);
         self::assertSame('organization', $profileB->entityType);
     }
 }
