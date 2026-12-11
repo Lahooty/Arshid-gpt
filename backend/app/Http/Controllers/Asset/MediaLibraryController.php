@@ -2876,7 +2876,7 @@ final class MediaLibraryController extends Controller
                 results: $results,
                 requestId: is_string($requestId) ? $requestId : null,
                 occurredAt: now()->toDateTimeImmutable(),
-            ), 'installation');
+            ));
         });
     }
 
