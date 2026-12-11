@@ -296,7 +296,7 @@ final class TransferUserMediaAssetToSite
                         operation: $requestedOperation,
                         requestId: $requestId,
                         occurredAt: now()->toDateTimeImmutable(),
-                    ), 'installation');
+                    ));
                 }
 
                 if ($requestedOperation === 'move') {
@@ -403,7 +403,7 @@ final class TransferUserMediaAssetToSite
                             operation: 'move',
                             requestId: $requestId,
                             occurredAt: now()->toDateTimeImmutable(),
-                        ), 'installation');
+                        ));
                     });
                 } catch (Throwable $notificationException) {
                     Log::warning('Media transfer completed but its notification could not be published.', [
