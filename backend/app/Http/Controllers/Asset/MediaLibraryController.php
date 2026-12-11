@@ -598,7 +598,7 @@ final class MediaLibraryController extends Controller
 
                 if ($requestKey !== '') {
                     $idempotency = DB::table('media_upload_idempotencies')
-                        ->where('tenant_id', $tenantId)
+                        
                         ->where('library', $library)
                         ->where('owner_scope', $ownerScope)
                         ->where('idempotency_key', $requestKey)
@@ -638,8 +638,7 @@ final class MediaLibraryController extends Controller
 
                     if ($requestKey !== '') {
                         DB::table('media_upload_idempotencies')->insert([
-                            'tenant_id' => $tenantId,
-                            'library' => $library,
+'library' => $library,
                             'owner_scope' => $ownerScope,
                             'idempotency_key' => $requestKey,
                             'source_checksum_sha256' => $sourceChecksum,
@@ -660,9 +659,9 @@ final class MediaLibraryController extends Controller
                 }
 
                 $usedBytes = $library === 'site'
-                    ? (int) DB::table('site_media_assets')->where('tenant_id', $tenantId)->sum('byte_size')
+                    ? (int) DB::table('site_media_assets')->sum('byte_size')
                     : (int) DB::table('user_media_assets')
-                        ->where('tenant_id', $tenantId)
+                        
                         ->where('owner_user_id', $userId)
                         ->sum('byte_size');
 
@@ -688,8 +687,7 @@ final class MediaLibraryController extends Controller
                 }
 
                 $attributes = [
-                    'tenant_id' => $tenantId,
-                    'folder_id' => $folderId,
+'folder_id' => $folderId,
                     'original_name' => mb_substr(basename((string) $file->getClientOriginalName()), 0, 255),
                     'mime_type' => $outputMime,
                     'extension' => $outputExtension,
@@ -751,7 +749,7 @@ final class MediaLibraryController extends Controller
                         if ($partialDerivativePaths !== []) {
                             $derivativeTable = $library === 'site' ? 'site_media_derivatives' : 'user_media_derivatives';
                             DB::table($derivativeTable)
-                                ->where('tenant_id', $tenantId)
+                                
                                 ->where('asset_id', (int) $asset->id)
                                 ->whereIn('storage_path', $partialDerivativePaths)
                                 ->delete();
@@ -773,8 +771,7 @@ final class MediaLibraryController extends Controller
 
                 if ($requestKey !== '') {
                     DB::table('media_upload_idempotencies')->insert([
-                        'tenant_id' => $tenantId,
-                        'library' => $library,
+'library' => $library,
                         'owner_scope' => $ownerScope,
                         'idempotency_key' => $requestKey,
                         'source_checksum_sha256' => $sourceChecksum,
@@ -855,7 +852,7 @@ final class MediaLibraryController extends Controller
 
         $table = $library === 'site' ? 'site_media_asset_versions' : 'user_media_asset_versions';
         $query = DB::table($table)
-            ->where('tenant_id', $tenantId)
+            
             ->where('asset_id', $assetId);
 
         if ($library === 'user') {
@@ -952,7 +949,7 @@ final class MediaLibraryController extends Controller
 
         if ($library === 'site' && $isImage) {
             $usageCount = SiteMediaUsage::query()
-                ->where('tenant_id', $tenantId)
+                
                 ->where('asset_id', $assetId)
                 ->count();
 
@@ -1147,7 +1144,7 @@ final class MediaLibraryController extends Controller
 
                 if ($library === 'site' && $isImage) {
                     $usageCount = SiteMediaUsage::query()
-                        ->where('tenant_id', $tenantId)
+                        
                         ->where('asset_id', $assetId)
                         ->count();
 
@@ -1173,9 +1170,9 @@ final class MediaLibraryController extends Controller
                 }
 
                 $usedBytes = $library === 'site'
-                    ? (int) DB::table('site_media_assets')->where('tenant_id', $tenantId)->sum('byte_size')
+                    ? (int) DB::table('site_media_assets')->sum('byte_size')
                     : (int) DB::table('user_media_assets')
-                        ->where('tenant_id', $tenantId)
+                        
                         ->where('owner_user_id', $userId)
                         ->sum('byte_size');
                 $usedBytes = max(0, $usedBytes - (int) $locked->byte_size);
@@ -1200,7 +1197,7 @@ final class MediaLibraryController extends Controller
                 }
 
                 $table = $library === 'site' ? 'site_media_asset_versions' : 'user_media_asset_versions';
-                $versionQuery = DB::table($table)->where('tenant_id', $tenantId)->where('asset_id', $assetId);
+                $versionQuery = DB::table($table)->where('asset_id', $assetId);
 
                 if ($library === 'user') {
                     $versionQuery->where('owner_user_id', $userId);
@@ -1241,8 +1238,7 @@ final class MediaLibraryController extends Controller
                 }
 
                 $versionAttributes = [
-                    'tenant_id' => $tenantId,
-                    'asset_id' => $assetId,
+'asset_id' => $assetId,
                     'version_number' => $versionNumber,
                     'storage_disk' => $diskName,
                     'original_path' => $versionPath,
@@ -1259,7 +1255,7 @@ final class MediaLibraryController extends Controller
                 DB::table($table)->insert($versionAttributes);
 
                 $derivativeTable = $library === 'site' ? 'site_media_derivatives' : 'user_media_derivatives';
-                $derivativeQuery = DB::table($derivativeTable)->where('tenant_id', $tenantId)->where('asset_id', $assetId);
+                $derivativeQuery = DB::table($derivativeTable)->where('asset_id', $assetId);
 
                 if ($library === 'user') {
                     $derivativeQuery->where('owner_user_id', $userId);
@@ -1360,7 +1356,7 @@ final class MediaLibraryController extends Controller
         }
 
         $table = $library === 'site' ? 'site_media_asset_versions' : 'user_media_asset_versions';
-        $versionQuery = DB::table($table)->where('tenant_id', $tenantId)->where('asset_id', $assetId)->where('id', $versionId);
+        $versionQuery = DB::table($table)->where('asset_id', $assetId)->where('id', $versionId);
         $versionQuery->whereNull('deleted_at');
 
         if ($library === 'user') {
@@ -1410,7 +1406,7 @@ final class MediaLibraryController extends Controller
                 }
                 $currentContents = $disk->get($currentPath);
                 $currentChecksum = hash('sha256', $currentContents);
-                $versionQuery = DB::table($table)->where('tenant_id', $tenantId)->where('asset_id', $assetId)->where('id', $version->id);
+                $versionQuery = DB::table($table)->where('asset_id', $assetId)->where('id', $version->id);
                 $versionQuery->whereNull('deleted_at');
 
                 if ($library === 'user') {
@@ -1421,7 +1417,7 @@ final class MediaLibraryController extends Controller
 
                     throw new \RuntimeException('Selected version is no longer available.');
                 }
-                $maxQuery = DB::table($table)->where('tenant_id', $tenantId)->where('asset_id', $assetId);
+                $maxQuery = DB::table($table)->where('asset_id', $assetId);
 
                 if ($library === 'user') {
                     $maxQuery->where('owner_user_id', $userId);
@@ -1453,8 +1449,7 @@ final class MediaLibraryController extends Controller
                 }
 
                 $versionAttributes = [
-                    'tenant_id' => $tenantId,
-                    'asset_id' => $assetId,
+'asset_id' => $assetId,
                     'version_number' => $versionNumber,
                     'storage_disk' => $diskName,
                     'original_path' => $snapshotPath,
@@ -1471,7 +1466,7 @@ final class MediaLibraryController extends Controller
                 DB::table($table)->insert($versionAttributes);
 
                 $derivativeTable = $library === 'site' ? 'site_media_derivatives' : 'user_media_derivatives';
-                $derivativeQuery = DB::table($derivativeTable)->where('tenant_id', $tenantId)->where('asset_id', $assetId);
+                $derivativeQuery = DB::table($derivativeTable)->where('asset_id', $assetId);
 
                 if ($library === 'user') {
                     $derivativeQuery->where('owner_user_id', $userId);
@@ -1605,7 +1600,7 @@ final class MediaLibraryController extends Controller
         if (str_starts_with($sourceMime, 'image/')) {
             $derivativeTable = $library === 'site' ? 'site_media_derivatives' : 'user_media_derivatives';
             $derivativeQuery = DB::table($derivativeTable)
-                ->where('tenant_id', $tenantId)
+                
                 ->where('asset_id', $assetId)
                 ->where('status', 'ready');
 
@@ -1695,7 +1690,7 @@ final class MediaLibraryController extends Controller
         }
 
         $asset = SiteMediaAsset::query()
-            ->where('tenant_id', (string) $site->tenant_id)
+             $site->tenant_id)
             ->where('processing_status', 'ready')
             ->find((int) $assetId);
 
@@ -1704,7 +1699,7 @@ final class MediaLibraryController extends Controller
         }
 
         $publishedPageIds = DB::table('site_media_usages')
-            ->where('tenant_id', (string) $site->tenant_id)
+             $site->tenant_id)
             ->where('asset_id', (int) $asset->id)
             ->where('content_type', 'content_page')
             ->pluck('content_id')
@@ -1713,7 +1708,7 @@ final class MediaLibraryController extends Controller
             ->all();
 
         $isPublishedUsage = $publishedPageIds !== [] && DB::table('content_pages')
-            ->where('tenant_id', (string) $site->tenant_id)
+             $site->tenant_id)
             ->where('status', 'published')
             ->whereIn('id', $publishedPageIds)
             ->exists();
@@ -1727,7 +1722,7 @@ final class MediaLibraryController extends Controller
         ]);
         $variant = (string) ($validated['variant'] ?? 'medium');
         $derivative = DB::table('site_media_derivatives')
-            ->where('tenant_id', (string) $site->tenant_id)
+             $site->tenant_id)
             ->where('asset_id', (int) $asset->id)
             ->where('status', 'ready')
             ->where('variant', $variant)
@@ -1736,7 +1731,7 @@ final class MediaLibraryController extends Controller
 
         if ($derivative === null && $variant !== 'webp') {
             $derivative = DB::table('site_media_derivatives')
-                ->where('tenant_id', (string) $site->tenant_id)
+                 $site->tenant_id)
                 ->where('asset_id', (int) $asset->id)
                 ->where('status', 'ready')
                 ->where('variant', 'webp')
@@ -1822,12 +1817,12 @@ final class MediaLibraryController extends Controller
                     $join->on('l.destination_asset_id', '=', 'a.id')
                         ->where('l.destination_library', '=', 'site');
                 })
-                ->where('a.tenant_id', $tenantId)
+                
                 ->where('a.processing_status', '<>', 'transfer_pending')
                 ->whereNull('a.deleted_at')
                 ->selectRaw('COALESCE(l.original_owner_user_id, a.uploaded_by_user_id)')
             : DB::table('user_media_assets as a')
-                ->where('a.tenant_id', $tenantId)
+                
                 ->where('a.processing_status', '<>', 'transfer_pending')
                 ->whereNull('a.deleted_at')
                 ->select('a.owner_user_id');
@@ -1879,7 +1874,7 @@ final class MediaLibraryController extends Controller
         ]);
 
         $query = UserMediaAsset::query()
-            ->where('tenant_id', $tenantId)
+            
             ->where('processing_status', '<>', 'transfer_pending');
 
         if (($filters['with_deleted'] ?? false) === true) {
@@ -1990,7 +1985,7 @@ final class MediaLibraryController extends Controller
         abort_unless($this->library($library) === 'user', 404);
 
         $asset = UserMediaAsset::query()
-            ->where('tenant_id', $tenantId)
+            
             ->where('processing_status', '<>', 'transfer_pending')
             ->withTrashed()
             ->find((int) $assetId);
@@ -2001,27 +1996,27 @@ final class MediaLibraryController extends Controller
         }
 
         $versions = DB::table('user_media_asset_versions')
-            ->where('tenant_id', $tenantId)
+            
             ->where('owner_user_id', $asset->owner_user_id)
             ->where('asset_id', $asset->id)
             ->orderByDesc('version_number')
             ->get(['id', 'version_number', 'checksum_sha256', 'byte_size', 'created_at', 'deleted_at']);
 
         $derivatives = DB::table('user_media_derivatives')
-            ->where('tenant_id', $tenantId)
+            
             ->where('owner_user_id', $asset->owner_user_id)
             ->where('asset_id', $asset->id)
             ->orderBy('variant')
             ->get(['id', 'version_id', 'variant', 'mime_type', 'width', 'height', 'status', 'created_at']);
 
         $watermarkReferences = DB::table('user_media_watermark_presets')
-            ->where('tenant_id', $tenantId)
+            
             ->where('owner_user_id', $asset->owner_user_id)
             ->where('logo_asset_id', $asset->id)
             ->get(['id', 'name', 'kind', 'is_default']);
 
         $auditEvents = DB::table('user_media_audit_events')
-            ->where('tenant_id', $tenantId)
+            
             ->where('owner_user_id', $asset->owner_user_id)
             ->where('asset_id', $asset->id)
             ->orderByDesc('created_at')
@@ -2072,7 +2067,7 @@ final class MediaLibraryController extends Controller
             return $this->failure('USER_MEDIA_FOLDERS_DISABLED', 'کتابخانه شخصی پوشه‌بندی ندارد.', 422);
         }
 
-        $source = SiteMediaAsset::query()->where('tenant_id', $tenantId)->find((int) $assetId);
+        $source = SiteMediaAsset::query()->find((int) $assetId);
 
         if ($source === null) {
 
@@ -2081,7 +2076,7 @@ final class MediaLibraryController extends Controller
 
         // A persisted User -> Site lineage is the only authority for restoration ownership.
         $sourceLineage = DB::table('media_asset_transfer_lineages')
-            ->where('tenant_id', $tenantId)
+            
             ->where('destination_library', 'site')
             ->where('destination_asset_id', (int) $assetId)
             ->first();
@@ -2186,7 +2181,7 @@ final class MediaLibraryController extends Controller
             'folder_id' => ['sometimes', 'nullable', 'integer', 'min:1'],
             'source_owner_user_id' => ['sometimes', 'integer', 'min:1'],
         ]);
-        $source = UserMediaAsset::query()->where('tenant_id', $tenantId)->find((int) $assetId);
+        $source = UserMediaAsset::query()->find((int) $assetId);
 
         if ($source === null) {
 
@@ -2266,7 +2261,7 @@ final class MediaLibraryController extends Controller
 
         foreach ($data['asset_ids'] as $rawId) {
             $assetId = (int) $rawId;
-            $source = UserMediaAsset::query()->where('tenant_id', $tenantId)->find($assetId);
+            $source = UserMediaAsset::query()->find($assetId);
 
             if ($source === null) {
                 $results[] = [
@@ -2406,7 +2401,7 @@ final class MediaLibraryController extends Controller
 
         foreach ($data['asset_ids'] as $rawId) {
             $assetId = (int) $rawId;
-            $source = SiteMediaAsset::query()->where('tenant_id', $tenantId)->find($assetId);
+            $source = SiteMediaAsset::query()->find($assetId);
 
             if ($source === null) {
                 $results[] = [
@@ -2421,7 +2416,7 @@ final class MediaLibraryController extends Controller
             }
 
             $lineage = DB::table('media_asset_transfer_lineages')
-                ->where('tenant_id', $tenantId)
+                
                 ->where('destination_library', 'site')
                 ->where('destination_asset_id', $assetId)
                 ->first();
@@ -2690,7 +2685,7 @@ final class MediaLibraryController extends Controller
 
                     if ($library === 'user') {
                         $asset = UserMediaAsset::query()
-                            ->where('tenant_id', $tenantId)
+                            
                             ->withTrashed()
                             ->lockForUpdate()
                             ->find($assetId);
@@ -2716,7 +2711,7 @@ final class MediaLibraryController extends Controller
                     } else {
                         $ownerId = $userId;
                         $asset = SiteMediaAsset::query()
-                            ->where('tenant_id', $tenantId)
+                            
                             ->withTrashed()
                             ->lockForUpdate()
                             ->find($assetId);
@@ -2734,9 +2729,9 @@ final class MediaLibraryController extends Controller
 
                     $hasReferences = $library === 'user'
                         ? DB::table('users')->where('id', $ownerId)->where('avatar_asset_id', $assetId)->exists()
-                            || DB::table('user_media_watermark_presets')->where('tenant_id', $tenantId)->where('owner_user_id', $ownerId)->where('logo_asset_id', $assetId)->lockForUpdate()->exists()
-                        : SiteMediaUsage::query()->where('tenant_id', $tenantId)->where('asset_id', $assetId)->lockForUpdate()->exists()
-                            || DB::table('site_media_watermark_presets')->where('tenant_id', $tenantId)->where('logo_asset_id', $assetId)->lockForUpdate()->exists();
+                            || DB::table('user_media_watermark_presets')->where('owner_user_id', $ownerId)->where('logo_asset_id', $assetId)->lockForUpdate()->exists()
+                        : SiteMediaUsage::query()->where('asset_id', $assetId)->lockForUpdate()->exists()
+                            || DB::table('site_media_watermark_presets')->where('logo_asset_id', $assetId)->lockForUpdate()->exists();
 
                     if ($hasReferences) {
 
@@ -2757,8 +2752,7 @@ final class MediaLibraryController extends Controller
 
                     if ($library === 'user') {
                         DB::table('user_media_audit_events')->insert([
-                            'tenant_id' => $tenantId,
-                            'actor_user_id' => $userId,
+'actor_user_id' => $userId,
                             'owner_user_id' => $ownerId,
                             'asset_id' => $assetId,
                             'action' => 'asset.purge_requested',
@@ -2883,8 +2877,7 @@ final class MediaLibraryController extends Controller
             ];
 
             DB::table('user_media_audit_events')->insert([
-                'tenant_id' => $tenantId,
-                'actor_user_id' => $actorId,
+'actor_user_id' => $actorId,
                 'owner_user_id' => $ownerId,
                 'asset_id' => null,
                 'action' => 'asset.bulk_operation_completed',
@@ -2956,7 +2949,7 @@ final class MediaLibraryController extends Controller
                 ): array {
 
                     if ($library === 'user') {
-                        $query = UserMediaAsset::query()->where('tenant_id', $tenantId);
+                        $query = UserMediaAsset::query();
 
                         if (in_array($operation, ['delete', 'restore'], true)) {
                             $query->withTrashed();
@@ -2984,7 +2977,7 @@ final class MediaLibraryController extends Controller
                         DB::table('users')->where('id', $ownerId)->lockForUpdate()->first();
                     } else {
                         $ownerId = $userId;
-                        $query = SiteMediaAsset::query()->where('tenant_id', $tenantId);
+                        $query = SiteMediaAsset::query();
 
                         if (in_array($operation, ['delete', 'restore'], true)) {
                             $query->withTrashed();
@@ -3014,9 +3007,9 @@ final class MediaLibraryController extends Controller
                         $avatarInUse = $library === 'user'
                             && DB::table('users')->where('id', $ownerId)->where('avatar_asset_id', $assetId)->exists();
                         $otherReferences = $library === 'user'
-                            ? DB::table('user_media_watermark_presets')->where('tenant_id', $tenantId)->where('owner_user_id', $ownerId)->where('logo_asset_id', $assetId)->lockForUpdate()->exists()
-                            : SiteMediaUsage::query()->where('tenant_id', $tenantId)->where('asset_id', $assetId)->lockForUpdate()->exists()
-                                || DB::table('site_media_watermark_presets')->where('tenant_id', $tenantId)->where('logo_asset_id', $assetId)->lockForUpdate()->exists();
+                            ? DB::table('user_media_watermark_presets')->where('owner_user_id', $ownerId)->where('logo_asset_id', $assetId)->lockForUpdate()->exists()
+                            : SiteMediaUsage::query()->where('asset_id', $assetId)->lockForUpdate()->exists()
+                                || DB::table('site_media_watermark_presets')->where('logo_asset_id', $assetId)->lockForUpdate()->exists();
 
                         if ($avatarInUse || $otherReferences) {
 
@@ -3200,7 +3193,7 @@ final class MediaLibraryController extends Controller
             return $this->failure('ASSET_SYSTEM_PROTECTED', 'امکان حذف این فایل وجود ندارد؛ فایل موردنیاز سیستم است.', 409);
         }
 
-        if (SiteMediaUsage::query()->where('tenant_id', $tenantId)->where('asset_id', $assetId)->exists()) {
+        if (SiteMediaUsage::query()->where('asset_id', $assetId)->exists()) {
             $history = app(MediaUsageAltService::class)->history($tenantId, $assetId);
 
             return $this->failure(
@@ -3240,9 +3233,9 @@ final class MediaLibraryController extends Controller
             $hasAvatarReference = $library === 'user'
                 && DB::table('users')->where('id', $userId)->where('avatar_asset_id', $assetId)->exists();
             $hasReferences = $hasAvatarReference || ($library === 'site'
-                ? SiteMediaUsage::query()->where('tenant_id', $tenantId)->where('asset_id', $assetId)->exists()
-                    || DB::table('site_media_watermark_presets')->where('tenant_id', $tenantId)->where('logo_asset_id', $assetId)->exists()
-                : DB::table('user_media_watermark_presets')->where('tenant_id', $tenantId)
+                ? SiteMediaUsage::query()->where('asset_id', $assetId)->exists()
+                    || DB::table('site_media_watermark_presets')->where('logo_asset_id', $assetId)->exists()
+                : DB::table('user_media_watermark_presets')
                     ->where('owner_user_id', $userId)->where('logo_asset_id', $assetId)->exists());
         } catch (Throwable $exception) {
             Log::warning('Media purge reference lookup failed.', [
@@ -3394,7 +3387,7 @@ final class MediaLibraryController extends Controller
 
         $table = $library === 'site' ? 'site_media_derivatives' : 'user_media_derivatives';
         $query = DB::table($table)
-            ->where('tenant_id', $tenantId)
+            
             ->where('asset_id', $asset->id)
             ->where('variant', 'webp')
             ->where('status', 'ready');
@@ -3423,7 +3416,7 @@ final class MediaLibraryController extends Controller
         [$tenantId] = $this->identity($request, $accounts);
         abort_unless($this->library($request) === 'site', 404);
         $folders = SiteMediaFolder::query()
-            ->where('tenant_id', $tenantId)
+            
             ->orderBy('parent_id')
             ->orderBy('sort_order')
             ->orderBy('name')
@@ -3452,8 +3445,7 @@ final class MediaLibraryController extends Controller
         $name = trim($validated['name']);
         $slug = Str::slug($name).'-'.Str::lower(Str::random(6));
         $attributes = [
-            'tenant_id' => $tenantId,
-            'parent_id' => $parentId,
+'parent_id' => $parentId,
             'name' => $name,
             'slug' => $slug,
             'context_type' => $validated['context_type'] ?? null,
@@ -3486,7 +3478,7 @@ final class MediaLibraryController extends Controller
             return $this->failure('FOLDER_SYSTEM_PROTECTED', 'امکان حذف پوشه سیستمی وجود ندارد.', 409);
         }
         $hasAssets = $this->assets('site', $tenantId, $userId)->where('folder_id', $folderId)->exists();
-        $hasChildren = SiteMediaFolder::query()->where('tenant_id', $tenantId)->where('parent_id', $folderId)->exists();
+        $hasChildren = SiteMediaFolder::query()->where('parent_id', $folderId)->exists();
 
         if ($hasAssets || $hasChildren) {
 
@@ -3871,15 +3863,15 @@ final class MediaLibraryController extends Controller
     private function assets(string $library, string $tenantId, int $userId): EloquentBuilder
     {
         return $library === 'site'
-            ? SiteMediaAsset::query()->where('tenant_id', $tenantId)->where('processing_status', '<>', 'transfer_pending')
-            : UserMediaAsset::query()->where('tenant_id', $tenantId)->where('owner_user_id', $userId)->where('processing_status', '<>', 'transfer_pending');
+            ? SiteMediaAsset::query()->where('processing_status', '<>', 'transfer_pending')
+            : UserMediaAsset::query()->where('owner_user_id', $userId)->where('processing_status', '<>', 'transfer_pending');
     }
 
     private function folder(string $library, string $tenantId, int $userId, int $folderId): SiteMediaFolder|UserMediaFolder|null
     {
         return $library === 'site'
-            ? SiteMediaFolder::query()->where('tenant_id', $tenantId)->find($folderId)
-            : UserMediaFolder::query()->where('tenant_id', $tenantId)->where('owner_user_id', $userId)->find($folderId);
+            ? SiteMediaFolder::query()->find($folderId)
+            : UserMediaFolder::query()->where('owner_user_id', $userId)->find($folderId);
     }
 
     private function isAnimatedGif(string $path): bool
@@ -4226,7 +4218,7 @@ final class MediaLibraryController extends Controller
 
         if ($library === 'site') {
             $lineages = DB::table('media_asset_transfer_lineages')
-                ->where('tenant_id', $tenantId)
+                
                 ->where('destination_library', 'site')
                 ->whereIn('destination_asset_id', $assetIds)
                 ->get(['destination_asset_id', 'original_owner_user_id']);
@@ -4243,7 +4235,7 @@ final class MediaLibraryController extends Controller
             }
 
             $usageCounts = DB::table('site_media_usages')
-                ->where('tenant_id', $tenantId)
+                
                 ->whereIn('asset_id', $assetIds)
                 ->select('asset_id')
                 ->selectRaw('COUNT(*) as usage_count')
@@ -4253,7 +4245,7 @@ final class MediaLibraryController extends Controller
 
             if (DB::getSchemaBuilder()->hasTable('site_media_watermark_presets')) {
                 $watermarkCounts = DB::table('site_media_watermark_presets')
-                    ->where('tenant_id', $tenantId)
+                    
                     ->whereIn('logo_asset_id', $assetIds)
                     ->select('logo_asset_id')
                     ->selectRaw('COUNT(*) as usage_count')
@@ -4280,7 +4272,7 @@ final class MediaLibraryController extends Controller
 
             if (DB::getSchemaBuilder()->hasTable('user_media_watermark_presets')) {
                 $watermarkCounts = DB::table('user_media_watermark_presets')
-                    ->where('tenant_id', $tenantId)
+                    
                     ->whereIn('logo_asset_id', $assetIds)
                     ->select('logo_asset_id')
                     ->selectRaw('COUNT(*) as usage_count')
@@ -4329,8 +4321,7 @@ final class MediaLibraryController extends Controller
         ?int $ownerId = null,
     ): void {
         $event = [
-            'tenant_id' => $tenantId,
-            'actor_user_id' => $userId,
+'actor_user_id' => $userId,
             'asset_id' => $assetId,
             'action' => $action,
             'request_id' => $request->attributes->get('request_id'),
