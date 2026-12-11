@@ -16,16 +16,16 @@ return new class extends Migration
             $table->unsignedInteger('level')->default(0)->after('role_class');
             $table->boolean('is_system')->default(false)->after('level');
             $table->boolean('grants_all_permissions')->default(false)->after('is_system');
-            $table->unique(['tenant_id', 'code']);
-            $table->index(['tenant_id', 'level']);
+            $table->unique('code');
+            $table->index('level');
         });
     }
 
     public function down(): void
     {
         Schema::table('identity_roles', function (Blueprint $table): void {
-            $table->dropIndex(['tenant_id', 'level']);
-            $table->dropUnique(['tenant_id', 'code']);
+            $table->dropIndex(['level']);
+            $table->dropUnique(['code']);
             $table->dropColumn([
                 'code',
                 'role_class',

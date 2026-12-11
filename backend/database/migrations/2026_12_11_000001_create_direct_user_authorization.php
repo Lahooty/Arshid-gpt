@@ -73,8 +73,5 @@ return new class extends Migration
         Schema::dropIfExists('identity_user_responsibilities');
         Schema::dropIfExists('identity_user_roles');
         Schema::dropIfExists('identity_site_owner');
-        Schema::table('identity_user_groups', function (Blueprint $table): void {
-            $table->dropConstrainedForeignId('user_id');
-        });
     }
 };
