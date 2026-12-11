@@ -102,7 +102,6 @@ final class GenerateMediaDerivatives
             }
 
             $attributes = [
-                'tenant_id' => $tenantId,
                 'asset_id' => $assetId,
                 'version_id' => null,
                 'variant' => $variant,
