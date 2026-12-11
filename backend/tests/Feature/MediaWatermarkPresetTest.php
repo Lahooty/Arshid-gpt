@@ -39,7 +39,6 @@ final class MediaWatermarkPresetTest extends TestCase
 
         $id = (int) $created->json('preset.id');
         self::assertDatabaseHas('site_media_audit_events', [
-            'tenant_id' => $tenantId,
             'action' => 'watermark.preset.created',
         ]);
 
@@ -56,7 +55,6 @@ final class MediaWatermarkPresetTest extends TestCase
             ->assertOk();
         self::assertDatabaseMissing('site_media_watermark_presets', ['id' => $id]);
         self::assertDatabaseHas('site_media_audit_events', [
-            'tenant_id' => $tenantId,
             'action' => 'watermark.preset.deleted',
         ]);
     }
@@ -131,7 +129,7 @@ final class MediaWatermarkPresetTest extends TestCase
         ])->assertCreated();
         $assetId = (int) $asset->json('asset.id');
         $before = DB::table('site_media_assets')->where('id', $assetId)->first();
-        $auditCount = DB::table('site_media_audit_events')->where('tenant_id', $tenantId)->count();
+        $auditCount = DB::table('site_media_audit_events')->count();
 
         $response = $this->post('/api/v1/media/site/watermark-preview', [
             'asset_id' => $assetId,
@@ -144,8 +142,8 @@ final class MediaWatermarkPresetTest extends TestCase
         $response->assertOk();
         self::assertSame('image/webp', $response->headers->get('Content-Type'));
         self::assertSame($before->original_path, DB::table('site_media_assets')->where('id', $assetId)->value('original_path'));
-        self::assertSame(0, DB::table('site_media_derivatives')->where('tenant_id', $tenantId)->where('asset_id', $assetId)->count());
-        self::assertSame($auditCount, DB::table('site_media_audit_events')->where('tenant_id', $tenantId)->count());
+        self::assertSame(0, DB::table('site_media_derivatives')->where('asset_id', $assetId)->count());
+        self::assertSame($auditCount, DB::table('site_media_audit_events')->count());
     }
 
     public function test_invalid_image_preview_uses_the_standard_media_error_envelope(): void
@@ -186,7 +184,6 @@ final class MediaWatermarkPresetTest extends TestCase
         $assetId = (int) $asset->json('asset.id');
 
         DB::table('site_media_derivatives')->insert([
-            'tenant_id' => $tenantId,
             'asset_id' => $assetId,
             'version_id' => null,
             'variant' => 'watermarked',
