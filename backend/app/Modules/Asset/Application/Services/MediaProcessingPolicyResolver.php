@@ -9,7 +9,7 @@ use Illuminate\Support\Facades\DB;
 final class MediaProcessingPolicyResolver
 {
     /** @return array<string, mixed> */
-    public function forLibrary(string $tenantId, string $library): array
+    public function forLibrary(string $library): array
     {
         abort_unless(in_array($library, ['site', 'user'], true), 404);
         $table = $library === 'site'
