@@ -6,6 +6,7 @@ use Illuminate\\Database\\Migrations\\Migration;
 use Illuminate\\Database\\Schema\\Blueprint;
 use Illuminate\\Support\\Facades\\DB;
 use Illuminate\\Support\\Facades\\Schema;
+use Illuminate\\Support\\Str;
 
 return new class extends Migration
 {
@@ -122,7 +123,8 @@ return new class extends Migration
                 continue;
             }
 
-            Schema::table($tableName, function (Blueprint $table) use ($definition, $tableName): void {
+            $legacyTenantId = $definition['type'] === 'uuid' ? (string) Str::uuid() : 'legacy-site';
+            Schema::table($tableName, function (Blueprint $table) use ($definition): void {
                 if ($definition['type'] === 'uuid') {
                     $table->uuid('tenant_id')->nullable()->unique();
                 } else {
@@ -138,9 +140,13 @@ return new class extends Migration
                     }
                 }
             });
-            DB::table($tableName)->whereNull('tenant_id')->update(['tenant_id' => 'legacy-site']);
-            Schema::table($tableName, function (Blueprint $table): void {
-                $table->string('tenant_id', 100)->nullable(false)->change();
+            DB::table($tableName)->whereNull('tenant_id')->update(['tenant_id' => $legacyTenantId]);
+            Schema::table($tableName, function (Blueprint $table) use ($definition): void {
+                if ($definition['type'] === 'uuid') {
+                    $table->uuid('tenant_id')->nullable(false)->change();
+                } else {
+                    $table->string('tenant_id', $definition['length'])->nullable(false)->change();
+                }
             });
         }
 
