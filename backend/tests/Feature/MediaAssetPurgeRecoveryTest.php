@@ -295,7 +295,7 @@ final class MediaAssetPurgeRecoveryTest extends TestCase
             'created_at' => now(),
             'updated_at' => now(),
         ]);
-        $siteJob = new PurgeMediaAsset('site', $tenantId, $ownerId, $siteAssetId, 'site-reference-test');
+        $siteJob = new PurgeMediaAsset('site', $ownerId, $siteAssetId, 'site-reference-test');
         $siteJob->handle();
         self::assertDatabaseHas('media_asset_purge_operations', [
             'operation_key' => $siteJob->operationKey,
@@ -333,7 +333,7 @@ final class MediaAssetPurgeRecoveryTest extends TestCase
         DB::table('user_media_assets')->where('id', $userAssetId)->update(['deleted_at' => now()->subDays(31)]);
         DB::table('users')->where('id', $ownerId)->update(['avatar_asset_id' => $userAssetId]);
 
-        $userJob = new PurgeMediaAsset('user', $tenantId, $ownerId, $userAssetId, 'user-reference-test');
+        $userJob = new PurgeMediaAsset('user', $ownerId, $userAssetId, 'user-reference-test');
         $userJob->handle();
         self::assertDatabaseHas('media_asset_purge_operations', [
             'operation_key' => $userJob->operationKey,
@@ -397,7 +397,7 @@ final class MediaAssetPurgeRecoveryTest extends TestCase
             throw new RuntimeException('Simulated database delete failure.');
         });
 
-        $job = new PurgeMediaAsset('site', $tenantId, (int) $owner->id, $assetId, 'purge-database-failure');
+        $job = new PurgeMediaAsset('site', (int) $owner->id, $assetId, 'purge-database-failure');
         try {
             $job->handle();
             self::fail('The simulated database delete failure must be raised.');
@@ -440,7 +440,7 @@ final class MediaAssetPurgeRecoveryTest extends TestCase
             'asset_id' => $assetId,
         ]);
 
-        $job = new PurgeMediaAsset('site', $tenantId, (int) $owner->id, $assetId, 'foreign-key-reference-test');
+        $job = new PurgeMediaAsset('site', (int) $owner->id, $assetId, 'foreign-key-reference-test');
         $job->handle();
 
         self::assertDatabaseHas('media_asset_purge_operations', [
@@ -468,7 +468,7 @@ final class MediaAssetPurgeRecoveryTest extends TestCase
             'asset_id' => $userAssetId,
         ]);
 
-        $userJob = new PurgeMediaAsset('user', $tenantId, (int) $owner->id, $userAssetId, 'user-foreign-key-reference-test');
+        $userJob = new PurgeMediaAsset('user', (int) $owner->id, $userAssetId, 'user-foreign-key-reference-test');
         $userJob->handle();
         self::assertDatabaseHas('media_asset_purge_operations', [
             'operation_key' => $userJob->operationKey,
@@ -574,7 +574,7 @@ final class MediaAssetPurgeRecoveryTest extends TestCase
         DB::table('site_media_assets')->where('id', $assetId)->update(['deleted_at' => null]);
 
         $firstJob = new PurgeMediaAsset(
-            'site', $tenantId, (int) $owner->id, $assetId, 'purge-generation-one',
+            'site', (int) $owner->id, $assetId, 'purge-generation-one',
         );
 
         // The worker receives the job after the asset has already been restored.
@@ -591,7 +591,7 @@ final class MediaAssetPurgeRecoveryTest extends TestCase
             'deleted_at' => now()->subDays(31),
         ]);
         $secondJob = new PurgeMediaAsset(
-            'site', $tenantId, (int) $owner->id, $assetId, 'purge-generation-two',
+            'site', (int) $owner->id, $assetId, 'purge-generation-two',
         );
         $secondJob->handle();
 
