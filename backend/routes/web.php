@@ -7,7 +7,7 @@ use Modules\Url\Infrastructure\Http\ShortLinkController;
 use Modules\Url\Infrastructure\Http\SitemapController;
 use Modules\Url\Infrastructure\Http\UrlResolutionController;
 
-Route::get('/', function () {
+Route::get('/setup', [SetupController::class, 'status'])->name('setup.status');\nRoute::post('/setup', [SetupController::class, 'store'])->middleware('throttle:5,1')->name('setup.store');\n\nRoute::get('/', function () {
     return view('welcome');
 });
 
