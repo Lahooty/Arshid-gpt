@@ -15,6 +15,7 @@ final class SingleInstallationMediaMigrationSafetyTest extends TestCase
 
     public function test_media_conversion_aborts_without_rewriting_duplicate_upload_keys(): void
     {
+        Schema::disableForeignKeyConstraints();
         Schema::dropIfExists('site_media_assets');
         Schema::create('site_media_assets', function ($table): void {
             $table->id();
@@ -22,6 +23,8 @@ final class SingleInstallationMediaMigrationSafetyTest extends TestCase
             $table->string('upload_key')->nullable();
             $table->timestamps();
         });
+
+        Schema::enableForeignKeyConstraints();
 
         DB::table('site_media_assets')->insert([
             ['tenant_id' => 'legacy-site-a', 'upload_key' => 'same-upload-key', 'created_at' => now(), 'updated_at' => now()],
