@@ -124,7 +124,6 @@ final class MediaTransferArtifactManifest
                 $manifest = json_decode($contents, true, 512, JSON_THROW_ON_ERROR);
                 if (! is_array($manifest) || ! isset(
                     $manifest['operation_key'],
-                    $manifest['tenant_id'],
                     $manifest['source_library'],
                     $manifest['source_asset_id'],
                     $manifest['destination_library'],
@@ -134,7 +133,6 @@ final class MediaTransferArtifactManifest
 
                 $committed = DB::table('media_asset_transfer_lineages')
                     ->where('transfer_operation_key', (string) $manifest['operation_key'])
-                    ->where('tenant_id', (string) $manifest['tenant_id'])
                     ->where('source_library', (string) $manifest['source_library'])
                     ->where('source_asset_id', (int) $manifest['source_asset_id'])
                     ->where('destination_library', (string) $manifest['destination_library'])
@@ -144,7 +142,6 @@ final class MediaTransferArtifactManifest
                     // Legacy moves used the same key for transfer and purge; trust only a completed ledger.
                     $legacyCompleted = DB::table('media_asset_purge_operations')
                         ->where('operation_key', (string) $manifest['operation_key'])
-                        ->where('tenant_id', (string) $manifest['tenant_id'])
                         ->where('library', (string) $manifest['source_library'])
                         ->where('asset_id', (int) $manifest['source_asset_id'])
                         ->where('status', 'completed')
