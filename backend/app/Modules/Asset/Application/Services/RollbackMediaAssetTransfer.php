@@ -87,13 +87,13 @@ final class RollbackMediaAssetTransfer
             $destinationAuditTable = $destinationLibrary === 'site' ? 'site_media_audit_events' : 'user_media_audit_events';
             $sourceStagedAction = $sourceLibrary === 'site' ? 'asset.transfer_staged_to_user_media' : 'asset.transfer_staged_to_site_media';
             $destinationStagedAction = $sourceLibrary === 'site' ? 'asset.transfer_staged_from_site_media' : 'asset.transfer_staged_from_user_media';
-            $sourceAudit = DB::table($sourceAuditTable)->where('tenant_id', $tenantId)->where('asset_id', $sourceAssetId)->where('action', $sourceStagedAction);
-            $destinationAudit = DB::table($destinationAuditTable)->where('tenant_id', $tenantId)->where('asset_id', $destinationAssetId)->where('action', $destinationStagedAction);
+            $sourceAudit = DB::table($sourceAuditTable)->where('asset_id', $sourceAssetId)->where('action', $sourceStagedAction);
+            $destinationAudit = DB::table($destinationAuditTable)->where('asset_id', $destinationAssetId)->where('action', $destinationStagedAction);
             $sourceAudit->update(['action' => 'asset.transfer_rolled_back']);
             $destinationAudit->update(['action' => 'asset.transfer_rolled_back']);
 
             DB::table('media_asset_transfer_lineages')
-                ->where('tenant_id', $tenantId)
+                
                 ->where('source_library', $sourceLibrary)
                 ->where('source_asset_id', $sourceAssetId)
                 ->where('destination_library', $destinationLibrary)
@@ -144,18 +144,18 @@ final class RollbackMediaAssetTransfer
         if ($library === 'site') {
             $query = $withTrashed ? SiteMediaAsset::withTrashed() : SiteMediaAsset::query();
 
-            return $query->where('tenant_id', $tenantId)->find($assetId);
+            return $query->find($assetId);
         }
         $query = $withTrashed ? UserMediaAsset::withTrashed() : UserMediaAsset::query();
 
-        return $query->where('tenant_id', $tenantId)->where('owner_user_id', $ownerId)->find($assetId);
+        return $query->where('owner_user_id', $ownerId)->find($assetId);
     }
 
     /** @return Collection<int, \stdClass> */
     private function versions(string $library, string $tenantId, int $ownerId, int $assetId): Collection
     {
         $table = $library === 'site' ? 'site_media_asset_versions' : 'user_media_asset_versions';
-        $query = DB::table($table)->where('tenant_id', $tenantId)->where('asset_id', $assetId);
+        $query = DB::table($table)->where('asset_id', $assetId);
         if ($library === 'user') {
             $query->where('owner_user_id', $ownerId);
         }
@@ -167,7 +167,7 @@ final class RollbackMediaAssetTransfer
     private function derivatives(string $library, string $tenantId, int $ownerId, int $assetId): Collection
     {
         $table = $library === 'site' ? 'site_media_derivatives' : 'user_media_derivatives';
-        $query = DB::table($table)->where('tenant_id', $tenantId)->where('asset_id', $assetId);
+        $query = DB::table($table)->where('asset_id', $assetId);
         if ($library === 'user') {
             $query->where('owner_user_id', $ownerId);
         }
