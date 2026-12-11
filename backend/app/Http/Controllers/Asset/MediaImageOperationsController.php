@@ -94,7 +94,6 @@ final class MediaImageOperationsController extends Controller
         ]);
 
         return $this->operate($request, $library, $assetId, $accounts, function (object $asset, string $contents) use ($validated): array {
-            $tenantId = 'installation';
             $settingsQuery = DB::table('site_media_library_settings')->where('id', 1);
             $settings = $settingsQuery->first();
             if ($settings === null) {
@@ -247,7 +246,6 @@ final class MediaImageOperationsController extends Controller
         if ($account === null) {
             return response()->json(['message' => 'حساب کاربری معتبر نیست.'], 403);
         }
-        $tenantId = 'installation';
         $userId = (int) $request->user()->getAuthIdentifier();
         $table = $library === 'site' ? 'site_media_assets' : 'user_media_assets';
         $versionTable = $library === 'site' ? 'site_media_asset_versions' : 'user_media_asset_versions';
