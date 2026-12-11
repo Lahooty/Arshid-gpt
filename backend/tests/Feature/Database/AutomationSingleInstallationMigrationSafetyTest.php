@@ -2,12 +2,12 @@
 
 declare(strict_types=1);
 
-namespace Tests\\Feature\\Database;
+namespace Tests\Feature\Database;
 
-use Illuminate\\Foundation\\Testing\\RefreshDatabase;
-use Illuminate\\Support\\Facades\\DB;
-use Illuminate\\Support\\Facades\\Schema;
-use Tests\\TestCase;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
+use Tests\TestCase;
 
 final class AutomationSingleInstallationMigrationSafetyTest extends TestCase
 {
@@ -86,7 +86,7 @@ final class AutomationSingleInstallationMigrationSafetyTest extends TestCase
         try {
             $migration->up();
             self::fail('Migration must stop when idempotency keys would collide.');
-        } catch (\\RuntimeException $exception) {
+        } catch (\RuntimeException $exception) {
             self::assertStringContainsString('No automation records were changed', $exception->getMessage());
         }
 
