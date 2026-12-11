@@ -2,13 +2,13 @@
 
 declare(strict_types=1);
 
-namespace Modules\Settings\Infrastructure\Persistence\Models;
+namespace Modules\\Settings\\Infrastructure\\Persistence\\Models;
 
-use Illuminate\Database\Eloquent\Model;
+use Illuminate\\Database\\Eloquent\\Model;
 
 final class TenantSiteDomain extends Model
 {
-    protected $table = 'tenant_site_domains';
+    protected $table = 'site_domains';
 
     protected $guarded = [];
 
