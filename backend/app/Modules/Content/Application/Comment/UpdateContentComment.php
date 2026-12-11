@@ -29,7 +29,7 @@ final readonly class UpdateContentComment
 
             $actorName = DB::table('users')->where('id', $actorUserId)->value('name');
             $fromStatus = (string) $comment->status;
-            $previousAttachmentIds = $this->mediaUsages->listCommentAssetIds($tenantId, $commentId);
+            $previousAttachmentIds = $this->mediaUsages->listCommentAssetIds($commentId);
             DB::table('content_comments')->where('id', $commentId)->update([
                 'body' => $normalizedBody,
                 'status' => 'waiting',
@@ -39,7 +39,7 @@ final readonly class UpdateContentComment
                 'updated_at' => now(),
             ]);
             if ($attachmentAssetIds !== null) {
-                $this->mediaUsages->syncComment($tenantId, $commentId, $attachmentAssetIds);
+                $this->mediaUsages->syncComment($commentId, $attachmentAssetIds);
             }
             DB::table('content_comment_moderation_history')->insert([
                 'tenant_id' => $tenantId,
