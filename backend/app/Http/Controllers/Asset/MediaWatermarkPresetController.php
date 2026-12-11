@@ -364,7 +364,7 @@ final class MediaWatermarkPresetController extends Controller
         $account = $accounts->forUser($userId);
         abort_if($account === null, 403, 'حساب کاربری معتبر نیست.');
 
-        return [(string) $account->tenant_id, $userId];
+        return ['installation', $userId];
     }
 
     private function table(string $library): string
