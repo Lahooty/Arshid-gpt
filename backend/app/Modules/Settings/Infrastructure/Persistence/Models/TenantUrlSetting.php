@@ -8,7 +8,7 @@ use Illuminate\Database\Eloquent\Model;
 
 final class TenantUrlSetting extends Model
 {
-    protected $table = 'tenant_url_settings';
+    protected $table = 'url_settings';
 
     protected $guarded = [];
 
