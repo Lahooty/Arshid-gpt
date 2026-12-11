@@ -10,9 +10,9 @@ use Modules\Settings\Infrastructure\Persistence\Models\TenantSiteSitemap;
 
 final class EloquentSiteSitemapRepository implements SiteSitemapRepository
 {
-    public function get(string $tenantId): SiteSitemap
+    public function get(): SiteSitemap
     {
-        $sitemap = TenantSiteSitemap::query()->where('tenant_id', $tenantId)->first();
+        $sitemap = TenantSiteSitemap::query()->find(1);
 
         if ($sitemap === null) {
             return new SiteSitemap;
@@ -30,10 +30,10 @@ final class EloquentSiteSitemapRepository implements SiteSitemapRepository
         );
     }
 
-    public function save(string $tenantId, SiteSitemap $sitemap): void
+    public function save(SiteSitemap $sitemap): void
     {
         TenantSiteSitemap::query()->updateOrCreate(
-            ['tenant_id' => $tenantId],
+            ['id' => 1],
             $sitemap->toArray(),
         );
     }

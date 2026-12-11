@@ -10,9 +10,9 @@ use Modules\Settings\Infrastructure\Persistence\Models\TenantSiteDomain;
 
 final class EloquentSiteDomainRepository implements SiteDomainRepository
 {
-    public function get(string $tenantId): SiteDomain
+    public function get(): SiteDomain
     {
-        $domain = TenantSiteDomain::query()->where('tenant_id', $tenantId)->first();
+        $domain = TenantSiteDomain::query()->find(1);
 
         if ($domain === null) {
             return new SiteDomain('localhost');
@@ -27,10 +27,10 @@ final class EloquentSiteDomainRepository implements SiteDomainRepository
         );
     }
 
-    public function save(string $tenantId, SiteDomain $domain): void
+    public function save(SiteDomain $domain): void
     {
         TenantSiteDomain::query()->updateOrCreate(
-            ['tenant_id' => $tenantId],
+            ['id' => 1],
             $domain->toArray(),
         );
     }

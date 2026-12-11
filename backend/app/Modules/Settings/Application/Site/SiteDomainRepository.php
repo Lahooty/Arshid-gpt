@@ -8,7 +8,7 @@ use Modules\Settings\Domain\Site\SiteDomain;
 
 interface SiteDomainRepository
 {
-    public function get(string $tenantId): SiteDomain;
+    public function get(): SiteDomain;
 
-    public function save(string $tenantId, SiteDomain $domain): void;
+    public function save(SiteDomain $domain): void;
 }

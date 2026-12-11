@@ -8,7 +8,7 @@ use Modules\Settings\Domain\Site\SiteIdentity;
 
 interface SiteIdentityRepository
 {
-    public function get(string $tenantId): SiteIdentity;
+    public function get(): SiteIdentity;
 
-    public function save(string $tenantId, SiteIdentity $identity): void;
+    public function save(SiteIdentity $identity): void;
 }

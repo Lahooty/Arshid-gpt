@@ -10,9 +10,9 @@ use Modules\Settings\Infrastructure\Persistence\Models\TenantSiteSeo;
 
 final class EloquentSiteSeoRepository implements SiteSeoRepository
 {
-    public function get(string $tenantId): SiteSeo
+    public function get(): SiteSeo
     {
-        $seo = TenantSiteSeo::query()->where('tenant_id', $tenantId)->first();
+        $seo = TenantSiteSeo::query()->find(1);
 
         if ($seo === null) {
             return new SiteSeo('Arshida');
@@ -30,10 +30,10 @@ final class EloquentSiteSeoRepository implements SiteSeoRepository
         );
     }
 
-    public function save(string $tenantId, SiteSeo $seo): void
+    public function save(SiteSeo $seo): void
     {
         TenantSiteSeo::query()->updateOrCreate(
-            ['tenant_id' => $tenantId],
+            ['id' => 1],
             $seo->toArray(),
         );
     }

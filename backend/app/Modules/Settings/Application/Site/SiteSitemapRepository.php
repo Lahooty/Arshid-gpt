@@ -8,7 +8,7 @@ use Modules\Settings\Domain\Site\SiteSitemap;
 
 interface SiteSitemapRepository
 {
-    public function get(string $tenantId): SiteSitemap;
+    public function get(): SiteSitemap;
 
-    public function save(string $tenantId, SiteSitemap $sitemap): void;
+    public function save(SiteSitemap $sitemap): void;
 }

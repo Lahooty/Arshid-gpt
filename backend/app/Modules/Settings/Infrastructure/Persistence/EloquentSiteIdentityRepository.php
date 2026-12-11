@@ -10,11 +10,9 @@ use Modules\Settings\Infrastructure\Persistence\Models\TenantSiteIdentity;
 
 final class EloquentSiteIdentityRepository implements SiteIdentityRepository
 {
-    public function get(string $tenantId): SiteIdentity
+    public function get(): SiteIdentity
     {
-        $identity = TenantSiteIdentity::query()
-            ->where('tenant_id', $tenantId)
-            ->first();
+        $identity = TenantSiteIdentity::query()->find(1);
 
         if ($identity === null) {
             return new SiteIdentity(
@@ -38,10 +36,10 @@ final class EloquentSiteIdentityRepository implements SiteIdentityRepository
         );
     }
 
-    public function save(string $tenantId, SiteIdentity $identity): void
+    public function save(SiteIdentity $identity): void
     {
         TenantSiteIdentity::query()->updateOrCreate(
-            ['tenant_id' => $tenantId],
+            ['id' => 1],
             $identity->toArray(),
         );
     }
