@@ -12,10 +12,12 @@ return new class extends Migration
 {
     public function up(): void
     {
-        if (! Schema::hasTable('automation_campaigns')
-            || ! Schema::hasTable('automation_campaign_audit_events')
-            || ! Schema::hasTable('automation_campaign_runs')) {
-            return;
+        foreach (['automation_campaigns', 'automation_campaign_audit_events', 'automation_campaign_runs'] as $tableName) {
+            if (! Schema::hasTable($tableName) || ! Schema::hasColumn($tableName, 'tenant_id')) {
+                throw new RuntimeException(
+                    'Automation single-installation migration aborted: expected legacy table/tenant column is missing: '.$tableName.'.',
+                );
+            }
         }
 
         // A tenant-scoped unique key can collide after tenant scope is removed.
