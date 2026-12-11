@@ -54,7 +54,7 @@ final class UserManagementController extends Controller
         $tenantId = $this->tenantId($request, $accounts);
         $actorId = (int) $request->user()->getAuthIdentifier();
         abort_unless(DB::table('users')->where('id', $userId)->whereIn('status', ['active', 'suspended'])->whereNull('deleted_at')->exists(), 404);
-        $asset = UserMediaAsset::query()->where('tenant_id', $tenantId)
+        $asset = UserMediaAsset::query()
             ->whereIn('owner_user_id', array_values(array_unique([$actorId, $userId])))
             ->where('mime_type', 'like', 'image/%')->where('processing_status', 'ready')->findOrFail($assetId);
         $derivative = DB::table('user_media_derivatives')->where('owner_user_id', (int) $asset->owner_user_id)->where('asset_id', (int) $asset->id)
