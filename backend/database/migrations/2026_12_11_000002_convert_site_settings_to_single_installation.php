@@ -124,7 +124,7 @@ return new class extends Migration
             }
 
             $legacyTenantId = $definition['type'] === 'uuid' ? (string) Str::uuid() : 'legacy-site';
-            Schema::table($tableName, function (Blueprint $table) use ($definition): void {
+            Schema::table($tableName, function (Blueprint $table) use ($definition, $tableName): void {
                 if ($definition['type'] === 'uuid') {
                     $table->uuid('tenant_id')->nullable()->unique();
                 } else {
