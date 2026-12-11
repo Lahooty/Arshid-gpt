@@ -13,11 +13,11 @@ Laravel is a web application framework used as the backend foundation for Arshid
 
 ## Phase 3 — Identity, Users & Access
 
-The backend now connects the identity foundation to application users and tenant-scoped authorization.
+The backend is being aligned to a single-installation model: each installation manages one website in one independent database. Authorization is resolved from users, roles, permissions, and the installation's immutable Owner.
 
 - Person is the stable human identity; User is the authenticated account.
 - A User can be linked to one Person through person_id.
-- Tenant membership scopes access.
+- Users belong directly to the one installation; no tenant membership or site switching is used.
 - Roles are classified as Owner, Admin, Manager, Operator, Viewer, or Custom.
 - The first installed user is bootstrapped as the System Owner.
 - Role permissions are evaluated with explicit user overrides.

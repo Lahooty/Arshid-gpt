@@ -81,7 +81,7 @@ final readonly class GetContentComments
                 'comment.updated_at',
             ]);
 
-        return $row === null ? null : $this->serialize($row, $this->mediaUsages->listCommentAssetIds($commentId);
+        return $row === null ? null : $this->serialize($row, $this->mediaUsages->listCommentAssetIds($commentId));
     }
 
     /** @return array<string, mixed> */

@@ -57,7 +57,7 @@ The short version. The full list with rationale lives in `IMPLEMENTATION_PROTOCO
 4. Bounded contexts communicate only through public application contracts and domain events.
 5. Repositories work with Aggregate Roots only.
 6. `OutboxMessage` is infrastructure/integration persistence, **not** a domain aggregate.
-7. Tenant isolation is mandatory; tenant identity comes from authenticated membership, never from client input.
+7. Each installation serves exactly one website and one database; business records are installation-local and must not use tenant identifiers or membership-based site selection.
 8. AI is permission-controlled; no unrestricted database access, no arbitrary SQL, no production deploys without human approval.
 
 ## Getting started
