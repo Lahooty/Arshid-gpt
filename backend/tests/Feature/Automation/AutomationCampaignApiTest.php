@@ -2,16 +2,16 @@
 
 declare(strict_types=1);
 
-namespace Tests\Feature\Automation;
+namespace Tests\\Feature\\Automation;
 
-use App\Infrastructure\EventBus\IntegrationEventPublished;
-use App\Models\User;
-use Illuminate\Foundation\Testing\RefreshDatabase;
-use Illuminate\Support\Facades\DB;
-use Modules\Automation\Infrastructure\Consumers\CaptureCampaignTrigger;
-use Modules\Identity\Application\User\BootstrapOwner;
-use Modules\Settings\Domain\Site\SiteCountryCode;
-use Tests\TestCase;
+use App\\Infrastructure\\EventBus\\IntegrationEventPublished;
+use App\\Models\\User;
+use Illuminate\\Foundation\\Testing\\RefreshDatabase;
+use Illuminate\\Support\\Facades\\DB;
+use Modules\\Automation\\Infrastructure\\Consumers\\CaptureCampaignTrigger;
+use Modules\\Identity\\Application\\User\\BootstrapOwner;
+use Modules\\Settings\\Domain\\Site\\SiteCountryCode;
+use Tests\\TestCase;
 
 final class AutomationCampaignApiTest extends TestCase
 {
@@ -30,31 +30,40 @@ final class AutomationCampaignApiTest extends TestCase
         $this->actingAs($owner)->postJson('/api/v1/automation/campaigns/'.$campaignId.'/activate')->assertOk()->assertJsonPath('campaign.status', 'active');
         $this->assertDatabaseHas('automation_campaigns', [
             'id' => $campaignId,
-            'tenant_id' => DB::table('accounts')->where('owner_user_id', $owner->id)->value('tenant_id'),
             'status' => 'active',
         ]);
+        $this->assertDatabaseHas('automation_campaign_audit_events', [
+            'campaign_id' => $campaignId,
+            'event_key' => 'automation.campaign.activated',
+        ]);
     }
 
-    public function test_campaigns_are_tenant_scoped(): void
+    public function test_active_super_admin_can_manage_installation_campaigns(): void
     {
-        $first = app(BootstrapOwner::class)->execute('First Owner', 'automation-first@example.test', 'password', SiteCountryCode::AZ);
-        $second = app(BootstrapOwner::class)->execute('Second Owner', 'automation-second@example.test', 'password', SiteCountryCode::AZ);
-        $this->actingAs($first)->postJson('/api/v1/automation/campaigns', $this->campaignPayload())->assertCreated();
-        $this->actingAs($second)->getJson('/api/v1/automation/campaigns')->assertOk()->assertJsonCount(0, 'campaigns');
+        $owner = app(BootstrapOwner::class)->execute('Campaign Owner', 'automation-super-owner@example.test', 'password', SiteCountryCode::AZ);
+        $superAdmin = User::factory()->create(['email' => 'automation-super@example.test', 'status' => 'active']);
+        DB::table('identity_super_admins')->insert([
+            'user_id' => $superAdmin->id,
+            'assigned_by_user_id' => $owner->id,
+            'status' => 'active',
+            'assigned_at' => now(),
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        $this->actingAs($owner)->postJson('/api/v1/automation/campaigns', $this->campaignPayload())->assertCreated();
+        $this->actingAs($superAdmin)->getJson('/api/v1/automation/campaigns')
+            ->assertOk()
+            ->assertJsonCount(1, 'campaigns');
     }
 
-    public function test_regular_member_cannot_manage_campaigns(): void
+    public function test_regular_user_cannot_manage_campaigns(): void
     {
-        $owner = app(BootstrapOwner::class)->execute('Security Owner', 'automation-security@example.test', 'password', SiteCountryCode::AZ);
-        $tenantId = (string) DB::table('accounts')->where('owner_user_id', $owner->id)->value('tenant_id');
-        $memberId = DB::table('users')->insertGetId([
-            'name' => 'Regular Member', 'email' => 'automation-member@example.test', 'password' => bcrypt('password'), 'status' => 'active',
-        ]);
-        DB::table('identity_memberships')->insert([
-            'tenant_id' => $tenantId, 'user_id' => $memberId, 'status' => 'active', 'created_at' => now(), 'updated_at' => now(),
-        ]);
-        $member = User::query()->findOrFail($memberId);
+        app(BootstrapOwner::class)->execute('Security Owner', 'automation-security@example.test', 'password', SiteCountryCode::AZ);
+        $member = User::factory()->create(['email' => 'automation-member@example.test', 'status' => 'active']);
+
         $this->actingAs($member)->postJson('/api/v1/automation/campaigns', $this->campaignPayload())->assertForbidden();
+        $this->actingAs($member)->getJson('/api/v1/automation/campaigns')->assertForbidden();
     }
 
     public function test_active_campaign_must_be_paused_before_versioned_edit(): void
@@ -71,7 +80,6 @@ final class AutomationCampaignApiTest extends TestCase
     public function test_matching_integration_event_creates_one_idempotent_campaign_run(): void
     {
         $owner = app(BootstrapOwner::class)->execute('Event Owner', 'automation-event@example.test', 'password', SiteCountryCode::AZ);
-        $tenantId = (string) DB::table('accounts')->where('owner_user_id', $owner->id)->value('tenant_id');
 
         $response = $this->actingAs($owner)->postJson('/api/v1/automation/campaigns', [
             'name' => 'Order follow-up',
@@ -89,7 +97,7 @@ final class AutomationCampaignApiTest extends TestCase
         $event = new IntegrationEventPublished(
             deliveryId: 'delivery-1',
             messageId: 'message-1',
-            tenantId: $tenantId,
+            tenantId: 'primary',
             channel: 'notification',
             eventType: 'order.confirmed',
             schemaVersion: 1,
@@ -110,7 +118,6 @@ final class AutomationCampaignApiTest extends TestCase
     public function test_integration_event_does_not_create_runs_for_unmatched_or_inactive_campaigns(): void
     {
         $owner = app(BootstrapOwner::class)->execute('No Match Owner', 'automation-no-match@example.test', 'password', SiteCountryCode::AZ);
-        $tenantId = (string) DB::table('accounts')->where('owner_user_id', $owner->id)->value('tenant_id');
 
         $response = $this->actingAs($owner)->postJson('/api/v1/automation/campaigns', [
             'name' => 'Birthday reminder',
@@ -125,7 +132,7 @@ final class AutomationCampaignApiTest extends TestCase
         $event = new IntegrationEventPublished(
             deliveryId: 'delivery-2',
             messageId: 'message-2',
-            tenantId: $tenantId,
+            tenantId: 'primary',
             channel: 'notification',
             eventType: 'order.confirmed',
             schemaVersion: 1,
