@@ -400,7 +400,6 @@ final class UserManagementController extends Controller
 
     public function replaceMemberRole(Request $request, int $userId, ReplaceUserRole $replaceRole): JsonResponse
     {
-        $this->assertSiteOwner($request);
         $validated = $request->validate(['role_id' => ['required', 'integer', 'min:1']]);
         $result = $replaceRole->execute(
             (int) $request->user()->getAuthIdentifier(),
@@ -567,7 +566,6 @@ final class UserManagementController extends Controller
 
     public function roles(Request $request): JsonResponse
     {
-        $this->assertSiteOwner($request);
         $roles = DB::table('identity_roles')->orderBy('name')->get();
         $items = $roles->map(static function (object $role): array {
             $permissions = DB::table('identity_role_permissions as rp')
@@ -588,7 +586,6 @@ final class UserManagementController extends Controller
 
     public function createRole(Request $request): JsonResponse
     {
-        $this->assertSiteOwner($request);
         $validated = $request->validate([
             'name' => ['required', 'string', 'min:2', 'max:100'],
             'permissions' => ['sometimes', 'array', 'max:250'],
@@ -647,7 +644,6 @@ final class UserManagementController extends Controller
 
     public function updateRole(Request $request, int $roleId): JsonResponse
     {
-        $this->assertSiteOwner($request);
         $validated = $request->validate([
             'name' => ['sometimes', 'required', 'string', 'min:2', 'max:100'],
             'permissions' => ['sometimes', 'array', 'max:250'],
