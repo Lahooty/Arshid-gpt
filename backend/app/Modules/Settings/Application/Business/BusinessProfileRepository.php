@@ -8,7 +8,7 @@ use Modules\Settings\Domain\Business\BusinessProfile;
 
 interface BusinessProfileRepository
 {
-    public function get(string $tenantId): ?BusinessProfile;
+    public function get(string $installationContext): ?BusinessProfile;
 
-    public function save(string $tenantId, BusinessProfile $profile): void;
+    public function save(string $installationContext, BusinessProfile $profile): void;
 }
