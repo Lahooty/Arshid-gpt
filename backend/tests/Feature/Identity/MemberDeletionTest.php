@@ -109,7 +109,6 @@ final class MemberDeletionTest extends TestCase
         ]);
 
         $personalAssetId = DB::table('user_media_assets')->insertGetId([
-            'tenant_id' => $tenantId,
             'owner_user_id' => $member->id,
             'original_name' => 'personal-gallery-image.jpg',
             'mime_type' => 'image/jpeg',
