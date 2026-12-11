@@ -212,7 +212,6 @@ final class RegenerateMediaDerivatives
 
                 $generated = app(GenerateMediaDerivatives::class)->execute(
                     $library,
-                    'installation',
                     $library === 'user' ? (int) $lockedAsset->owner_user_id : 0,
                     (int) $lockedAsset->id,
                     (string) $lockedAsset->original_path,
