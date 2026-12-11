@@ -30,12 +30,12 @@ final class MediaStoragePathMigrationTest extends TestCase
         Storage::disk('legacy')->put('site-old/thumb.webp', 'thumbnail');
 
         DB::table('site_media_asset_versions')->insert([
-            'tenant_id' => 'tenant-a', 'asset_id' => $asset->id, 'version_number' => 1, 'storage_disk' => 'legacy',
+'asset_id' => $asset->id, 'version_number' => 1, 'storage_disk' => 'legacy',
             'original_path' => 'site-old/version.webp', 'checksum_sha256' => hash('sha256', 'historical-image'), 'byte_size' => strlen('historical-image'),
             'created_at' => '2026-10-12 10:00:00',
         ]);
         DB::table('site_media_derivatives')->insert([
-            'tenant_id' => 'tenant-a', 'asset_id' => $asset->id, 'variant' => 'thumbnail', 'mime_type' => 'image/webp', 'storage_disk' => 'legacy',
+'asset_id' => $asset->id, 'variant' => 'thumbnail', 'mime_type' => 'image/webp', 'storage_disk' => 'legacy',
             'storage_path' => 'site-old/thumb.webp', 'checksum_sha256' => hash('sha256', 'thumbnail'),
             'created_at' => '2026-10-13 10:00:00',
         ]);
@@ -119,7 +119,6 @@ final class MediaStoragePathMigrationTest extends TestCase
         }
 
         $values = [
-            'tenant_id' => 'tenant-a',
             'original_name' => basename($path),
             'mime_type' => 'image/webp',
             'extension' => 'webp',
