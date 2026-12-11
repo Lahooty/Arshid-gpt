@@ -39,7 +39,7 @@ final class MediaVideoOperationsController extends Controller
             return response()->json(['message' => 'حساب کاربری معتبر نیست.'], 403);
         }
 
-        $tenantId = (string) $account->tenant_id;
+        $tenantId = 'installation';
         $userId = (int) $request->user()->getAuthIdentifier();
         $table = $library === 'site' ? 'site_media_assets' : 'user_media_assets';
         $versionTable = $library === 'site' ? 'site_media_asset_versions' : 'user_media_asset_versions';
@@ -370,7 +370,7 @@ final class MediaVideoOperationsController extends Controller
                 throw new DomainException('ذخیره ویدئوی واترمارک‌شده ناموفق بود.');
             }
 
-            DB::transaction(function () use ($request, $tenantId, $userId, $assetId, $disk, $storedPath, $result, $checksum): void {
+            DB::transaction(function () use ($request, $userId, $assetId, $disk, $storedPath, $result, $checksum): void {
                 DB::table('site_media_derivatives')->insert([
 'asset_id' => $assetId, 'version_id' => null,
                     'variant' => 'watermarked_video', 'mime_type' => $result['mime_type'],
