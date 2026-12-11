@@ -68,7 +68,6 @@ final class MediaVersionPurgeRetryTest extends TestCase
 
         (new PurgeMediaAssetVersion(
             'site',
-            $tenantId,
             (int) $owner->id,
             $assetId,
             (int) $deletedVersion->id,
