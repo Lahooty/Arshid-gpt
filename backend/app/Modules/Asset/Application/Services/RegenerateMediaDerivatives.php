@@ -49,7 +49,7 @@ final class RegenerateMediaDerivatives
             return ['status' => 'skipped', 'reason' => 'asset_not_active'];
         }
 
-        $policy = $this->imagePolicy($library, (string) $asset->tenant_id);
+        $policy = $this->imagePolicy($library, 'installation');
         if ($policy === null) {
             return ['status' => 'skipped', 'reason' => 'derivatives_disabled'];
         }
@@ -90,7 +90,6 @@ final class RegenerateMediaDerivatives
 
         $table = $library === 'site' ? 'site_media_derivatives' : 'user_media_derivatives';
         $query = DB::table($table)
-             $asset->tenant_id)
             ->where('asset_id', (int) $asset->id)
             ->whereNull('version_id')
             ->whereNull('watermark_preset_key');
@@ -183,7 +182,6 @@ final class RegenerateMediaDerivatives
                 &$generated,
             ): void {
                 $assetQuery = DB::table($assetTable)
-                     $asset->tenant_id)
                     ->where('id', (int) $asset->id)
                     ->where('processing_status', 'ready')
                     ->whereNull('deleted_at')
@@ -201,7 +199,6 @@ final class RegenerateMediaDerivatives
                 }
 
                 $oldQuery = DB::table($table)
-                     $lockedAsset->tenant_id)
                     ->where('asset_id', (int) $lockedAsset->id)
                     ->whereNull('version_id')
                     ->whereNull('watermark_preset_key');
@@ -215,7 +212,7 @@ final class RegenerateMediaDerivatives
 
                 $generated = app(GenerateMediaDerivatives::class)->execute(
                     $library,
-                    (string) $lockedAsset->tenant_id,
+                    'installation',
                     $library === 'user' ? (int) $lockedAsset->owner_user_id : 0,
                     (int) $lockedAsset->id,
                     (string) $lockedAsset->original_path,
@@ -309,10 +306,10 @@ final class RegenerateMediaDerivatives
         if (($policy['enabled'] ?? true) !== true
             || ($policy['processing']['enabled'] ?? true) !== true
             || ($policy['processing']['derivatives']['enabled'] ?? true) !== true) {
-            return $this->policyCache[$tenantId] = null;
+            return $this->policyCache[$cacheKey] = null;
         }
 
-        return $this->policyCache[$tenantId] = $policy;
+        return $this->policyCache[$cacheKey] = $policy;
     }
 
     /**
