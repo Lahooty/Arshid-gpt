@@ -255,7 +255,7 @@ This section supersedes the earlier repository audit and must be refreshed again
 
 - Runtime tenant compatibility remains in backend application code, including event/outbox processing, automation, URL/settings, OTP, content, comments, and integration controllers. The single-installation runtime refactor is not complete.
 - The migration set still requires full schema-order and data-compatibility verification. The latest safety changes stop on ambiguous legacy records instead of deleting or silently merging them. Membership and invitation records are retained in history tables rather than erased.
-- `BootstrapOwner` exists, but no registered `/setup` route/controller or complete setup UI was found in the reviewed repository tree. The one-time setup journey is therefore not complete.
+- `BootstrapOwner` is now exposed through the one-time `/setup` browser page and POST handler. It creates the first Owner, site type, and site identity in one transaction, authenticates the new Owner, and rejects repeat setup. Feature tests cover the setup page, status, successful bootstrap, duplicate setup, and invalid input; these tests have not yet been executed.
 - The repository contains no implemented frontend application in the reviewed branch; the `frontend` directory contains only a placeholder. Frontend integration and user-management UI cannot be accepted from this repository state.
 - Feature tests have been added or updated, but the current migration/test suite has not been executed locally or in CI. No current green CI result is available for this conversion.
 
