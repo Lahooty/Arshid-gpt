@@ -17,7 +17,7 @@ final class SiteMediaFolder extends Model
     protected $table = 'site_media_folders';
 
     protected $fillable = [
-        'tenant_id', 'parent_id', 'name', 'slug', 'sort_order',
+        'parent_id', 'name', 'slug', 'sort_order',
         'context_type', 'context_id', 'is_system',
     ];
 
@@ -31,7 +31,7 @@ final class SiteMediaFolder extends Model
      */
     public function scopeForTenant(Builder $query, string $tenantId): Builder
     {
-        return $query->where('tenant_id', $tenantId);
+        return $query;
     }
 
     /** @return BelongsTo<SiteMediaFolder, $this> */
