@@ -21,7 +21,7 @@ The three lifecycle contracts share one aggregate stream: `content.page`. The tr
 5. The registered URL consumer validates the schema version and payload, records its idempotency receipt, checks aggregate order, and updates URL identity in one transaction.
 6. Failed deliveries are retried with backoff and moved to `failed` after the configured maximum attempts. Stale processing claims are recoverable.
 
-Consumers are synchronous in the current outbox relay process. The Laravel queue worker is a separate runtime for classes dispatched to Laravel's queue; it is not misrepresented as the outbox consumer.
+Consumers are synchronous in the current outbox relay process. The Laravel queue worker is a separate runtime for classes dispatched to Laravel's queue; it is not misrepresented as the outbox consumer. Automation campaign triggers and run preparation are installation-wide: campaign records, audit history, scheduled runs, and idempotency keys do not carry a tenant partition. The due-run dispatcher joins campaign/run records by campaign identity and version, and queued preparation jobs address a run directly.
 
 ## Runtime processes
 
@@ -66,6 +66,10 @@ Automated evidence lives in:
 - `tests/Feature/ContentLifecycleAggregateSequenceTest.php`
 - `tests/Feature/ContentUrlAggregateOrderingTest.php`
 - `tests/Feature/ContentPagesApiTest.php`
+- `tests/Feature/Automation/AutomationCampaignApiTest.php`
+- `tests/Feature/Automation/AutomationCampaignQueueTest.php`
+- `tests/Feature/Database/AutomationSingleInstallationMigrationTest.php`
+- `tests/Feature/Database/AutomationSingleInstallationMigrationSafetyTest.php`
 
 The end-to-end Content → URL tests exercise publication through the outbox relay into URL identity, replay idempotency, slug changes and redirects, unpublishing, and deletion lifecycle behavior.
 
@@ -75,4 +79,4 @@ Compose now starts the scheduler and queue worker as persistent services. CI can
 
 ## Extension rule
 
-A new Context-to-Context connection is not considered implemented until it has a versioned contract, a real adapter path, a registered destination consumer, tenant isolation, idempotency, ordering rules where aggregate order matters, and an end-to-end test. Add it to the matrix above only when those artifacts exist.
+A new Context-to-Context connection is not considered implemented until it has a versioned contract, a real adapter path, a registered destination consumer, the single-installation boundary, idempotency, ordering rules where aggregate order matters, and an end-to-end test. Add it to the matrix above only when those artifacts exist.
