@@ -159,7 +159,7 @@ final class MediaAssetPurgeRecoveryTest extends TestCase
         );
         Storage::getFacadeRoot()->set('media_private', $failingDisk);
 
-        $job = new PurgeMediaAsset('site', $tenantId, (int) $owner->id, $assetId, 'purge-recovery-request');
+        $job = new PurgeMediaAsset('site', (int) $owner->id, $assetId, 'purge-recovery-request');
         try {
             $job->handle();
             self::fail('The simulated second storage deletion must fail.');
