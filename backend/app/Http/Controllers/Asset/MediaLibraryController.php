@@ -262,7 +262,7 @@ final class MediaLibraryController extends Controller
 
         $settings = $this->getOrCreateSettings($tenantId, $library, $userId);
         $policyTable = $library === 'site' ? 'site_media_processing_settings' : 'user_media_processing_settings';
-        $policyRow = DB::table($policyTable)->where('tenant_id', $tenantId)->first();
+        $policyRow = DB::table($policyTable)->first();
         $policy = $policyRow === null
             ? []
             : json_decode((string) $policyRow->configuration, true, 512, JSON_THROW_ON_ERROR);
