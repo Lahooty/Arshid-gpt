@@ -10,14 +10,14 @@ return new class extends Migration
 {
     /** @var array<string, list<string>> */
     private const INDEXES = [
-        'site_media_folders' => ['site_media_folder_parent_slug_unique', 'site_media_folders_tenant_id_parent_id_sort_order_index'],
+        'site_media_folders' => ['site_media_folder_parent_slug_unique', 'site_media_folders_tenant_id_parent_id_sort_order_index', 'site_media_folder_context_idx'],
         'site_media_assets' => ['site_media_assets_tenant_id_folder_id_created_at_index', 'site_media_assets_tenant_id_mime_type_created_at_index', 'site_media_upload_key_unique', 'site_media_source_checksum_idx'],
         'site_media_asset_versions' => ['site_media_asset_versions_tenant_id_asset_id_version_number_unique'],
         'site_media_derivatives' => ['site_media_derivatives_tenant_id_asset_id_variant_index'],
         'site_media_usages' => ['site_media_usages_tenant_id_content_type_content_id_index', 'site_media_usages_tenant_id_asset_id_index'],
         'site_media_watermark_presets' => ['site_media_watermark_presets_tenant_id_folder_id_is_default_index'],
         'site_media_audit_events' => ['site_media_audit_events_tenant_id_action_created_at_index'],
-        'user_media_folders' => ['user_media_folder_parent_slug_unique', 'user_media_folders_tenant_id_owner_user_id_parent_id_sort_order_index'],
+        'user_media_folders' => ['user_media_folder_parent_slug_unique', 'user_media_folders_tenant_id_owner_user_id_parent_id_sort_order_index', 'user_media_folder_context_idx'],
         'user_media_assets' => ['user_media_assets_tenant_id_owner_user_id_folder_id_created_at_index', 'user_media_assets_tenant_id_owner_user_id_mime_type_created_at_index', 'user_media_upload_key_unique', 'user_media_source_checksum_idx'],
         'user_media_asset_versions' => ['user_media_version_unique'],
         'user_media_derivatives' => ['user_media_derivative_lookup'],
