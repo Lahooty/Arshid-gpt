@@ -110,7 +110,7 @@ final class MediaLibraryApiTest extends TestCase
             ->assertJsonPath('assets.data.0.original_name', 'central-profile.png');
 
         $assetId = (int) $response->json('assets.data.0.id');
-        self::assertSame($tenantId, (string) DB::table('user_media_assets')->where('id', $assetId)->value('tenant_id'));
+        self::assertSame((int) $owner->id, (int) DB::table('user_media_assets')->where('id', $assetId)->value('owner_user_id'));
 
         $this->actingAs($owner)->getJson('/api/v1/media/user/admin/assets/'.$assetId)
             ->assertOk()
@@ -170,7 +170,7 @@ final class MediaLibraryApiTest extends TestCase
             ->assertJsonPath('assets.total', 1)
             ->assertJsonPath('assets.data.0.id', $userAssetId);
 
-        self::assertSame($tenantId, (string) DB::table('site_media_assets')->where('id', $siteAssetId)->value('tenant_id'));
+        self::assertSame((int) $owner->id, (int) DB::table('site_media_assets')->where('id', $siteAssetId)->value('uploaded_by_user_id'));
     }
 
     public function test_upload_cleans_partial_canonical_writes_for_both_libraries(): void
