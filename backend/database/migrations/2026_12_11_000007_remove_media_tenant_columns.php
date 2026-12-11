@@ -114,6 +114,13 @@ return new class extends Migration
         });
         Schema::table('media_asset_purge_operations', function (Blueprint $table): void {
             $table->index(['status', 'available_at', 'updated_at'], 'media_purge_single_install_lookup');
+            $table->index(['library', 'asset_id'], 'media_purge_asset_single_install_lookup');
+        });
+        Schema::table('site_media_processing_setting_events', function (Blueprint $table): void {
+            $table->index('created_at', 'site_media_processing_events_created_idx');
+        });
+        Schema::table('user_media_processing_setting_events', function (Blueprint $table): void {
+            $table->index('created_at', 'user_media_processing_events_created_idx');
         });
         Schema::table('user_media_library_settings', function (Blueprint $table): void {
             $table->unique('owner_user_id', 'user_media_settings_owner_single_install_unique');
