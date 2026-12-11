@@ -53,20 +53,17 @@ final class MediaVideoOperationsTest extends TestCase
         self::assertSame(30, (int) $after->height);
         self::assertNotSame($before->original_path, $after->original_path);
         self::assertDatabaseHas('site_media_asset_versions', [
-            'tenant_id' => $tenantId,
             'asset_id' => $assetId,
             'original_path' => $before->original_path,
             'checksum_sha256' => $before->checksum_sha256,
         ]);
         self::assertDatabaseHas('site_media_derivatives', [
-            'tenant_id' => $tenantId,
             'asset_id' => $assetId,
             'variant' => 'cropped_video',
             'width' => 40,
             'height' => 30,
         ]);
         self::assertDatabaseHas('site_media_audit_events', [
-            'tenant_id' => $tenantId,
             'asset_id' => $assetId,
             'action' => 'asset.video_crop.saved',
         ]);
@@ -99,7 +96,6 @@ final class MediaVideoOperationsTest extends TestCase
         ]);
         self::assertDatabaseHas('site_media_assets', [
             'id' => $newId,
-            'tenant_id' => $before->tenant_id,
             'width' => 32,
             'height' => 24,
         ]);
@@ -136,7 +132,6 @@ final class MediaVideoOperationsTest extends TestCase
         $before = DB::table('site_media_assets')->where('id', $assetId)->first();
 
         DB::table('site_media_processing_settings')->insert([
-            'tenant_id' => $tenantId,
             'configuration' => json_encode([
                 'media_types' => [
                     'videos' => [
@@ -155,7 +150,6 @@ final class MediaVideoOperationsTest extends TestCase
         ]);
 
         $presetId = DB::table('site_media_watermark_presets')->insertGetId([
-            'tenant_id' => $tenantId,
             'name' => 'Video watermark',
             'kind' => 'text',
             'level' => 'light',
@@ -178,7 +172,6 @@ final class MediaVideoOperationsTest extends TestCase
         self::assertSame($before->original_path, DB::table('site_media_assets')->where('id', $assetId)->value('original_path'));
         self::assertSame($before->checksum_sha256, DB::table('site_media_assets')->where('id', $assetId)->value('checksum_sha256'));
         self::assertDatabaseHas('site_media_derivatives', [
-            'tenant_id' => $tenantId,
             'asset_id' => $assetId,
             'variant' => 'watermarked_video',
             'mime_type' => 'video/mp4',
@@ -186,7 +179,6 @@ final class MediaVideoOperationsTest extends TestCase
             'status' => 'ready',
         ]);
         self::assertDatabaseHas('site_media_audit_events', [
-            'tenant_id' => $tenantId,
             'asset_id' => $assetId,
             'action' => 'asset.video_watermark.applied',
         ]);
