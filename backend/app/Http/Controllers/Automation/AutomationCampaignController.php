@@ -26,7 +26,7 @@ final class AutomationCampaignController extends Controller
 
     public function store(Request $request, CurrentAccount $accounts): JsonResponse
     {
-        $this->authorizeManager($request);
+        $this->authorizeManager($request, $accounts);
         $data = $this->validateCampaign($request);
         $id = (string) Str::uuid();
         $now = now();
@@ -46,7 +46,7 @@ final class AutomationCampaignController extends Controller
 
     public function update(Request $request, string $campaignId, CurrentAccount $accounts): JsonResponse
     {
-        $this->authorizeManager($request);
+        $this->authorizeManager($request, $accounts);
         $campaign = DB::table('automation_campaigns')->where('id', $campaignId)->first();
         abort_if($campaign === null, 404);
         abort_if($campaign->status === 'active', 409, 'Pause an active campaign before editing it.');
@@ -72,7 +72,7 @@ final class AutomationCampaignController extends Controller
 
     public function activate(Request $request, string $campaignId, CurrentAccount $accounts): JsonResponse
     {
-        $this->authorizeManager($request);
+        $this->authorizeManager($request, $accounts);
         $campaign = DB::table('automation_campaigns')->where('id', $campaignId)->first();
         abort_if($campaign === null, 404);
         abort_unless(in_array($campaign->status, ['draft', 'paused'], true), 409);
