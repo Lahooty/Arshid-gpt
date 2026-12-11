@@ -2,14 +2,14 @@
 
 declare(strict_types=1);
 
-namespace App\Jobs;
+namespace App\\Jobs;
 
-use Illuminate\Bus\Queueable;
-use Illuminate\Contracts\Queue\ShouldQueue;
-use Illuminate\Foundation\Bus\Dispatchable;
-use Illuminate\Queue\InteractsWithQueue;
-use Illuminate\Queue\SerializesModels;
-use Illuminate\Support\Facades\DB;
+use Illuminate\\Bus\\Queueable;
+use Illuminate\\Contracts\\Queue\\ShouldQueue;
+use Illuminate\\Foundation\\Bus\\Dispatchable;
+use Illuminate\\Queue\\InteractsWithQueue;
+use Illuminate\\Queue\\SerializesModels;
+use Illuminate\\Support\\Facades\\DB;
 use JsonException;
 
 final class PrepareAutomationCampaignRun implements ShouldQueue
@@ -24,7 +24,6 @@ final class PrepareAutomationCampaignRun implements ShouldQueue
     public array $backoff = [10, 30, 60];
 
     public function __construct(
-        public readonly string $tenantId,
         public readonly string $runId,
     ) {
         $this->onQueue('automation');
@@ -39,7 +38,6 @@ final class PrepareAutomationCampaignRun implements ShouldQueue
     {
         DB::transaction(function (): void {
             $run = DB::table('automation_campaign_runs')
-                ->where('tenant_id', $this->tenantId)
                 ->where('id', $this->runId)
                 ->lockForUpdate()
                 ->first();
@@ -49,7 +47,6 @@ final class PrepareAutomationCampaignRun implements ShouldQueue
             }
 
             $campaign = DB::table('automation_campaigns')
-                ->where('tenant_id', $this->tenantId)
                 ->where('id', $run->campaign_id)
                 ->lockForUpdate()
                 ->first();
@@ -58,7 +55,6 @@ final class PrepareAutomationCampaignRun implements ShouldQueue
                 || $campaign->status !== 'active'
                 || (int) $campaign->version !== (int) $run->campaign_version) {
                 DB::table('automation_campaign_runs')
-                    ->where('tenant_id', $this->tenantId)
                     ->where('id', $this->runId)
                     ->where('status', 'queued')
                     ->update([
@@ -88,7 +84,6 @@ final class PrepareAutomationCampaignRun implements ShouldQueue
             ];
 
             DB::table('automation_campaign_runs')
-                ->where('tenant_id', $this->tenantId)
                 ->where('id', $this->runId)
                 ->where('status', 'queued')
                 ->update([
