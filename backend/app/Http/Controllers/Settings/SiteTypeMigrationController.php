@@ -9,53 +9,30 @@ use App\Jobs\ReconcileSiteTypeDowngrade;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
-use Modules\Identity\Application\Account\CurrentAccount;
 
 final class SiteTypeMigrationController extends Controller
 {
-    public function show(Request $request, CurrentAccount $accounts): JsonResponse
+    public function show(Request $request): JsonResponse
     {
-        $account = $accounts->forUser((int) $request->user()->getAuthIdentifier());
-
-        abort_if($account === null, 403, 'Account access denied.');
-        abort_unless(
-            (int) $account->owner_user_id === (int) $request->user()->getAuthIdentifier(),
-            403,
-            'Only the site owner can inspect this migration.',
-        );
+        $this->authorizeOwner($request);
 
         return response()->json([
-            'migration' => DB::table('identity_site_type_migrations')
-                ->where('tenant_id', (string) $account->tenant_id)
-                ->orderByDesc('id')
-                ->first(),
+            'migration' => DB::table('identity_site_type_migrations')->orderByDesc('id')->first(),
         ]);
     }
 
-    public function retry(Request $request, CurrentAccount $accounts): JsonResponse
+    public function retry(Request $request): JsonResponse
     {
-        $account = $accounts->forUser((int) $request->user()->getAuthIdentifier());
+        $this->authorizeOwner($request);
 
-        abort_if($account === null, 403, 'Account access denied.');
-        abort_unless(
-            (int) $account->owner_user_id === (int) $request->user()->getAuthIdentifier(),
-            403,
-            'Only the site owner can retry this migration.',
-        );
-
-        $tenantId = (string) $account->tenant_id;
-        $migrationId = DB::transaction(function () use ($tenantId): int {
+        $migrationId = DB::transaction(function (): int {
             abort_if(
-                DB::table('identity_site_type_migrations')
-                    ->where('tenant_id', $tenantId)
-                    ->where('status', 'running')
-                    ->exists(),
+                DB::table('identity_site_type_migrations')->where('status', 'running')->exists(),
                 409,
                 'A site type migration is already running.',
             );
 
             $migration = DB::table('identity_site_type_migrations')
-                ->where('tenant_id', $tenantId)
                 ->where('status', 'failed')
                 ->orderByDesc('id')
                 ->lockForUpdate()
@@ -68,7 +45,7 @@ final class SiteTypeMigrationController extends Controller
                 ->where('status', 'failed')
                 ->update([
                     'status' => 'running',
-                    'active_lock' => $tenantId,
+                    'active_lock' => 'site-type-change',
                     'started_at' => now(),
                     'failed_at' => null,
                     'failure_reason' => null,
@@ -82,9 +59,15 @@ final class SiteTypeMigrationController extends Controller
 
         ReconcileSiteTypeDowngrade::dispatch($migrationId);
 
-        return response()->json([
-            'migration_id' => $migrationId,
-            'status' => 'running',
-        ], 202);
+        return response()->json(['migration_id' => $migrationId, 'status' => 'running'], 202);
+    }
+
+    private function authorizeOwner(Request $request): void
+    {
+        abort_unless(
+            DB::table('identity_site_owner')->where('user_id', (int) $request->user()->getAuthIdentifier())->exists(),
+            403,
+            'Only the site owner may access this migration.',
+        );
     }
 }

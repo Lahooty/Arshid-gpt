@@ -10,17 +10,14 @@ use Modules\Settings\Infrastructure\Persistence\Models\TenantSiteCountry;
 
 final class EloquentSiteCountryRepository implements SiteCountryRepository
 {
-    public function save(string $tenantId, SiteCountry $country): void
+    public function save(string $installationContext, SiteCountry $country): void
     {
-        TenantSiteCountry::query()->updateOrCreate(
-            ['tenant_id' => $tenantId],
-            ['country_code' => $country->countryCode],
-        );
+        TenantSiteCountry::query()->updateOrCreate(['id' => 1], ['country_code' => $country->countryCode]);
     }
 
-    public function get(string $tenantId): ?SiteCountry
+    public function get(string $installationContext): ?SiteCountry
     {
-        $record = TenantSiteCountry::query()->where('tenant_id', $tenantId)->first();
+        $record = TenantSiteCountry::query()->find(1);
 
         return $record === null ? null : new SiteCountry($record->country_code);
     }

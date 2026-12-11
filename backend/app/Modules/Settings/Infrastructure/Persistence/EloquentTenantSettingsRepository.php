@@ -9,11 +9,9 @@ use Modules\Settings\Infrastructure\Persistence\Models\TenantSetting;
 
 final class EloquentTenantSettingsRepository implements TenantSettingsRepository
 {
-    public function get(string $tenantId): array
+    public function get(string $installationContext): array
     {
-        $settings = TenantSetting::query()
-            ->where('tenant_id', $tenantId)
-            ->first();
+        $settings = TenantSetting::query()->find(1);
 
         return [
             'timezone' => $settings->timezone ?? 'UTC',
@@ -26,11 +24,8 @@ final class EloquentTenantSettingsRepository implements TenantSettingsRepository
         ];
     }
 
-    public function update(string $tenantId, array $attributes): void
+    public function update(string $installationContext, array $attributes): void
     {
-        TenantSetting::query()->updateOrCreate(
-            ['tenant_id' => $tenantId],
-            $attributes,
-        );
+        TenantSetting::query()->updateOrCreate(['id' => 1], $attributes);
     }
 }
