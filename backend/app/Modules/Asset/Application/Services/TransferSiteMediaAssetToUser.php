@@ -339,7 +339,7 @@ final class TransferSiteMediaAssetToUser
         if ($requestedOperation === 'move') {
             try {
                 PurgeMediaAsset::dispatchSync(
-                    'site', 'installation', $actorId, $assetId, $requestId, $actorId, true, $purgeOperationKey, true, $transferOperationKey,
+                    'site', $actorId, $assetId, $requestId, $actorId, true, $purgeOperationKey, true, $transferOperationKey,
                 );
             } catch (Throwable $exception) {
                 try {
@@ -375,7 +375,7 @@ final class TransferSiteMediaAssetToUser
                 ->whereKey($assetId)
                 ->exists()) {
                 app(RollbackMediaAssetTransfer::class)->execute(
-                    'site', 'installation', $actorId, $assetId, 'user', $destinationOwnerId, (int) $result['asset']->id, $purgeOperationKey,
+                    'site', $actorId, $assetId, 'user', $destinationOwnerId, (int) $result['asset']->id, $purgeOperationKey,
                 );
                 $artifactManifest->cleanup($transferOperationKey);
                 throw new RuntimeException('Transfer was rolled back because the source asset still existed after purge.');
