@@ -43,15 +43,19 @@ return new class extends Migration
             }
         }
 
+        // Check every table-name collision before changing any table so a
+        // non-transactional database cannot be left half-converted.
         foreach ($this->renames as $from => $to) {
-            if (! Schema::hasTable($from)) {
-                continue;
-            }
-
-            if (Schema::hasTable($to)) {
+            if (Schema::hasTable($from) && Schema::hasTable($to)) {
                 throw new RuntimeException(
                     "Cannot rename {$from} to {$to}: both tables exist. Resolve the schema collision before migrating.",
                 );
+            }
+        }
+
+        foreach ($this->renames as $from => $to) {
+            if (! Schema::hasTable($from)) {
+                continue;
             }
 
             if (Schema::hasColumn($from, 'tenant_id')) {
