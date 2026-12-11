@@ -41,7 +41,7 @@ final class MediaLibraryApiTest extends TestCase
 
         $assetId = (int) $response->json('asset.id');
         $derivatives = DB::table('site_media_derivatives')
-            ->where('tenant_id', $tenantId)
+            
             ->where('asset_id', $assetId)
             ->where('status', 'ready')
             ->orderBy('variant')
@@ -301,7 +301,7 @@ final class MediaLibraryApiTest extends TestCase
             ->assertJsonPath('results.0.status', 'success');
 
         self::assertDatabaseHas('user_media_assets', ['id' => $copyId, 'owner_user_id' => $ownerId]);
-        $copied = DB::table('site_media_assets')->where('tenant_id', $tenantId)
+        $copied = DB::table('site_media_assets')
             ->where('uploaded_by_user_id', $ownerId)->where('original_name', 'owner-copy.txt')->first();
         self::assertNotNull($copied);
         $copiedMetadata = json_decode((string) $copied->metadata, true);
@@ -318,7 +318,7 @@ final class MediaLibraryApiTest extends TestCase
 
         self::assertDatabaseMissing('user_media_assets', ['id' => $moveId]);
         $moveAudit = DB::table('user_media_audit_events')
-            ->where('tenant_id', $tenantId)
+            
             ->where('owner_user_id', $ownerId)
             ->where('action', 'asset.transferred_to_site_media')
             ->orderByDesc('id')
@@ -327,7 +327,7 @@ final class MediaLibraryApiTest extends TestCase
         $moveAuditMetadata = json_decode((string) $moveAudit->metadata, true);
         self::assertSame($moveId, $moveAuditMetadata['source_asset_id'] ?? null);
         self::assertSame($ownerId, $moveAuditMetadata['original_owner_user_id'] ?? null);
-        $moved = DB::table('site_media_assets')->where('tenant_id', $tenantId)
+        $moved = DB::table('site_media_assets')
             ->where('uploaded_by_user_id', $ownerId)->where('original_name', 'owner-move.txt')->first();
         self::assertNotNull($moved);
         $movedMetadata = json_decode((string) $moved->metadata, true);
@@ -389,7 +389,6 @@ final class MediaLibraryApiTest extends TestCase
         );
         self::assertTrue($disk->exists((string) $targetRow->original_path));
         self::assertDatabaseHas('site_media_audit_events', [
-            'tenant_id' => $tenantId,
             'asset_id' => $assetId,
             'action' => 'asset.version_delete_scheduled',
         ]);
@@ -469,7 +468,6 @@ final class MediaLibraryApiTest extends TestCase
 
         $member = User::factory()->create(['name' => 'Version Permission Member']);
         DB::table('identity_memberships')->insert([
-            'tenant_id' => $tenantId,
             'user_id' => $member->id,
             'status' => 'active',
             'created_at' => now(),
@@ -486,7 +484,6 @@ final class MediaLibraryApiTest extends TestCase
         self::assertNotNull($sitePermissionId);
         self::assertNotNull($userPermissionId);
         DB::table('identity_user_permission_overrides')->insert([
-            'tenant_id' => $tenantId,
             'user_id' => $member->id,
             'permission_id' => $sitePermissionId,
             'effect' => 'allow',
@@ -502,7 +499,6 @@ final class MediaLibraryApiTest extends TestCase
             ->assertForbidden();
 
         DB::table('identity_user_permission_overrides')->insert([
-            'tenant_id' => $tenantId,
             'user_id' => $member->id,
             'permission_id' => $userPermissionId,
             'effect' => 'allow',
@@ -538,18 +534,15 @@ final class MediaLibraryApiTest extends TestCase
         self::assertSame(hash('sha256', 'original revision'), $asset->checksum_sha256);
         self::assertSame('original revision', Storage::disk('media_private')->get((string) $asset->original_path));
         self::assertDatabaseHas('site_media_asset_versions', [
-            'tenant_id' => $tenantId,
             'asset_id' => $assetId,
             'version_number' => 2,
             'checksum_sha256' => hash('sha256', 'second revision'),
         ]);
         self::assertDatabaseHas('site_media_audit_events', [
-            'tenant_id' => $tenantId,
             'asset_id' => $assetId,
             'action' => 'asset.version_created',
         ]);
         self::assertDatabaseHas('site_media_audit_events', [
-            'tenant_id' => $tenantId,
             'asset_id' => $assetId,
             'action' => 'asset.version_restored',
         ]);
@@ -608,7 +601,6 @@ final class MediaLibraryApiTest extends TestCase
         $secondId = (int) $second->json('asset.id');
 
         DB::table('site_media_usages')->insert([
-            'tenant_id' => $tenantId,
             'asset_id' => $secondId,
             'content_type' => 'content_page',
             'content_id' => '9003',
@@ -640,7 +632,6 @@ final class MediaLibraryApiTest extends TestCase
         ])->assertOk()->assertJsonPath('summary.succeeded', 1);
         self::assertDatabaseHas('site_media_assets', ['id' => $firstId, 'folder_id' => $folderId]);
         self::assertDatabaseHas('site_media_audit_events', [
-            'tenant_id' => $tenantId,
             'asset_id' => $firstId,
             'action' => 'asset.moved',
         ]);
@@ -669,7 +660,7 @@ final class MediaLibraryApiTest extends TestCase
         $this->postJson('/api/v1/media/site/assets/'.$id.'/restore')->assertOk();
         self::assertEqualsCanonicalizing(
             ['asset.uploaded', 'asset.downloaded', 'asset.updated', 'asset.deleted', 'asset.restored'],
-            DB::table('site_media_audit_events')->where('tenant_id', $tenantId)->pluck('action')->all(),
+            DB::table('site_media_audit_events')->pluck('action')->all(),
         );
     }
 
@@ -750,7 +741,6 @@ final class MediaLibraryApiTest extends TestCase
         [, $tenantId] = $this->owner('media-permissions@example.com');
         $member = User::factory()->create(['name' => 'Media Member']);
         DB::table('identity_memberships')->insert([
-            'tenant_id' => $tenantId,
             'user_id' => $member->id,
             'status' => 'active',
             'created_at' => now(),
@@ -768,7 +758,6 @@ final class MediaLibraryApiTest extends TestCase
         self::assertNotNull($viewPermissionId);
 
         DB::table('identity_user_permission_overrides')->insert([
-            'tenant_id' => $tenantId,
             'user_id' => $member->id,
             'permission_id' => $viewPermissionId,
             'effect' => 'allow',
@@ -820,7 +809,7 @@ final class MediaLibraryApiTest extends TestCase
             ->assertJsonPath('duplicate', true)
             ->assertJsonPath('asset.id', $assetId);
 
-        self::assertSame(1, DB::table('site_media_assets')->where('tenant_id', $asset->tenant_id)->count());
+        self::assertSame(1, DB::table('site_media_assets')->count());
         self::assertSame(0, DB::table('site_media_derivatives')->where('asset_id', $assetId)->where('variant', 'webp')->count());
         self::assertSame(1, count(Storage::disk('media_private')->allFiles()));
     }
@@ -866,8 +855,8 @@ final class MediaLibraryApiTest extends TestCase
             ->assertJsonPath('previous_alt', 'توضیح دستی مستقل برای این محل استفاده');
 
         self::assertCount(3, $history->json('usages'));
-        self::assertSame(3, DB::table('site_media_usages')->where('tenant_id', $tenantId)->where('asset_id', $assetId)->count());
-        self::assertSame(3, DB::table('site_media_audit_events')->where('tenant_id', $tenantId)->where('action', 'asset.alt_usage_updated')->count());
+        self::assertSame(3, DB::table('site_media_usages')->where('asset_id', $assetId)->count());
+        self::assertSame(3, DB::table('site_media_audit_events')->where('action', 'asset.alt_usage_updated')->count());
     }
 
     public function test_site_image_replacement_is_blocked_when_multiple_active_usages_exist(): void
@@ -949,7 +938,7 @@ final class MediaLibraryApiTest extends TestCase
             'alt_mode' => 'h1',
         ])->assertNotFound();
 
-        self::assertSame(0, DB::table('site_media_usages')->where('tenant_id', $firstTenant)->where('asset_id', $assetId)->count());
+        self::assertSame(0, DB::table('site_media_usages')->where('asset_id', $assetId)->count());
     }
 
     public function test_user_media_upload_obeys_owner_scoped_format_size_and_ppi_settings(): void
@@ -1099,7 +1088,6 @@ final class MediaLibraryApiTest extends TestCase
             && $job->assetId === $assetId
         ));
         self::assertDatabaseHas('site_media_audit_events', [
-            'tenant_id' => $tenantId,
             'asset_id' => $assetId,
             'action' => 'asset.purge_scheduled',
         ]);
@@ -1177,7 +1165,6 @@ final class MediaLibraryApiTest extends TestCase
         Storage::disk('media_private')->put($versionPath, 'version-bytes');
         Storage::disk('media_private')->put($derivativePath, 'derivative-bytes');
         $versionId = DB::table('site_media_asset_versions')->insertGetId([
-            'tenant_id' => $tenantId,
             'asset_id' => $assetId,
             'version_number' => 2,
             'storage_disk' => 'media_private',
@@ -1188,7 +1175,6 @@ final class MediaLibraryApiTest extends TestCase
             'created_at' => now(),
         ]);
         DB::table('site_media_derivatives')->insert([
-            'tenant_id' => $tenantId,
             'asset_id' => $assetId,
             'version_id' => $versionId,
             'variant' => 'thumbnail',
@@ -1213,10 +1199,9 @@ final class MediaLibraryApiTest extends TestCase
         Storage::disk('media_private')->assertMissing($versionPath);
         Storage::disk('media_private')->assertMissing($derivativePath);
         self::assertDatabaseHas('site_media_audit_events', [
-            'tenant_id' => $tenantId,
             'action' => 'asset.purged',
         ]);
-        $audit = DB::table('site_media_audit_events')->where('tenant_id', $tenantId)->where('action', 'asset.purged')->first();
+        $audit = DB::table('site_media_audit_events')->where('action', 'asset.purged')->first();
         self::assertNotNull($audit);
         self::assertStringContainsString((string) $assetId, (string) $audit->metadata);
     }
@@ -1232,7 +1217,6 @@ final class MediaLibraryApiTest extends TestCase
         self::assertNotNull($asset);
 
         DB::table('site_media_usages')->insert([
-            'tenant_id' => $tenantId,
             'asset_id' => $assetId,
             'content_type' => 'content_page',
             'content_id' => '9001',
@@ -1263,7 +1247,6 @@ final class MediaLibraryApiTest extends TestCase
         self::assertNotNull($asset);
 
         DB::table('site_media_watermark_presets')->insert([
-            'tenant_id' => $tenantId,
             'name' => 'Protected site logo',
             'kind' => 'image',
             'level' => 'light',
@@ -1282,12 +1265,10 @@ final class MediaLibraryApiTest extends TestCase
 
         self::assertDatabaseHas('site_media_assets', ['tenant_id' => $tenantId, 'id' => $assetId]);
         self::assertDatabaseHas('site_media_watermark_presets', [
-            'tenant_id' => $tenantId,
             'logo_asset_id' => $assetId,
         ]);
         Storage::disk('media_private')->assertExists((string) $asset->original_path);
         self::assertDatabaseMissing('site_media_audit_events', [
-            'tenant_id' => $tenantId,
             'asset_id' => $assetId,
             'action' => 'asset.purged',
         ]);
@@ -1304,7 +1285,6 @@ final class MediaLibraryApiTest extends TestCase
 
         $member = User::factory()->create(['name' => 'Purge Member']);
         DB::table('identity_memberships')->insert([
-            'tenant_id' => $tenantId,
             'user_id' => $member->id,
             'status' => 'active',
             'created_at' => now(),
@@ -1392,7 +1372,7 @@ final class MediaLibraryApiTest extends TestCase
         ])->assertOk();
 
         $asset = DB::table('user_media_assets')
-            ->where('tenant_id', $tenantId)
+            
             ->where('owner_user_id', $owner->id)
             ->where('id', $assetId)
             ->first();
@@ -1401,7 +1381,6 @@ final class MediaLibraryApiTest extends TestCase
         $versionPath = 'user-media/'.$tenantId.'/'.$owner->id.'/versions/'.$assetId.'/purge-version.webp';
         Storage::disk('media_private')->put($versionPath, 'user-version-bytes');
         DB::table('user_media_asset_versions')->insert([
-            'tenant_id' => $tenantId,
             'owner_user_id' => $owner->id,
             'asset_id' => $assetId,
             'version_number' => 2,
@@ -1412,14 +1391,13 @@ final class MediaLibraryApiTest extends TestCase
             'created_at' => now(),
         ]);
         $versions = DB::table('user_media_asset_versions')
-            ->where('tenant_id', $tenantId)
+            
             ->where('owner_user_id', $owner->id)
             ->where('asset_id', $assetId)
             ->get();
         $derivativePath = 'user-media/'.$tenantId.'/'.$owner->id.'/derivatives/purge-thumbnail.webp';
         Storage::disk('media_private')->put($derivativePath, 'user-derivative-bytes');
         DB::table('user_media_derivatives')->insert([
-            'tenant_id' => $tenantId,
             'owner_user_id' => $owner->id,
             'asset_id' => $assetId,
             'variant' => 'thumbnail',
@@ -1433,7 +1411,7 @@ final class MediaLibraryApiTest extends TestCase
             'created_at' => now(),
         ]);
         $derivatives = DB::table('user_media_derivatives')
-            ->where('tenant_id', $tenantId)
+            
             ->where('owner_user_id', $owner->id)
             ->where('asset_id', $assetId)
             ->get();
@@ -1447,7 +1425,6 @@ final class MediaLibraryApiTest extends TestCase
         (new PurgeMediaAsset('user', $tenantId, (int) $owner->id, $assetId, 'user-purge-test'))->handle();
 
         self::assertDatabaseMissing('user_media_assets', [
-            'tenant_id' => $tenantId,
             'owner_user_id' => $owner->id,
             'id' => $assetId,
         ]);
@@ -1460,7 +1437,7 @@ final class MediaLibraryApiTest extends TestCase
         }
 
         $audit = DB::table('user_media_audit_events')
-            ->where('tenant_id', $tenantId)
+            
             ->where('owner_user_id', $owner->id)
             ->where('action', 'asset.purged')
             ->latest('id')
@@ -1480,21 +1457,19 @@ final class MediaLibraryApiTest extends TestCase
         $assetId = (int) $upload->json('asset.id');
         $this->patchJson('/api/v1/user', ['name' => 'Media Owner', 'avatar_asset_id' => $assetId])->assertOk();
 
-        $asset = DB::table('user_media_assets')->where('tenant_id', $tenantId)->where('owner_user_id', $owner->id)->where('id', $assetId)->first();
+        $asset = DB::table('user_media_assets')->where('owner_user_id', $owner->id)->where('id', $assetId)->first();
         self::assertNotNull($asset);
         DB::table('user_media_assets')->where('id', $assetId)->update(['deleted_at' => now()->subDays(31)]);
 
         (new PurgeMediaAsset('user', $tenantId, (int) $owner->id, $assetId, 'avatar-reference-purge-test'))->handle();
 
         self::assertDatabaseHas('user_media_assets', [
-            'tenant_id' => $tenantId,
             'owner_user_id' => $owner->id,
             'id' => $assetId,
         ]);
         self::assertSame($assetId, (int) DB::table('users')->where('id', $owner->id)->value('avatar_asset_id'));
         Storage::disk('media_private')->assertExists((string) $asset->original_path);
         self::assertDatabaseMissing('user_media_audit_events', [
-            'tenant_id' => $tenantId,
             'owner_user_id' => $owner->id,
             'asset_id' => $assetId,
             'action' => 'asset.purged',
@@ -1509,14 +1484,13 @@ final class MediaLibraryApiTest extends TestCase
         ])->assertCreated();
         $assetId = (int) $upload->json('asset.id');
         $asset = DB::table('user_media_assets')
-            ->where('tenant_id', $tenantId)
+            
             ->where('owner_user_id', $owner->id)
             ->where('id', $assetId)
             ->first();
         self::assertNotNull($asset);
 
         DB::table('user_media_watermark_presets')->insert([
-            'tenant_id' => $tenantId,
             'owner_user_id' => $owner->id,
             'name' => 'Protected user logo',
             'kind' => 'image',
@@ -1535,18 +1509,15 @@ final class MediaLibraryApiTest extends TestCase
         (new PurgeMediaAsset('user', $tenantId, (int) $owner->id, $assetId, 'user-watermark-reference-purge-test'))->handle();
 
         self::assertDatabaseHas('user_media_assets', [
-            'tenant_id' => $tenantId,
             'owner_user_id' => $owner->id,
             'id' => $assetId,
         ]);
         self::assertDatabaseHas('user_media_watermark_presets', [
-            'tenant_id' => $tenantId,
             'owner_user_id' => $owner->id,
             'logo_asset_id' => $assetId,
         ]);
         Storage::disk('media_private')->assertExists((string) $asset->original_path);
         self::assertDatabaseMissing('user_media_audit_events', [
-            'tenant_id' => $tenantId,
             'owner_user_id' => $owner->id,
             'asset_id' => $assetId,
             'action' => 'asset.purged',
@@ -1569,7 +1540,6 @@ final class MediaLibraryApiTest extends TestCase
         Storage::disk('media_private')->put($derivativePath, 'derivative-bytes');
 
         $versionId = DB::table('site_media_asset_versions')->insertGetId([
-            'tenant_id' => $tenantId,
             'asset_id' => $assetId,
             'version_number' => 2,
             'storage_disk' => 'media_private',
@@ -1580,7 +1550,6 @@ final class MediaLibraryApiTest extends TestCase
             'created_at' => now(),
         ]);
         DB::table('site_media_derivatives')->insert([
-            'tenant_id' => $tenantId,
             'asset_id' => $assetId,
             'version_id' => $versionId,
             'variant' => 'thumbnail',
@@ -1624,7 +1593,6 @@ final class MediaLibraryApiTest extends TestCase
         self::assertDatabaseHas('site_media_asset_versions', ['asset_id' => $assetId, 'id' => $versionId]);
         self::assertDatabaseHas('site_media_derivatives', ['asset_id' => $assetId]);
         self::assertDatabaseMissing('site_media_audit_events', [
-            'tenant_id' => $tenantId,
             'action' => 'asset.purged',
         ]);
 
@@ -1632,7 +1600,7 @@ final class MediaLibraryApiTest extends TestCase
         $job->handle();
 
         self::assertDatabaseMissing('site_media_assets', ['id' => $assetId]);
-        $purgedEvents = DB::table('site_media_audit_events')->where('tenant_id', $tenantId)->where('action', 'asset.purged');
+        $purgedEvents = DB::table('site_media_audit_events')->where('action', 'asset.purged');
         self::assertSame(1, $purgedEvents->count());
         $audit = $purgedEvents->first();
         self::assertNotNull($audit);
@@ -1652,7 +1620,6 @@ final class MediaLibraryApiTest extends TestCase
         $assetId = (int) $upload->json('asset.id');
 
         DB::table('user_media_asset_versions')->insert([
-            'tenant_id' => $tenantId,
             'owner_user_id' => (int) $other->id,
             'asset_id' => $assetId,
             'version_number' => 99,
@@ -1670,7 +1637,7 @@ final class MediaLibraryApiTest extends TestCase
         self::assertSame(1, $history->json('current_version.version_number'));
         self::assertCount(0, $history->json('versions'));
         self::assertSame(99, (int) DB::table('user_media_asset_versions')
-            ->where('tenant_id', $tenantId)
+            
             ->where('asset_id', $assetId)
             ->where('owner_user_id', (int) $other->id)
             ->value('version_number'));
