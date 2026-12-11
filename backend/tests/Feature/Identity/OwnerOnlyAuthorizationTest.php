@@ -50,7 +50,6 @@ final class OwnerOnlyAuthorizationTest extends TestCase
             'updated_at' => now(),
         ]);
         $groupId = DB::table('identity_groups')->insertGetId([
-            'tenant_id' => $tenantId,
             'name' => 'Admins',
             'created_at' => now(),
             'updated_at' => now(),
