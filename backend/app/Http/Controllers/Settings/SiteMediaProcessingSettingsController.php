@@ -21,7 +21,7 @@ final class SiteMediaProcessingSettingsController extends Controller
         [$tenantId] = $this->identity($request, $accounts);
         $library = $this->library($request);
         $table = $library === 'site' ? 'site_media_processing_settings' : 'user_media_processing_settings';
-        $row = DB::table($table)->first();
+        $row = DB::table($table)->where('id', 1)->first();
         $configuration = $row === null ? $this->defaults() : json_decode((string) $row->configuration, true, 512, JSON_THROW_ON_ERROR);
         $configuration = MediaCropRatioPolicy::normalizeConfiguration($configuration);
         $revision = $row === null ? 0 : (int) $row->revision;
@@ -120,6 +120,7 @@ final class SiteMediaProcessingSettingsController extends Controller
             if ($row === null) {
                 $now = now();
                 DB::table($table)->insertOrIgnore([
+                    'id' => 1,
                     'configuration' => json_encode($configuration, JSON_THROW_ON_ERROR),
                     'revision' => 0,
                     'updated_by_user_id' => $userId,
