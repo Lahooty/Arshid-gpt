@@ -45,7 +45,6 @@ final class TransferUserMediaAssetToSite
 
         try {
             $artifactManifest->begin($transferOperationKey, [
-                'tenant_id' => $tenantId,
                 'source_library' => 'user',
                 'source_asset_id' => $assetId,
                 'destination_library' => 'site',
@@ -65,7 +64,7 @@ final class TransferUserMediaAssetToSite
                 &$storedPaths,
             ): array {
                 $source = UserMediaAsset::query()
-                    ->where('tenant_id', $tenantId)
+                    
                     ->where('owner_user_id', $sourceOwnerId)
                     ->lockForUpdate()
                     ->find($assetId);
@@ -86,7 +85,7 @@ final class TransferUserMediaAssetToSite
 
                 // The persisted lineage is authoritative for both provenance and original ownership.
                 $sourceLineage = DB::table('media_asset_transfer_lineages')
-                    ->where('tenant_id', $tenantId)
+                    
                     ->where('destination_library', 'user')
                     ->where('destination_asset_id', $assetId)
                     ->lockForUpdate()
@@ -109,7 +108,7 @@ final class TransferUserMediaAssetToSite
                     }
 
                     $originalSiteAsset = SiteMediaAsset::withTrashed()
-                        ->where('tenant_id', $tenantId)
+                        
                         ->lockForUpdate()
                         ->find((int) $sourceLineage->source_asset_id);
 
@@ -127,7 +126,7 @@ final class TransferUserMediaAssetToSite
 
                 if ($destinationFolderId !== null) {
                     $folder = SiteMediaFolder::query()
-                        ->where('tenant_id', $tenantId)
+                        
                         ->lockForUpdate()
                         ->find($destinationFolderId);
 
@@ -143,7 +142,7 @@ final class TransferUserMediaAssetToSite
 
                 if (DB::getSchemaBuilder()->hasTable('user_media_watermark_presets')) {
                     $lockedWatermarkPresets = DB::table('user_media_watermark_presets')
-                        ->where('tenant_id', $tenantId)
+                        
                         ->where('owner_user_id', $sourceOwnerId)
                         ->where('logo_asset_id', $assetId)
                         ->lockForUpdate()
@@ -153,7 +152,7 @@ final class TransferUserMediaAssetToSite
                 }
 
                 $existingLineage = DB::table('media_asset_transfer_lineages')
-                    ->where('tenant_id', $tenantId)
+                    
                     ->where('lineage_id', $lineageId)
                     ->where('destination_library', 'site')
                     ->where('source_library', 'user')
@@ -166,7 +165,7 @@ final class TransferUserMediaAssetToSite
                         && (int) $existingLineage->source_asset_id === $assetId
                         && $existingLineage->operation === $requestedOperation) {
                         $existingDestination = SiteMediaAsset::query()
-                            ->where('tenant_id', $tenantId)
+                            
                             ->find((int) $existingLineage->destination_asset_id);
                         if ($existingDestination !== null) {
                             return [
@@ -212,7 +211,6 @@ final class TransferUserMediaAssetToSite
                 ];
 
                 $destination = SiteMediaAsset::query()->create([
-                    'tenant_id' => $tenantId,
                     'folder_id' => $destinationFolderId,
                     'uploaded_by_user_id' => $actorId,
                     'original_name' => $source->original_name,
@@ -229,7 +227,6 @@ final class TransferUserMediaAssetToSite
                 ]);
 
                 DB::table('media_asset_transfer_lineages')->insert([
-                    'tenant_id' => $tenantId,
                     'lineage_id' => $lineageId,
                     'source_library' => 'user',
                     'source_asset_id' => $assetId,
@@ -258,7 +255,6 @@ final class TransferUserMediaAssetToSite
                 );
 
                 DB::table('user_media_audit_events')->insert([
-                    'tenant_id' => $tenantId,
                     'actor_user_id' => $actorId,
                     'owner_user_id' => $sourceOwnerId,
                     'asset_id' => $assetId,
@@ -278,7 +274,6 @@ final class TransferUserMediaAssetToSite
                 ]);
 
                 DB::table('site_media_audit_events')->insert([
-                    'tenant_id' => $tenantId,
                     'actor_user_id' => $actorId,
                     'asset_id' => (int) $destination->id,
                     'action' => $requestedOperation === 'move' ? 'asset.transfer_staged_from_user_media' : 'asset.received_from_user_media',
@@ -314,7 +309,6 @@ final class TransferUserMediaAssetToSite
                         'operation_key' => $purgeOperationKey,
                         'transfer_operation_key' => $transferOperationKey,
                         'library' => 'user',
-                        'tenant_id' => $tenantId,
                         'owner_user_id' => $sourceOwnerId,
                         'asset_id' => $assetId,
                         'request_id' => $requestId,
@@ -342,7 +336,6 @@ final class TransferUserMediaAssetToSite
                 $artifactManifest->cleanup($transferOperationKey);
             } catch (Throwable $cleanupException) {
                 Log::critical('Transfer artifact journal cleanup failed; scheduled reconciliation is required.', [
-                    'tenant_id' => $tenantId,
                     'request_id' => $requestId,
                     'operation_key' => $transferOperationKey,
                     'exception' => $cleanupException::class,
@@ -373,7 +366,6 @@ final class TransferUserMediaAssetToSite
                             'updated_at' => now(),
                         ]);
                     Log::critical('Media transfer rollback could not be completed; the destination snapshot was retained.', [
-                        'tenant_id' => $tenantId,
                         'source_asset_id' => $assetId,
                         'destination_asset_id' => (int) $result['asset']->id,
                         'purge_operation_key' => $purgeOperationKey,
@@ -388,7 +380,7 @@ final class TransferUserMediaAssetToSite
             }
 
             if (UserMediaAsset::withTrashed()
-                ->where('tenant_id', $tenantId)
+                
                 ->where('owner_user_id', $sourceOwnerId)
                 ->whereKey($assetId)
                 ->exists()) {
@@ -418,7 +410,6 @@ final class TransferUserMediaAssetToSite
                     });
                 } catch (Throwable $notificationException) {
                     Log::warning('Media transfer completed but its notification could not be published.', [
-                        'tenant_id' => $tenantId,
                         'source_asset_id' => $assetId,
                         'destination_asset_id' => (int) $result['asset']->id,
                         'request_id' => $requestId,
@@ -474,7 +465,7 @@ final class TransferUserMediaAssetToSite
         $versionMap = [];
 
         $versions = DB::table('user_media_asset_versions')
-            ->where('tenant_id', $tenantId)
+            
             ->where('owner_user_id', $sourceOwnerId)
             ->where('asset_id', $sourceAssetId)
             ->orderBy('version_number')
@@ -490,7 +481,6 @@ final class TransferUserMediaAssetToSite
 
             $path = $this->copyToPrivateStorage($destinationDisk, $versionContents, $tenantId, $storedPaths, $operationKey);
             $versionMap[(int) $version->id] = DB::table('site_media_asset_versions')->insertGetId([
-                'tenant_id' => $tenantId,
                 'asset_id' => $destinationAssetId,
                 'version_number' => (int) $version->version_number,
                 'storage_disk' => 'media_private',
@@ -503,7 +493,7 @@ final class TransferUserMediaAssetToSite
         }
 
         $derivatives = DB::table('user_media_derivatives')
-            ->where('tenant_id', $tenantId)
+            
             ->where('owner_user_id', $sourceOwnerId)
             ->where('asset_id', $sourceAssetId)
             ->orderBy('id')
@@ -522,7 +512,6 @@ final class TransferUserMediaAssetToSite
 
             $path = $this->copyToPrivateStorage($destinationDisk, $derivativeContents, $tenantId, $storedPaths, $operationKey);
             DB::table('site_media_derivatives')->insert([
-                'tenant_id' => $tenantId,
                 'asset_id' => $destinationAssetId,
                 'version_id' => $derivative->version_id === null ? null : ($versionMap[(int) $derivative->version_id] ?? null),
                 'variant' => $derivative->variant,
