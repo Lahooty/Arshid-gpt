@@ -31,6 +31,8 @@ final class BootstrapOwner
         ?string $username = null,
     ): User {
         return DB::transaction(function () use ($name, $email, $password, $countryCode, $username): User {
+            abort_if(DB::table('identity_site_owner')->exists(), 409, 'This installation already has an Owner.');
+
             $tenantId = (string) Str::uuid();
             $person = Person::create($countryCode);
             $this->persistPerson->execute($person);
