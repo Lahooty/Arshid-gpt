@@ -78,7 +78,7 @@ final class AccountOwnershipInvariantTest extends TestCase
                 SiteCountryCode::AZ,
             );
             self::fail('A second Owner must not be created for the same installation.');
-        } catch (\\Symfony\\Component\\HttpKernel\\Exception\\HttpException $exception) {
+        } catch (\Symfony\Component\HttpKernel\Exception\HttpException $exception) {
             self::assertSame(409, $exception->getStatusCode());
         }
 

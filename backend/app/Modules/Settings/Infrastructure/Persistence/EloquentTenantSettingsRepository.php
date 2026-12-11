@@ -14,11 +14,11 @@ final class EloquentTenantSettingsRepository implements TenantSettingsRepository
         $settings = TenantSetting::query()->find(1);
 
         return [
-            'timezone' => $settings->timezone ?? 'UTC',
-            'calendar_system' => $settings->calendar_system ?? 'gregorian',
-            'locale' => $settings->locale ?? 'en',
-            'week_starts_on' => $settings->week_starts_on ?? 1,
-            'use_24_hour_clock' => $settings->use_24_hour_clock ?? true,
+            'timezone' => $settings?->timezone ?? 'UTC',
+            'calendar_system' => $settings?->calendar_system ?? 'gregorian',
+            'locale' => $settings?->locale ?? 'en',
+            'week_starts_on' => $settings?->week_starts_on ?? 1,
+            'use_24_hour_clock' => $settings?->use_24_hour_clock ?? true,
             'region' => $settings?->region,
             'city' => $settings?->city,
         ];
