@@ -150,7 +150,7 @@ final class UserController extends Controller
 
             $avatarAssetId = $member->avatar_asset_id === null ? null : (int) $member->avatar_asset_id;
             unset($member->avatar_asset_id);
-            $member->avatar = $avatars->payload($avatarAssetId, (string) $account->tenant_id, (int) $member->id);
+            $member->avatar = $avatars->payload($avatarAssetId, (int) $member->id);
             if ($member->avatar !== null) {
                 $member->avatar['url'] = route('identity.users.avatar', ['userId' => (int) $member->id]);
             }
@@ -276,7 +276,6 @@ final class UserController extends Controller
 
         $avatar = $avatars->payload(
             $member->avatar_asset_id === null ? null : (int) $member->avatar_asset_id,
-            (string) $account->tenant_id,
             (int) $member->id,
         );
         if ($avatar !== null) {
@@ -344,7 +343,7 @@ final class UserController extends Controller
 
         return response()->json([
             'user' => $user->makeHidden('avatar_asset_id'),
-            'avatar' => $account === null ? null : $avatars->payload($user->avatar_asset_id === null ? null : (int) $user->avatar_asset_id, (string) $account->tenant_id, (int) $user->getAuthIdentifier()),
+            'avatar' => $account === null ? null : $avatars->payload($user->avatar_asset_id === null ? null : (int) $user->avatar_asset_id, (int) $user->getAuthIdentifier()),
             'workspace' => $group === null ? null : [
                 'key' => $group->workspaceKey(),
                 'group_code' => $group->value,
@@ -375,10 +374,9 @@ final class UserController extends Controller
 
         $target = DB::table('users')->where('id', $userId)->first(['avatar_asset_id']);
         abort_if($target === null || $target->avatar_asset_id === null, 404);
-        $asset = $avatars->assertReferenced((int) $target->avatar_asset_id, (string) $account->tenant_id);
+        $asset = $avatars->assertReferenced((int) $target->avatar_asset_id);
 
         $derivative = DB::table('user_media_derivatives')
-            ->where('tenant_id', (string) $account->tenant_id)
             ->where('owner_user_id', (int) $asset->owner_user_id)
             ->where('asset_id', (int) $asset->id)
             ->where('variant', 'webp')
@@ -507,7 +505,6 @@ final class UserController extends Controller
             $validated['name'],
             $avatarProvided ? ($validated['avatar_asset_id'] === null ? null : (int) $validated['avatar_asset_id']) : null,
             $avatarProvided,
-            (string) ($account->tenant_id ?? ''),
             $avatars,
         );
 
@@ -541,7 +538,7 @@ final class UserController extends Controller
 
         return response()->json([
             'user' => $updated->makeHidden('avatar_asset_id'),
-            'avatar' => $account === null ? null : $avatars->payload($updated->avatar_asset_id === null ? null : (int) $updated->avatar_asset_id, (string) $account->tenant_id, (int) $updated->getAuthIdentifier()),
+            'avatar' => $account === null ? null : $avatars->payload($updated->avatar_asset_id === null ? null : (int) $updated->avatar_asset_id, (int) $updated->getAuthIdentifier()),
         ]);
     }
 }
