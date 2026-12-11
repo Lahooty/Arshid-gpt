@@ -284,7 +284,7 @@ final class RegenerateMediaDerivatives
      */
     private function imagePolicy(string $library, string $tenantId): ?array
     {
-        $cacheKey = $library.':'.$tenantId;
+        $cacheKey = $library.':single-install';
         if (array_key_exists($cacheKey, $this->policyCache)) {
             return $this->policyCache[$cacheKey];
         }
