@@ -36,7 +36,7 @@ final readonly class ReviewContentPage
                 $this->events->publish(new ContentPagePublished(
                     pageId: $pageId, title: (string) $page->title, slug: (string) $page->slug,
                     publishedAt: new \DateTimeImmutable,
-                ));
+                ), $tenantId);
             }
             return ['page_id' => $pageId, 'status' => $status, 'review_note' => $normalizedNote, 'reviewed_at' => $now->toISOString()];
         });
