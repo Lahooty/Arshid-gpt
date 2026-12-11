@@ -2,11 +2,11 @@
 
 declare(strict_types=1);
 
-namespace Modules\Automation\Infrastructure\Consumers;
+namespace Modules\\Automation\\Infrastructure\\Consumers;
 
-use App\Infrastructure\EventBus\IntegrationEventPublished;
-use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Str;
+use App\\Infrastructure\\EventBus\\IntegrationEventPublished;
+use Illuminate\\Support\\Facades\\DB;
+use Illuminate\\Support\\Str;
 use JsonException;
 
 final class CaptureCampaignTrigger
@@ -14,7 +14,6 @@ final class CaptureCampaignTrigger
     public function handle(IntegrationEventPublished $event): void
     {
         $campaigns = DB::table('automation_campaigns')
-            ->where('tenant_id', $event->tenantId)
             ->where('trigger_type', 'event')
             ->where('status', 'active')
             ->orderBy('id')
@@ -40,7 +39,6 @@ final class CaptureCampaignTrigger
 
             DB::table('automation_campaign_runs')->insertOrIgnore([
                 'id' => (string) Str::uuid(),
-                'tenant_id' => $event->tenantId,
                 'campaign_id' => $campaign->id,
                 'campaign_version' => (int) $campaign->version,
                 'idempotency_key' => $idempotencyKey,
