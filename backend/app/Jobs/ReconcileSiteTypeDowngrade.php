@@ -57,7 +57,7 @@ final class ReconcileSiteTypeDowngrade implements ShouldQueue
 
         while (true) {
             $ids = DB::table('users')->where('id', '>', $lastUserId)
-                ->orderBy('user_id')->limit(200)->pluck('user_id')->map(fn ($id) => (int) $id)->all();
+                ->orderBy('id')->limit(200)->pluck('id')->map(fn ($id) => (int) $id)->all();
             if ($ids === []) {
                 break;
             }
