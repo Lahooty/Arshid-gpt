@@ -1,0 +1,130 @@
+name: CI
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - backend
+    paths-ignore:
+      - '**/*.md'
+      - 'docs/**'
+  pull_request:
+    branches:
+      - backend
+    paths-ignore:
+      - '**/*.md'
+      - 'docs/**'
+
+concurrency:
+  group: backend-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  bootstrap:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v5
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.4'
+          coverage: none
+      - name: Bootstrap preflight (same entrypoint as local setup)
+        run: bash scripts/bootstrap.sh --check
+      - name: Bootstrap tooling tests
+        run: bash tests/bootstrap/test_bootstrap.sh
+
+  backend:
+    runs-on: ubuntu-24.04
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_DB: arshida
+          POSTGRES_USER: arshida
+          POSTGRES_PASSWORD: secret
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U arshida"
+          --health-interval 5s --health-timeout 5s --health-retries 5
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s --health-timeout 3s --health-retries 10
+    steps:
+      - uses: actions/checkout@v5
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.4'
+          extensions: pdo_pgsql, pgsql, redis, gd, fileinfo, exif, imagick
+          coverage: none
+      - name: Install media conversion tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install --no-install-recommends -y ffmpeg libreoffice-writer
+      - name: Verify media conversion tools
+        run: |
+          ffmpeg -version
+          ffprobe -version
+          soffice --version
+      - name: Install dependencies
+        working-directory: backend
+        run: composer install --prefer-dist --no-progress
+      - name: Prepare environment
+        working-directory: backend
+        run: |
+          cp .env.example .env
+          php artisan key:generate
+      - name: Verify Redis connectivity and cache operations
+        working-directory: backend
+        env:
+          REDIS_HOST: 127.0.0.1
+          REDIS_PORT: 6379
+        run: >-
+          php artisan tinker --execute="Illuminate\\Support\\Facades\\Redis::connection()->ping();
+          Illuminate\\Support\\Facades\\Cache::store('redis')->put('phase-zero:redis-smoke', 'ok', 10);
+          if (Illuminate\\Support\\Facades\\Cache::store('redis')->get('phase-zero:redis-smoke') !== 'ok') {
+          throw new RuntimeException('Redis cache smoke test failed');
+          }"
+      - name: Run migrations
+        working-directory: backend
+        env:
+          DB_CONNECTION: pgsql
+          DB_HOST: 127.0.0.1
+          DB_PORT: 5432
+          DB_DATABASE: arshida
+          DB_USERNAME: arshida
+          DB_PASSWORD: secret
+          REDIS_HOST: 127.0.0.1
+        run: php artisan migrate --force
+      - name: Pint (lint)
+        working-directory: backend
+        run: vendor/bin/pint --test --format=checkstyle
+      - name: PHPStan (static analysis)
+        working-directory: backend
+        run: vendor/bin/phpstan analyse --no-progress
+      - name: Unit & feature tests
+        working-directory: backend
+        env:
+          DB_CONNECTION: pgsql
+          DB_HOST: 127.0.0.1
+          DB_PORT: 5432
+          DB_DATABASE: arshida
+          DB_USERNAME: arshida
+          DB_PASSWORD: secret
+          REDIS_HOST: 127.0.0.1
+        run: vendor/bin/phpunit
+      - name: Real media conversion integration tests
+        working-directory: backend
+        env:
+          DB_CONNECTION: sqlite
+          DB_DATABASE: ':memory:'
+          MEDIA_CONVERSION_FFMPEG_BINARY: ffmpeg
+          MEDIA_CONVERSION_LIBREOFFICE_BINARY: soffice
+        run: vendor/bin/phpunit --testsuite Integration
+      - name: Architecture boundary tests
+        working-directory: backend
+        run: vendor/bin/phpunit -c ../tests/phpunit.xml
