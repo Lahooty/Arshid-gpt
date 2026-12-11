@@ -1,14 +1,16 @@
 # Authorization Operation Context Audit
 
+> **Superseded acceptance record (2026-12-11):** This matrix documents the former account/tenant/membership architecture and its historical CI evidence. It is not a current security sign-off for the single-installation refactor. Re-audit every registered route after runtime tenant removal; current tests and CI have not yet verified that conversion.
+
 **Status:** Gate 1 complete for every currently registered backend route and implemented sensitive operation, based on the route-by-route matrix and linked positive/negative tests. This approval does not claim that unimplemented business handlers exist or are secured.
 **Branch:** `backend`
-**Latest verified candidate:** `0267f332a6f703f9b5e4dc25422dd05fd1704af1` (CI run `37961935386`: success; Pint, PHPStan, unit/feature tests, and architecture-boundary checks passed).
+**Historical CI candidate:** `0267f332a6f703f9b5e4dc25422dd05fd1704af1` (CI run `37961935386` predates the single-installation conversion and is not current acceptance evidence).
 **Recently verified security coverage:** assignment requester cannot approve their own responsibility assignment; inactive membership blocks approval; assignments cannot be approved across accounts; revoked assignments no longer grant permissions; pending assignments can be rejected with persisted reviewer/time and audit history; requesters cannot reject their own assignments and cross-account rejection is denied; responsibility expiry constraints deny at the expiry boundary and fail closed on malformed dates; protected site settings enforce view/update separation; only the Owner can grant or revoke the owner-only site-type-change delegation. The two formerly risky architecture tests now perform real source checks and no longer report zero assertions.
 **Scope boundary:** no product/order/finance/inventory/logistics/content/learning/integration business handlers are registered yet. Their permission keys remain definitions only and are excluded from Gate 1's implemented-handler sign-off; each such handler must satisfy this audit and its contextual tests before it is treated as delivered.
 
 ## 1. Non-negotiable rules
 
-1. Account ownership comes only from persisted `accounts.owner_user_id`; group codes and user input cannot establish ownership.
+1. Installation ownership comes only from persisted `identity_site_owner.user_id`; group codes and user input cannot establish ownership.
 2. Super Admin is a separately persisted, Owner-approved authority assignment. Group code `1010` alone is not authority.
 3. Group codes select workspaces/classifications; they do not grant permissions by themselves.
 4. The account's active membership, permission assignments, role/group relations, responsibility assignments, and resource data must be read from the server-side source of truth.
