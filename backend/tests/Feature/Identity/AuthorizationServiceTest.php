@@ -14,16 +14,12 @@ final class AuthorizationServiceTest extends TestCase
 {
     use RefreshDatabase;
 
-    public function test_group_role_assignment_is_resolved_for_the_assigned_user(): void
+    public function test_direct_user_group_role_assignment_is_resolved(): void
     {
         $userId = DB::table('users')->insertGetId([
             'name' => 'Tenant Test',
             'email' => 'tenant-test@example.test',
             'password' => 'hashed',
-        ]);
-        $membershipId = DB::table('identity_memberships')->insertGetId([
-            'user_id' => $userId,
-            'status' => 'active',
         ]);
         DB::table('identity_permissions')->updateOrInsert(
             ['key' => 'content.publish'],
@@ -67,23 +63,16 @@ final class AuthorizationServiceTest extends TestCase
             'email' => 'role-deny-test@example.test',
             'password' => 'hashed',
         ]);
-        $membershipId = DB::table('identity_memberships')->insertGetId([
-            'tenant_id' => '11111111-1111-4111-8111-111111111111',
-            'user_id' => $userId,
-            'status' => 'active',
-        ]);
         DB::table('identity_permissions')->updateOrInsert(
             ['key' => 'content.publish'],
             ['resource' => 'content', 'action' => 'publish', 'created_at' => now(), 'updated_at' => now()],
         );
         $permissionId = (int) DB::table('identity_permissions')->where('key', 'content.publish')->value('id');
         $allowRoleId = DB::table('identity_roles')->insertGetId([
-            'tenant_id' => '11111111-1111-4111-8111-111111111111',
             'name' => 'allow-editor',
             'grants_all_permissions' => true,
         ]);
         $denyRoleId = DB::table('identity_roles')->insertGetId([
-            'tenant_id' => '11111111-1111-4111-8111-111111111111',
             'name' => 'deny-editor',
         ]);
         $allowGroupId = DB::table('identity_groups')->insertGetId([
@@ -122,17 +111,12 @@ final class AuthorizationServiceTest extends TestCase
         self::assertFalse($service->allows('11111111-1111-4111-8111-111111111111', $userId, 'content.publish'));
     }
 
-    public function test_group_assignments_are_global_to_the_installation(): void
+    public function test_group_role_assignments_have_no_tenant_boundary(): void
     {
         $userId = DB::table('users')->insertGetId([
             'name' => 'Cross Tenant Test',
             'email' => 'cross-tenant-test@example.test',
             'password' => 'hashed',
-        ]);
-        $membershipId = DB::table('identity_memberships')->insertGetId([
-            'tenant_id' => '11111111-1111-4111-8111-111111111111',
-            'user_id' => $userId,
-            'status' => 'active',
         ]);
         DB::table('identity_permissions')->updateOrInsert(
             ['key' => 'content.publish'],
@@ -175,18 +159,12 @@ final class AuthorizationServiceTest extends TestCase
             'email' => 'override-test@example.test',
             'password' => 'hashed',
         ]);
-        $membershipId = DB::table('identity_memberships')->insertGetId([
-            'tenant_id' => '11111111-1111-4111-8111-111111111111',
-            'user_id' => $userId,
-            'status' => 'active',
-        ]);
         DB::table('identity_permissions')->updateOrInsert(
             ['key' => 'content.publish'],
             ['resource' => 'content', 'action' => 'publish', 'created_at' => now(), 'updated_at' => now()],
         );
         $permissionId = (int) DB::table('identity_permissions')->where('key', 'content.publish')->value('id');
         $roleId = DB::table('identity_roles')->insertGetId([
-            'tenant_id' => '11111111-1111-4111-8111-111111111111',
             'name' => 'editor',
         ]);
         $groupId = DB::table('identity_groups')->insertGetId([
@@ -207,7 +185,6 @@ final class AuthorizationServiceTest extends TestCase
             'effect' => PermissionDecision::ALLOW->value,
         ]);
         DB::table('identity_user_permission_overrides')->insert([
-            'tenant_id' => '11111111-1111-4111-8111-111111111111',
             'user_id' => $userId,
             'permission_id' => $permissionId,
             'effect' => PermissionDecision::DENY->value,

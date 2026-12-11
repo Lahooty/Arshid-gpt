@@ -56,27 +56,27 @@ final class ReplaceMemberRoleTest extends TestCase
         self::assertTrue($authorization->allows($tenantId, (int) $member->id, 'test.member.override'));
     }
 
-    public function test_owner_and_foreign_tenant_roles_are_protected(): void
+    public function test_owner_and_super_admin_roles_are_protected_while_custom_roles_are_installation_wide(): void
     {
         $owner = app(BootstrapOwner::class)->execute('Protected Role Owner', 'protected-role-owner@example.test', 'password', SiteCountryCode::AZ);
-        $otherOwner = app(BootstrapOwner::class)->execute('Other Role Owner', 'other-role-owner@example.test', 'password', SiteCountryCode::AZ);
-        $tenantId = (string) DB::table('accounts')->where('owner_user_id', $owner->id)->value('tenant_id');
-        $foreignTenant = (string) DB::table('accounts')->where('owner_user_id', $otherOwner->id)->value('tenant_id');
-        $role = $this->role($tenantId, 'Safe Member Role');
-        $foreignRole = $this->role($foreignTenant, 'Foreign Role');
+        $role = $this->role('', 'Safe Member Role');
         $member = User::factory()->create();
-        DB::table('identity_memberships')->insert(['tenant_id' => $tenantId, 'user_id' => $member->id, 'status' => 'active', 'created_at' => now(), 'updated_at' => now()]);
+        $super = User::factory()->create(['name' => 'Protected Super Admin']);
+        DB::table('identity_super_admins')->insert([
+            'user_id' => $super->id,
+            'previous_group_code' => null,
+            'assigned_by_user_id' => $owner->id,
+            'status' => 'active',
+            'assigned_at' => now(),
+            'revoked_at' => null,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
 
         $this->actingAs($owner)->patchJson('/api/v1/identity/users/'.$owner->id.'/role', ['role_id' => $role])->assertForbidden();
-        $super = User::factory()->create(['name' => 'Protected Super Admin']);
-        DB::table('identity_memberships')->insert(['tenant_id' => $tenantId, 'user_id' => $super->id, 'status' => 'active', 'created_at' => now(), 'updated_at' => now()]);
-        DB::table('identity_super_admins')->insert([
-            'tenant_id' => $tenantId, 'user_id' => $super->id, 'previous_group_code' => null,
-            'assigned_by_user_id' => $owner->id, 'status' => 'active', 'assigned_at' => now(),
-            'revoked_at' => null, 'created_at' => now(), 'updated_at' => now(),
-        ]);
         $this->actingAs($owner)->patchJson('/api/v1/identity/users/'.$super->id.'/role', ['role_id' => $role])->assertForbidden();
-        $this->actingAs($owner)->patchJson('/api/v1/identity/users/'.$member->id.'/role', ['role_id' => $foreignRole])->assertNotFound();
+        $this->actingAs($owner)->patchJson('/api/v1/identity/users/'.$member->id.'/role', ['role_id' => $role])
+            ->assertOk()->assertJsonPath('member.role_id', $role);
     }
 
     private function role(string $tenantId, string $name): int
