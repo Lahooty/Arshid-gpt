@@ -45,7 +45,7 @@ final class PublicMediaDeliveryTest extends TestCase
         self::assertNotNull($derivative);
         $expectedBytes = Storage::disk('media_private')->get((string) $derivative->storage_path);
 
-        DB::table('tenant_site_domains')->insert([
+        DB::table('site_domains')->insert([
             'hostname' => 'shop.example.test',
             'is_primary' => true,
             'https_only' => true,
@@ -78,31 +78,29 @@ final class PublicMediaDeliveryTest extends TestCase
             ->assertStatus(304);
     }
 
-    public function test_public_media_lookup_does_not_cross_tenant_boundaries(): void
+    public function test_public_media_resolves_all_registered_domains_for_the_single_installation(): void
     {
-        [$owner, $tenantId] = $this->owner('public-media-tenant-a@example.com');
-        [, $otherTenantId] = $this->owner('public-media-tenant-b@example.com');
+        [$owner] = $this->owner('public-media-installation@example.com');
 
         $upload = $this->actingAs($owner)->postJson('/api/v1/media/site/assets', [
-            'file' => UploadedFile::fake()->image('tenant-a.png', 320, 240)->mimeType('image/png'),
+            'file' => UploadedFile::fake()->image('installation-media.png', 320, 240)->mimeType('image/png'),
         ])->assertCreated();
         $assetId = (int) $upload->json('asset.id');
         $this->publishImageUsage($owner, $assetId);
 
-        foreach ([[$tenantId, 'a.example.test'], [$otherTenantId, 'b.example.test']] as [$domainTenant, $hostname]) {
-            DB::table('tenant_site_domains')->insert([
+        foreach (['a.example.test', 'b.example.test'] as $hostname) {
+            DB::table('site_domains')->insert([
                 'hostname' => $hostname,
                 'is_primary' => true,
                 'https_only' => true,
                 'created_at' => now(),
                 'updated_at' => now(),
             ]);
-        }
 
-        $this->withHeader('X-Site-Domain', 'b.example.test')
-            ->getJson('/api/v1/public/media/'.$assetId)
-            ->assertNotFound()
-            ->assertJsonPath('error.code', 'PUBLIC_MEDIA_NOT_FOUND');
+            $this->withHeader('X-Site-Domain', $hostname)
+                ->getJson('/api/v1/public/media/'.$assetId)
+                ->assertOk();
+        }
     }
 
     public function test_user_library_assets_are_never_exposed_by_the_public_site_media_route(): void
@@ -113,7 +111,7 @@ final class PublicMediaDeliveryTest extends TestCase
         ])->assertCreated();
         $assetId = (int) $upload->json('asset.id');
 
-        DB::table('tenant_site_domains')->insert([
+        DB::table('site_domains')->insert([
             'hostname' => 'private-check.example.test',
             'is_primary' => true,
             'https_only' => true,
@@ -145,7 +143,7 @@ final class PublicMediaDeliveryTest extends TestCase
             ]],
         ])->assertCreated();
 
-        DB::table('tenant_site_domains')->insert([
+        DB::table('site_domains')->insert([
             'hostname' => 'draft.example.test',
             'is_primary' => true,
             'https_only' => true,
