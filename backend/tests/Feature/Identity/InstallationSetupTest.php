@@ -80,6 +80,26 @@ final class InstallationSetupTest extends TestCase
         self::assertSame(1, DB::table('users')->count());
     }
 
+    public function test_setup_refuses_to_claim_ownership_when_legacy_users_already_exist(): void
+    {
+        \\App\\Models\\User::factory()->create([
+            'email' => 'legacy-user@example.test',
+        ]);
+
+        $this->postJson('/setup', [
+            'owner_name' => 'New Owner',
+            'owner_email' => 'new-owner@example.test',
+            'password' => 'A-Strong-Setup-Password-2026',
+            'password_confirmation' => 'A-Strong-Setup-Password-2026',
+            'country_code' => 'IE',
+            'site_type' => 'personal',
+            'site_name' => 'New Site',
+        ])->assertConflict();
+
+        self::assertSame(0, DB::table('identity_site_owner')->count());
+        self::assertSame(1, DB::table('users')->count());
+    }
+
     public function test_invalid_setup_does_not_create_a_partial_owner(): void
     {
         $this->postJson('/setup', [
