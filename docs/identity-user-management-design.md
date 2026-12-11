@@ -240,30 +240,28 @@ The following are proposed concepts. They do not authorize creating all tables a
 
 An AI-generated recommendation is not an authorization grant. Agent permission changes are performed by an authorized human and audited. Agent execution must include the initiating user/context when applicable, the agent identity, selected tool, permission decision, input/output summary, and result.
 
-## 9. Conflict and gap audit against the current repository
+## 9. Current implementation and acceptance gaps (checked 2026-12-11)
 
-This audit is based on the files currently readable from branch `backend`; it is not a claim that every migration or test has been inspected.
+This section supersedes the earlier repository audit and must be refreshed against the current `backend` branch before release.
 
-### Documented/currently visible
+### Confirmed architecture
 
-- `docs/security.md` defines tenant scoping, permission checks at backend boundaries, and a permission-controlled AI actor.
-- `docs/owner-only-authorization.md` documents the `accounts.owner_user_id` Owner source of truth, `identity_memberships`, a central `identity_permissions` registry, per-user overrides, and an owner-only site-type capability.
-- `backend/routes/api.php` exposes login/logout, current-user show/update, account view, the owner-only site-type permission endpoint, business profile, and site-settings endpoints.
-- `UserController` only shows/updates the authenticated user's name. The reviewed route set does not expose general member invitation/creation, responsibility assignment, custom responsibility management, organizational units, approval workflows, or AI-agent administration.
-- The repository README says the repository is a documentation/bootstrap recovery with no application code/schema/endpoints, while the roadmap and owner-only authorization document describe implemented identity, URL/SEO, and site-type work. **These status statements conflict and should be reconciled.**
-- The domain model describes a long-term 23-context map and explicitly says not to implement all contexts speculatively.
+- ADR 0002 and `docs/architecture.md` define one installation, one website, and one independent database.
+- There is no intended runtime tenant, account, membership, or multi-site resolution layer.
+- The Owner source of truth is the unique `identity_site_owner` record; the Owner is not inferred from a role name.
+- Roles, permission overrides, groups, responsibilities, content ownership, and user-owned media are installation-local. User and site media remain separate.
 
-### Design conflicts / risks to resolve before implementation
+### Remaining implementation gaps
 
-1. **Role-centric legacy concepts:** security documentation describes Owner/Admin/Manager/Operator/Viewer/Custom role classes, role levels, groups, wildcard grants, and permission overrides. These may remain as compatibility/persistence details only if they do not dictate the product UX or become the authorization source of truth. The new model should not expose a WordPress-like fixed role catalogue.
-2. **Owner deletion invariant:** the documented authoritative field is `accounts.owner_user_id`. Its database nullability, deletion behavior, uniqueness, and transaction-level invariants must be verified against actual migrations before claiming immutable ownership is fully enforced.
-3. **Site tenancy strategy:** current architecture/security docs describe shared PostgreSQL with `tenant_id`; the previously stated product requirement is a separate database per site, with independent domain, data, and media/storage. This is a material architecture conflict and must be resolved by an explicit ADR before implementing membership keys, constraints, or tenant repositories. This design does not silently choose either strategy.
-4. **Capability registry completeness:** routes reference capabilities such as `business.profile.view`, `business.profile.update`, `settings.site.view`, and `settings.site.update`; the documented owner-only capability is `settings.site.type.change`. The complete registry, defaults, ownership, and tests must be audited before expanding access management.
-5. **Permission precedence:** current documentation says explicit deny wins for ordinary conflicting role grants, while owner-only capabilities use a stricter direct per-user exception. The final evaluator must specify the precedence of membership status, capability grants, direct deny, scope, constraints, approval state, and owner-only policy without ambiguous wildcard behavior.
-6. **Human vs AI identity:** current docs state that AI is permission-controlled but do not, in the reviewed sections, establish a complete persisted identity-type model and agent lifecycle. Do not represent an AI agent as an ordinary human account or rely on a prompt to enforce permissions.
-7. **Approval and audit:** the reviewed API routes do not show a general approval engine or full grant/revoke audit workflow. These are design requirements, not completed features.
-8. **Frontend:** the React admin UI is documented as not yet implemented. All user-management UX described here is a proposal, not an existing interface.
-9. **Current data model and migrations:** before implementation, inspect every relevant migration, domain object, authorization reducer, middleware, and test. Do not infer the complete schema from documentation alone.
+- Runtime tenant compatibility remains in backend application code, including event/outbox processing, automation, URL/settings, OTP, content, comments, and integration controllers. The single-installation runtime refactor is not complete.
+- The migration set still requires full schema-order and data-compatibility verification. The latest safety changes stop on ambiguous legacy records instead of deleting or silently merging them. Membership and invitation records are retained in history tables rather than erased.
+- `BootstrapOwner` exists, but no registered `/setup` route/controller or complete setup UI was found in the reviewed repository tree. The one-time setup journey is therefore not complete.
+- The repository contains no implemented frontend application in the reviewed branch; the `frontend` directory contains only a placeholder. Frontend integration and user-management UI cannot be accepted from this repository state.
+- Feature tests have been added or updated, but the current migration/test suite has not been executed locally or in CI. No current green CI result is available for this conversion.
+
+### Acceptance rule
+
+Do not mark the single-installation conversion complete until the runtime tenant-reference audit is clean, all migration safety and preservation tests pass against a representative legacy database, Setup creates exactly one Owner once, and backend/frontend integration checks pass. An unexecuted test is coverage authored, not verified behavior.
 
 ## 10. Decisions required before implementation
 
