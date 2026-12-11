@@ -34,7 +34,6 @@ final class PurgeMediaAsset implements ShouldQueue
 
     public function __construct(
         public readonly string $library,
-        public readonly string $tenantId,
         public readonly int $ownerUserId,
         public readonly int $assetId,
         public readonly ?string $requestId = null,
@@ -193,7 +192,6 @@ final class PurgeMediaAsset implements ShouldQueue
         if ($prepared['status'] === 'retention' && $prepared['eligible_at'] !== null) {
             self::dispatch(
                 $this->library,
-                $this->tenantId,
                 $this->ownerUserId,
                 $this->assetId,
                 $this->requestId,
