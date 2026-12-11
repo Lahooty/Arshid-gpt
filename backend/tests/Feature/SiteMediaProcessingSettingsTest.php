@@ -61,7 +61,7 @@ final class SiteMediaProcessingSettingsTest extends TestCase
             ->assertJsonPath('effective.media_types.images.conversion.effective_enabled', false)
             ->assertJsonPath('effective.media_types.images.processing.watermark.effective_enabled', false);
 
-        $stored = json_decode((string) DB::table('site_media_processing_settings')->where('tenant_id', $tenantId)->value('configuration'), true, 512, JSON_THROW_ON_ERROR);
+        $stored = json_decode((string) DB::table('site_media_processing_settings')->value('configuration'), true, 512, JSON_THROW_ON_ERROR);
         self::assertTrue($stored['media_types']['images']['conversion']['enabled']);
         self::assertTrue($stored['media_types']['images']['processing']['watermark']['enabled']);
     }
@@ -81,7 +81,7 @@ final class SiteMediaProcessingSettingsTest extends TestCase
             'configuration' => $configuration,
         ])->assertStatus(409)->assertJsonPath('error.code', 'MEDIA_SETTINGS_CONFLICT');
 
-        self::assertSame(1, DB::table('site_media_processing_setting_events')->where('tenant_id', $tenantId)->count());
+        self::assertSame(1, DB::table('site_media_processing_setting_events')->count());
     }
 
     public function test_disabled_media_upload_policy_is_enforced_by_the_upload_endpoint(): void
@@ -158,7 +158,7 @@ final class SiteMediaProcessingSettingsTest extends TestCase
 
         $assetId = (int) $response->json('asset.id');
         $variants = DB::table('site_media_derivatives')
-            ->where('tenant_id', $tenantId)
+            
             ->where('asset_id', $assetId)
             ->pluck('width', 'variant')
             ->all();
@@ -330,7 +330,7 @@ final class SiteMediaProcessingSettingsTest extends TestCase
             ->assertJsonPath('asset.extension', 'txt');
 
         $asset = DB::table('site_media_assets')
-            ->where('tenant_id', $tenantId)
+            
             ->where('id', (int) $response->json('asset.id'))
             ->first();
         self::assertNotNull($asset);
@@ -358,7 +358,7 @@ final class SiteMediaProcessingSettingsTest extends TestCase
             'file' => UploadedFile::fake()->createWithContent('rejected.txt', 'Reject this source after conversion fails.'),
         ])->assertUnprocessable()->assertJsonPath('error.code', 'FILE_PROCESSING_FAILED');
 
-        self::assertSame(0, DB::table('site_media_assets')->where('tenant_id', $tenantId)->count());
+        self::assertSame(0, DB::table('site_media_assets')->count());
         self::assertSame([], Storage::disk('media_private')->allFiles());
     }
 
@@ -469,8 +469,8 @@ final class SiteMediaProcessingSettingsTest extends TestCase
             ->assertOk()
             ->assertJsonPath('data.media_types.images.upload.enabled', true);
 
-        self::assertSame(1, DB::table('user_media_processing_setting_events')->where('tenant_id', $tenantId)->count());
-        self::assertSame(0, DB::table('site_media_processing_setting_events')->where('tenant_id', $tenantId)->count());
+        self::assertSame(1, DB::table('user_media_processing_setting_events')->count());
+        self::assertSame(0, DB::table('site_media_processing_setting_events')->count());
 
         $this->actingAs($owner)->postJson('/api/v1/media/user/assets', [
             'file' => UploadedFile::fake()->image('personal-blocked.png', 64, 64)->mimeType('image/png'),
