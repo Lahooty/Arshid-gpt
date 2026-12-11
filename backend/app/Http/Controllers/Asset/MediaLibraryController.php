@@ -1037,7 +1037,7 @@ final class MediaLibraryController extends Controller
                 $height = (int) $dimensions[1];
 
                 if ($editorOutput && $editorCropApplied) {
-                    $processingPolicy = app(MediaProcessingPolicyResolver::class)->forLibrary($tenantId, $library);
+                    $processingPolicy = app(MediaProcessingPolicyResolver::class)->forLibrary($library);
                     $cropPolicy = $processingPolicy['media_types']['images']['crop'] ?? [];
                     if (! MediaCropRatioPolicy::allowsEditorSelection(
                         $cropPolicy,
