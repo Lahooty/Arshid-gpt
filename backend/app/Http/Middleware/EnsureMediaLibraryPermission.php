@@ -47,7 +47,7 @@ final class EnsureMediaLibraryPermission
 
         // Personal Gallery uploads belong to the authenticated user and do not require
         // a separately delegated media permission. The controller always scopes the
-        // created asset to this user's own account and owner_user_id.
+        // created asset to this user's own site database identity and owner_user_id.
         if ($library === 'user' && $action === 'assets.create') {
             return $next($request);
         }

@@ -53,7 +53,6 @@ final class AuthorizationServiceTest extends TestCase
         );
 
         self::assertTrue($service->allows($userId, 'content.publish'));
-        self::assertTrue($service->allows($userId, 'content.publish'));
     }
 
     public function test_role_deny_beats_role_allow(): void
@@ -111,7 +110,7 @@ final class AuthorizationServiceTest extends TestCase
         self::assertFalse($service->allows($userId, 'content.publish'));
     }
 
-    public function test_group_role_assignments_have_no_tenant_boundary(): void
+    public function test_group_role_assignments_resolve_without_tenant_context(): void
     {
         $userId = DB::table('users')->insertGetId([
             'name' => 'Cross Tenant Test',

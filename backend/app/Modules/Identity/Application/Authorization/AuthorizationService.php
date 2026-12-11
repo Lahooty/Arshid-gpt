@@ -60,7 +60,7 @@ final class AuthorizationService
             return false;
         }
 
-        // Ownership is an site invariant, not a role. The authenticated site owner
+        // Ownership is a site invariant, not a role. The authenticated site owner
         // has full control and cannot be constrained by role-level DENY overrides.
         if ($this->assignments->isOwner($userId)) {
             return true;
