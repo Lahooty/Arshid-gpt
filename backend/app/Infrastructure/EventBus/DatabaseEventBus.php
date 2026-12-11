@@ -6,12 +6,10 @@ namespace App\Infrastructure\EventBus;
 
 final class DatabaseEventBus implements EventBus
 {
-    public function __construct(
-        private readonly OutboxMessageWriter $writer,
-    ) {}
+    public function __construct(private readonly OutboxMessageWriter $writer) {}
 
-    public function publish(IntegrationEvent $event, string $tenantId): string
+    public function publish(IntegrationEvent $event): string
     {
-        return $this->writer->record($event, $tenantId);
+        return $this->writer->record($event);
     }
 }

@@ -15,22 +15,18 @@ final class ProcessingPolicyController extends Controller
 {
     public function index(Request $request, CurrentAccount $accounts): JsonResponse
     {
-        $tenantId = $this->tenantId($request, $accounts);
-
+        $this->authorizeInstallation($request, $accounts);
         return response()->json([
             'data' => [
-                'replication' => $this->policies('replication_policies', $tenantId),
-                'notifications' => $this->policies('notification_delivery_policies', $tenantId),
+                'replication' => $this->policies('replication_policies'),
+                'notifications' => $this->policies('notification_delivery_policies'),
             ],
-            'available_modes' => array_map(
-                static fn (ProcessingMode $mode): array => [
-                    'value' => $mode->value,
-                    'interval_seconds' => $mode->intervalInSeconds(),
-                    'automatic' => $mode->isAutomaticallyProcessed(),
-                    'requires_explicit_trigger' => $mode->requiresExplicitTrigger(),
-                ],
-                ProcessingMode::cases(),
-            ),
+            'available_modes' => array_map(static fn (ProcessingMode $mode): array => [
+                'value' => $mode->value,
+                'interval_seconds' => $mode->intervalInSeconds(),
+                'automatic' => $mode->isAutomaticallyProcessed(),
+                'requires_explicit_trigger' => $mode->requiresExplicitTrigger(),
+            ], ProcessingMode::cases()),
         ]);
     }
 
@@ -44,13 +40,9 @@ final class ProcessingPolicyController extends Controller
         return $this->updatePolicy($request, $accounts, 'notification_delivery_policies', 'notifications');
     }
 
-    private function updatePolicy(
-        Request $request,
-        CurrentAccount $accounts,
-        string $table,
-        string $category,
-    ): JsonResponse {
-        $tenantId = $this->tenantId($request, $accounts);
+    private function updatePolicy(Request $request, CurrentAccount $accounts, string $table, string $category): JsonResponse
+    {
+        $this->authorizeInstallation($request, $accounts);
         $validated = $request->validate([
             'event_type' => ['sometimes', 'string', 'max:191', 'regex:/^(\*|[a-z][a-z0-9_.-]*)$/'],
             'mode' => ['required', 'string', 'in:'.implode(',', array_map(
@@ -58,28 +50,18 @@ final class ProcessingPolicyController extends Controller
                 ProcessingMode::cases(),
             ))],
         ]);
-
         $eventType = $validated['event_type'] ?? '*';
-        $previousMode = DB::table($table)
-            ->where('tenant_id', $tenantId)
-            ->where('event_type', $eventType)
-            ->value('mode');
+        $previousMode = DB::table($table)->where('event_type', $eventType)->value('mode');
 
-        DB::transaction(function () use ($table, $tenantId, $eventType, $validated, $request, $category, $previousMode): void {
-            DB::table($table)->upsert(
-                [[
-                    'tenant_id' => $tenantId,
-                    'event_type' => $eventType,
-                    'mode' => $validated['mode'],
-                    'created_at' => now(),
-                    'updated_at' => now(),
-                ]],
-                ['tenant_id', 'event_type'],
-                ['mode', 'updated_at'],
-            );
-
+        DB::transaction(function () use ($table, $eventType, $validated, $request, $category, $previousMode): void {
+            DB::table($table)->upsert([[
+                'event_type' => $eventType,
+                'mode' => $validated['mode'],
+                'created_at' => now(),
+                'updated_at' => now(),
+            ]], ['event_type'], ['mode', 'updated_at']);
             DB::table('identity_activity_logs')->insert([
-                'tenant_id' => $tenantId,
+                'tenant_id' => 'primary',
                 'actor_user_id' => (int) $request->user()->getAuthIdentifier(),
                 'target_user_id' => null,
                 'event_key' => 'integrations.processing_policy.updated',
@@ -94,34 +76,22 @@ final class ProcessingPolicyController extends Controller
                 'created_at' => now(),
             ]);
         });
-
-        return response()->json([
-            'data' => [
-                'category' => $category,
-                'event_type' => $eventType,
-                'mode' => $validated['mode'],
-            ],
-        ]);
+        return response()->json(['data' => [
+            'category' => $category,
+            'event_type' => $eventType,
+            'mode' => $validated['mode'],
+        ]]);
     }
 
-    /**
-     * @return array<int, object>
-     */
-    private function policies(string $table, string $tenantId): array
+    /** @return array<int, object> */
+    private function policies(string $table): array
     {
-        return DB::table($table)
-            ->where('tenant_id', $tenantId)
-            ->orderByRaw("CASE WHEN event_type = '*' THEN 0 ELSE 1 END")
-            ->orderBy('event_type')
-            ->get(['event_type', 'mode', 'updated_at'])
-            ->all();
+        return DB::table($table)->orderByRaw("CASE WHEN event_type = '*' THEN 0 ELSE 1 END")
+            ->orderBy('event_type')->get(['event_type', 'mode', 'updated_at'])->all();
     }
 
-    private function tenantId(Request $request, CurrentAccount $accounts): string
+    private function authorizeInstallation(Request $request, CurrentAccount $accounts): void
     {
-        $account = $accounts->forUser((int) $request->user()->getAuthIdentifier());
-        abort_if($account === null, 403, 'Account access denied.');
-
-        return (string) $account->tenant_id;
+        abort_if($accounts->forUser((int) $request->user()->getAuthIdentifier()) === null, 403, 'Account access denied.');
     }
 }
