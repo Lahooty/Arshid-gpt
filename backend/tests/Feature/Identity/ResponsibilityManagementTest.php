@@ -7,6 +7,7 @@ namespace Tests\Feature\Identity;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 use Modules\Identity\Application\Authorization\AuthorizationService;
 use Modules\Identity\Application\User\BootstrapOwner;
 use Modules\Identity\Domain\Authorization\PermissionReducer;
@@ -22,15 +23,8 @@ final class ResponsibilityManagementTest extends TestCase
     public function test_multiple_responsibilities_combine_only_after_each_assignment_is_approved(): void
     {
         $owner = app(BootstrapOwner::class)->execute('Owner', 'responsibility-owner@example.test', 'password', SiteCountryCode::AZ);
-        $tenantId = (string) DB::table('accounts')->where('owner_user_id', $owner->id)->value('tenant_id');
         $manager = User::factory()->create(['name' => 'Manager']);
         $member = User::factory()->create(['name' => 'Content and SEO']);
-        foreach ([$manager, $member] as $user) {
-            DB::table('identity_memberships')->insert([
-                'tenant_id' => $tenantId, 'user_id' => $user->id, 'status' => 'active',
-                'created_at' => now(), 'updated_at' => now(),
-            ]);
-        }
 
         foreach ([['content', 'publish', 'content.publish'], ['catalog.product.seo', 'update', 'catalog.product.seo.update']] as [$resource, $action, $key]) {
             DB::table('identity_permissions')->updateOrInsert(
@@ -52,7 +46,7 @@ final class ResponsibilityManagementTest extends TestCase
 
         $assignPermissionId = DB::table('identity_permissions')->where('key', 'identity.responsibilities.assign')->value('id');
         DB::table('identity_user_permission_overrides')->insert([
-            'tenant_id' => $tenantId, 'user_id' => $manager->id, 'permission_id' => $assignPermissionId,
+            'user_id' => $manager->id, 'permission_id' => $assignPermissionId,
             'effect' => 'allow', 'created_at' => now(), 'updated_at' => now(),
         ]);
 
@@ -106,6 +100,13 @@ final class ResponsibilityManagementTest extends TestCase
 
         $this->actingAs($owner)->getJson('/api/v1/identity/responsibility-audit-events')
             ->assertOk()->assertJsonPath('events.0.event_key', 'responsibility.created');
+    }
+
+    public function test_responsibility_tables_are_site_scoped_and_user_assignments_are_direct(): void
+    {
+        self::assertFalse(Schema::hasColumn('identity_responsibilities', 'tenant_id'));
+        self::assertFalse(Schema::hasColumn('identity_responsibility_audit_events', 'tenant_id'));
+        self::assertFalse(Schema::hasColumn('identity_user_responsibilities', 'membership_id'));
     }
 
     public function test_scope_and_constraints_are_enforced_by_the_shared_evaluator(): void
