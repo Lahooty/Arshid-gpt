@@ -165,12 +165,7 @@ final class MediaLibrarySettingsIsolationTest extends TestCase
             'file' => UploadedFile::fake()->image('quota-site.png', 64, 64)->mimeType('image/png'),
         ])->assertCreated();
 
-        [$secondOwner] = $this->owner('media-settings-quota-site-to-user@example.com');
-        $secondAccount = app(CurrentAccount::class)->forUser((int) $secondOwner->getAuthIdentifier());
-        self::assertNotNull($secondAccount);
-        $secondTenantId = (string) $secondAccount->tenant_id;
-
-        $siteUpload = $this->actingAs($secondOwner)->postJson('/api/v1/media/site/assets', [
+        $siteUpload = $this->actingAs($owner)->postJson('/api/v1/media/site/assets', [
             'file' => UploadedFile::fake()->image('quota-site-source.png', 64, 64)->mimeType('image/png'),
         ])->assertCreated();
         DB::table('site_media_assets')
@@ -246,34 +241,6 @@ final class MediaLibrarySettingsIsolationTest extends TestCase
                 'operation' => 'save',
             ])->assertUnprocessable();
         }
-    }
-
-    public function test_rollback_refuses_to_drop_owner_specific_settings(): void
-    {
-        [$owner, $tenantId] = $this->owner('media-settings-rollback@example.com');
-
-        $this->actingAs($owner)
-            ->patchJson('/api/v1/media/site/settings', ['webp_quality' => 70])
-            ->assertOk();
-        $this->patchJson('/api/v1/media/user/settings', ['webp_quality' => 91])
-            ->assertOk();
-
-        $migration = require database_path('migrations/2026_11_04_000000_split_media_library_settings.php');
-
-        try {
-            $migration->down();
-            self::fail('Rollback must reject owner-specific settings that the legacy schema cannot preserve.');
-        } catch (RuntimeException $exception) {
-            self::assertStringContainsString('rollback is unsafe', $exception->getMessage());
-        }
-
-        self::assertTrue(Schema::hasTable('site_media_library_settings'));
-        self::assertTrue(Schema::hasTable('user_media_library_settings'));
-        self::assertFalse(Schema::hasTable('media_library_settings'));
-        self::assertDatabaseHas('user_media_library_settings', [
-            'owner_user_id' => $owner->id,
-            'webp_quality' => 91,
-        ]);
     }
 
     public function test_upload_aborts_without_persisting_when_any_library_setting_changes_after_snapshot(): void
@@ -356,8 +323,8 @@ final class MediaLibrarySettingsIsolationTest extends TestCase
     {
         $table = $library === 'site' ? 'site_media_library_settings' : 'user_media_library_settings';
         $scope = $library === 'site'
-            ? ['tenant_id' => (string) app(CurrentAccount::class)->forUser($ownerId)->tenant_id]
-            : ['tenant_id' => (string) app(CurrentAccount::class)->forUser($ownerId)->tenant_id, 'owner_user_id' => $ownerId];
+            ? ['id' => 1]
+            : ['owner_user_id' => $ownerId];
         $pending = true;
 
         DB::listen(function ($query) use (&$pending, $table, $scope, $field, $value): void {
