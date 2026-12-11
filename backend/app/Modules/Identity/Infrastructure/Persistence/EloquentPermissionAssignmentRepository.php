@@ -15,7 +15,7 @@ final class EloquentPermissionAssignmentRepository implements PermissionAssignme
         return DB::table('identity_permissions')->where('key', $permissionKey)->exists();
     }
 
-    public function roleDecisions(string $tenantId, int $userId): array
+    public function roleDecisions(int $userId): array
     {
         $roleIds = DB::table('identity_user_roles')->where('user_id', $userId)->pluck('role_id')->map(static fn ($id): int => (int) $id)->all();
         if ($roleIds === []) {
@@ -56,7 +56,7 @@ final class EloquentPermissionAssignmentRepository implements PermissionAssignme
             ->all();
     }
 
-    public function roleGrantsAllPermissions(string $tenantId, int $userId): bool
+    public function roleGrantsAllPermissions(int $userId): bool
     {
         $roleIds = DB::table('identity_user_roles')->where('user_id', $userId)->pluck('role_id')->all();
         if ($roleIds === []) $roleIds = DB::table('identity_user_groups as ug')->join('identity_group_roles as gr', 'gr.group_id', '=', 'ug.group_id')->where('ug.user_id', $userId)->pluck('gr.role_id')->all();

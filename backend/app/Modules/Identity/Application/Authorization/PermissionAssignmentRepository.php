@@ -11,7 +11,7 @@ interface PermissionAssignmentRepository
     public function permissionExists(string $permissionKey): bool;
 
     /** @return array<string, PermissionDecision> */
-    public function roleDecisions(string $tenantId, int $userId): array;
+    public function roleDecisions(int $userId): array;
 
     /**
      * Return active responsibility permission assignments with their policy.
@@ -23,7 +23,7 @@ interface PermissionAssignmentRepository
     /** @return array<string, PermissionDecision> */
     public function userOverrides(string $tenantId, int $userId): array;
 
-    public function roleGrantsAllPermissions(string $tenantId, int $userId): bool;
+    public function roleGrantsAllPermissions(int $userId): bool;
 
     public function userBelongsToTenant(string $tenantId, int $userId): bool;
 

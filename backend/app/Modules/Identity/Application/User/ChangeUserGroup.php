@@ -25,7 +25,7 @@ final class ChangeUserGroup
             $actorIsOwner = DB::table('identity_site_owner')->where('user_id', $actorId)->exists();
             abort_unless($actorIsOwner, 403, 'Only the site owner may change a member group.');
 
-            // Site type is a single-installation setting, not a tenant/account context.
+            // Site type is a setting of this installation.
             $siteType = DB::table('site_profiles')->where('id', 1)->value('site_type');
             if (
                 is_string($siteType)
