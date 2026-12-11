@@ -15,7 +15,7 @@ final readonly class ReviewContentComment
     {
         return DB::transaction(function () use ($tenantId, $commentId, $actorUserId, $decision, $note): array {
             $comment = DB::table('content_comments')
-                ->where('tenant_id', $tenantId)
+                
                 ->where('id', $commentId)
                 ->whereNull('deleted_at')
                 ->lockForUpdate()
