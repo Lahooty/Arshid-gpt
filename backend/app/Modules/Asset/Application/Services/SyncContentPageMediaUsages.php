@@ -10,7 +10,7 @@ use Illuminate\Validation\ValidationException;
 final class SyncContentPageMediaUsages
 {
     /** @param list<mixed> $blocks */
-    public function syncContentPage(string $tenantId, int $pageId, array $blocks): void
+    public function syncContentPage(int $pageId, array $blocks): void
     {
         $references = [];
         foreach ($blocks as $blockIndex => $block) {
@@ -84,7 +84,7 @@ final class SyncContentPageMediaUsages
         }
     }
 
-    public function removeContentPage(string $tenantId, int $pageId): void
+    public function removeContentPage(int $pageId): void
     {
         DB::table('site_media_usages')
             
