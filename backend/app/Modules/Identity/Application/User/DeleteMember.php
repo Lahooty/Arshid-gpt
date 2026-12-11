@@ -27,12 +27,12 @@ final readonly class DeleteMember
             $isActiveSuperAdmin = DB::table('identity_super_admins')->where('user_id', $targetUserId)->where('status', 'active')->exists();
             abort_if($isActiveSuperAdmin && $ownerId !== $actorUserId, 403, 'Only the installation Owner can deactivate an active Super Admin.');
 
-            $contentCount = DB::table('content_pages')->where('tenant_id', $installationKey)->where(static function ($query) use ($targetUserId): void {
+            $contentCount = DB::table('content_pages')->where(static function ($query) use ($targetUserId): void {
                 $query->where('current_owner_user_id', $targetUserId)->orWhere(static function ($fallback) use ($targetUserId): void {
                     $fallback->whereNull('current_owner_user_id')->where('author_user_id', $targetUserId);
                 });
             })->count();
-            $commentCount = DB::table('content_comments')->where('tenant_id', $installationKey)->where('author_user_id', $targetUserId)->whereNull('deleted_at')->count();
+            $commentCount = DB::table('content_comments')->where('author_user_id', $targetUserId)->whereNull('deleted_at')->count();
             abort_unless($contentCount === $expectedTransferredContentCount && $commentCount === $expectedAnonymizedCommentCount, 409, 'User data changed after the deactivation preview. Generate a new preview before continuing.');
 
             $now = now();
