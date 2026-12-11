@@ -64,7 +64,7 @@ final class PurgeMediaAssetVersion implements ShouldQueue
             $auditTable = $this->library === 'site' ? 'site_media_audit_events' : 'user_media_audit_events';
 
             $assetQuery = DB::table($assetTable)
-                ->where('tenant_id', $this->tenantId)
+                
                 ->where('id', $this->assetId);
 
             if ($this->library === 'user') {
@@ -76,7 +76,7 @@ final class PurgeMediaAssetVersion implements ShouldQueue
             }
 
             $versionQuery = DB::table($versionTable)
-                ->where('tenant_id', $this->tenantId)
+                
                 ->where('asset_id', $this->assetId)
                 ->where('id', $this->versionId)
                 ->whereNotNull('deleted_at')
@@ -105,7 +105,7 @@ final class PurgeMediaAssetVersion implements ShouldQueue
             }
 
             $activeQuery = DB::table($versionTable)
-                ->where('tenant_id', $this->tenantId)
+                
                 ->where('asset_id', $this->assetId)
                 ->whereNull('deleted_at');
 
@@ -139,8 +139,7 @@ final class PurgeMediaAssetVersion implements ShouldQueue
 
             if ($reason !== null) {
                 $event = [
-                    'tenant_id' => $this->tenantId,
-                    'actor_user_id' => $this->ownerUserId,
+'actor_user_id' => $this->ownerUserId,
                     'asset_id' => $this->assetId,
                     'action' => 'asset.version_delete_blocked',
                     'request_id' => $this->requestId,
@@ -158,8 +157,7 @@ final class PurgeMediaAssetVersion implements ShouldQueue
                 DB::table($auditTable)->insert($event);
                 Log::warning('Media version purge was blocked.', [
                     'library' => $this->library,
-                    'tenant_id' => $this->tenantId,
-                    'asset_id' => $this->assetId,
+'asset_id' => $this->assetId,
                     'version_id' => $this->versionId,
                     'reason' => $reason,
                 ]);
@@ -176,8 +174,7 @@ final class PurgeMediaAssetVersion implements ShouldQueue
 
             DB::table($versionTable)->where('id', $this->versionId)->delete();
             $event = [
-                'tenant_id' => $this->tenantId,
-                'actor_user_id' => $this->ownerUserId,
+'actor_user_id' => $this->ownerUserId,
                 'asset_id' => $this->assetId,
                 'action' => 'asset.version_deleted',
                 'request_id' => $this->requestId,
@@ -203,8 +200,7 @@ final class PurgeMediaAssetVersion implements ShouldQueue
     {
         Log::error('Media version purge failed.', [
             'library' => $this->library,
-            'tenant_id' => $this->tenantId,
-            'asset_id' => $this->assetId,
+'asset_id' => $this->assetId,
             'version_id' => $this->versionId,
             'exception' => $exception::class,
             'message' => $exception->getMessage(),
