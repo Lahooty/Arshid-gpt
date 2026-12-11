@@ -41,7 +41,6 @@ final readonly class DeleteMember
             abort_unless(in_array($user->status, ['active', 'suspended'], true), 409, 'This identity is not eligible for deletion.');
             abort_unless(in_array($membership->status, ['active', 'suspended'], true), 409, 'This membership is not eligible for deletion.');
             $isActiveSuperAdmin = DB::table('identity_super_admins')
-                ->where('tenant_id', $tenantId)
                 ->where('user_id', $targetUserId)
                 ->where('status', 'active')
                 ->exists();
