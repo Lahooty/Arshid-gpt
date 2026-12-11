@@ -19,9 +19,13 @@ use Modules\\Settings\\Application\\Site\\SiteIdentityRepository;
 
 final class SetupController extends Controller
 {
-    public function status(): JsonResponse
+    public function status(Request $request): JsonResponse|\\Illuminate\\Contracts\\View\\View
     {
         $installed = DB::table('identity_site_owner')->where('site_key', 'primary')->exists();
+
+        if (! $request->expectsJson()) {
+            return view('setup', ['installed' => $installed]);
+        }
 
         return response()->json([
             'data' => [
