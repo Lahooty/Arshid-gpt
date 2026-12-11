@@ -344,7 +344,25 @@ final class MediaLibraryApiTest extends TestCase
     /** @return array{0: User, 1: string} */
     private function owner(string $email): array
     {
-        $owner = app(BootstrapOwner::class)->execute('Media Owner', $email, 'password', SiteCountryCode::AZ);
+        if (DB::table('users')->exists()) {
+            $owner = User::factory()->create(['email' => $email]);
+            $permissions = DB::table('identity_permissions')
+                ->where('key', 'like', 'site_media.%')
+                ->orWhere('key', 'like', 'user_media.%')
+                ->pluck('id');
+            foreach ($permissions as $permissionId) {
+                DB::table('identity_user_permission_overrides')->insert([
+                    'user_id' => $owner->id,
+                    'permission_id' => $permissionId,
+                    'effect' => 'allow',
+                    'created_at' => now(),
+                    'updated_at' => now(),
+                ]);
+            }
+        } else {
+            $owner = app(BootstrapOwner::class)->execute('Media Owner', $email, 'password', SiteCountryCode::AZ);
+        }
+
         $account = app(CurrentAccount::class)->forUser((int) $owner->getAuthIdentifier());
         self::assertNotNull($account);
 
