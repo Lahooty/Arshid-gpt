@@ -75,9 +75,9 @@ final class MigrateMediaStoragePaths
                 $date = $timestamp === false ? now()->format('Y/m') : date('Y/m', $timestamp);
 
                 if ($library === 'site') {
-                    $base = "site-media/{$asset->tenant_id}/{$category}/{$date}";
+                    $base = "site-media/{$category}/{$date}";
                 } else {
-                    $base = "user-media/{$asset->tenant_id}/{$ownerId}/".($avatar ? 'avatars' : $category)."/{$date}";
+                    $base = "user-media/{$ownerId}/".($avatar ? 'avatars' : $category)."/{$date}";
                 }
 
                 $filename = basename($record['path']);
@@ -154,7 +154,6 @@ final class MigrateMediaStoragePaths
                 DB::transaction(function () use ($record, $target, $targetDisk, $library, $asset, $prefix, $ownerId, $sourceHash): void {
                     $column = $record['kind'] === 'derivatives' ? 'storage_path' : 'original_path';
                     $query = DB::table($record['table'])->where('id', $record['id'])
-                        ->where('tenant_id', $asset->tenant_id)
                         ->where('storage_disk', $record['disk'])
                         ->where($column, $record['path']);
 
@@ -168,7 +167,7 @@ final class MigrateMediaStoragePaths
                     }
 
                     $audit = [
-                        'tenant_id' => $asset->tenant_id, 'actor_user_id' => null,
+                        'actor_user_id' => null,
                         'asset_id' => $asset->id, 'action' => 'asset.storage_path_migrated',
                         'request_id' => null,
                         'metadata' => json_encode([
@@ -206,8 +205,7 @@ final class MigrateMediaStoragePaths
     private function assertScope(string $library, object $asset, object $row, ?int $ownerId): void
     {
 
-        if ((string) $row->tenant_id !== (string) $asset->tenant_id
-            || ($library === 'user' && (int) $row->owner_user_id !== $ownerId)) {
+        if ($library === 'user' && (int) $row->owner_user_id !== $ownerId) {
 
             throw new RuntimeException('Related media record crossed its library ownership boundary.');
         }
