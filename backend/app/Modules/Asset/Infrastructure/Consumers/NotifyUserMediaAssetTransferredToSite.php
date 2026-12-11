@@ -55,8 +55,7 @@ final readonly class NotifyUserMediaAssetTransferredToSite
             $inserted = DB::table('integration_consumer_receipts')->insertOrIgnore([
                 'consumer' => self::CONSUMER,
                 'message_id' => $event->messageId,
-                'tenant_id' => $event->tenantId,
-                'processed_at' => now(),
+                    'processed_at' => now(),
                 'created_at' => now(),
                 'updated_at' => now(),
             ]);
@@ -81,8 +80,7 @@ final readonly class NotifyUserMediaAssetTransferredToSite
                 'notifiable_type' => User::class,
                 'notifiable_id' => $ownerId,
                 'data' => json_encode([
-                    'tenant_id' => $event->tenantId,
-                    'event_type' => $event->eventType,
+                            'event_type' => $event->eventType,
                     'message' => $message,
                     'operation' => $operation,
                     'source_asset_id' => $sourceAssetId,
@@ -116,8 +114,7 @@ final readonly class NotifyUserMediaAssetTransferredToSite
             $inserted = DB::table('integration_consumer_receipts')->insertOrIgnore([
                 'consumer' => self::CONSUMER,
                 'message_id' => $event->messageId,
-                'tenant_id' => $event->tenantId,
-                'processed_at' => now(),
+                    'processed_at' => now(),
                 'created_at' => now(),
                 'updated_at' => now(),
             ]);
@@ -136,8 +133,7 @@ final readonly class NotifyUserMediaAssetTransferredToSite
                 'notifiable_type' => User::class,
                 'notifiable_id' => $ownerId,
                 'data' => json_encode([
-                    'tenant_id' => $event->tenantId,
-                    'event_type' => $event->eventType,
+                            'event_type' => $event->eventType,
                     'message' => 'فایل شما از کتابخانه رسانه سایت به گالری شخصی‌تان بازگردانده شد.',
                     'operation' => 'move',
                     'source_asset_id' => $sourceAssetId,
@@ -175,8 +171,7 @@ final readonly class NotifyUserMediaAssetTransferredToSite
             $inserted = DB::table('integration_consumer_receipts')->insertOrIgnore([
                 'consumer' => self::CONSUMER,
                 'message_id' => $event->messageId,
-                'tenant_id' => $event->tenantId,
-                'processed_at' => now(),
+                    'processed_at' => now(),
                 'created_at' => now(),
                 'updated_at' => now(),
             ]);
@@ -194,8 +189,7 @@ final readonly class NotifyUserMediaAssetTransferredToSite
                 'notifiable_type' => User::class,
                 'notifiable_id' => $ownerId,
                 'data' => json_encode([
-                    'tenant_id' => $event->tenantId,
-                    'event_type' => $event->eventType,
+                            'event_type' => $event->eventType,
                     'message' => 'گزارش عملیات گروهی روی فایل‌های شخصی شما آماده است.',
                     'operation' => $operation,
                     'summary' => $summary,
