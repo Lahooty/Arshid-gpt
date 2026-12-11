@@ -90,10 +90,7 @@ final class BusinessProfileApiTest extends TestCase
             'phone' => '+994501234567',
         ])->assertForbidden();
 
-        self::assertDatabaseMissing('tenant_business_profiles', [
-            'tenant_id' => (string) $account->tenant_id,
-            'name' => 'Unauthorized Change',
-        ]);
+        self::assertDatabaseMissing('business_profiles', ['name' => 'Unauthorized Change']);
     }
 
     public function test_non_commerce_site_cannot_access_business_profile(): void
