@@ -247,7 +247,7 @@ final class MediaImageOperationsController extends Controller
         if ($account === null) {
             return response()->json(['message' => 'حساب کاربری معتبر نیست.'], 403);
         }
-        $tenantId = (string) $account->tenant_id;
+        $tenantId = 'installation';
         $userId = (int) $request->user()->getAuthIdentifier();
         $table = $library === 'site' ? 'site_media_assets' : 'user_media_assets';
         $versionTable = $library === 'site' ? 'site_media_asset_versions' : 'user_media_asset_versions';
@@ -280,7 +280,7 @@ final class MediaImageOperationsController extends Controller
                 throw new DomainException('ذخیره تصویر پردازش‌شده ناموفق بود.');
             }
 
-            $resultAssetId = DB::transaction(function () use ($request, $library, $operation, $asset, $assetId, $table, $versionTable, $derivativeTable, $auditTable, $tenantId, $userId, $disk, $storedPath, $bytes, $checksum, $width, $height, $mime, $processed, $enforceSingleUsage): int {
+            $resultAssetId = DB::transaction(function () use ($request, $library, $operation, $asset, $assetId, $table, $versionTable, $derivativeTable, $auditTable, $userId, $disk, $storedPath, $bytes, $checksum, $width, $height, $mime, $processed, $enforceSingleUsage): int {
                 $locked = DB::table($table)->where('id', $assetId)->lockForUpdate()->first();
                 if ($locked === null) {
                     throw new DomainException('رسانه در حین پردازش تغییر کرده است.');
