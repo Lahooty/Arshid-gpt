@@ -353,7 +353,7 @@ final class TransferUserMediaAssetToSite
             } catch (Throwable $exception) {
                 try {
                     app(RollbackMediaAssetTransfer::class)->execute(
-                        'user', $tenantId, $sourceOwnerId, $assetId, 'site', 0, (int) $result['asset']->id, $purgeOperationKey,
+                        'user', $sourceOwnerId, $assetId, 'site', 0, (int) $result['asset']->id, $purgeOperationKey,
                     );
                 } catch (Throwable $rollbackException) {
                     DB::table('media_asset_purge_operations')
