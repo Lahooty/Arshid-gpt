@@ -8,14 +8,12 @@ use Illuminate\Database\Eloquent\Model;
 
 final class TenantBusinessProfile extends Model
 {
-    protected $table = 'tenant_business_profiles';
+    protected $table = 'business_profiles';
 
     protected $guarded = [];
 
     protected function casts(): array
     {
-        return [
-            'employee_count' => 'integer',
-        ];
+        return ['employee_count' => 'integer'];
     }
 }
