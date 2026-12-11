@@ -116,22 +116,19 @@ final class UserManagementApiTest extends TestCase
         $this->getJson('/api/v1/account')->assertOk();
     }
 
-    public function test_user_management_settings_are_persisted_per_account(): void
+    public function test_user_management_settings_are_persisted_for_the_installation(): void
     {
         $owner = app(BootstrapOwner::class)->execute('Settings Owner', 'user-settings-owner@example.test', 'password', SiteCountryCode::AZ);
 
         $this->actingAs($owner)->patchJson('/api/v1/identity/settings', [
             'settings' => [
-                'registration_enabled' => true,
                 'require_email_verification' => true,
                 'password_min_length' => 14,
-                'invitation_expiry_days' => 10,
             ],
         ])->assertOk();
 
-        $tenantId = (string) DB::table('accounts')->where('owner_user_id', $owner->id)->value('tenant_id');
-        $this->assertSame('14', (string) DB::table('identity_settings')->where('tenant_id', $tenantId)->where('key', 'password_min_length')->value('value'));
-        $this->assertSame('10', (string) DB::table('identity_settings')->where('tenant_id', $tenantId)->where('key', 'invitation_expiry_days')->value('value'));
+        $this->assertSame('14', (string) DB::table('identity_settings')->where('key', 'password_min_length')->value('value'));
+        $this->assertSame('true', (string) DB::table('identity_settings')->where('key', 'require_email_verification')->value('value'));
     }
 
     public function test_invitation_listing_is_limited_to_current_account(): void
