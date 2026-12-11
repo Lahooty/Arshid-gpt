@@ -38,8 +38,6 @@ final class MediaVideoOperationsController extends Controller
         if ($account === null) {
             return response()->json(['message' => 'حساب کاربری معتبر نیست.'], 403);
         }
-
-        $tenantId = 'installation';
         $userId = (int) $request->user()->getAuthIdentifier();
         $table = $library === 'site' ? 'site_media_assets' : 'user_media_assets';
         $versionTable = $library === 'site' ? 'site_media_asset_versions' : 'user_media_asset_versions';
@@ -127,7 +125,6 @@ final class MediaVideoOperationsController extends Controller
                 $versionTable,
                 $derivativeTable,
                 $auditTable,
-                $tenantId,
                 $userId,
                 $disk,
                 $storedPath,
@@ -320,7 +317,6 @@ final class MediaVideoOperationsController extends Controller
         $data = $request->validate(['preset_id' => ['required', 'integer', 'min:1']]);
         $account = $accounts->forUser((int) $request->user()->getAuthIdentifier());
         abort_if($account === null, 403, 'حساب کاربری معتبر نیست.');
-        $tenantId = 'installation';
         $userId = (int) $request->user()->getAuthIdentifier();
 
         $asset = DB::table('site_media_assets')->where('id', $assetId)->whereNull('deleted_at')->first();
