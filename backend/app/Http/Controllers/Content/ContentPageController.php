@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace App\Http\Controllers\Content;
 
 use App\Http\Controllers\Controller;
-use Illuminate\Database\Query\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -119,8 +118,12 @@ final class ContentPageController extends Controller
         $tenantId = $this->tenantId($request, $accounts);
         $this->ensurePagesEnabled($tenantId, $siteTypes);
 
-        $targetAccount = $accounts->forUser((int) $validated['new_owner_user_id']);
-        abort_if($targetAccount === null || (string) $targetAccount->tenant_id !== $tenantId, 404, 'Target member not found in this account.');
+        $targetExists = \Illuminate\Support\Facades\DB::table('users')
+            ->where('id', (int) $validated['new_owner_user_id'])
+            ->where('status', 'active')
+            ->whereNull('deleted_at')
+            ->exists();
+        abort_unless($targetExists, 404, 'Target user not found or inactive.');
 
         $result = $transferOwnership->execute(
             $tenantId,
@@ -158,7 +161,7 @@ final class ContentPageController extends Controller
     /** @return array{title: string, slug: string, blocks: list<array{type: string, data: array<string, mixed>}>, status: string} */
     private function validatedAttributes(Request $request, string $tenantId, ?int $pageId = null): array
     {
-        $slugRule = Rule::unique('content_pages', 'slug')->where(static fn (Builder $query): Builder => $query->where('tenant_id', $tenantId));
+        $slugRule = Rule::unique('content_pages', 'slug');
         if ($pageId !== null) {
             $slugRule->ignore($pageId);
         }
