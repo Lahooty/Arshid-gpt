@@ -9,6 +9,11 @@ use Modules\Content\Domain\Page\ContentPage;
 interface ContentPageRepository
 {
     /** @return list<ContentPage> */
+    public function listAll(): array;
+
+    public function findById(int $pageId): ?ContentPage;
+
+    /** @return list<ContentPage> */
     public function listForTenant(string $tenantId): array;
 
     public function findForTenant(string $tenantId, int $pageId): ?ContentPage;
