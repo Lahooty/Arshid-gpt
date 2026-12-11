@@ -33,7 +33,6 @@ return new class extends Migration
         'site_media_processing_setting_events' => ['site_media_processing_setting_events_tenant_id_index', 'site_media_processing_setting_events_tenant_id_created_at_index'],
         'user_media_processing_settings' => ['user_media_processing_settings_tenant_id_unique'],
         'user_media_processing_setting_events' => ['user_media_processing_setting_events_tenant_id_index', 'user_media_processing_setting_events_tenant_id_created_at_index'],
-        'media_malware_scan_records' => ['malware_scan_scope_status_idx'],
     ];
 
     public function up(): void
@@ -117,9 +116,6 @@ return new class extends Migration
         });
         Schema::table('user_media_library_settings', function (Blueprint $table): void {
             $table->unique('owner_user_id', 'user_media_settings_owner_single_install_unique');
-        });
-        Schema::table('media_malware_scan_records', function (Blueprint $table): void {
-            $table->index(['library', 'status', 'created_at'], 'malware_scan_single_install_status_idx');
         });
     }
 
