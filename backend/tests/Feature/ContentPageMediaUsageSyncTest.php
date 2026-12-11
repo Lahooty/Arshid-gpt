@@ -39,7 +39,6 @@ final class ContentPageMediaUsageSyncTest extends TestCase
         $tenantId = (string) $account->tenant_id;
         app(SelectSiteType::class)->execute($tenantId, SiteType::PERSONAL);
         DB::table('tenant_site_seo')->insert([
-            'tenant_id' => $tenantId,
             'default_title' => 'Site-wide SEO defaults',
             'default_description' => 'Editorial defaults must outlive an individual page.',
             'indexable' => true,
@@ -68,7 +67,6 @@ final class ContentPageMediaUsageSyncTest extends TestCase
         $pageId = (int) $created->json('page.id');
 
         self::assertDatabaseHas('site_media_usages', [
-            'tenant_id' => $tenantId,
             'asset_id' => $firstAssetId,
             'content_type' => 'content_page',
             'content_id' => (string) $pageId,
@@ -86,13 +84,11 @@ final class ContentPageMediaUsageSyncTest extends TestCase
         $this->actingAs($owner)->patchJson('/api/v1/content/pages/'.$pageId, $payload)->assertOk();
 
         self::assertDatabaseMissing('site_media_usages', [
-            'tenant_id' => $tenantId,
             'asset_id' => $firstAssetId,
             'content_type' => 'content_page',
             'content_id' => (string) $pageId,
         ]);
         self::assertDatabaseHas('site_media_usages', [
-            'tenant_id' => $tenantId,
             'asset_id' => $secondAssetId,
             'content_type' => 'content_page',
             'content_id' => (string) $pageId,
@@ -100,13 +96,11 @@ final class ContentPageMediaUsageSyncTest extends TestCase
 
         $this->actingAs($owner)->deleteJson('/api/v1/content/pages/'.$pageId)->assertOk();
         self::assertDatabaseMissing('site_media_usages', [
-            'tenant_id' => $tenantId,
             'asset_id' => $secondAssetId,
             'content_type' => 'content_page',
             'content_id' => (string) $pageId,
         ]);
         self::assertDatabaseHas('tenant_site_seo', [
-            'tenant_id' => $tenantId,
             'default_title' => 'Site-wide SEO defaults',
         ]);
     }
