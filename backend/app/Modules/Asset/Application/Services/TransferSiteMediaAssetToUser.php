@@ -25,7 +25,6 @@ final class TransferSiteMediaAssetToUser
      * @return array{asset: UserMediaAsset, operation: string, usage_count: int, original_owner_user_id: ?int}
      */
     public function execute(
-        string $tenantId,
         int $actorId,
         int $destinationOwnerId,
         int $assetId,
@@ -50,7 +49,6 @@ final class TransferSiteMediaAssetToUser
                 'operation' => $requestedOperation,
             ]);
             $result = DB::transaction(function () use (
-                $tenantId,
                 $actorId,
                 $destinationOwnerId,
                 $assetId,
@@ -197,7 +195,6 @@ final class TransferSiteMediaAssetToUser
                 $destinationPath = $this->copyToPrivateStorage(
                     $destinationDisk,
                     $contents,
-                    $tenantId,
                     $destinationOwnerId,
                     $storedPaths,
                     $transferOperationKey,
@@ -343,7 +340,7 @@ final class TransferSiteMediaAssetToUser
         if ($requestedOperation === 'move') {
             try {
                 PurgeMediaAsset::dispatchSync(
-                    'site', $tenantId, $actorId, $assetId, $requestId, $actorId, true, $purgeOperationKey, true, $transferOperationKey,
+                    'site', 'installation', $actorId, $assetId, $requestId, $actorId, true, $purgeOperationKey, true, $transferOperationKey,
                 );
             } catch (Throwable $exception) {
                 try {
@@ -391,7 +388,7 @@ final class TransferSiteMediaAssetToUser
 
             if ($result['original_owner_user_id'] !== null) {
                 try {
-                    DB::transaction(function () use ($assetId, $result, $actorId, $requestId, $tenantId): void {
+                    DB::transaction(function () use ($assetId, $result, $actorId, $requestId): void {
                         app(EventBus::class)->publish(
                             new UserMediaAssetReturnedToOriginalOwner(
                                 sourceAssetId: $assetId,
@@ -426,7 +423,6 @@ final class TransferSiteMediaAssetToUser
     private function copyToPrivateStorage(
         FilesystemAdapter $disk,
         string $contents,
-        string $tenantId,
         int $ownerId,
         array &$storedPaths,
         string $operationKey,
@@ -475,7 +471,7 @@ final class TransferSiteMediaAssetToUser
                 throw new RuntimeException('Historical media version checksum verification failed.');
             }
 
-            $path = $this->copyToPrivateStorage($destinationDisk, $contents, $tenantId, $ownerId, $storedPaths, $operationKey);
+            $path = $this->copyToPrivateStorage($destinationDisk, $contents, $ownerId, $storedPaths, $operationKey);
             $versionMap[(int) $version->id] = DB::table('user_media_asset_versions')->insertGetId([
                 'owner_user_id' => $ownerId,
                 'asset_id' => $destinationAssetId,
