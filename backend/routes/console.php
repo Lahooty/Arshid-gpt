@@ -94,8 +94,7 @@ Artisan::command('media:reconcile-purges {--limit=100}', function () {
             if ($needsRollback) {
                 app(RollbackMediaAssetTransfer::class)->execute(
                     (string) $operation->library,
-                    'primary',
-                    (int) ($operation->owner_user_id ?? $operation->actor_user_id ?? 0),
+                        (int) ($operation->owner_user_id ?? $operation->actor_user_id ?? 0),
                     (int) $operation->asset_id,
                     (string) $lineage->destination_library,
                     (int) ($lineage->destination_owner_user_id ?? 0),
