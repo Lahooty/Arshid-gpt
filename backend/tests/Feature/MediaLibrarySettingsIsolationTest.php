@@ -101,7 +101,7 @@ final class MediaLibrarySettingsIsolationTest extends TestCase
         ]);
     }
 
-    public function test_user_library_settings_are_isolated_per_owner_inside_the_same_tenant(): void
+    public function test_user_library_settings_are_isolated_per_owner_inside_the_installation(): void
     {
         [$owner, $tenantId] = $this->owner('media-settings-owner@example.com');
         $member = User::factory()->create(['name' => 'Media Settings Member']);
