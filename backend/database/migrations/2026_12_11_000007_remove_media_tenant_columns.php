@@ -36,6 +36,8 @@ return new class extends Migration
 
     public function up(): void
     {
+        $this->consolidateSingleInstallationRows();
+
         foreach (self::INDEXES as $tableName => $indexes) {
             if (! Schema::hasTable($tableName) || ! Schema::hasColumn($tableName, 'tenant_id')) {
                 continue;
@@ -109,6 +111,66 @@ return new class extends Migration
         Schema::table('user_media_library_settings', function (Blueprint $table): void {
             $table->unique('owner_user_id', 'user_media_settings_owner_single_install_unique');
         });
+    }
+
+
+    private function consolidateSingleInstallationRows(): void
+    {
+        foreach (['site_media_library_settings', 'site_media_processing_settings', 'user_media_processing_settings'] as $table) {
+            if (! Schema::hasTable($table) || ! Schema::hasColumn($table, 'tenant_id')) {
+                continue;
+            }
+            $rows = DB::table($table)->orderByRaw("CASE WHEN tenant_id = 'primary' THEN 0 ELSE 1 END")->orderBy('id')->get();
+            $keep = $rows->first();
+            if ($keep === null) {
+                continue;
+            }
+            DB::table($table)->where('id', '<>', $keep->id)->delete();
+            if ((int) $keep->id !== 1) {
+                DB::table($table)->where('id', $keep->id)->update(['id' => 1]);
+            }
+        }
+
+        if (Schema::hasTable('user_media_library_settings') && Schema::hasColumn('user_media_library_settings', 'tenant_id')) {
+            $rows = DB::table('user_media_library_settings')->orderBy('id')->get();
+            foreach ($rows->groupBy('owner_user_id') as $ownerRows) {
+                $keep = $ownerRows->sortBy(fn ($row): int => $row->tenant_id === 'primary' ? 0 : 1)->first();
+                DB::table('user_media_library_settings')->where('owner_user_id', $keep->owner_user_id)->where('id', '<>', $keep->id)->delete();
+            }
+        }
+
+        if (Schema::hasTable('media_upload_idempotencies') && Schema::hasColumn('media_upload_idempotencies', 'tenant_id')) {
+            $rows = DB::table('media_upload_idempotencies')->orderByDesc('id')->get();
+            foreach ($rows->groupBy(fn ($row): string => $row->library.'|'.$row->owner_scope.'|'.$row->idempotency_key) as $duplicates) {
+                $keepId = $duplicates->first()->id;
+                DB::table('media_upload_idempotencies')->whereIn('id', $duplicates->pluck('id')->filter(fn ($id): bool => (int) $id !== (int) $keepId)->all())->delete();
+            }
+        }
+
+        if (Schema::hasTable('site_media_usages') && Schema::hasColumn('site_media_usages', 'tenant_id')) {
+            $rows = DB::table('site_media_usages')->orderByDesc('id')->get();
+            foreach ($rows->groupBy(fn ($row): string => $row->asset_id.'|'.$row->content_type.'|'.$row->content_id.'|'.$row->usage_key) as $duplicates) {
+                $keepId = $duplicates->first()->id;
+                DB::table('site_media_usages')->whereIn('id', $duplicates->pluck('id')->filter(fn ($id): bool => (int) $id !== (int) $keepId)->all())->delete();
+            }
+        }
+
+        foreach ([
+            ['site_media_folders', fn ($row): string => (string) ($row->parent_id ?? 'root').'|'.$row->slug],
+            ['user_media_folders', fn ($row): string => $row->owner_user_id.'|'.(string) ($row->parent_id ?? 'root').'|'.$row->slug],
+        ] as [$table, $key]) {
+            if (! Schema::hasTable($table) || ! Schema::hasColumn($table, 'tenant_id')) {
+                continue;
+            }
+            $rows = DB::table($table)->orderBy('id')->get();
+            foreach ($rows->groupBy($key) as $duplicates) {
+                foreach ($duplicates->skip(1) as $duplicate) {
+                    DB::table($table)->where('id', $duplicate->id)->update([
+                        'slug' => substr((string) $duplicate->slug, 0, 150).'-'.(int) $duplicate->id,
+                    ]);
+                }
+            }
+        }
     }
 
     public function down(): void
