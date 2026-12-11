@@ -9,7 +9,7 @@ use Modules\Asset\Infrastructure\Persistence\Models\UserMediaAsset;
 
 final class ResolveUserAvatar
 {
-    public function assertUsable(int $assetId, string $tenantId, int $ownerUserId, bool $lockForUpdate = false): UserMediaAsset
+    public function assertUsable(int $assetId, int $ownerUserId, bool $lockForUpdate = false): UserMediaAsset
     {
         $query = UserMediaAsset::query()
             ->where('owner_user_id', $ownerUserId)
@@ -50,7 +50,7 @@ final class ResolveUserAvatar
         return $asset;
     }
 
-    public function assertReferenced(int $assetId, string $tenantId): UserMediaAsset
+    public function assertReferenced(int $assetId): UserMediaAsset
     {
         $asset = UserMediaAsset::query()
             ->where('mime_type', 'like', 'image/%')
@@ -63,7 +63,7 @@ final class ResolveUserAvatar
     }
 
     /** @return array<string, mixed>|null */
-    public function payload(?int $assetId, string $tenantId, int $ownerUserId): ?array
+    public function payload(?int $assetId, int $ownerUserId): ?array
     {
         if ($assetId === null) {
             return null;
