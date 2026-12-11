@@ -112,6 +112,9 @@ return new class extends Migration
 
         if (Schema::hasTable('identity_user_groups')) {
             DB::table('identity_user_groups')->whereNull('user_id')->delete();
+            Schema::table('identity_user_groups', function (Blueprint $table): void {
+                $table->foreignId('user_id')->nullable(false)->change();
+            });
             $hasUserGroupUnique = false;
             foreach (Schema::getIndexes('identity_user_groups') as $index) {
                 if (($index['unique'] ?? false) === true && ($index['columns'] ?? []) === ['user_id', 'group_id']) {

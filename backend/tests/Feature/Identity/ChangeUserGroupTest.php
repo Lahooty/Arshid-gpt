@@ -8,16 +8,13 @@ use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Str;
-use Modules\Settings\Application\Site\SelectSiteType;
-use Modules\Settings\Domain\Site\SiteType;
 use Tests\TestCase;
 
 final class ChangeUserGroupTest extends TestCase
 {
     use RefreshDatabase;
 
-    public function test_owner_group_change_updates_group_and_regenerates_sid_preserving_creation_date(): void
+    public function test_owner_can_change_group_and_direct_group_membership_is_user_scoped(): void
     {
         Carbon::setTestNow('2026-10-09 14:35:00 UTC');
 
@@ -33,25 +30,30 @@ final class ChangeUserGroupTest extends TestCase
             'created_at' => Carbon::parse('2026-10-07 02:03:00 UTC'),
         ]);
 
-        $tenantId = (string) Str::uuid();
-        DB::table('accounts')->insert([
-            'tenant_id' => $tenantId,
-            'owner_user_id' => $owner->id,
-            'name' => 'Test Site',
-            'status' => 'active',
+        DB::table('identity_site_owner')->insert([
+            'user_id' => $owner->id,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+        DB::table('site_profiles')->insert([
+            'id' => 1,
+            'site_type' => 'education',
+            'capabilities' => json_encode([], JSON_THROW_ON_ERROR),
             'created_at' => now(),
             'updated_at' => now(),
         ]);
 
-        foreach ([$owner, $member] as $user) {
-            DB::table('identity_memberships')->insert([
-                'tenant_id' => $tenantId,
-                'user_id' => $user->id,
-                'status' => 'active',
-                'created_at' => now(),
-                'updated_at' => now(),
-            ]);
-        }
+        $groupId = DB::table('identity_groups')->insertGetId([
+            'name' => 'Writers',
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+        DB::table('identity_user_groups')->insert([
+            'user_id' => $member->id,
+            'group_id' => $groupId,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
 
         $response = $this->actingAs($owner)->patchJson(
             '/api/v1/identity/users/'.$member->id.'/group',
@@ -68,8 +70,9 @@ final class ChangeUserGroupTest extends TestCase
         self::assertMatchesRegularExpression('/^writer12026100712901435[A-F0-9]{12}$/', $member->sid);
         self::assertSame('2026-10-07', $member->created_at->toDateString());
         self::assertSame('2026-10-09 14:35:00', $member->updated_at->format('Y-m-d H:i:s'));
-        self::assertSame(1, DB::table('identity_memberships')->where('user_id', $member->id)->count());
-        self::assertSame(2, DB::table('identity_memberships')->where('tenant_id', $tenantId)->count());
+        self::assertDatabaseHas('identity_user_groups', ['user_id' => $member->id, 'group_id' => $groupId]);
+        self::assertFalse(\Illuminate\Support\Facades\Schema::hasColumn('identity_groups', 'tenant_id'));
+        self::assertFalse(\Illuminate\Support\Facades\Schema::hasColumn('identity_user_groups', 'membership_id'));
 
         Carbon::setTestNow();
     }
@@ -80,25 +83,11 @@ final class ChangeUserGroupTest extends TestCase
         $actor = User::factory()->create(['group_code' => '1090']);
         $member = User::factory()->create(['group_code' => '1060']);
 
-        $tenantId = (string) Str::uuid();
-        DB::table('accounts')->insert([
-            'tenant_id' => $tenantId,
-            'owner_user_id' => $owner->id,
-            'name' => 'Test Site',
-            'status' => 'active',
+        DB::table('identity_site_owner')->insert([
+            'user_id' => $owner->id,
             'created_at' => now(),
             'updated_at' => now(),
         ]);
-
-        foreach ([$owner, $actor, $member] as $user) {
-            DB::table('identity_memberships')->insert([
-                'tenant_id' => $tenantId,
-                'user_id' => $user->id,
-                'status' => 'active',
-                'created_at' => now(),
-                'updated_at' => now(),
-            ]);
-        }
 
         $this->actingAs($actor)->patchJson(
             '/api/v1/identity/users/'.$member->id.'/group',
@@ -120,27 +109,18 @@ final class ChangeUserGroupTest extends TestCase
             'group_code' => '1060',
         ]);
 
-        $tenantId = (string) Str::uuid();
-        DB::table('accounts')->insert([
-            'tenant_id' => $tenantId,
-            'owner_user_id' => $owner->id,
-            'name' => 'Commerce Site',
-            'status' => 'active',
+        DB::table('identity_site_owner')->insert([
+            'user_id' => $owner->id,
             'created_at' => now(),
             'updated_at' => now(),
         ]);
-
-        foreach ([$owner, $member] as $user) {
-            DB::table('identity_memberships')->insert([
-                'tenant_id' => $tenantId,
-                'user_id' => $user->id,
-                'status' => 'active',
-                'created_at' => now(),
-                'updated_at' => now(),
-            ]);
-        }
-
-        app(SelectSiteType::class)->execute($tenantId, SiteType::COMMERCE);
+        DB::table('site_profiles')->insert([
+            'id' => 1,
+            'site_type' => 'commerce',
+            'capabilities' => json_encode([], JSON_THROW_ON_ERROR),
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
 
         $this->actingAs($owner)->patchJson(
             '/api/v1/identity/users/'.$member->id.'/group',
