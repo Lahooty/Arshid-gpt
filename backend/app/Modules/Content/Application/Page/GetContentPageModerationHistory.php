@@ -12,7 +12,7 @@ final readonly class GetContentPageModerationHistory
     public function execute(string $tenantId, int $pageId): ?array
     {
         $exists = DB::table('content_pages')
-            ->where('tenant_id', $tenantId)
+            
             ->where('id', $pageId)
             ->exists();
 
@@ -22,7 +22,7 @@ final readonly class GetContentPageModerationHistory
 
         return DB::table('content_page_moderation_history as history')
             ->leftJoin('users as actor', 'actor.id', '=', 'history.actor_user_id')
-            ->where('history.tenant_id', $tenantId)
+            
             ->where('history.content_page_id', $pageId)
             ->orderBy('history.created_at')
             ->orderBy('history.id')
