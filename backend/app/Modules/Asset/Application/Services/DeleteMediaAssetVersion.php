@@ -16,7 +16,6 @@ final class DeleteMediaAssetVersion
      */
     public function execute(
         string $library,
-        string $tenantId,
         int $userId,
         int $assetId,
         int $versionId,
@@ -26,7 +25,7 @@ final class DeleteMediaAssetVersion
             return ['status' => 'asset_missing'];
         }
 
-        $result = DB::transaction(function () use ($library, $tenantId, $userId, $assetId, $versionId, $requestId): array {
+        $result = DB::transaction(function () use ($library, $userId, $assetId, $versionId, $requestId): array {
             $assetTable = $library === 'site' ? 'site_media_assets' : 'user_media_assets';
             $versionTable = $library === 'site' ? 'site_media_asset_versions' : 'user_media_asset_versions';
             $auditTable = $library === 'site' ? 'site_media_audit_events' : 'user_media_audit_events';
@@ -121,7 +120,6 @@ final class DeleteMediaAssetVersion
         if ($result['status'] === 'scheduled') {
             PurgeMediaAssetVersion::dispatch(
                 $library,
-                $tenantId,
                 $userId,
                 $assetId,
                 $versionId,
