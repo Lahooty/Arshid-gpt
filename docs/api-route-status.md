@@ -1,4 +1,6 @@
-# API Route Status — Arshida
+# API Route Status
+
+> **Architecture correction (2026-12-11):** This route inventory contains historical tenant/account/membership descriptions from the prior architecture. They are superseded by ADR 0002. Do not treat tenant-scoped behavior or the old CI status as current acceptance evidence. Runtime routes must be audited against the single-installation model before release. — Arshida
 
 **Branch:** `backend`  
 **Review type:** Static route/controller/service trace against the current branch; not a claim that the security acceptance suite has passed.  
