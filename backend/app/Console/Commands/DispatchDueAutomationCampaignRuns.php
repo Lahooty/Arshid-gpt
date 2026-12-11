@@ -2,11 +2,11 @@
 
 declare(strict_types=1);
 
-namespace App\Console\Commands;
+namespace App\\Console\\Commands;
 
-use App\Jobs\PrepareAutomationCampaignRun;
-use Illuminate\Console\Command;
-use Illuminate\Support\Facades\DB;
+use App\\Jobs\\PrepareAutomationCampaignRun;
+use Illuminate\\Console\\Command;
+use Illuminate\\Support\\Facades\\DB;
 use Throwable;
 
 final class DispatchDueAutomationCampaignRuns extends Command
@@ -20,10 +20,7 @@ final class DispatchDueAutomationCampaignRuns extends Command
         $limit = max(1, min((int) $this->option('limit'), 500));
         $runIds = DB::transaction(function () use ($limit): array {
             $rows = DB::table('automation_campaign_runs as runs')
-                ->join('automation_campaigns as campaigns', function ($join): void {
-                    $join->on('campaigns.id', '=', 'runs.campaign_id')
-                        ->on('campaigns.tenant_id', '=', 'runs.tenant_id');
-                })
+                ->join('automation_campaigns as campaigns', 'campaigns.id', '=', 'runs.campaign_id')
                 ->where('campaigns.status', 'active')
                 ->whereColumn('campaigns.version', 'runs.campaign_version')
                 ->where('runs.scheduled_for', '<=', now())
@@ -38,13 +35,12 @@ final class DispatchDueAutomationCampaignRuns extends Command
                 ->orderBy('runs.id')
                 ->limit($limit)
                 ->lock('for update skip locked')
-                ->select(['runs.id', 'runs.tenant_id'])
+                ->select(['runs.id'])
                 ->get();
 
             $selected = [];
             foreach ($rows as $row) {
                 DB::table('automation_campaign_runs')
-                    ->where('tenant_id', $row->tenant_id)
                     ->where('id', $row->id)
                     ->whereIn('status', ['pending', 'queued'])
                     ->update([
@@ -52,16 +48,16 @@ final class DispatchDueAutomationCampaignRuns extends Command
                         'queued_at' => now(),
                         'updated_at' => now(),
                     ]);
-                $selected[] = ['id' => (string) $row->id, 'tenant_id' => (string) $row->tenant_id];
+                $selected[] = (string) $row->id;
             }
 
             return $selected;
         });
 
         $dispatched = 0;
-        foreach ($runIds as $run) {
+        foreach ($runIds as $runId) {
             try {
-                PrepareAutomationCampaignRun::dispatch($run['tenant_id'], $run['id']);
+                PrepareAutomationCampaignRun::dispatch($runId);
                 $dispatched++;
             } catch (Throwable $exception) {
                 report($exception);
