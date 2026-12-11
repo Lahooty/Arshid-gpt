@@ -13,13 +13,13 @@ final class EloquentContentPageRepository implements ContentPageRepository
 {
     public function listForTenant(string $tenantId): array
     {
-        return StoredContentPage::query()->where('tenant_id', $tenantId)->orderBy('id')->get()
+        return StoredContentPage::query()orderBy('id')->get()
             ->map(fn (StoredContentPage $model): ContentPage => $this->toDomain($model))->all();
     }
 
     public function findForTenant(string $tenantId, int $pageId): ?ContentPage
     {
-        $model = StoredContentPage::query()->where('tenant_id', $tenantId)->whereKey($pageId)->first();
+        $model = StoredContentPage::query()whereKey($pageId)->first();
 
         return $model === null ? null : $this->toDomain($model);
     }
@@ -28,7 +28,7 @@ final class EloquentContentPageRepository implements ContentPageRepository
     {
         $model = $page->id === null
             ? new StoredContentPage
-            : StoredContentPage::query()->where('tenant_id', $page->tenantId)->whereKey($page->id)->firstOrFail();
+            : StoredContentPage::query()whereKey($page->id)->firstOrFail();
         $model->fill([
             'tenant_id' => $page->tenantId,
             'title' => $page->title,
@@ -49,7 +49,7 @@ final class EloquentContentPageRepository implements ContentPageRepository
 
     public function ownershipHistoryForPage(string $tenantId, int $pageId): ?array
     {
-        $exists = StoredContentPage::withTrashed()->where('tenant_id', $tenantId)->whereKey($pageId)->exists();
+        $exists = StoredContentPage::withTrashed()whereKey($pageId)->exists();
         if (! $exists) {
             return null;
         }
@@ -96,8 +96,7 @@ final class EloquentContentPageRepository implements ContentPageRepository
     public function transferPageOwnership(string $tenantId, int $pageId, int $newOwnerUserId, int $actorUserId, string $reason): ?array
     {
         $page = StoredContentPage::withTrashed()
-            ->where('tenant_id', $tenantId)
-            ->whereKey($pageId)
+                        ->whereKey($pageId)
             ->lockForUpdate()
             ->first();
 
@@ -129,8 +128,7 @@ final class EloquentContentPageRepository implements ContentPageRepository
     public function transferOwnershipForUser(string $tenantId, int $departingUserId, int $ownerUserId, int $actorUserId, string $reason): int
     {
         $pages = StoredContentPage::withTrashed()
-            ->where('tenant_id', $tenantId)
-            ->where(static function ($query) use ($departingUserId): void {
+                        ->where(static function ($query) use ($departingUserId): void {
                 $query->where('current_owner_user_id', $departingUserId)
                     ->orWhere(static function ($fallback) use ($departingUserId): void {
                         $fallback->whereNull('current_owner_user_id')
@@ -166,7 +164,7 @@ final class EloquentContentPageRepository implements ContentPageRepository
 
     public function deleteForTenant(string $tenantId, int $pageId): bool
     {
-        return StoredContentPage::query()->where('tenant_id', $tenantId)->whereKey($pageId)->delete() > 0;
+        return StoredContentPage::query()whereKey($pageId)->delete() > 0;
     }
 
     private function toDomain(StoredContentPage $model): ContentPage
