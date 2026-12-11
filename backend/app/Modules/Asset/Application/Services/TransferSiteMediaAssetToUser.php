@@ -250,7 +250,6 @@ final class TransferSiteMediaAssetToUser
                 ]);
 
                 $this->copyVersionsAndDerivatives(
-                    $tenantId,
                     $destinationOwnerId,
                     (int) $source->id,
                     (int) $destination->id,
@@ -376,7 +375,7 @@ final class TransferSiteMediaAssetToUser
                 ->whereKey($assetId)
                 ->exists()) {
                 app(RollbackMediaAssetTransfer::class)->execute(
-                    'site', $tenantId, $actorId, $assetId, 'user', $destinationOwnerId, (int) $result['asset']->id, $purgeOperationKey,
+                    'site', 'installation', $actorId, $assetId, 'user', $destinationOwnerId, (int) $result['asset']->id, $purgeOperationKey,
                 );
                 $artifactManifest->cleanup($transferOperationKey);
                 throw new RuntimeException('Transfer was rolled back because the source asset still existed after purge.');
@@ -398,8 +397,7 @@ final class TransferSiteMediaAssetToUser
                                 requestId: $requestId,
                                 occurredAt: now()->toDateTimeImmutable(),
                             ),
-                            $tenantId,
-                        );
+                                );
                     });
                 } catch (Throwable $notificationException) {
                     Log::warning('Media transfer completed but its notification could not be published.', [
@@ -448,7 +446,6 @@ final class TransferSiteMediaAssetToUser
      * @param array<int, string> $storedPaths
      */
     private function copyVersionsAndDerivatives(
-        string $tenantId,
         int $ownerId,
         int $sourceAssetId,
         int $destinationAssetId,
@@ -501,7 +498,7 @@ final class TransferSiteMediaAssetToUser
                 throw new RuntimeException('Media derivative checksum verification failed.');
             }
 
-            $path = $this->copyToPrivateStorage($destinationDisk, $contents, $tenantId, $ownerId, $storedPaths, $operationKey);
+            $path = $this->copyToPrivateStorage($destinationDisk, $contents, $ownerId, $storedPaths, $operationKey);
             DB::table('user_media_derivatives')->insert([
                 'owner_user_id' => $ownerId,
                 'asset_id' => $destinationAssetId,
