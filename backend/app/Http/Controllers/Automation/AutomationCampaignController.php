@@ -9,12 +9,13 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
+use Modules\Identity\Application\Account\CurrentAccount;
 
 final class AutomationCampaignController extends Controller
 {
-    public function index(Request $request): JsonResponse
+    public function index(Request $request, CurrentAccount $accounts): JsonResponse
     {
-        $this->authorizeManager($request);
+        $this->authorizeManager($request, $accounts);
         $campaigns = DB::table('automation_campaigns')->orderByDesc('updated_at')->paginate(25);
 
         return response()->json([
@@ -23,7 +24,7 @@ final class AutomationCampaignController extends Controller
         ]);
     }
 
-    public function store(Request $request): JsonResponse
+    public function store(Request $request, CurrentAccount $accounts): JsonResponse
     {
         $this->authorizeManager($request);
         $data = $this->validateCampaign($request);
@@ -43,7 +44,7 @@ final class AutomationCampaignController extends Controller
         return response()->json(['campaign' => $this->present(DB::table('automation_campaigns')->where('id', $id)->first())], 201);
     }
 
-    public function update(Request $request, string $campaignId): JsonResponse
+    public function update(Request $request, string $campaignId, CurrentAccount $accounts): JsonResponse
     {
         $this->authorizeManager($request);
         $campaign = DB::table('automation_campaigns')->where('id', $campaignId)->first();
@@ -69,7 +70,7 @@ final class AutomationCampaignController extends Controller
         return response()->json(['campaign' => $this->present(DB::table('automation_campaigns')->where('id', $campaignId)->first())]);
     }
 
-    public function activate(Request $request, string $campaignId): JsonResponse
+    public function activate(Request $request, string $campaignId, CurrentAccount $accounts): JsonResponse
     {
         $this->authorizeManager($request);
         $campaign = DB::table('automation_campaigns')->where('id', $campaignId)->first();
@@ -85,14 +86,14 @@ final class AutomationCampaignController extends Controller
         return response()->json(['campaign' => $this->present(DB::table('automation_campaigns')->where('id', $campaignId)->first())]);
     }
 
-    public function pause(Request $request, string $campaignId): JsonResponse
+    public function pause(Request $request, string $campaignId, CurrentAccount $accounts): JsonResponse
     {
-        return $this->changeStatus($request, $campaignId, ['active'], 'paused');
+        return $this->changeStatus($request, $campaignId, $accounts, ['active'], 'paused');
     }
 
-    public function archive(Request $request, string $campaignId): JsonResponse
+    public function archive(Request $request, string $campaignId, CurrentAccount $accounts): JsonResponse
     {
-        return $this->changeStatus($request, $campaignId, ['draft', 'paused'], 'archived');
+        return $this->changeStatus($request, $campaignId, $accounts, ['draft', 'paused'], 'archived');
     }
 
     /** @return array<string, mixed> */
@@ -112,9 +113,9 @@ final class AutomationCampaignController extends Controller
     }
 
     /** @param list<string> $allowed */
-    private function changeStatus(Request $request, string $campaignId, array $allowed, string $status): JsonResponse
+    private function changeStatus(Request $request, string $campaignId, CurrentAccount $accounts, array $allowed, string $status): JsonResponse
     {
-        $this->authorizeManager($request);
+        $this->authorizeManager($request, $accounts);
         $campaign = DB::table('automation_campaigns')->where('id', $campaignId)->first();
         abort_if($campaign === null, 404);
         abort_unless(in_array($campaign->status, $allowed, true), 409);
@@ -125,10 +126,12 @@ final class AutomationCampaignController extends Controller
         return response()->json(['campaign' => $this->present(DB::table('automation_campaigns')->where('id', $campaignId)->first())]);
     }
 
-    private function authorizeManager(Request $request): void
+    private function authorizeManager(Request $request, CurrentAccount $accounts): void
     {
         $userId = (int) $request->user()->getAuthIdentifier();
-        $isOwner = (int) (DB::table('identity_site_owner')->where('site_key', 'primary')->value('user_id') ?? 0) === $userId;
+        $installation = $accounts->forUser($userId);
+        abort_if($installation === null, 403, 'Account access denied.');
+        $isOwner = $installation->owner_user_id === $userId;
         $isVerifiedSuperAdmin = DB::table('identity_super_admins')
             ->where('user_id', $userId)
             ->where('status', 'active')
