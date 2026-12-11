@@ -118,8 +118,7 @@ final class CleanupMigratedMediaStorageSources
                         }
 
                         $audit = [
-                            'tenant_id' => $event->tenant_id,
-                            'actor_user_id' => null,
+                                            'actor_user_id' => null,
                             'asset_id' => $event->asset_id,
                             'action' => 'asset.storage_source_cleaned',
                             'request_id' => null,
