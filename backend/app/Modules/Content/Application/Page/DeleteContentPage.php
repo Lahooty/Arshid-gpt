@@ -41,8 +41,9 @@ final readonly class DeleteContentPage
             // hold an identity from an earlier publication, even if the page was
             // unpublished before it was deleted.
             $this->events->publish(
-                new ContentPageDeleted($pageId, new DateTimeImmutable('now'))
-                );
+                new ContentPageDeleted($pageId, new DateTimeImmutable('now')),
+                $tenantId,
+            );
             $this->mediaUsages->removeContentPage($pageId);
 
             return $this->pages->deleteForTenant($tenantId, $pageId);
