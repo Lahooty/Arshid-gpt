@@ -7,8 +7,7 @@ namespace App\Infrastructure\EventBus;
 interface EventBus
 {
     /**
-     * Persist the event in the transactional outbox.
-     * The caller supplies tenant identity from trusted server-side account context.
+     * Persist the event in the installation-local transactional outbox.
      */
-    public function publish(IntegrationEvent $event, string $tenantId): string;
+    public function publish(IntegrationEvent $event): string;
 }
