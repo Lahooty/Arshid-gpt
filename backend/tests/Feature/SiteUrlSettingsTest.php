@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace Tests\Feature;
 
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Illuminate\Support\Str;
 use Modules\Settings\Application\Url\TenantUrlSettingsRepository;
 use Modules\Settings\Domain\Url\UrlPatternKey;
 use Modules\Settings\Domain\Url\UrlSettings;
@@ -17,7 +16,7 @@ final class SiteUrlSettingsTest extends TestCase
 
     public function test_defaults_define_homepage_blog_and_store_url_patterns(): void
     {
-        $settings = app(TenantUrlSettingsRepository::class)->get((string) Str::uuid());
+        $settings = app(TenantUrlSettingsRepository::class)->get('installation');
 
         self::assertSame('/', $settings->homepagePath);
         self::assertSame('/blog', $settings->patterns[UrlPatternKey::BLOG->value]);
@@ -32,12 +31,10 @@ final class SiteUrlSettingsTest extends TestCase
         new UrlSettings('/', [UrlPatternKey::PAGE->value => '/pages/{id}']);
     }
 
-    public function test_patterns_round_trip_through_tenant_repository(): void
+    public function test_patterns_round_trip_through_installation_repository(): void
     {
-        $tenantId = (string) Str::uuid();
         $urls = app(TenantUrlSettingsRepository::class);
-
-        $urls->save($tenantId, UrlSettings::fromArray([
+        $urls->save('installation', UrlSettings::fromArray([
             'homepage_path' => '/',
             'patterns' => [
                 UrlPatternKey::BLOG->value => '/mag',
@@ -48,8 +45,7 @@ final class SiteUrlSettingsTest extends TestCase
             'redirect_on_slug_change' => false,
         ]));
 
-        $settings = $urls->get($tenantId);
-
+        $settings = $urls->get('installation');
         self::assertSame('/mag', $settings->patterns[UrlPatternKey::BLOG->value]);
         self::assertSame('/mag/{slug}', $settings->patterns[UrlPatternKey::BLOG_POST->value]);
         self::assertSame('always', $settings->trailingSlashPolicy);
