@@ -2,10 +2,10 @@
 
 declare(strict_types=1);
 
-use Illuminate\\Database\\Migrations\\Migration;
-use Illuminate\\Database\\Schema\\Blueprint;
-use Illuminate\\Support\\Facades\\DB;
-use Illuminate\\Support\\Facades\\Schema;
+use Illuminate\Database\Migrations\Migration;
+use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 
 return new class extends Migration
 {
@@ -74,7 +74,7 @@ return new class extends Migration
                 $table->foreignId('membership_id')->nullable()->constrained('identity_memberships')->cascadeOnDelete();
             });
         }
-        if (Schema::hasTable('identity_groups') && Schema::hasIndex('identity_groups', 'identity_groups_name_unique')) {
+        if (Schema::hasTable('identity_groups') && Schema::hasColumn('identity_groups', 'name')) {
             Schema::table('identity_groups', function (Blueprint $table): void {
                 $table->dropUnique('identity_groups_name_unique');
                 $table->index('name', 'identity_groups_name_index');
