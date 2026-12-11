@@ -33,7 +33,7 @@ final class MediaImageOperationsController extends Controller
         ]);
 
         return $this->operate($request, $library, $assetId, $accounts, function (object $asset, string $contents) use ($validated, $library): array {
-            $settingsQuery = DB::table($library === 'site' ? 'site_media_library_settings' : 'user_media_library_settings')
+            $settingsQuery = DB::table($library === 'site' ? 'site_media_library_settings' : 'user_media_library_settings');
             if ($library === 'user') {
                 $settingsQuery->where('owner_user_id', (int) $asset->owner_user_id);
             }
