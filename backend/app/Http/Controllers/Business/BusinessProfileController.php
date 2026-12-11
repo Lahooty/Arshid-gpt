@@ -7,7 +7,6 @@ namespace App\Http\Controllers\Business;
 use App\Http\Controllers\Controller;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use Modules\Identity\Application\Account\CurrentAccount;
 use Modules\Settings\Application\Business\BusinessProfileRepository;
 use Modules\Settings\Application\Business\SaveBusinessProfile;
 use Modules\Settings\Application\Site\SelectSiteType;
@@ -16,29 +15,21 @@ use Modules\Settings\Domain\Site\Capability;
 
 final class BusinessProfileController extends Controller
 {
-    public function show(
-        Request $request,
-        CurrentAccount $accounts,
-        SelectSiteType $siteTypes,
-        BusinessProfileRepository $profiles,
-    ): JsonResponse {
-        $tenantId = $this->tenantId($request, $accounts);
-        $this->ensureCommerceSite($tenantId, $siteTypes);
+    public function show(Request $request, SelectSiteType $siteTypes, BusinessProfileRepository $profiles): JsonResponse
+    {
+        $this->ensureCommerceSite($siteTypes);
 
-        return response()->json(['profile' => $profiles->get($tenantId)?->toArray()]);
+        return response()->json(['profile' => $profiles->get('')?->toArray()]);
     }
 
     public function update(
         Request $request,
-        CurrentAccount $accounts,
         SelectSiteType $siteTypes,
         BusinessProfileRepository $profiles,
         SaveBusinessProfile $saveProfile,
     ): JsonResponse {
-        $tenantId = $this->tenantId($request, $accounts);
-        $this->ensureCommerceSite($tenantId, $siteTypes);
-
-        $current = $profiles->get($tenantId);
+        $this->ensureCommerceSite($siteTypes);
+        $current = $profiles->get('');
         $required = $current === null ? 'required' : 'sometimes';
 
         $validated = $request->validate([
@@ -68,24 +59,14 @@ final class BusinessProfileController extends Controller
             employeeCount: isset($attributes['employee_count']) ? (int) $attributes['employee_count'] : null,
         );
 
-        $saveProfile->execute($tenantId, $profile);
+        $saveProfile->execute('', $profile);
 
         return response()->json(['profile' => $profile->toArray()]);
     }
 
-    private function tenantId(Request $request, CurrentAccount $accounts): string
+    private function ensureCommerceSite(SelectSiteType $siteTypes): void
     {
-        $account = $accounts->forUser((int) $request->user()->getAuthIdentifier());
-
-        abort_if($account === null, 403, 'Account access denied.');
-
-        return (string) $account->tenant_id;
-    }
-
-    private function ensureCommerceSite(string $tenantId, SelectSiteType $siteTypes): void
-    {
-        $profile = $siteTypes->current($tenantId);
-
+        $profile = $siteTypes->current('');
         abort_unless(
             $profile !== null && in_array(Capability::COMMERCE, $profile->capabilities, true),
             409,
