@@ -8,7 +8,7 @@ use Modules\Settings\Domain\Measurement\MeasurementUnitProfile;
 
 interface MeasurementUnitProfileRepository
 {
-    public function save(string $tenantId, MeasurementUnitProfile $profile): void;
+    public function save(string $installationContext, MeasurementUnitProfile $profile): void;
 
-    public function get(string $tenantId): ?MeasurementUnitProfile;
+    public function get(string $installationContext): ?MeasurementUnitProfile;
 }
