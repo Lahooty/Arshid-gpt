@@ -29,7 +29,6 @@ final class ResolveUserAvatar
 
     public function assertSelectableForTarget(
         int $assetId,
-        string $tenantId,
         int $actorUserId,
         int $targetUserId,
         bool $lockForUpdate = false,
