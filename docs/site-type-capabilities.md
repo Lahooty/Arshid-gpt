@@ -2,7 +2,7 @@
 
 ## Product model
 
-Arshida V1 manages one website per deployment/account. This model configures that single website; it is not a multi-site CMS and does not provide a site registry or multi-site administration. The common website foundation is separated from specialized capabilities.
+Arshida V1 manages one website per installation and one independent database. This model configures that single website; it is not a multi-site CMS and does not provide a site registry or multi-site administration. There is no tenant or membership layer. The common website foundation is separated from specialized capabilities.
 
 Site Type -> Capability Profile -> Enabled/Provisioned Capabilities
 
@@ -85,9 +85,9 @@ Every change between two existing site profiles is represented by a durable migr
 - If a member's primary group is incompatible with the destination, the member is moved to Site Manager (1190) only under the approved downgrade management-group rule; otherwise the fallback is General Site Member (1300). Owner (1000) and Super Admin (1010) are never rewritten. For members whose primary group changes, site-specific group-role links are removed, active/pending responsibility assignments are revoked, direct permission overrides are removed, and the SID is regenerated. Compatible group assignments and their permissions are retained.
 - A failed migration keeps the site blocked. Retry is Owner-only, atomically claims the failed record, restores the active lock, and resumes from the last committed checkpoint. Re-running a completed job is a no-op. The target profile is not exposed until the reconciliation succeeds.
 
-**Single-site architecture:** Each account/deployment configures exactly one website. Migration reconciles that site's membership and access state; it does not model or migrate a user's memberships across multiple websites. `tenant_id` is an account-isolation key, not a multi-site product feature.
+**Single-site architecture:** Each account/deployment configures exactly one website. Migration reconciles direct user, role, responsibility and permission state within this installation. It does not model or migrate memberships across websites; separate websites use separate installations and databases.
 
-Migration acceptance requires all 30 directed paths to complete under automated tests, active/inactive membership coverage, target group compatibility, role-link/responsibility/override reconciliation when a group changes, SID invariants, idempotent completion, duplicate prevention, and checkpoint recovery. Business-data migration is not claimed for product/order/learning handlers that do not yet exist; those capabilities remain subject to the separate site-type capability acceptance matrix. A queue worker must be running for migrations to complete.
+Migration acceptance requires all 30 directed paths to complete under automated tests, active/suspended user coverage, target group compatibility, role-link/responsibility/override reconciliation when a group changes, SID invariants, idempotent completion, duplicate prevention, and checkpoint recovery. Business-data migration is not claimed for product/order/learning handlers that do not yet exist; those capabilities remain subject to the separate site-type capability acceptance matrix. A queue worker must be running for migrations to complete.
 
 ## Provisioning rules
 
