@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Modules\Asset\Infrastructure\Persistence\Models;
 
-use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -47,14 +46,6 @@ final class SiteMediaAsset extends Model
             'duration_ms' => 'integer',
             'metadata' => 'array',
         ];
-    }
-
-    /** @param Builder<SiteMediaAsset> $query
-     * @return Builder<SiteMediaAsset>
-     */
-    public function scopeForTenant(Builder $query, string $tenantId): Builder
-    {
-        return $query;
     }
 
     /** @return BelongsTo<SiteMediaFolder, $this> */
