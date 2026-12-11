@@ -82,7 +82,7 @@ final readonly class SaveContentPage
             }
 
             if ($page->id !== null) {
-                $this->mediaUsages->syncContentPage($tenantId, $page->id, $page->blocks);
+                $this->mediaUsages->syncContentPage($page->id, $page->blocks);
             }
 
             if ($page->id !== null && $page->authorUserId !== null
