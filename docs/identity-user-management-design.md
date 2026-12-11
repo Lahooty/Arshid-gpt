@@ -1,5 +1,5 @@
 # Arshida Identity & Work Management — Architecture Design
-**Status:** Conceptual architecture proposal; the initial responsibility-model backend slice has been explicitly authorized, while other unresolved decisions remain unapproved  
+**Status:** Historical conceptual design. Its membership and multi-site assumptions are superseded by ADR 0002; use the direct-user, single-installation rules below for implementation  
 **Scope:** Conceptual model, user-management UX, authorization, ownership, human and AI identities  
 **Repository branch reviewed:** `backend`  
 **Implementation policy:** This document does not authorize code, schema, API, migration, or permission changes.
@@ -13,13 +13,13 @@ A person should see a focused work environment for the work they are assigned, n
 ## 2. Core design principles
 
 1. **Work first, roles last.** Users are assigned responsibilities and capabilities, not merely a generic role label.
-2. **Separate concepts.** Identity, site membership, organizational placement, responsibility, capability, scope, and approval authority are distinct.
+2. **Separate concepts.** Identity, organizational placement, responsibility, role, permission, scope, and approval authority are distinct.
 3. **Least privilege by default.** A new member receives no operational capabilities until a responsibility is assigned.
 4. **Templates and customization.** Arshida provides editable responsibility templates; a site Owner may create a custom responsibility.
 5. **Task-oriented UX.** Use understandable forms, guided workflows, and capability summaries instead of exposing database-like permission tables to ordinary administrators.
 6. **Backend is authoritative.** UI visibility is only a usability layer; server-side checks apply to API, jobs, integrations, and AI tools.
 7. **Explicit high-risk handling.** Sensitive operations can require an approval workflow, an allowed range, or both.
-8. **Tenant/site isolation.** Every membership, assignment, approval, and audit query is scoped to the active site/account context.
+8. **Installation isolation.** Each installation has one website and one database. Users, assignments, approvals, and audit records belong directly to that installation; there is no tenant or membership layer.
 9. **No implicit elevation.** Names, numeric levels, organizational position, AI status, or a role label never grant authority by themselves.
 10. **No speculative modules.** Implement this model incrementally as a vertical slice; do not create tables for every future business context at once.
 
@@ -35,11 +35,11 @@ An **Identity** is the durable login/principal record. The identity type determi
 
 Human, automation, and AI identities must not share credentials or masquerade as one another. An AI agent does not become a human user, Owner, or unrestricted administrator. Every non-human principal must have an explicit owner/operator, lifecycle state, allowed tools, and audit trail. AI actions use the same application contracts as human actions but are additionally constrained by agent policy and human-approval requirements.
 
-### 3.2 Site membership
+### 3.2 Installation-local user identity
 
-A **Membership** links an identity to one site/account and has its own status (invited, active, suspended, revoked), joined/ended timestamps, and site-specific assignments. Authentication alone does not imply access to a site. All site data access requires an active membership or an explicit public endpoint.
+A user account belongs directly to the one website served by this installation. There is no site membership, tenant membership, invitation-based membership join, or cross-site identity resolution. A separate website requires a separate installation and database.
 
-A person's global profile is separate from their site-specific membership. The same human identity may participate in more than one site, but permissions never carry over automatically between sites.
+The user's account status, direct role assignments, group assignments, permission overrides, responsibility assignments, profile, and activity history are stored against the user's `user_id`. Suspending or deleting a user is an installation-local account lifecycle operation; it must preserve audit history and follow the defined content-ownership and personal-media rules.
 
 ### 3.3 Organizational units
 
@@ -114,11 +114,11 @@ Record security-relevant events: invitation, activation/suspension, assignment c
 Authorization is evaluated in this order:
 
 1. Authenticate the principal and determine its identity type.
-2. Resolve the active site from trusted authenticated context—not from a client-supplied tenant ID.
-3. Require an active membership (or an explicitly designed system-level contract).
-4. Enforce immutable Owner rules for the current site.
-5. Resolve capabilities from active responsibilities and explicit user-specific assignments/overrides.
-6. Apply scope and constraints.
+2. Resolve the installation from the running application and its independent database; never accept a client-supplied tenant or site identifier.
+3. Require an active user account.
+4. Enforce the immutable Owner invariant for this installation.
+5. Resolve default permissions from the user's roles, then apply explicit per-user permission overrides and additional assignments.
+6. Apply data scope and constraints.
 7. Apply risk policy: direct execution, bounded execution, or approval required.
 8. Record the outcome and any state change in the audit trail.
 
@@ -134,7 +134,7 @@ Authorization is evaluated in this order:
 
 ### Owner invariant
 
-The site's Owner is a unique, immutable relationship established when the site/account is created. Ownership is not a transferable responsibility or role. A delegated capability does not transfer ownership or make its recipient an Owner.
+The installation's Owner is a unique, immutable relationship established by the one-time setup transaction. Ownership is not a transferable responsibility or role. A delegated capability does not transfer ownership or make its recipient an Owner.
 
 The Owner may manage normal site responsibilities and assignments. No normal administrator, manager, custom responsibility, group, or AI agent can create another Owner, transfer ownership, or alter the authoritative Owner reference. Recovery or legal account succession, if ever required, must be a separate explicitly designed platform-level process—not a normal site permission.
 
