@@ -2,10 +2,10 @@
 
 declare(strict_types=1);
 
-namespace Modules\\Url\\Application;
+namespace Modules\Url\Application;
 
-use Modules\\Url\\Domain\\Url\\UrlIdentity;
-use Modules\\Url\\Domain\\Url\\UrlIdentityRepository;
+use Modules\Url\Domain\Url\UrlIdentity;
+use Modules\Url\Domain\Url\UrlIdentityRepository;
 
 final readonly class SitemapService
 {

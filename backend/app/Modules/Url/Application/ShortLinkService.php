@@ -2,12 +2,12 @@
 
 declare(strict_types=1);
 
-namespace Modules\\Url\\Application;
+namespace Modules\Url\Application;
 
-use Illuminate\\Support\\Str;
-use Modules\\Url\\Domain\\ShortLink\\ShortLink;
-use Modules\\Url\\Domain\\ShortLink\\ShortLinkRepository;
-use Modules\\Url\\Domain\\Url\\UrlIdentityRepository;
+use Illuminate\Support\Str;
+use Modules\Url\Domain\ShortLink\ShortLink;
+use Modules\Url\Domain\ShortLink\ShortLinkRepository;
+use Modules\Url\Domain\Url\UrlIdentityRepository;
 
 final readonly class ShortLinkService
 {
@@ -16,15 +16,15 @@ final readonly class ShortLinkService
     public function create(string $urlIdentityId): ShortLink
     {
         if ($this->identities->findById($urlIdentityId) === null) {
-            throw new \\DomainException('URL identity not found.');
+            throw new \DomainException('URL identity not found.');
         }
         for ($attempt = 0; $attempt < 5; $attempt++) {
             $code = Str::random(8);
             if ($this->shortLinks->findByCode($code) !== null) continue;
             $shortLink = new ShortLink((string) Str::uuid(), $code, $urlIdentityId);
             try { $this->shortLinks->save($shortLink); return $shortLink; }
-            catch (\\Throwable $e) { if ($attempt === 4) throw $e; }
+            catch (\Throwable $e) { if ($attempt === 4) throw $e; }
         }
-        throw new \\RuntimeException('Unable to allocate a unique short-link code.');
+        throw new \RuntimeException('Unable to allocate a unique short-link code.');
     }
 }

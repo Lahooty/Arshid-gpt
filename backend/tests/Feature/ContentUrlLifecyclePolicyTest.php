@@ -2,14 +2,14 @@
 
 declare(strict_types=1);
 
-namespace Tests\\Feature;
+namespace Tests\Feature;
 
-use Illuminate\\Foundation\\Testing\\RefreshDatabase;
-use Illuminate\\Support\\Facades\\DB;
-use Modules\\Settings\\Application\\Url\\TenantUrlSettingsRepository;
-use Modules\\Settings\\Domain\\Url\\UrlSettings;
-use Modules\\Url\\Application\\UrlIdentityService;
-use Tests\\TestCase;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
+use Modules\Settings\Application\Url\TenantUrlSettingsRepository;
+use Modules\Settings\Domain\Url\UrlSettings;
+use Modules\Url\Application\UrlIdentityService;
+use Tests\TestCase;
 
 final class ContentUrlLifecyclePolicyTest extends TestCase
 {

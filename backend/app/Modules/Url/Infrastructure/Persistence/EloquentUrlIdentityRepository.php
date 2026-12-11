@@ -2,13 +2,13 @@
 
 declare(strict_types=1);
 
-namespace Modules\\Url\\Infrastructure\\Persistence;
+namespace Modules\Url\Infrastructure\Persistence;
 
 use DateTimeImmutable;
-use Modules\\Url\\Domain\\Url\\Slug;
-use Modules\\Url\\Domain\\Url\\UrlIdentity;
-use Modules\\Url\\Domain\\Url\\UrlIdentityRepository;
-use Modules\\Url\\Domain\\Url\\UrlPattern;
+use Modules\Url\Domain\Url\Slug;
+use Modules\Url\Domain\Url\UrlIdentity;
+use Modules\Url\Domain\Url\UrlIdentityRepository;
+use Modules\Url\Domain\Url\UrlPattern;
 
 final class EloquentUrlIdentityRepository implements UrlIdentityRepository
 {

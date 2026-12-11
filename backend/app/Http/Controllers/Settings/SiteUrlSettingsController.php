@@ -2,16 +2,16 @@
 
 declare(strict_types=1);
 
-namespace App\\Http\\Controllers\\Settings;
+namespace App\Http\Controllers\Settings;
 
-use App\\Http\\Controllers\\Controller;
-use Illuminate\\Http\\JsonResponse;
-use Illuminate\\Http\\Request;
-use Modules\\Settings\\Application\\Site\\SelectSiteType;
-use Modules\\Settings\\Application\\Url\\TenantUrlSettingsRepository;
-use Modules\\Settings\\Domain\\Site\\Capability;
-use Modules\\Settings\\Domain\\Url\\UrlPatternKey;
-use Modules\\Settings\\Domain\\Url\\UrlSettings;
+use App\Http\Controllers\Controller;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+use Modules\Settings\Application\Site\SelectSiteType;
+use Modules\Settings\Application\Url\TenantUrlSettingsRepository;
+use Modules\Settings\Domain\Site\Capability;
+use Modules\Settings\Domain\Url\UrlPatternKey;
+use Modules\Settings\Domain\Url\UrlSettings;
 
 final class SiteUrlSettingsController extends Controller
 {
@@ -42,7 +42,7 @@ final class SiteUrlSettingsController extends Controller
             abort_if($patternKey->isCommerce() && ! $commerce, 422, 'Commerce URL pattern is unavailable for this site type.');
         }
         try { $urls->save(UrlSettings::fromArray($attributes)); }
-        catch (\\InvalidArgumentException $exception) { abort(422, $exception->getMessage()); }
+        catch (\InvalidArgumentException $exception) { abort(422, $exception->getMessage()); }
         return $this->show($request, $siteTypes, $urls);
     }
 }

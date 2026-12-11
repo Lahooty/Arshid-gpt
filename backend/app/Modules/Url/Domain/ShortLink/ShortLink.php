@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Modules\\Url\\Domain\\ShortLink;
+namespace Modules\Url\Domain\ShortLink;
 
 use InvalidArgumentException;
 

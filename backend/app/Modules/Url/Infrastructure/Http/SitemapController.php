@@ -2,10 +2,10 @@
 
 declare(strict_types=1);
 
-namespace Modules\\Url\\Infrastructure\\Http;
+namespace Modules\Url\Infrastructure\Http;
 
-use Illuminate\\Http\\Response;
-use Modules\\Url\\Application\\SitemapService;
+use Illuminate\Http\Response;
+use Modules\Url\Application\SitemapService;
 
 final readonly class SitemapController
 {

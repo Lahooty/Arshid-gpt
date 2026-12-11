@@ -2,11 +2,11 @@
 
 declare(strict_types=1);
 
-namespace Modules\\Settings\\Infrastructure\\Persistence;
+namespace Modules\Settings\Infrastructure\Persistence;
 
-use Modules\\Settings\\Application\\Url\\TenantUrlSettingsRepository;
-use Modules\\Settings\\Domain\\Url\\UrlSettings;
-use Modules\\Settings\\Infrastructure\\Persistence\\Models\\TenantUrlSetting;
+use Modules\Settings\Application\Url\TenantUrlSettingsRepository;
+use Modules\Settings\Domain\Url\UrlSettings;
+use Modules\Settings\Infrastructure\Persistence\Models\TenantUrlSetting;
 
 final class EloquentTenantUrlSettingsRepository implements TenantUrlSettingsRepository
 {

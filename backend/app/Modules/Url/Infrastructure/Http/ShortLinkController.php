@@ -2,11 +2,11 @@
 
 declare(strict_types=1);
 
-namespace Modules\\Url\\Infrastructure\\Http;
+namespace Modules\Url\Infrastructure\Http;
 
-use Illuminate\\Http\\RedirectResponse;
-use Modules\\Url\\Domain\\ShortLink\\ShortLinkRepository;
-use Modules\\Url\\Domain\\Url\\UrlIdentityRepository;
+use Illuminate\Http\RedirectResponse;
+use Modules\Url\Domain\ShortLink\ShortLinkRepository;
+use Modules\Url\Domain\Url\UrlIdentityRepository;
 
 final readonly class ShortLinkController
 {

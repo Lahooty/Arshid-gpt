@@ -2,13 +2,13 @@
 
 declare(strict_types=1);
 
-namespace Tests\\Feature;
+namespace Tests\Feature;
 
-use Illuminate\\Foundation\\Testing\\RefreshDatabase;
-use Modules\\Settings\\Application\\Url\\TenantUrlSettingsRepository;
-use Modules\\Settings\\Domain\\Url\\UrlPatternKey;
-use Modules\\Settings\\Domain\\Url\\UrlSettings;
-use Tests\\TestCase;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Modules\Settings\Application\Url\TenantUrlSettingsRepository;
+use Modules\Settings\Domain\Url\UrlPatternKey;
+use Modules\Settings\Domain\Url\UrlSettings;
+use Tests\TestCase;
 
 final class SiteUrlSettingsTest extends TestCase
 {
@@ -26,7 +26,7 @@ final class SiteUrlSettingsTest extends TestCase
 
     public function test_unknown_placeholder_is_rejected(): void
     {
-        $this->expectException(\\InvalidArgumentException::class);
+        $this->expectException(\InvalidArgumentException::class);
         new UrlSettings('/', [UrlPatternKey::PAGE->value => '/pages/{id}']);
     }
 

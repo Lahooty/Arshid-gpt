@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Modules\\Url\\Domain\\Url;
+namespace Modules\Url\Domain\Url;
 
 interface UrlIdentityRepository
 {

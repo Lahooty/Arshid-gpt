@@ -2,12 +2,12 @@
 
 declare(strict_types=1);
 
-namespace Modules\\Url\\Infrastructure\\Consumers;
+namespace Modules\Url\Infrastructure\Consumers;
 
-use App\\Infrastructure\\EventBus\\IntegrationEventPublished;
-use Illuminate\\Support\\Facades\\DB;
+use App\Infrastructure\EventBus\IntegrationEventPublished;
+use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
-use Modules\\Url\\Application\\UrlIdentityService;
+use Modules\Url\Application\UrlIdentityService;
 use RuntimeException;
 
 final readonly class SyncPublishedContentUrlIdentity

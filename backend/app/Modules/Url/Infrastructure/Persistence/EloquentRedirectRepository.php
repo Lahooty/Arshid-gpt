@@ -2,10 +2,10 @@
 
 declare(strict_types=1);
 
-namespace Modules\\Url\\Infrastructure\\Persistence;
+namespace Modules\Url\Infrastructure\Persistence;
 
-use Modules\\Url\\Domain\\Redirect\\Redirect;
-use Modules\\Url\\Domain\\Redirect\\RedirectRepository;
+use Modules\Url\Domain\Redirect\Redirect;
+use Modules\Url\Domain\Redirect\RedirectRepository;
 
 final class EloquentRedirectRepository implements RedirectRepository
 {

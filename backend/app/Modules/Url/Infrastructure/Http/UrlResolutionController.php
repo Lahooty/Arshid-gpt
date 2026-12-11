@@ -2,12 +2,12 @@
 
 declare(strict_types=1);
 
-namespace Modules\\Url\\Infrastructure\\Http;
+namespace Modules\Url\Infrastructure\Http;
 
-use Illuminate\\Support\\Facades\\DB;
-use Modules\\Url\\Domain\\Redirect\\RedirectRepository;
-use Modules\\Url\\Domain\\Url\\UrlIdentityRepository;
-use Symfony\\Component\\HttpFoundation\\Response;
+use Illuminate\Support\Facades\DB;
+use Modules\Url\Domain\Redirect\RedirectRepository;
+use Modules\Url\Domain\Url\UrlIdentityRepository;
+use Symfony\Component\HttpFoundation\Response;
 
 final readonly class UrlResolutionController
 {
