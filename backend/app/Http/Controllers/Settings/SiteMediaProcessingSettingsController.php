@@ -18,7 +18,7 @@ final class SiteMediaProcessingSettingsController extends Controller
 
     public function show(Request $request, CurrentAccount $accounts): JsonResponse
     {
-        [$tenantId] = $this->identity($request, $accounts);
+        $this->identity($request, $accounts);
         $library = $this->library($request);
         $table = $library === 'site' ? 'site_media_processing_settings' : 'user_media_processing_settings';
         $row = DB::table($table)->where('id', 1)->first();
@@ -36,7 +36,7 @@ final class SiteMediaProcessingSettingsController extends Controller
 
     public function update(Request $request, CurrentAccount $accounts): JsonResponse
     {
-        [$tenantId, $userId] = $this->identity($request, $accounts);
+        $userId = $this->identity($request, $accounts);
         $library = $this->library($request);
         $table = $library === 'site' ? 'site_media_processing_settings' : 'user_media_processing_settings';
         $eventsTable = $library === 'site' ? 'site_media_processing_setting_events' : 'user_media_processing_setting_events';
@@ -114,7 +114,7 @@ final class SiteMediaProcessingSettingsController extends Controller
             return response()->json(['message' => 'حجم تنظیمات رسانه بیش از حد مجاز است.'], 422);
         }
 
-        $result = DB::transaction(function () use ($tenantId, $userId, $validated, $configuration, $request, $table, $eventsTable): array {
+        $result = DB::transaction(function () use ($userId, $validated, $configuration, $request, $table, $eventsTable): array {
             $settingsQuery = DB::table($table);
             $row = (clone $settingsQuery)->lockForUpdate()->first();
             if ($row === null) {
@@ -181,14 +181,13 @@ final class SiteMediaProcessingSettingsController extends Controller
         return $library;
     }
 
-    /** @return array{0: string, 1: int} */
-    private function identity(Request $request, CurrentAccount $accounts): array
+    private function identity(Request $request, CurrentAccount $accounts): int
     {
         $userId = (int) $request->user()->getAuthIdentifier();
         $account = $accounts->forUser($userId);
         abort_if($account === null, 403, 'حساب کاربری به فضای کاری معتبری متصل نیست.');
 
-        return [(string) $account->tenant_id, $userId];
+        return $userId;
     }
 
     /**
