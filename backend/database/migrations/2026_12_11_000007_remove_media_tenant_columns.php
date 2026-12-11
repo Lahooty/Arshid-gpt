@@ -47,6 +47,68 @@ return new class extends Migration
                 $table->dropColumn('tenant_id');
             });
         }
+
+        Schema::table('site_media_folders', function (Blueprint $table): void {
+            $table->unique(['parent_id', 'slug'], 'site_media_folder_parent_slug_single_site_unique');
+            $table->index(['parent_id', 'sort_order']);
+        });
+        Schema::table('site_media_assets', function (Blueprint $table): void {
+            $table->unique('upload_key', 'site_media_upload_key_single_site_unique');
+            $table->index(['folder_id', 'created_at']);
+            $table->index(['mime_type', 'created_at']);
+        });
+        Schema::table('site_media_asset_versions', function (Blueprint $table): void {
+            $table->unique(['asset_id', 'version_number'], 'site_media_version_single_site_unique');
+        });
+        Schema::table('site_media_derivatives', function (Blueprint $table): void {
+            $table->index(['asset_id', 'variant'], 'site_media_derivative_single_site_lookup');
+        });
+        Schema::table('site_media_usages', function (Blueprint $table): void {
+            $table->unique(['asset_id', 'content_type', 'content_id', 'usage_key'], 'site_media_usage_single_site_unique');
+            $table->index('asset_id', 'site_media_usage_asset_lookup');
+        });
+        Schema::table('site_media_watermark_presets', function (Blueprint $table): void {
+            $table->index(['folder_id', 'is_default'], 'site_media_watermark_single_site_lookup');
+        });
+        Schema::table('site_media_audit_events', function (Blueprint $table): void {
+            $table->index(['action', 'created_at'], 'site_media_audit_single_site_lookup');
+        });
+        Schema::table('user_media_folders', function (Blueprint $table): void {
+            $table->unique(['owner_user_id', 'parent_id', 'slug'], 'user_media_folder_owner_parent_slug_unique');
+            $table->index(['owner_user_id', 'parent_id', 'sort_order'], 'user_media_folder_owner_parent_sort_idx');
+        });
+        Schema::table('user_media_assets', function (Blueprint $table): void {
+            $table->unique(['owner_user_id', 'upload_key'], 'user_media_upload_owner_key_unique');
+            $table->index(['owner_user_id', 'folder_id', 'created_at'], 'user_media_owner_folder_created_idx');
+            $table->index(['owner_user_id', 'mime_type', 'created_at'], 'user_media_owner_mime_created_idx');
+        });
+        Schema::table('user_media_asset_versions', function (Blueprint $table): void {
+            $table->unique(['owner_user_id', 'asset_id', 'version_number'], 'user_media_version_owner_asset_unique');
+        });
+        Schema::table('user_media_derivatives', function (Blueprint $table): void {
+            $table->index(['owner_user_id', 'asset_id', 'variant'], 'user_media_derivative_owner_lookup');
+        });
+        Schema::table('user_media_watermark_presets', function (Blueprint $table): void {
+            $table->unique(['owner_user_id', 'name'], 'user_media_watermark_owner_name_unique');
+        });
+        Schema::table('user_media_audit_events', function (Blueprint $table): void {
+            $table->index(['owner_user_id', 'action', 'created_at'], 'user_media_audit_owner_lookup');
+        });
+        Schema::table('media_asset_transfer_lineages', function (Blueprint $table): void {
+            $table->unique(['lineage_id', 'destination_library', 'source_library', 'source_asset_id'], 'media_transfer_single_install_unique');
+            $table->index(['destination_library', 'destination_asset_id'], 'media_transfer_destination_lookup');
+            $table->index(['source_library', 'source_asset_id'], 'media_transfer_source_lookup');
+        });
+        Schema::table('media_upload_idempotencies', function (Blueprint $table): void {
+            $table->unique(['library', 'owner_scope', 'idempotency_key'], 'media_upload_single_install_unique');
+            $table->index(['library', 'asset_id'], 'media_upload_single_install_asset_idx');
+        });
+        Schema::table('media_asset_purge_operations', function (Blueprint $table): void {
+            $table->index(['status', 'available_at', 'updated_at'], 'media_purge_single_install_lookup');
+        });
+        Schema::table('user_media_library_settings', function (Blueprint $table): void {
+            $table->unique('owner_user_id', 'user_media_settings_owner_single_install_unique');
+        });
     }
 
     public function down(): void
