@@ -130,74 +130,42 @@ return new class extends Migration
 
     private function consolidateSingleInstallationRows(): void
     {
-        foreach (['site_media_library_settings', 'site_media_processing_settings', 'user_media_processing_settings'] as $table) {
-            if (! Schema::hasTable($table) || ! Schema::hasColumn($table, 'tenant_id')) {
+        // Removing the tenant discriminator can make formerly distinct keys
+        // collide. Never delete, rename, or null out media/history rows to make
+        // the new unique indexes fit. Abort before schema changes instead.
+        $checks = [
+            ['site_media_library_settings', ['id']],
+            ['site_media_processing_settings', ['id']],
+            ['user_media_processing_settings', ['owner_user_id']],
+            ['user_media_library_settings', ['owner_user_id']],
+            ['site_media_assets', ['upload_key']],
+            ['user_media_assets', ['owner_user_id', 'upload_key']],
+            ['media_upload_idempotencies', ['library', 'owner_scope', 'idempotency_key']],
+            ['site_media_usages', ['asset_id', 'content_type', 'content_id', 'usage_key']],
+            ['site_media_folders', ['parent_id', 'slug']],
+            ['user_media_folders', ['owner_user_id', 'parent_id', 'slug']],
+            ['site_media_asset_versions', ['asset_id', 'version_number']],
+            ['user_media_asset_versions', ['owner_user_id', 'asset_id', 'version_number']],
+            ['media_asset_transfer_lineages', ['lineage_id', 'destination_library', 'source_library', 'source_asset_id']],
+        ];
+
+        foreach ($checks as [$table, $columns]) {
+            if (! Schema::hasTable($table) || ! Schema::hasColumn($table, $columns[0])) {
                 continue;
             }
-            $rows = DB::table($table)->orderByRaw("CASE WHEN tenant_id = 'primary' THEN 0 ELSE 1 END")->orderBy('id')->get();
-            $keep = $rows->first();
-            if ($keep === null) {
-                continue;
-            }
-            DB::table($table)->where('id', '<>', $keep->id)->delete();
-            if ((int) $keep->id !== 1) {
-                DB::table($table)->where('id', $keep->id)->update(['id' => 1]);
-            }
-        }
 
-        if (Schema::hasTable('user_media_library_settings') && Schema::hasColumn('user_media_library_settings', 'tenant_id')) {
-            $rows = DB::table('user_media_library_settings')->orderBy('id')->get();
-            foreach ($rows->groupBy('owner_user_id') as $ownerRows) {
-                $keep = $ownerRows->sortBy(fn ($row): int => $row->tenant_id === 'primary' ? 0 : 1)->first();
-                DB::table('user_media_library_settings')->where('owner_user_id', $keep->owner_user_id)->where('id', '<>', $keep->id)->delete();
+            $query = DB::table($table)->select($columns)->groupBy($columns)->havingRaw('COUNT(*) > 1');
+            if (in_array('upload_key', $columns, true) || in_array('idempotency_key', $columns, true)) {
+                $query->whereNotNull(in_array('upload_key', $columns, true) ? 'upload_key' : 'idempotency_key');
             }
-        }
 
-        foreach ([
-            ['site_media_assets', fn ($row): string => (string) $row->upload_key],
-            ['user_media_assets', fn ($row): string => $row->owner_user_id.'|'.(string) $row->upload_key],
-        ] as [$table, $key]) {
-            if (! Schema::hasTable($table) || ! Schema::hasColumn($table, 'tenant_id')) {
-                continue;
-            }
-            $rows = DB::table($table)->whereNotNull('upload_key')->orderBy('id')->get();
-            foreach ($rows->groupBy($key) as $duplicates) {
-                foreach ($duplicates->skip(1) as $duplicate) {
-                    DB::table($table)->where('id', $duplicate->id)->update(['upload_key' => null]);
-                }
-            }
-        }
-
-        if (Schema::hasTable('media_upload_idempotencies') && Schema::hasColumn('media_upload_idempotencies', 'tenant_id')) {
-            $rows = DB::table('media_upload_idempotencies')->orderByDesc('id')->get();
-            foreach ($rows->groupBy(fn ($row): string => $row->library.'|'.$row->owner_scope.'|'.$row->idempotency_key) as $duplicates) {
-                $keepId = $duplicates->first()->id;
-                DB::table('media_upload_idempotencies')->whereIn('id', $duplicates->pluck('id')->filter(fn ($id): bool => (int) $id !== (int) $keepId)->all())->delete();
-            }
-        }
-
-        if (Schema::hasTable('site_media_usages') && Schema::hasColumn('site_media_usages', 'tenant_id')) {
-            $rows = DB::table('site_media_usages')->orderByDesc('id')->get();
-            foreach ($rows->groupBy(fn ($row): string => $row->asset_id.'|'.$row->content_type.'|'.$row->content_id.'|'.$row->usage_key) as $duplicates) {
-                $keepId = $duplicates->first()->id;
-                DB::table('site_media_usages')->whereIn('id', $duplicates->pluck('id')->filter(fn ($id): bool => (int) $id !== (int) $keepId)->all())->delete();
-            }
-        }
-
-        foreach ([
-            ['site_media_folders', fn ($row): string => (string) ($row->parent_id ?? 'root').'|'.$row->slug],
-            ['user_media_folders', fn ($row): string => $row->owner_user_id.'|'.(string) ($row->parent_id ?? 'root').'|'.$row->slug],
-        ] as [$table, $key]) {
-            if (! Schema::hasTable($table) || ! Schema::hasColumn($table, 'tenant_id')) {
-                continue;
-            }
-            $rows = DB::table($table)->orderBy('id')->get();
-            foreach ($rows->groupBy($key) as $duplicates) {
-                foreach ($duplicates->skip(1) as $duplicate) {
-                    DB::table($table)->where('id', $duplicate->id)->update([
-                        'slug' => substr((string) $duplicate->slug, 0, 120).'-'.(int) $duplicate->id,
-                    ]);
-                }
+            if ($query->exists()) {
+                throw new RuntimeException(
+                    'Cannot remove media tenant scope: duplicate key values exist in '
+                    .$table.' for ['.implode(', ', $columns).']. '
+                    .'No media, settings, idempotency, usage, version, or audit rows were changed. '
+                    .'Reconcile the conflicting keys explicitly and rerun migrations.',
+                );
             }
         }
     }
