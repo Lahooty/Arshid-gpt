@@ -82,7 +82,7 @@ final class InstallationSetupTest extends TestCase
 
     public function test_setup_refuses_to_claim_ownership_when_legacy_users_already_exist(): void
     {
-        \\App\\Models\\User::factory()->create([
+        \App\Models\User::factory()->create([
             'email' => 'legacy-user@example.test',
         ]);
 
