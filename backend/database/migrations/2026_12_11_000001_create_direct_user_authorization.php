@@ -11,6 +11,44 @@ return new class extends Migration
 {
     public function up(): void
     {
+        // Validate the legacy boundary before creating or copying anything.
+        if (DB::table('accounts')->where('status', 'active')->whereNull('owner_user_id')->exists()) {
+            throw new RuntimeException(
+                'Cannot create the installation Owner: an active legacy account has no owner_user_id. '
+                .'No authorization records were changed.',
+            );
+        }
+
+        $ownerCount = DB::table('accounts')->where('status', 'active')
+            ->whereNotNull('owner_user_id')->distinct()->count('owner_user_id');
+        if ($ownerCount > 1) {
+            throw new RuntimeException(
+                "Cannot create a single installation Owner: {$ownerCount} distinct active account owners exist. "
+                .'Verify the intended Owner before rerunning; no records were changed.',
+            );
+        }
+
+        $duplicateMembership = DB::table('identity_memberships')
+            ->select('user_id')->groupBy('user_id')->havingRaw('COUNT(*) > 1')->first();
+        if ($duplicateMembership !== null) {
+            throw new RuntimeException(
+                "Cannot migrate membership responsibilities: user {$duplicateMembership->user_id} has multiple legacy memberships. "
+                .'Reconcile the membership records before rerunning; no records were changed.',
+            );
+        }
+
+        $duplicateResponsibility = DB::table('identity_membership_responsibilities as mr')
+            ->join('identity_memberships as m', 'm.id', '=', 'mr.membership_id')
+            ->select(['m.user_id', 'mr.responsibility_id'])
+            ->groupBy(['m.user_id', 'mr.responsibility_id'])
+            ->havingRaw('COUNT(*) > 1')->first();
+        if ($duplicateResponsibility !== null) {
+            throw new RuntimeException(
+                "Cannot migrate responsibility assignments: user {$duplicateResponsibility->user_id} "
+                ."has multiple assignments for responsibility {$duplicateResponsibility->responsibility_id}. "
+                .'No assignments were copied or deleted.',
+            );
+        }
         Schema::create('identity_site_owner', function (Blueprint $table): void {
             $table->id();
             $table->foreignId('user_id')->unique()->constrained('users')->cascadeOnDelete();
