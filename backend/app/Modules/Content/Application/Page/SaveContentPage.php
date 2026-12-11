@@ -107,11 +107,13 @@ final readonly class SaveContentPage
                         title: $page->title,
                         slug: $page->slug,
                         publishedAt: new \DateTimeImmutable,
-                    )
+                    ),
+                    $tenantId,
                 );
             } elseif ($page->id !== null && $previous?->status === 'published' && $page->status === 'draft') {
                 $this->events->publish(
-                    new ContentPageUnpublished($page->id, new \DateTimeImmutable)
+                    new ContentPageUnpublished($page->id, new \DateTimeImmutable),
+                    $tenantId,
                 );
             }
 
