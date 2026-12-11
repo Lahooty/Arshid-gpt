@@ -415,7 +415,7 @@ final class MediaLibraryController extends Controller
             return $this->failure('FILE_PROCESSING_FAILED', 'خواندن فایل انجام نشد؛ لطفاً دوباره تلاش کنید.', 422);
         }
 
-        $scanFailure = $this->scanForMalware($sourcePath, $sourceContents, $library, $tenantId, $userId, $request);
+        $scanFailure = $this->scanForMalware($sourcePath, $sourceContents, $library, $userId, $request);
         if ($scanFailure !== null) {
             return $scanFailure;
         }
@@ -1004,7 +1004,7 @@ final class MediaLibraryController extends Controller
             return $this->failure('FILE_PROCESSING_FAILED', 'خواندن فایل جایگزین انجام نشد.', 422);
         }
 
-        $scanFailure = $this->scanForMalware($sourcePath, $contents, $library, $tenantId, $userId, $request);
+        $scanFailure = $this->scanForMalware($sourcePath, $contents, $library, $userId, $request);
         if ($scanFailure !== null) {
             return $scanFailure;
         }
@@ -4338,7 +4338,6 @@ final class MediaLibraryController extends Controller
         string $sourcePath,
         string $contents,
         string $library,
-        string $tenantId,
         int $actorUserId,
         Request $request,
     ): ?JsonResponse {
@@ -4347,7 +4346,6 @@ final class MediaLibraryController extends Controller
             $result = app(MalwareScanService::class)->scan(
                 $sourcePath,
                 $library,
-                $tenantId,
                 $actorUserId,
                 is_string($requestId) ? $requestId : null,
             );
