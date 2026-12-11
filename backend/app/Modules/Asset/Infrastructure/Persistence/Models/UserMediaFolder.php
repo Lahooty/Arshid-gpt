@@ -29,7 +29,7 @@ final class UserMediaFolder extends Model
     /** @param Builder<UserMediaFolder> $query
      * @return Builder<UserMediaFolder>
      */
-    public function scopeForOwner(Builder $query, string $tenantId, int $ownerUserId): Builder
+    public function scopeForOwner(Builder $query, int $ownerUserId): Builder
     {
         return $query->where('owner_user_id', $ownerUserId);
     }
