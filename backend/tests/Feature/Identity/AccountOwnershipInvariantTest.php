@@ -29,6 +29,36 @@ final class AccountOwnershipInvariantTest extends TestCase
         DB::table('users')->where('id', $owner->id)->delete();
     }
 
+    public function test_owner_bootstrap_updates_the_existing_site_settings_row_without_creating_another(): void
+    {
+        DB::table('site_settings')->insert([
+            'id' => 9,
+            'country_code' => 'US',
+            'timezone' => 'America/New_York',
+            'calendar_system' => 'gregorian',
+            'locale' => 'en',
+            'week_starts_on' => 1,
+            'use_24_hour_clock' => true,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        app(BootstrapOwner::class)->execute(
+            'Settings Owner',
+            'settings-owner@example.test',
+            'password',
+            SiteCountryCode::AZ,
+        );
+
+        self::assertSame(1, DB::table('site_settings')->count());
+        self::assertDatabaseHas('site_settings', [
+            'id' => 9,
+            'country_code' => 'AZ',
+            'timezone' => 'UTC',
+        ]);
+        self::assertDatabaseMissing('site_settings', ['id' => 1]);
+    }
+
     public function test_installation_has_exactly_one_owner_record_after_bootstrap(): void
     {
         $owner = app(BootstrapOwner::class)->execute(
