@@ -2561,7 +2561,7 @@ final class MediaLibraryController extends Controller
         $this->identity($request, $accounts);
         abort_unless($this->library($library) === 'site', 404);
 
-        return response()->json($altText->history('installation', (int) $assetId));
+        return response()->json($altText->history((int) $assetId));
     }
 
     public function saveUsageAlt(
@@ -2583,7 +2583,6 @@ final class MediaLibraryController extends Controller
         ]);
 
         return response()->json(['usage' => $altText->save(
-            'installation',
             $userId,
             (int) $assetId,
             $validated['content_type'],
