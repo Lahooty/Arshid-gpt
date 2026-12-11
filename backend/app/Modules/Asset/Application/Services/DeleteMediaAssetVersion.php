@@ -31,7 +31,7 @@ final class DeleteMediaAssetVersion
             $versionTable = $library === 'site' ? 'site_media_asset_versions' : 'user_media_asset_versions';
             $auditTable = $library === 'site' ? 'site_media_audit_events' : 'user_media_audit_events';
 
-            $assetQuery = DB::table($assetTable)->where('tenant_id', $tenantId)->where('id', $assetId);
+            $assetQuery = DB::table($assetTable)->where('id', $assetId);
             if ($library === 'user') {
                 $assetQuery->where('owner_user_id', $userId);
             }
@@ -41,7 +41,7 @@ final class DeleteMediaAssetVersion
             }
 
             $versionQuery = DB::table($versionTable)
-                ->where('tenant_id', $tenantId)
+                
                 ->where('asset_id', $assetId)
                 ->where('id', $versionId)
                 ->whereNull('deleted_at');
@@ -64,7 +64,7 @@ final class DeleteMediaAssetVersion
             }
 
             $versionsQuery = DB::table($versionTable)
-                ->where('tenant_id', $tenantId)
+                
                 ->where('asset_id', $assetId)
                 ->whereNull('deleted_at');
             if ($library === 'user') {
@@ -101,7 +101,6 @@ final class DeleteMediaAssetVersion
                 'retention_days' => 30,
             ], JSON_THROW_ON_ERROR);
             $event = [
-                'tenant_id' => $tenantId,
                 'actor_user_id' => $userId,
                 'asset_id' => $assetId,
                 'action' => 'asset.version_delete_scheduled',
