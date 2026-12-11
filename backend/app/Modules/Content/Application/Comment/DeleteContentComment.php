@@ -15,7 +15,7 @@ final readonly class DeleteContentComment
     {
         return DB::transaction(function () use ($tenantId, $commentId, $actorUserId): bool {
             $comment = DB::table('content_comments')
-                ->where('tenant_id', $tenantId)
+                
                 ->where('id', $commentId)
                 ->whereNull('deleted_at')
                 ->lockForUpdate()
@@ -26,7 +26,7 @@ final readonly class DeleteContentComment
 
             $actorName = DB::table('users')->where('id', $actorUserId)->value('name');
             $children = DB::table('content_comments')
-                ->where('tenant_id', $tenantId)
+                
                 ->where('parent_comment_id', $commentId)
                 ->whereNull('deleted_at')
                 ->lockForUpdate()
