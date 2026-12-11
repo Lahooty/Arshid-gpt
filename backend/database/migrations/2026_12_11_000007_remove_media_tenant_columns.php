@@ -143,6 +143,21 @@ return new class extends Migration
             }
         }
 
+        foreach ([
+            ['site_media_assets', fn ($row): string => (string) $row->upload_key],
+            ['user_media_assets', fn ($row): string => $row->owner_user_id.'|'.(string) $row->upload_key],
+        ] as [$table, $key]) {
+            if (! Schema::hasTable($table) || ! Schema::hasColumn($table, 'tenant_id')) {
+                continue;
+            }
+            $rows = DB::table($table)->whereNotNull('upload_key')->orderBy('id')->get();
+            foreach ($rows->groupBy($key) as $duplicates) {
+                foreach ($duplicates->skip(1) as $duplicate) {
+                    DB::table($table)->where('id', $duplicate->id)->update(['upload_key' => null]);
+                }
+            }
+        }
+
         if (Schema::hasTable('media_upload_idempotencies') && Schema::hasColumn('media_upload_idempotencies', 'tenant_id')) {
             $rows = DB::table('media_upload_idempotencies')->orderByDesc('id')->get();
             foreach ($rows->groupBy(fn ($row): string => $row->library.'|'.$row->owner_scope.'|'.$row->idempotency_key) as $duplicates) {
