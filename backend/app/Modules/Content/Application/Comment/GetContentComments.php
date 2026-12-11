@@ -43,7 +43,7 @@ final readonly class GetContentComments
                 'comment.updated_at',
             ])
             ->all();
-        $assets = $this->mediaUsages->listCommentAssetIdsForComments($tenantId, array_map(static fn (object $row): int => (int) $row->id, $rows));
+        $assets = $this->mediaUsages->listCommentAssetIdsForComments( array_map(static fn (object $row): int => (int) $row->id, $rows));
 
         return [
             'items' => array_map(fn (object $row): array => $this->serialize($row, $assets[(int) $row->id] ?? []), $rows),
@@ -81,7 +81,7 @@ final readonly class GetContentComments
                 'comment.updated_at',
             ]);
 
-        return $row === null ? null : $this->serialize($row, $this->mediaUsages->listCommentAssetIds($tenantId, $commentId));
+        return $row === null ? null : $this->serialize($row, $this->mediaUsages->listCommentAssetIds($commentId);
     }
 
     /** @return array<string, mixed> */
