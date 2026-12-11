@@ -17,7 +17,7 @@ final class MediaWatermarkPresetController extends Controller
     public function index(Request $request, string $library, CurrentAccount $accounts): JsonResponse
     {
         [$tenantId, $userId] = $this->identity($request, $library, $accounts);
-        $query = DB::table($this->table($library))->where('tenant_id', $tenantId);
+        $query = DB::table($this->table($library));
         if ($library === 'user') {
             $query->where('owner_user_id', $userId);
         }
@@ -40,7 +40,7 @@ final class MediaWatermarkPresetController extends Controller
             );
 
             if ($data['is_default'] ?? false) {
-                $defaults = DB::table($table)->where('tenant_id', $tenantId);
+                $defaults = DB::table($table);
                 if ($library === 'user') {
                     $defaults->where('owner_user_id', $userId);
                 } else {
@@ -50,8 +50,7 @@ final class MediaWatermarkPresetController extends Controller
             }
 
             $attributes = [
-                'tenant_id' => $tenantId,
-                'name' => $data['name'],
+'name' => $data['name'],
                 'kind' => $data['kind'],
                 'level' => $data['level'],
                 'text' => $data['text'] ?? null,
@@ -81,7 +80,7 @@ final class MediaWatermarkPresetController extends Controller
     {
         [$tenantId, $userId] = $this->identity($request, $library, $accounts);
         $table = $this->table($library);
-        $query = DB::table($table)->where('tenant_id', $tenantId)->where('id', $presetId);
+        $query = DB::table($table)->where('id', $presetId);
         if ($library === 'user') {
             $query->where('owner_user_id', $userId);
         }
@@ -112,7 +111,7 @@ final class MediaWatermarkPresetController extends Controller
             );
 
             if (($data['is_default'] ?? false) === true) {
-                $defaults = DB::table($table)->where('tenant_id', $tenantId)->where('id', '<>', $presetId);
+                $defaults = DB::table($table)->where('id', '<>', $presetId);
                 if ($library === 'user') {
                     $defaults->where('owner_user_id', $userId);
                 } else {
@@ -135,7 +134,7 @@ final class MediaWatermarkPresetController extends Controller
             }
             $updates['config_version'] = (int) $existing->config_version + 1;
             $updates['updated_at'] = now();
-            DB::table($table)->where('tenant_id', $tenantId)->where('id', $presetId)->update($updates);
+            DB::table($table)->where('id', $presetId)->update($updates);
             $this->audit($library, $tenantId, $userId, 'watermark.preset.updated', $presetId, $request);
         });
 
@@ -162,7 +161,7 @@ final class MediaWatermarkPresetController extends Controller
         ]);
 
         $assetQuery = DB::table($library === 'site' ? 'site_media_assets' : 'user_media_assets')
-            ->where('tenant_id', $tenantId)->where('id', $data['asset_id'])->whereNull('deleted_at');
+            ->where('id', $data['asset_id'])->whereNull('deleted_at');
         if ($library === 'user') {
             $assetQuery->where('owner_user_id', $userId);
         }
@@ -170,7 +169,7 @@ final class MediaWatermarkPresetController extends Controller
         abort_if($asset === null || ! str_starts_with((string) $asset->mime_type, 'image/'), 404, 'تصویر پیدا نشد.');
 
         $settingsQuery = DB::table($library === 'site' ? 'site_media_library_settings' : 'user_media_library_settings')
-            ->where('tenant_id', $tenantId);
+            ;
         if ($library === 'user') {
             $settingsQuery->where('owner_user_id', $userId);
         }
@@ -199,7 +198,7 @@ final class MediaWatermarkPresetController extends Controller
             abort_if($text === '', 422, 'متن واترمارک الزامی است.');
         } else {
             $logoQuery = DB::table($library === 'site' ? 'site_media_assets' : 'user_media_assets')
-                ->where('tenant_id', $tenantId)->where('id', $data['logo_asset_id'])->whereNull('deleted_at')
+                ->where('id', $data['logo_asset_id'])->whereNull('deleted_at')
                 ->where('mime_type', 'like', 'image/%');
             if ($library === 'user') {
                 $logoQuery->where('owner_user_id', $userId);
@@ -280,7 +279,7 @@ final class MediaWatermarkPresetController extends Controller
     {
         [$tenantId, $userId] = $this->identity($request, $library, $accounts);
         $table = $this->table($library);
-        $query = DB::table($table)->where('tenant_id', $tenantId)->where('id', $presetId);
+        $query = DB::table($table)->where('id', $presetId);
         if ($library === 'user') {
             $query->where('owner_user_id', $userId);
         }
@@ -289,7 +288,7 @@ final class MediaWatermarkPresetController extends Controller
         }
 
         $derivatives = DB::table($library === 'site' ? 'site_media_derivatives' : 'user_media_derivatives')
-            ->where('tenant_id', $tenantId)->where('watermark_preset_key', (string) $presetId);
+            ->where('watermark_preset_key', (string) $presetId);
         if ($library === 'user') {
             $derivatives->where('owner_user_id', $userId);
         }
@@ -334,11 +333,11 @@ final class MediaWatermarkPresetController extends Controller
 
         $data = $request->validate($rules);
         if (isset($data['folder_id']) && $library === 'site') {
-            abort_unless(DB::table('site_media_folders')->where('id', $data['folder_id'])->where('tenant_id', $tenantId)->exists(), 404, 'پوشه پیدا نشد.');
+            abort_unless(DB::table('site_media_folders')->where('id', $data['folder_id'])->exists(), 404, 'پوشه پیدا نشد.');
         }
         if (isset($data['logo_asset_id'])) {
             $logo = DB::table($library === 'site' ? 'site_media_assets' : 'user_media_assets')
-                ->where('id', $data['logo_asset_id'])->where('tenant_id', $tenantId)->whereNull('deleted_at');
+                ->where('id', $data['logo_asset_id'])->whereNull('deleted_at');
             if ($library === 'user') {
                 $logo->where('owner_user_id', $userId);
             }
@@ -376,8 +375,7 @@ final class MediaWatermarkPresetController extends Controller
     private function audit(string $library, string $tenantId, int $userId, string $action, int $presetId, Request $request): void
     {
         $attributes = [
-            'tenant_id' => $tenantId,
-            'actor_user_id' => $userId,
+'actor_user_id' => $userId,
             'asset_id' => null,
             'action' => $action,
             'request_id' => $request->attributes->get('request_id'),
@@ -413,7 +411,7 @@ final class MediaWatermarkPresetController extends Controller
         }
 
         $query = DB::table($library === 'site' ? 'site_media_assets' : 'user_media_assets')
-            ->where('tenant_id', $tenantId)
+            
             ->where('id', $assetId)
             ->whereNull('deleted_at');
 
