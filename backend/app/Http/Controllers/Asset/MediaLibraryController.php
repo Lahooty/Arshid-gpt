@@ -3019,7 +3019,6 @@ final class MediaLibraryController extends Controller
                         DB::afterCommit(static function () use ($library, $tenantId, $ownerId, $assetId, $request, $userId, $purgeAt): void {
                             PurgeMediaAsset::dispatch(
                                 $library,
-                                $tenantId,
                                 $ownerId,
                                 $assetId,
                                 $request->attributes->get('request_id'),
