@@ -484,7 +484,7 @@ final class UserManagementController extends Controller
         abort_unless(in_array($membership->status, ['active', 'suspended'], true), 409, 'This membership is not eligible for deletion.');
 
         $isActiveSuperAdmin = DB::table('identity_super_admins')
-            ->where('tenant_id', $tenantId)->where('user_id', $userId)->where('status', 'active')->exists();
+            ->where('user_id', $userId)->where('status', 'active')->exists();
         abort_if($isActiveSuperAdmin && (int) $account->owner_user_id !== $actorUserId, 403, 'Only the account Owner can delete an active Super Admin.');
 
         $contentCount = DB::table('content_pages')->where('tenant_id', $tenantId)

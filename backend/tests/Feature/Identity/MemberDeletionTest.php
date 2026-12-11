@@ -280,7 +280,7 @@ final class MemberDeletionTest extends TestCase
             'created_at' => now(), 'updated_at' => now(),
         ]);
         DB::table('identity_super_admins')->insert([
-            'tenant_id' => $tenantId, 'user_id' => $member->id, 'previous_group_code' => '1000',
+            'user_id' => $member->id, 'previous_group_code' => '1000',
             'assigned_by_user_id' => $owner->id, 'revoked_by_user_id' => null, 'status' => 'active',
             'assigned_at' => now(), 'revoked_at' => null, 'created_at' => now(), 'updated_at' => now(),
         ]);
@@ -295,7 +295,7 @@ final class MemberDeletionTest extends TestCase
         $this->assertDatabaseHas('users', ['id' => $member->id, 'status' => 'active', 'deleted_at' => null]);
         $this->assertDatabaseHas('identity_memberships', ['tenant_id' => $tenantId, 'user_id' => $member->id, 'status' => 'revoked']);
         $this->assertDatabaseHas('identity_super_admins', [
-            'tenant_id' => $tenantId, 'user_id' => $member->id, 'status' => 'revoked', 'revoked_by_user_id' => $owner->id,
+            'user_id' => $member->id, 'status' => 'revoked', 'revoked_by_user_id' => $owner->id,
         ]);
     }
 

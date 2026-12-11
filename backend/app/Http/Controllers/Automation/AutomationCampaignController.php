@@ -133,7 +133,7 @@ final class AutomationCampaignController extends Controller
         abort_if($account === null, 403, 'Account access denied.');
         $tenantId = (string) $account->tenant_id;
         $isOwner = (int) $account->owner_user_id === $userId;
-        $isVerifiedSuperAdmin = DB::table('identity_super_admins')->where('tenant_id', $tenantId)->where('user_id', $userId)->where('status', 'active')->exists();
+        $isVerifiedSuperAdmin = DB::table('identity_super_admins')->where('user_id', $userId)->where('status', 'active')->exists();
         abort_unless($isOwner || $isVerifiedSuperAdmin, 403, 'Only the Owner or an active verified Super Admin may manage campaigns.');
 
         return $tenantId;

@@ -30,7 +30,6 @@ final readonly class DeleteMember
             abort_if($actorUserId === $targetUserId, 422, 'You cannot delete your own account through member management.');
 
             $membership = DB::table('identity_memberships')
-                ->where('tenant_id', $tenantId)
                 ->where('user_id', $targetUserId)
                 ->lockForUpdate()
                 ->first();
@@ -72,7 +71,7 @@ final readonly class DeleteMember
             abort_unless($transferredContentCount === $expectedTransferredContentCount, 409, 'Content ownership changed during deletion. The operation was cancelled.');
 
             if ($isActiveSuperAdmin) {
-                DB::table('identity_super_admins')->where('tenant_id', $tenantId)->where('user_id', $targetUserId)->where('status', 'active')->update([
+                DB::table('identity_super_admins')->where('user_id', $targetUserId)->where('status', 'active')->update([
                     'status' => 'revoked', 'revoked_by_user_id' => $actorUserId, 'revoked_at' => $now, 'updated_at' => $now,
                 ]);
             }
