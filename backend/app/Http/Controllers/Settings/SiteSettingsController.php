@@ -11,7 +11,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Modules\Identity\Application\Authorization\AuthorizationService;
-use Modules\Settings\Application\Localization\TenantSettingsRepository;
+use Modules\Settings\Application\Localization\InstallationSettingsRepository;
 use Modules\Settings\Application\Site\SelectSiteType;
 use Modules\Settings\Application\Site\SiteCountryRepository;
 use Modules\Settings\Domain\Calendar\CalendarSystem;
@@ -25,7 +25,7 @@ final class SiteSettingsController extends Controller
         Request $request,
         SelectSiteType $siteTypes,
         SiteCountryRepository $countries,
-        TenantSettingsRepository $settings,
+        InstallationSettingsRepository $settings,
     ): JsonResponse {
         $installationContext = '';
 
@@ -40,7 +40,7 @@ final class SiteSettingsController extends Controller
         Request $request,
         SelectSiteType $siteTypes,
         SiteCountryRepository $countries,
-        TenantSettingsRepository $settings,
+        InstallationSettingsRepository $settings,
         AuthorizationService $authorization,
     ): JsonResponse {
         $validated = $request->validate([

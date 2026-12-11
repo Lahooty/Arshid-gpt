@@ -13,6 +13,10 @@ namespace Modules\Identity\Application\Installation;
  */
 final readonly class InstallationContext
 {
+    /** Stable key of this isolated installation. */
+    public string $installationKey;
+
+    /** @deprecated Compatibility for legacy persistence contracts only. */
     public string $tenant_id;
 
     public string $name;
@@ -21,7 +25,8 @@ final readonly class InstallationContext
 
     public function __construct(public int $owner_user_id)
     {
-        $this->tenant_id = 'primary';
+        $this->installationKey = 'primary';
+        $this->tenant_id = $this->installationKey;
         $this->name = 'Primary installation';
         $this->status = 'active';
     }

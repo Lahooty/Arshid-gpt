@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Modules\Settings\Application\Localization;
 
-interface TenantSettingsRepository
+interface InstallationSettingsRepository
 {
     /** @return array<string, mixed> */
     public function get(string $installationContext): array;

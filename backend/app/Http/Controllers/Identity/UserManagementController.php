@@ -32,7 +32,7 @@ final class UserManagementController extends Controller
 {
     public function avatarOptions(Request $request, int $userId, CurrentAccount $accounts): JsonResponse
     {
-        $tenantId = $this->tenantId($request, $accounts);
+        $this->installationKey($request, $accounts);
         $actorId = (int) $request->user()->getAuthIdentifier();
         abort_unless(DB::table('users')->where('id', $userId)->whereIn('status', ['active', 'suspended'])->whereNull('deleted_at')->exists(), 404);
         $filters = $request->validate(['q' => ['sometimes', 'string', 'max:160'], 'per_page' => ['sometimes', 'integer', 'min:1', 'max:100']]);
@@ -51,7 +51,7 @@ final class UserManagementController extends Controller
 
     public function avatarOptionPreview(Request $request, int $userId, int $assetId, CurrentAccount $accounts): StreamedResponse
     {
-        $tenantId = $this->tenantId($request, $accounts);
+        $this->installationKey($request, $accounts);
         $actorId = (int) $request->user()->getAuthIdentifier();
         abort_unless(DB::table('users')->where('id', $userId)->whereIn('status', ['active', 'suspended'])->whereNull('deleted_at')->exists(), 404);
         $asset = UserMediaAsset::query()
@@ -74,10 +74,10 @@ final class UserManagementController extends Controller
     public function updateMemberProfile(Request $request, int $userId, CurrentAccount $accounts, ResolveUserAvatar $avatars): JsonResponse
     {
         $validated = $request->validate(['name' => ['required', 'string', 'max:160'], 'avatar_asset_id' => ['sometimes', 'nullable', 'integer', 'min:1']]);
-        $tenantId = $this->tenantId($request, $accounts);
+        $this->installationKey($request, $accounts);
         $avatarProvided = array_key_exists('avatar_asset_id', $validated);
         $actorId = (int) $request->user()->getAuthIdentifier();
-        $member = DB::transaction(function () use ($request, $userId, $tenantId, $validated, $avatarProvided, $avatars, $actorId): array {
+        $member = DB::transaction(function () use ($request, $userId, $validated, $avatarProvided, $avatars, $actorId): array {
             abort_if(DB::table('identity_site_owner')->where('user_id', $userId)->exists(), 403, 'The installation Owner profile is protected.');
             $target = User::query()->whereKey($userId)->lockForUpdate()->first();
             abort_if($target === null, 404, 'User not found.');
@@ -103,13 +103,13 @@ final class UserManagementController extends Controller
                     $metadata['before']['avatar_asset_id'] = $beforeAvatarAssetId;
                     $metadata['after']['avatar_asset_id'] = $nextAvatarAssetId;
                 }
-                $this->log($request, $tenantId, 'identity.user.profile_updated', $userId, $metadata);
+                $this->log($request, 'identity.user.profile_updated', $userId, $metadata);
                 if (in_array('avatar', $changedFields, true)) {
-                    $this->log($request, $tenantId, 'identity.user.avatar_assigned', $userId, [
+                    $this->log($request, 'identity.user.avatar_assigned', $userId, [
                         'asset_id_before' => $beforeAvatarAssetId, 'asset_id_after' => $nextAvatarAssetId,
                         'asset_owner_user_id' => $avatarAssetOwnerId, 'operation_actor_user_id' => $actorId, 'target_user_id' => $userId,
                     ]);
-                    if ($nextAvatarAssetId !== null && $avatarAssetOwnerId !== null) $this->notifyAvatarUsage($tenantId, $actorId, $userId, $avatarAssetOwnerId, $nextAvatarAssetId);
+                    if ($nextAvatarAssetId !== null && $avatarAssetOwnerId !== null) $this->notifyAvatarUsage($actorId, $userId, $avatarAssetOwnerId, $nextAvatarAssetId);
                 }
             }
             return ['id' => $userId, 'name' => (string) $target->fresh()->name, 'avatar_asset_id' => $nextAvatarAssetId, 'changed_fields' => $changedFields];
@@ -159,7 +159,6 @@ final class UserManagementController extends Controller
                 }
             }
             DB::table('identity_activity_logs')->insert([
-                'tenant_id' => 'primary',
                 'actor_user_id' => $actorId,
                 'target_user_id' => $userId,
                 'event_key' => $validated['status'] === 'suspended' ? 'identity.user.suspended' : 'identity.user.restored',
@@ -177,7 +176,7 @@ final class UserManagementController extends Controller
     {
         $installation = $accounts->forUser((int) $request->user()->getAuthIdentifier());
         abort_if($installation === null, 403, 'Installation access denied.');
-        $installationKey = (string) $installation->tenant_id;
+        $installationKey = (string) $installation->installationKey;
         $actorUserId = (int) $request->user()->getAuthIdentifier();
         $ownerId = (int) (DB::table('identity_site_owner')->where('site_key', 'primary')->value('user_id') ?? 0);
         abort_if($ownerId === $userId, 403, 'The installation Owner cannot be deactivated.');
@@ -225,7 +224,7 @@ final class UserManagementController extends Controller
         }
         $installation = $accounts->forUser((int) $request->user()->getAuthIdentifier());
         abort_if($installation === null, 403, 'Installation access denied.');
-        $installationKey = (string) $installation->tenant_id;
+        $installationKey = (string) $installation->installationKey;
         $actorUserId = (int) $request->user()->getAuthIdentifier();
         abort_unless(is_array($challenge)
             && ($challenge['installation_key'] ?? null) === $installationKey
@@ -283,7 +282,7 @@ final class UserManagementController extends Controller
                 DB::table('identity_user_groups')->insert(['user_id' => $user->id, 'group_id' => (int) $validated['group_id'], 'created_at' => now(), 'updated_at' => now()]);
             }
             DB::table('identity_activity_logs')->insert([
-                'tenant_id' => 'primary', 'actor_user_id' => (int) $request->user()->getAuthIdentifier(),
+                'actor_user_id' => (int) $request->user()->getAuthIdentifier(),
                 'target_user_id' => (int) $user->id, 'event_key' => 'identity.user.created',
                 'metadata' => json_encode(['role_id' => $validated['role_id'] ?? null, 'group_id' => $validated['group_id'] ?? null, 'email_verified' => false], JSON_THROW_ON_ERROR),
                 'ip_address' => $request->ip(), 'user_agent' => mb_substr((string) $request->userAgent(), 0, 512), 'created_at' => now(),
@@ -363,7 +362,7 @@ final class UserManagementController extends Controller
             return $roleId;
         });
 
-        $this->log($request, null, 'identity.role.created', null, ['role_id' => $roleId]);
+        $this->log($request, 'identity.role.created', null, ['role_id' => $roleId]);
 
         return response()->json([
             'id' => $roleId,
@@ -417,7 +416,7 @@ final class UserManagementController extends Controller
                 }
             }
         });
-        $this->log($request, null, 'identity.role.updated', null, ['role_id' => $roleId]);
+        $this->log($request, 'identity.role.updated', null, ['role_id' => $roleId]);
 
         return response()->json([
             'id' => $roleId,
@@ -473,7 +472,7 @@ final class UserManagementController extends Controller
             }
             return $groupId;
         });
-        $this->log($request, null, 'identity.group.created', null, ['group_id' => $groupId]);
+        $this->log($request, 'identity.group.created', null, ['group_id' => $groupId]);
 
         return response()->json(['id' => $groupId, 'name' => $name], 201);
     }
@@ -488,7 +487,7 @@ final class UserManagementController extends Controller
         DB::table('identity_user_groups')->insertOrIgnore([
             'user_id' => (int) $user->id, 'group_id' => $groupId, 'created_at' => now(), 'updated_at' => now(),
         ]);
-        $this->log($request, null, 'identity.group.member_assigned', (int) $user->id, ['group_id' => $groupId]);
+        $this->log($request, 'identity.group.member_assigned', (int) $user->id, ['group_id' => $groupId]);
 
         return response()->json(['status' => 'assigned']);
     }
@@ -498,14 +497,14 @@ final class UserManagementController extends Controller
         abort_if(! DB::table('identity_groups')->where('id', $groupId)->exists(), 404, 'Group not found.');
         $deleted = DB::table('identity_user_groups')->where('user_id', $userId)->where('group_id', $groupId)->delete();
         abort_if($deleted === 0, 404, 'User is not assigned to this group.');
-        $this->log($request, null, 'identity.group.member_removed', $userId, ['group_id' => $groupId]);
+        $this->log($request, 'identity.group.member_removed', $userId, ['group_id' => $groupId]);
 
         return response()->json(['status' => 'removed']);
     }
 
     public function activity(Request $request, CurrentAccount $accounts): JsonResponse
     {
-        $tenantId = $this->tenantId($request, $accounts);
+        $this->installationKey($request, $accounts);
         $validated = $request->validate([
             'event_key' => ['sometimes', 'string', 'max:120'],
             'user_id' => ['sometimes', 'integer', 'min:1'],
@@ -517,9 +516,6 @@ final class UserManagementController extends Controller
         $query = DB::table('identity_activity_logs as l')
             ->leftJoin('users as actor', 'actor.id', '=', 'l.actor_user_id')
             ->leftJoin('users as target', 'target.id', '=', 'l.target_user_id')
-            ->where(static function ($scope) use ($tenantId): void {
-                $scope->where('l.tenant_id', $tenantId)->orWhereNull('l.tenant_id');
-            })
             ->select(['l.id', 'l.actor_user_id', 'l.target_user_id', 'l.event_key', 'l.metadata', 'l.ip_address', 'l.created_at', 'actor.name as actor_name', 'target.name as target_name']);
 
         if (isset($validated['event_key'])) {
@@ -548,8 +544,8 @@ final class UserManagementController extends Controller
 
     public function settings(Request $request, CurrentAccount $accounts): JsonResponse
     {
-        $tenantId = $this->tenantId($request, $accounts);
-        $rows = DB::table('identity_settings')->where('tenant_id', $tenantId)->orderBy('key')->get(['key', 'value', 'updated_at']);
+        $this->installationKey($request, $accounts);
+        $rows = DB::table('identity_settings')->orderBy('key')->get(['key', 'value', 'updated_at']);
 
         return response()->json(['settings' => $rows->map(static fn (object $row): array => [
             'key' => $row->key, 'value' => json_decode((string) $row->value, true), 'updated_at' => $row->updated_at,
@@ -565,41 +561,39 @@ final class UserManagementController extends Controller
             'settings.password_min_length' => ['sometimes', 'integer', 'min:8', 'max:128'],
             'settings.allow_self_deletion' => ['sometimes', 'boolean'],
         ]);
-        $tenantId = $this->tenantId($request, $accounts);
+        $this->installationKey($request, $accounts);
         $allowed = ['require_email_verification', 'require_mobile_verification', 'password_min_length', 'allow_self_deletion'];
         $settings = array_intersect_key($validated['settings'], array_flip($allowed));
 
-        DB::transaction(function () use ($settings, $tenantId, $request): void {
+        DB::transaction(function () use ($settings, $installationKey, $request): void {
             foreach ($settings as $key => $value) {
                 DB::table('identity_settings')->updateOrInsert(
-                    ['tenant_id' => $tenantId, 'key' => $key],
+                    ['key' => $key],
                     ['value' => json_encode($value, JSON_THROW_ON_ERROR), 'updated_by' => (int) $request->user()->getAuthIdentifier(), 'updated_at' => now(), 'created_at' => now()],
                 );
             }
         });
 
-        $this->log($request, $tenantId, 'identity.settings.updated', null, ['keys' => array_keys($settings)]);
+        $this->log($request, 'identity.settings.updated', null, ['keys' => array_keys($settings)]);
 
         return $this->settings($request, $accounts);
     }
 
-    private function tenantId(Request $request, CurrentAccount $accounts): string
+    private function installationKey(Request $request, CurrentAccount $accounts): string
     {
         $account = $accounts->forUser((int) $request->user()->getAuthIdentifier());
         abort_if($account === null, 403, 'Account access denied.');
 
-        return (string) $account->tenant_id;
+        return (string) $account->installationKey;
     }
 
     private function notifyAvatarUsage(
-        string $tenantId,
         int $actorId,
         int $targetUserId,
         int $assetOwnerUserId,
         int $assetId,
     ): void {
         $asset = UserMediaAsset::query()
-            ->where('tenant_id', $tenantId)
             ->where('owner_user_id', $assetOwnerUserId)
             ->find($assetId);
         if ($asset === null) {
@@ -611,7 +605,6 @@ final class UserManagementController extends Controller
         $assetOwnerName = (string) DB::table('users')->where('id', $assetOwnerUserId)->value('name');
         $data = [
             'event' => 'identity.member.avatar_used',
-            'tenant_id' => $tenantId,
             'asset_id' => $assetId,
             'asset_owner_user_id' => $assetOwnerUserId,
             'asset_owner_name' => $assetOwnerName,
@@ -641,10 +634,10 @@ final class UserManagementController extends Controller
     }
 
     /** @param array<string, mixed> $metadata */
-    private function log(Request $request, ?string $tenantId, string $eventKey, ?int $targetUserId, array $metadata): void
+    private function log(Request $request, string $eventKey, ?int $targetUserId, array $metadata): void
     {
         DB::table('identity_activity_logs')->insert([
-            'tenant_id' => $tenantId, 'actor_user_id' => (int) $request->user()->getAuthIdentifier(),
+            'actor_user_id' => (int) $request->user()->getAuthIdentifier(),
             'target_user_id' => $targetUserId, 'event_key' => $eventKey,
             'metadata' => json_encode($metadata, JSON_THROW_ON_ERROR), 'ip_address' => $request->ip(),
             'user_agent' => mb_substr((string) $request->userAgent(), 0, 512), 'created_at' => now(),

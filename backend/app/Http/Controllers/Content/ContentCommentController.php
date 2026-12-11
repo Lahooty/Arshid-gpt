@@ -21,8 +21,8 @@ final class ContentCommentController extends Controller
 {
     public function index(Request $request, int $pageId, CurrentAccount $accounts, SelectSiteType $siteTypes, GetContentComments $comments): JsonResponse
     {
-        $tenantId = $this->tenantId($request, $accounts);
-        $this->ensurePagesEnabled($tenantId, $siteTypes);
+        $installationKey = $this->installationKey($request, $accounts);
+        $this->ensurePagesEnabled($installationKey, $siteTypes);
         $pageExists = \Illuminate\Support\Facades\DB::table('content_pages')
             ->where('id', $pageId)->whereNull('deleted_at')->exists();
         abort_unless($pageExists, 404, 'Page not found.');
@@ -31,7 +31,7 @@ final class ContentCommentController extends Controller
             'page' => ['sometimes', 'integer', 'min:1'],
             'per_page' => ['sometimes', 'integer', 'min:1', 'max:100'],
         ]);
-        $result = $comments->forPage($tenantId, $pageId, (int) ($validated['page'] ?? 1), (int) ($validated['per_page'] ?? 50));
+        $result = $comments->forPage($installationKey, $pageId, (int) ($validated['page'] ?? 1), (int) ($validated['per_page'] ?? 50));
 
         return response()->json(['comments' => $result['items'], 'pagination' => $result['pagination']]);
     }
@@ -44,11 +44,11 @@ final class ContentCommentController extends Controller
             'attachment_asset_ids' => ['sometimes', 'array', 'max:5'],
             'attachment_asset_ids.*' => ['integer', 'min:1', 'distinct'],
         ]);
-        $tenantId = $this->tenantId($request, $accounts);
-        $this->ensurePagesEnabled($tenantId, $siteTypes);
+        $installationKey = $this->installationKey($request, $accounts);
+        $this->ensurePagesEnabled($installationKey, $siteTypes);
 
         $comment = $create->execute(
-            $tenantId,
+            $installationKey,
             $pageId,
             (int) $request->user()->getAuthIdentifier(),
             $validated['body'],
@@ -66,11 +66,11 @@ final class ContentCommentController extends Controller
             'attachment_asset_ids' => ['sometimes', 'array', 'max:5'],
             'attachment_asset_ids.*' => ['integer', 'min:1', 'distinct'],
         ]);
-        $tenantId = $this->tenantId($request, $accounts);
-        $this->ensurePagesEnabled($tenantId, $siteTypes);
+        $installationKey = $this->installationKey($request, $accounts);
+        $this->ensurePagesEnabled($installationKey, $siteTypes);
 
         return response()->json(['comment' => $update->execute(
-            $tenantId,
+            $installationKey,
             $commentId,
             (int) $request->user()->getAuthIdentifier(),
             $validated['body'],
@@ -84,11 +84,11 @@ final class ContentCommentController extends Controller
             'decision' => ['required', 'string', 'in:approve,reject'],
             'note' => ['nullable', 'string', 'max:5000'],
         ]);
-        $tenantId = $this->tenantId($request, $accounts);
-        $this->ensurePagesEnabled($tenantId, $siteTypes);
+        $installationKey = $this->installationKey($request, $accounts);
+        $this->ensurePagesEnabled($installationKey, $siteTypes);
 
         return response()->json(['review' => $review->execute(
-            $tenantId,
+            $installationKey,
             $commentId,
             (int) $request->user()->getAuthIdentifier(),
             $validated['decision'],
@@ -98,9 +98,9 @@ final class ContentCommentController extends Controller
 
     public function history(Request $request, int $commentId, CurrentAccount $accounts, SelectSiteType $siteTypes, GetContentCommentModerationHistory $history): JsonResponse
     {
-        $tenantId = $this->tenantId($request, $accounts);
-        $this->ensurePagesEnabled($tenantId, $siteTypes);
-        $items = $history->execute($tenantId, $commentId);
+        $installationKey = $this->installationKey($request, $accounts);
+        $this->ensurePagesEnabled($installationKey, $siteTypes);
+        $items = $history->execute($installationKey, $commentId);
         abort_if($items === null, 404, 'Comment not found.');
 
         return response()->json(['history' => $items]);
@@ -108,24 +108,24 @@ final class ContentCommentController extends Controller
 
     public function destroy(Request $request, int $commentId, CurrentAccount $accounts, SelectSiteType $siteTypes, DeleteContentComment $delete): JsonResponse
     {
-        $tenantId = $this->tenantId($request, $accounts);
-        $this->ensurePagesEnabled($tenantId, $siteTypes);
-        abort_unless($delete->execute($tenantId, $commentId, (int) $request->user()->getAuthIdentifier()), 404, 'Comment not found.');
+        $installationKey = $this->installationKey($request, $accounts);
+        $this->ensurePagesEnabled($installationKey, $siteTypes);
+        abort_unless($delete->execute($installationKey, $commentId, (int) $request->user()->getAuthIdentifier()), 404, 'Comment not found.');
 
         return response()->json(['deleted' => true]);
     }
 
-    private function tenantId(Request $request, CurrentAccount $accounts): string
+    private function installationKey(Request $request, CurrentAccount $accounts): string
     {
         $account = $accounts->forUser((int) $request->user()->getAuthIdentifier());
         abort_if($account === null, 403, 'Account access denied.');
 
-        return (string) $account->tenant_id;
+        return (string) $account->installationKey;
     }
 
-    private function ensurePagesEnabled(string $tenantId, SelectSiteType $siteTypes): void
+    private function ensurePagesEnabled(string $installationKey, SelectSiteType $siteTypes): void
     {
-        $profile = $siteTypes->current($tenantId);
+        $profile = $siteTypes->current($installationKey);
         abort_unless($profile !== null && $profile->has(Capability::PAGES), 409, 'Pages are not enabled for this site.');
     }
 }

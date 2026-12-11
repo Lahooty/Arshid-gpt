@@ -25,17 +25,17 @@ final class ContentPageController extends Controller
 {
     public function index(Request $request, CurrentAccount $accounts, SelectSiteType $siteTypes, ContentPageRepository $pages): JsonResponse
     {
-        $tenantId = $this->tenantId($request, $accounts);
-        $this->ensurePagesEnabled($tenantId, $siteTypes);
+        $installationKey = $this->installationKey($request, $accounts);
+        $this->ensurePagesEnabled($installationKey, $siteTypes);
 
-        return response()->json(['pages' => array_map(static fn (ContentPage $page): array => $page->toArray(), $pages->listForTenant($tenantId))]);
+        return response()->json(['pages' => array_map(static fn (ContentPage $page): array => $page->toArray(), $pages->listForTenant($installationKey))]);
     }
 
     public function show(Request $request, int $pageId, CurrentAccount $accounts, SelectSiteType $siteTypes, ContentPageRepository $pages): JsonResponse
     {
-        $tenantId = $this->tenantId($request, $accounts);
-        $this->ensurePagesEnabled($tenantId, $siteTypes);
-        $page = $pages->findForTenant($tenantId, $pageId);
+        $installationKey = $this->installationKey($request, $accounts);
+        $this->ensurePagesEnabled($installationKey, $siteTypes);
+        $page = $pages->findForTenant($installationKey, $pageId);
         abort_if($page === null, 404, 'Page not found.');
 
         return response()->json(['page' => $page->toArray()]);
@@ -43,9 +43,9 @@ final class ContentPageController extends Controller
 
     public function store(Request $request, CurrentAccount $accounts, SelectSiteType $siteTypes, SaveContentPage $savePage): JsonResponse
     {
-        $tenantId = $this->tenantId($request, $accounts);
-        $this->ensurePagesEnabled($tenantId, $siteTypes);
-        $page = $savePage->execute($tenantId, $this->validatedAttributes($request, $tenantId), (int) $request->user()->getAuthIdentifier());
+        $installationKey = $this->installationKey($request, $accounts);
+        $this->ensurePagesEnabled($installationKey, $siteTypes);
+        $page = $savePage->execute($installationKey, $this->validatedAttributes($request, $installationKey), (int) $request->user()->getAuthIdentifier());
         abort_if($page === null, 500, 'Page creation failed.');
 
         return response()->json(['page' => $page->toArray()], 201);
@@ -53,10 +53,10 @@ final class ContentPageController extends Controller
 
     public function update(Request $request, int $pageId, CurrentAccount $accounts, SelectSiteType $siteTypes, ContentPageRepository $pages, SaveContentPage $savePage): JsonResponse
     {
-        $tenantId = $this->tenantId($request, $accounts);
-        $this->ensurePagesEnabled($tenantId, $siteTypes);
-        abort_if($pages->findForTenant($tenantId, $pageId) === null, 404, 'Page not found.');
-        $page = $savePage->execute($tenantId, $this->validatedAttributes($request, $tenantId, $pageId), (int) $request->user()->getAuthIdentifier(), $pageId);
+        $installationKey = $this->installationKey($request, $accounts);
+        $this->ensurePagesEnabled($installationKey, $siteTypes);
+        abort_if($pages->findForTenant($installationKey, $pageId) === null, 404, 'Page not found.');
+        $page = $savePage->execute($installationKey, $this->validatedAttributes($request, $installationKey, $pageId), (int) $request->user()->getAuthIdentifier(), $pageId);
         abort_if($page === null, 404, 'Page not found.');
 
         return response()->json(['page' => $page->toArray()]);
@@ -64,17 +64,17 @@ final class ContentPageController extends Controller
 
     public function submit(Request $request, int $pageId, CurrentAccount $accounts, SelectSiteType $siteTypes, SubmitContentPage $submitPage): JsonResponse
     {
-        $tenantId = $this->tenantId($request, $accounts);
-        $this->ensurePagesEnabled($tenantId, $siteTypes);
-        return response()->json(['submission' => $submitPage->execute($tenantId, $pageId, (int) $request->user()->getAuthIdentifier())]);
+        $installationKey = $this->installationKey($request, $accounts);
+        $this->ensurePagesEnabled($installationKey, $siteTypes);
+        return response()->json(['submission' => $submitPage->execute($installationKey, $pageId, (int) $request->user()->getAuthIdentifier())]);
     }
 
     public function review(Request $request, int $pageId, CurrentAccount $accounts, SelectSiteType $siteTypes, ReviewContentPage $reviewPage): JsonResponse
     {
         $validated = $request->validate(['decision' => ['required', 'string', 'in:approve,reject'], 'note' => ['nullable', 'string', 'max:5000']]);
-        $tenantId = $this->tenantId($request, $accounts);
-        $this->ensurePagesEnabled($tenantId, $siteTypes);
-        return response()->json(['review' => $reviewPage->execute($tenantId, $pageId, (int) $request->user()->getAuthIdentifier(), $validated['decision'], $validated['note'] ?? null)]);
+        $installationKey = $this->installationKey($request, $accounts);
+        $this->ensurePagesEnabled($installationKey, $siteTypes);
+        return response()->json(['review' => $reviewPage->execute($installationKey, $pageId, (int) $request->user()->getAuthIdentifier(), $validated['decision'], $validated['note'] ?? null)]);
     }
 
     public function moderationHistory(
@@ -84,9 +84,9 @@ final class ContentPageController extends Controller
         SelectSiteType $siteTypes,
         GetContentPageModerationHistory $moderationHistory,
     ): JsonResponse {
-        $tenantId = $this->tenantId($request, $accounts);
-        $this->ensurePagesEnabled($tenantId, $siteTypes);
-        $history = $moderationHistory->execute($tenantId, $pageId);
+        $installationKey = $this->installationKey($request, $accounts);
+        $this->ensurePagesEnabled($installationKey, $siteTypes);
+        $history = $moderationHistory->execute($installationKey, $pageId);
         abort_if($history === null, 404, 'Page not found.');
 
         return response()->json(['history' => $history]);
@@ -99,10 +99,10 @@ final class ContentPageController extends Controller
         SelectSiteType $siteTypes,
         GetContentPageOwnershipHistory $ownershipHistory,
     ): JsonResponse {
-        $tenantId = $this->tenantId($request, $accounts);
-        $this->ensurePagesEnabled($tenantId, $siteTypes);
+        $installationKey = $this->installationKey($request, $accounts);
+        $this->ensurePagesEnabled($installationKey, $siteTypes);
 
-        return response()->json(['history' => $ownershipHistory->execute($tenantId, $pageId)]);
+        return response()->json(['history' => $ownershipHistory->execute($installationKey, $pageId)]);
     }
 
     public function transferOwnership(
@@ -115,8 +115,8 @@ final class ContentPageController extends Controller
         $validated = $request->validate([
             'new_owner_user_id' => ['required', 'integer', 'min:1'],
         ]);
-        $tenantId = $this->tenantId($request, $accounts);
-        $this->ensurePagesEnabled($tenantId, $siteTypes);
+        $installationKey = $this->installationKey($request, $accounts);
+        $this->ensurePagesEnabled($installationKey, $siteTypes);
 
         $targetExists = \Illuminate\Support\Facades\DB::table('users')
             ->where('id', (int) $validated['new_owner_user_id'])
@@ -126,7 +126,7 @@ final class ContentPageController extends Controller
         abort_unless($targetExists, 404, 'Target user not found or inactive.');
 
         $result = $transferOwnership->execute(
-            $tenantId,
+            $installationKey,
             $pageId,
             (int) $validated['new_owner_user_id'],
             (int) $request->user()->getAuthIdentifier(),
@@ -137,29 +137,29 @@ final class ContentPageController extends Controller
 
     public function destroy(Request $request, int $pageId, CurrentAccount $accounts, SelectSiteType $siteTypes, DeleteContentPage $deletePage): JsonResponse
     {
-        $tenantId = $this->tenantId($request, $accounts);
-        $this->ensurePagesEnabled($tenantId, $siteTypes);
-        abort_unless($deletePage->execute($tenantId, $pageId, (int) $request->user()->getAuthIdentifier()), 404, 'Page not found.');
+        $installationKey = $this->installationKey($request, $accounts);
+        $this->ensurePagesEnabled($installationKey, $siteTypes);
+        abort_unless($deletePage->execute($installationKey, $pageId, (int) $request->user()->getAuthIdentifier()), 404, 'Page not found.');
 
         return response()->json(['deleted' => true]);
     }
 
-    private function tenantId(Request $request, CurrentAccount $accounts): string
+    private function installationKey(Request $request, CurrentAccount $accounts): string
     {
         $account = $accounts->forUser((int) $request->user()->getAuthIdentifier());
         abort_if($account === null, 403, 'Account access denied.');
 
-        return (string) $account->tenant_id;
+        return (string) $account->installationKey;
     }
 
-    private function ensurePagesEnabled(string $tenantId, SelectSiteType $siteTypes): void
+    private function ensurePagesEnabled(string $installationKey, SelectSiteType $siteTypes): void
     {
-        $profile = $siteTypes->current($tenantId);
+        $profile = $siteTypes->current($installationKey);
         abort_unless($profile !== null && $profile->has(Capability::PAGES), 409, 'Pages are not enabled for this site.');
     }
 
     /** @return array{title: string, slug: string, blocks: list<array{type: string, data: array<string, mixed>}>, status: string} */
-    private function validatedAttributes(Request $request, string $tenantId, ?int $pageId = null): array
+    private function validatedAttributes(Request $request, string $installationKey, ?int $pageId = null): array
     {
         $slugRule = Rule::unique('content_pages', 'slug');
         if ($pageId !== null) {

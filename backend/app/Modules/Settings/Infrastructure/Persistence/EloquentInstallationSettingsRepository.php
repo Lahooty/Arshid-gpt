@@ -4,14 +4,14 @@ declare(strict_types=1);
 
 namespace Modules\Settings\Infrastructure\Persistence;
 
-use Modules\Settings\Application\Localization\TenantSettingsRepository;
-use Modules\Settings\Infrastructure\Persistence\Models\TenantSetting;
+use Modules\Settings\Application\Localization\InstallationSettingsRepository;
+use Modules\Settings\Infrastructure\Persistence\Models\InstallationSetting;
 
-final class EloquentTenantSettingsRepository implements TenantSettingsRepository
+final class EloquentInstallationSettingsRepository implements InstallationSettingsRepository
 {
     public function get(string $installationContext): array
     {
-        $settings = TenantSetting::query()->find(1);
+        $settings = InstallationSetting::query()->find(1);
 
         return [
             'timezone' => $settings?->timezone ?? 'UTC',
@@ -26,6 +26,6 @@ final class EloquentTenantSettingsRepository implements TenantSettingsRepository
 
     public function update(string $installationContext, array $attributes): void
     {
-        TenantSetting::query()->updateOrCreate(['id' => 1], $attributes);
+        InstallationSetting::query()->updateOrCreate(['id' => 1], $attributes);
     }
 }

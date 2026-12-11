@@ -361,13 +361,13 @@ final class UserController extends Controller
         return $this->streamAvatar($request, $userId, $accounts, $avatars, true);
     }
 
-    private function streamAvatar(Request $request, int $userId, CurrentAccount $accounts, ResolveUserAvatar $avatars, bool $requireMembership): StreamedResponse
+    private function streamAvatar(Request $request, int $userId, CurrentAccount $accounts, ResolveUserAvatar $avatars, bool $requireActiveUser): StreamedResponse
     {
         $viewer = $request->user();
         $account = $accounts->forUser((int) $viewer->getAuthIdentifier());
         abort_if($account === null, 403, 'Account access denied.');
 
-        if ($requireMembership) {
+        if ($requireActiveUser) {
             $member = DB::table('users')->where('id', $userId)->whereIn('status', ['active', 'suspended'])->whereNull('deleted_at')->exists();
             abort_unless($member, 404);
         }
@@ -410,7 +410,6 @@ final class UserController extends Controller
     {
         $account = $accounts->forUser((int) $request->user()->getAuthIdentifier());
         $configuredLength = $account === null ? null : DB::table('identity_settings')
-            ->where('tenant_id', (string) $account->tenant_id)
             ->where('key', 'password_min_length')
             ->value('value');
         $minimumLength = max(8, min(128, (int) (json_decode((string) $configuredLength, true) ?? 8)));
@@ -427,7 +426,6 @@ final class UserController extends Controller
     {
         $account = $accounts->forUser((int) $request->user()->getAuthIdentifier());
         $configuredLength = $account === null ? null : DB::table('identity_settings')
-            ->where('tenant_id', (string) $account->tenant_id)
             ->where('key', 'password_min_length')
             ->value('value');
         $minimumLength = max(8, min(128, (int) (json_decode((string) $configuredLength, true) ?? 8)));
@@ -448,7 +446,6 @@ final class UserController extends Controller
         $user->forceFill(['password' => $validated['password'], 'password_changed_at' => now()])->save();
         if ($account !== null && DB::getSchemaBuilder()->hasTable('identity_activity_logs')) {
             DB::table('identity_activity_logs')->insert([
-                'tenant_id' => (string) $account->tenant_id,
                 'actor_user_id' => (int) $user->getAuthIdentifier(),
                 'target_user_id' => (int) $user->getAuthIdentifier(),
                 'event_key' => 'identity.auth.password_changed',
@@ -525,7 +522,6 @@ final class UserController extends Controller
             }
 
             DB::table('identity_activity_logs')->insert([
-                'tenant_id' => (string) $account->tenant_id,
                 'actor_user_id' => (int) $user->getAuthIdentifier(),
                 'target_user_id' => (int) $user->getAuthIdentifier(),
                 'event_key' => 'identity.profile.updated',

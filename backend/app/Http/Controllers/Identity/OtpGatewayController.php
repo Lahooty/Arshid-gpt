@@ -11,15 +11,13 @@ use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
-use Modules\Identity\Application\Account\CurrentAccount;
 
 final class OtpGatewayController extends Controller
 {
-    public function index(Request $request, CurrentAccount $accounts): JsonResponse
+    public function index(Request $request): JsonResponse
     {
-        $tenantId = $this->tenantId($request, $accounts);
+        $this->assertInstallationAccess($request);
         $gateways = DB::table('identity_otp_gateways')
-            ->where('tenant_id', $tenantId)
             ->orderBy('created_at')
             ->get();
 
@@ -28,7 +26,7 @@ final class OtpGatewayController extends Controller
         ]);
     }
 
-    public function store(Request $request, CurrentAccount $accounts): JsonResponse
+    public function store(Request $request): JsonResponse
     {
         $validated = $this->validateGateway($request, true);
         $this->assertChannelEnabled(
@@ -36,13 +34,12 @@ final class OtpGatewayController extends Controller
             (bool) $validated['voice_enabled'],
             (bool) ($validated['email_enabled'] ?? false),
         );
-        $tenantId = $this->tenantId($request, $accounts);
+        $this->assertInstallationAccess($request);
         $id = (string) Str::uuid();
         $now = now();
 
         DB::table('identity_otp_gateways')->insert([
             'id' => $id,
-            'tenant_id' => $tenantId,
             'name' => $validated['name'],
             'driver_key' => $validated['driver_key'],
             'protocol' => $validated['protocol'],
@@ -72,19 +69,18 @@ final class OtpGatewayController extends Controller
             'updated_at' => $now,
         ]);
 
-        $this->audit($tenantId, $request, 'identity.otp_gateway.created', $id);
+        $this->audit($request, 'identity.otp_gateway.created', $id);
 
         return response()->json([
             'gateway' => $this->present(DB::table('identity_otp_gateways')->where('id', $id)->first()),
         ], 201);
     }
 
-    public function update(Request $request, string $gatewayId, CurrentAccount $accounts): JsonResponse
+    public function update(Request $request, string $gatewayId): JsonResponse
     {
         $validated = $this->validateGateway($request, false);
-        $tenantId = $this->tenantId($request, $accounts);
+        $this->assertInstallationAccess($request);
         $gateway = DB::table('identity_otp_gateways')
-            ->where('tenant_id', $tenantId)
             ->where('id', $gatewayId)
             ->first();
         abort_if($gateway === null, 404);
@@ -131,7 +127,7 @@ final class OtpGatewayController extends Controller
         }
 
         DB::table('identity_otp_gateways')->where('id', $gatewayId)->update($updates);
-        $this->audit($tenantId, $request, 'identity.otp_gateway.updated', $gatewayId);
+        $this->audit($request, 'identity.otp_gateway.updated', $gatewayId);
 
         return response()->json([
             'gateway' => $this->present(DB::table('identity_otp_gateways')->where('id', $gatewayId)->first()),
@@ -231,18 +227,17 @@ final class OtpGatewayController extends Controller
         ];
     }
 
-    private function tenantId(Request $request, CurrentAccount $accounts): string
+    private function assertInstallationAccess(Request $request): void
     {
-        $account = $accounts->forUser((int) $request->user()->getAuthIdentifier());
-        abort_if($account === null, 403, 'Account access denied.');
-
-        return (string) $account->tenant_id;
+        $activeUser = DB::table('users')->where('id', (int) $request->user()->getAuthIdentifier())
+            ->where('status', 'active')->whereNull('deleted_at')->exists();
+        $ownerExists = DB::table('identity_site_owner')->where('site_key', 'primary')->exists();
+        abort_unless($activeUser && $ownerExists, 403, 'Installation access denied.');
     }
 
-    private function audit(string $tenantId, Request $request, string $event, string $gatewayId): void
+    private function audit(Request $request, string $event, string $gatewayId): void
     {
         DB::table('identity_activity_logs')->insert([
-            'tenant_id' => $tenantId,
             'actor_user_id' => (int) $request->user()->getAuthIdentifier(),
             'target_user_id' => null,
             'event_key' => $event,

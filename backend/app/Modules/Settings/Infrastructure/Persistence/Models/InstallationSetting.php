@@ -6,7 +6,7 @@ namespace Modules\Settings\Infrastructure\Persistence\Models;
 
 use Illuminate\Database\Eloquent\Model;
 
-final class TenantSetting extends Model
+final class InstallationSetting extends Model
 {
     protected $table = 'site_settings';
 
