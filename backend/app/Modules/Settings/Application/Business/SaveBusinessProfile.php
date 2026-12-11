@@ -10,9 +10,9 @@ final readonly class SaveBusinessProfile
 {
     public function __construct(private BusinessProfileRepository $profiles) {}
 
-    public function execute(string $tenantId, BusinessProfile $profile): BusinessProfile
+    public function execute(string $installationContext, BusinessProfile $profile): BusinessProfile
     {
-        $this->profiles->save($tenantId, $profile);
+        $this->profiles->save($installationContext, $profile);
 
         return $profile;
     }
