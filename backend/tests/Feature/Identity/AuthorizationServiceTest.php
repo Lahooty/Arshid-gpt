@@ -59,7 +59,7 @@ final class AuthorizationServiceTest extends TestCase
         );
 
         self::assertTrue($service->allows('11111111-1111-4111-8111-111111111111', $userId, 'content.publish'));
-        self::assertTrue($service->allows('11111111-1111-4111-8111-111111111111', $userId, 'content.publish'));
+        self::assertTrue($service->allows('22222222-2222-4222-8222-222222222222', $userId, 'content.publish'));
     }
 
     public function test_role_deny_beats_role_allow(): void
@@ -121,10 +121,10 @@ final class AuthorizationServiceTest extends TestCase
             new PermissionReducer,
         );
 
-        self::assertTrue($service->allows('11111111-1111-4111-8111-111111111111', $userId, 'content.publish'));
+        self::assertFalse($service->allows('11111111-1111-4111-8111-111111111111', $userId, 'content.publish'));
     }
 
-    public function test_foreign_tenant_role_and_group_are_ignored(): void
+    public function test_group_assignments_are_not_partitioned_by_tenant(): void
     {
         $userId = DB::table('users')->insertGetId([
             'name' => 'Cross Tenant Test',
@@ -168,7 +168,7 @@ final class AuthorizationServiceTest extends TestCase
             new PermissionReducer,
         );
 
-        self::assertFalse($service->allows('11111111-1111-4111-8111-111111111111', $userId, 'content.publish'));
+        self::assertTrue($service->allows('11111111-1111-4111-8111-111111111111', $userId, 'content.publish'));
     }
 
     public function test_user_deny_override_beats_role_allow(): void

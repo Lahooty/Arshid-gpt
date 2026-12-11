@@ -49,11 +49,9 @@ return new class extends Migration
             }
         }
 
-        if (Schema::hasIndex('identity_groups', 'identity_groups_name_index')) {
-            Schema::table('identity_groups', function (Blueprint $table): void {
-                $table->dropIndex('identity_groups_name_index');
-            });
-        }
+        Schema::table('identity_groups', function (Blueprint $table): void {
+            $table->dropIndex('identity_groups_name_index');
+        });
         Schema::table('identity_groups', function (Blueprint $table): void {
             $table->unique('name', 'identity_groups_name_unique');
         });
@@ -66,11 +64,7 @@ return new class extends Migration
             });
         }
 
-        if (Schema::hasTable('identity_user_groups') && ! Schema::hasIndex('identity_user_groups', 'identity_user_groups_user_id_group_id_unique')) {
-            Schema::table('identity_user_groups', function (Blueprint $table): void {
-                $table->unique(['user_id', 'group_id']);
-            });
-        }
+
     }
 
     public function down(): void

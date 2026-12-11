@@ -701,95 +701,93 @@ final class UserManagementController extends Controller
         ]);
     }
 
-    public function groups(Request $request): JsonResponse
+    public function groups(Request $request, CurrentAccount $accounts): JsonResponse
     {
-        $this->assertSiteOwner($request);
-        $groups = DB::table('identity_groups')->orderBy('name')->get();
+        $tenantId = $this->tenantId($request, $accounts);
+        $groups = DB::table('identity_groups')->where('tenant_id', $tenantId)->orderBy('name')->get();
 
-        return response()->json(['data' => $groups->map(static function (object $group): array {
+        return response()->json(['data' => $groups->map(static function (object $group) use ($tenantId): array {
             $roles = DB::table('identity_group_roles as gr')
                 ->join('identity_roles as r', 'r.id', '=', 'gr.role_id')
                 ->where('gr.group_id', $group->id)
+                ->where('r.tenant_id', $tenantId)
                 ->orderBy('r.name')->get(['r.id', 'r.name']);
             $members = DB::table('identity_user_groups as ug')
-                ->join('users as u', 'u.id', '=', 'ug.user_id')
+                ->join('identity_memberships as m', 'm.id', '=', 'ug.membership_id')
+                ->join('users as u', 'u.id', '=', 'm.user_id')
                 ->where('ug.group_id', $group->id)
+                ->where('m.tenant_id', $tenantId)
                 ->orderBy('u.name')->get(['u.id', 'u.name', 'u.email']);
 
             return ['id' => $group->id, 'name' => $group->name, 'roles' => $roles, 'members' => $members];
         })]);
     }
 
-    public function createGroup(Request $request): JsonResponse
+    public function createGroup(Request $request, CurrentAccount $accounts): JsonResponse
     {
-        $this->assertSiteOwner($request);
         $validated = $request->validate([
             'name' => ['required', 'string', 'min:2', 'max:100'],
             'role_ids' => ['sometimes', 'array', 'max:100'],
             'role_ids.*' => ['integer', 'distinct'],
         ]);
-        $name = trim($validated['name']);
-        $roleIds = array_values(array_unique(array_map('intval', $validated['role_ids'] ?? [])));
-        $validCount = DB::table('identity_roles')->whereIn('id', $roleIds)
+        $tenantId = $this->tenantId($request, $accounts);
+        $roleIds = array_values(array_unique($validated['role_ids'] ?? []));
+        $validCount = DB::table('identity_roles')->where('tenant_id', $tenantId)->whereIn('id', $roleIds)
             ->where('role_class', '!=', 'owner')->where('is_system', false)->count();
+
         if ($validCount !== count($roleIds)) {
-            return response()->json(['message' => 'نقش نامعتبر یا سیستمی انتخاب شده است.'], 422);
+
+            return response()->json(['message' => 'نقش نامعتبر یا متعلق به سایت دیگری انتخاب شده است.'], 422);
         }
 
-        $groupId = DB::transaction(function () use ($name, $roleIds): int {
-            if (DB::table('identity_groups')->whereRaw('LOWER(name) = ?', [mb_strtolower($name)])->exists()) {
-                abort(409, 'A group with this name already exists.');
-            }
-            $now = now();
+        $groupId = DB::transaction(function () use ($tenantId, $validated, $roleIds): int {
             $groupId = (int) DB::table('identity_groups')->insertGetId([
-                'name' => $name, 'created_at' => $now, 'updated_at' => $now,
+                'tenant_id' => $tenantId, 'name' => trim($validated['name']),
+                'created_at' => now(), 'updated_at' => now(),
             ]);
             foreach ($roleIds as $roleId) {
                 DB::table('identity_group_roles')->insert([
-                    'group_id' => $groupId, 'role_id' => $roleId, 'created_at' => $now, 'updated_at' => $now,
+                    'group_id' => $groupId, 'role_id' => $roleId, 'created_at' => now(), 'updated_at' => now(),
                 ]);
             }
+
             return $groupId;
         });
-        $this->log($request, null, 'identity.group.created', null, ['group_id' => $groupId]);
 
-        return response()->json(['id' => $groupId, 'name' => $name], 201);
+        $this->log($request, $tenantId, 'identity.group.created', null, ['group_id' => $groupId]);
+
+        return response()->json(['id' => $groupId, 'name' => trim($validated['name'])], 201);
     }
 
-    public function assignGroupMember(Request $request, int $groupId): JsonResponse
+    public function assignGroupMember(Request $request, int $groupId, CurrentAccount $accounts): JsonResponse
     {
-        $this->assertSiteOwner($request);
         $validated = $request->validate(['user_id' => ['required', 'integer', 'min:1']]);
-        abort_if(! DB::table('identity_groups')->where('id', $groupId)->exists(), 404, 'Group not found.');
-        $user = DB::table('users')->where('id', (int) $validated['user_id'])->where('status', 'active')->first();
-        abort_if($user === null, 404, 'Active user not found.');
+        $tenantId = $this->tenantId($request, $accounts);
+        $group = DB::table('identity_groups')->where('tenant_id', $tenantId)->where('id', $groupId)->first();
+        abort_if($group === null, 404, 'Group not found in this account.');
+        $membership = DB::table('identity_memberships')->where('tenant_id', $tenantId)->where('user_id', $validated['user_id'])->first();
+        abort_if($membership === null, 422, 'User is not a member of this account.');
 
         DB::table('identity_user_groups')->insertOrIgnore([
-            'user_id' => (int) $user->id, 'group_id' => $groupId, 'created_at' => now(), 'updated_at' => now(),
+            'membership_id' => $membership->id, 'group_id' => $groupId, 'created_at' => now(), 'updated_at' => now(),
         ]);
-        $this->log($request, null, 'identity.group.member_assigned', (int) $user->id, ['group_id' => $groupId]);
+        $this->log($request, $tenantId, 'identity.group.member_assigned', (int) $validated['user_id'], ['group_id' => $groupId]);
 
         return response()->json(['status' => 'assigned']);
     }
 
-    public function removeGroupMember(Request $request, int $groupId, int $userId): JsonResponse
+    public function removeGroupMember(Request $request, int $groupId, int $userId, CurrentAccount $accounts): JsonResponse
     {
-        $this->assertSiteOwner($request);
-        abort_if(! DB::table('identity_groups')->where('id', $groupId)->exists(), 404, 'Group not found.');
-        $deleted = DB::table('identity_user_groups')->where('user_id', $userId)->where('group_id', $groupId)->delete();
+        $tenantId = $this->tenantId($request, $accounts);
+        $group = DB::table('identity_groups')->where('tenant_id', $tenantId)->where('id', $groupId)->first();
+        abort_if($group === null, 404, 'Group not found in this account.');
+        $membership = DB::table('identity_memberships')->where('tenant_id', $tenantId)->where('user_id', $userId)->first();
+        abort_if($membership === null, 404, 'Membership not found in this account.');
+        $deleted = DB::table('identity_user_groups')->where('membership_id', $membership->id)->where('group_id', $groupId)->delete();
         abort_if($deleted === 0, 404, 'User is not assigned to this group.');
-        $this->log($request, null, 'identity.group.member_removed', $userId, ['group_id' => $groupId]);
+        $this->log($request, $tenantId, 'identity.group.member_removed', $userId, ['group_id' => $groupId]);
 
         return response()->json(['status' => 'removed']);
-    }
-
-    private function assertSiteOwner(Request $request): void
-    {
-        abort_unless(
-            DB::table('identity_site_owner')->where('user_id', (int) $request->user()->getAuthIdentifier())->exists(),
-            403,
-            'Only the site Owner may manage groups.',
-        );
     }
 
     public function activity(Request $request, CurrentAccount $accounts): JsonResponse
@@ -806,9 +804,7 @@ final class UserManagementController extends Controller
         $query = DB::table('identity_activity_logs as l')
             ->leftJoin('users as actor', 'actor.id', '=', 'l.actor_user_id')
             ->leftJoin('users as target', 'target.id', '=', 'l.target_user_id')
-            ->where(static function ($scope) use ($tenantId): void {
-                $scope->where('l.tenant_id', $tenantId)->orWhereNull('l.tenant_id');
-            })
+            ->where('l.tenant_id', $tenantId)
             ->select(['l.id', 'l.actor_user_id', 'l.target_user_id', 'l.event_key', 'l.metadata', 'l.ip_address', 'l.created_at', 'actor.name as actor_name', 'target.name as target_name']);
 
         if (isset($validated['event_key'])) {
@@ -932,7 +928,7 @@ final class UserManagementController extends Controller
     }
 
     /** @param array<string, mixed> $metadata */
-    private function log(Request $request, ?string $tenantId, string $eventKey, ?int $targetUserId, array $metadata): void
+    private function log(Request $request, string $tenantId, string $eventKey, ?int $targetUserId, array $metadata): void
     {
         DB::table('identity_activity_logs')->insert([
             'tenant_id' => $tenantId, 'actor_user_id' => (int) $request->user()->getAuthIdentifier(),

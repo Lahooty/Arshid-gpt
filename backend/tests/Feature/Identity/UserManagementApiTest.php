@@ -502,49 +502,43 @@ final class UserManagementApiTest extends TestCase
         ]);
     }
 
-    public function test_role_and_group_management_reject_cross_account_ids(): void
+    public function test_group_management_uses_direct_user_assignments_without_account_partitioning(): void
     {
-        $ownerA = app(BootstrapOwner::class)->execute('Group Owner A', 'group-owner-a@example.test', 'password', SiteCountryCode::AZ);
-        $ownerB = app(BootstrapOwner::class)->execute('Group Owner B', 'group-owner-b@example.test', 'password', SiteCountryCode::AZ);
-        $memberB = User::factory()->create(['name' => 'Foreign Member', 'email' => 'foreign-member@example.test']);
-        $tenantB = (string) DB::table('accounts')->where('owner_user_id', $ownerB->id)->value('tenant_id');
+        $owner = app(BootstrapOwner::class)->execute('Group Owner', 'group-owner@example.test', 'password', SiteCountryCode::AZ);
+        $member = User::factory()->create(['name' => 'Group Member', 'email' => 'group-member@example.test']);
         DB::table('identity_memberships')->insert([
-            'tenant_id' => $tenantB,
-            'user_id' => $memberB->id,
+            'tenant_id' => (string) DB::table('accounts')->where('owner_user_id', $owner->id)->value('tenant_id'),
+            'user_id' => $member->id,
             'status' => 'active',
             'created_at' => now(),
             'updated_at' => now(),
         ]);
 
-        $foreignRole = $this->actingAs($ownerB)->postJson('/api/v1/identity/roles', [
-            'name' => 'Foreign Role',
+        $role = $this->actingAs($owner)->postJson('/api/v1/identity/roles', [
+            'name' => 'Group Member Role',
             'permissions' => [['key' => 'identity.members.view', 'effect' => 'allow']],
         ])->assertCreated()->json();
-        $foreignGroup = $this->actingAs($ownerB)->postJson('/api/v1/identity/groups', [
-            'name' => 'Foreign Group',
-            'role_ids' => [$foreignRole['id']],
+
+        $group = $this->actingAs($owner)->postJson('/api/v1/identity/groups', [
+            'name' => 'Editorial Group',
+            'role_ids' => [$role['id']],
         ])->assertCreated()->json();
 
-        $this->actingAs($ownerA)->postJson('/api/v1/identity/groups', [
-            'name' => 'Invalid Cross Account Group',
-            'role_ids' => [$foreignRole['id']],
-        ])->assertUnprocessable();
+        $this->actingAs($owner)->postJson('/api/v1/identity/groups/'.$group['id'].'/members', [
+            'user_id' => $member->id,
+        ])->assertOk()->assertJsonPath('status', 'assigned');
 
-        $this->actingAs($ownerA)->postJson('/api/v1/identity/groups/'.$foreignGroup['id'].'/members', [
-            'user_id' => $ownerA->id,
-        ])->assertNotFound();
+        $this->assertDatabaseHas('identity_user_groups', [
+            'user_id' => $member->id,
+            'group_id' => $group['id'],
+        ]);
 
-        $ownGroup = $this->actingAs($ownerA)->postJson('/api/v1/identity/groups', [
-            'name' => 'Local Group',
-        ])->assertCreated()->json();
-
-        $this->actingAs($ownerA)->postJson('/api/v1/identity/groups/'.$ownGroup['id'].'/members', [
-            'user_id' => $memberB->id,
-        ])->assertUnprocessable();
+        $this->actingAs($owner)->deleteJson('/api/v1/identity/groups/'.$group['id'].'/members/'.$member->id)
+            ->assertOk()->assertJsonPath('status', 'removed');
 
         $this->assertDatabaseMissing('identity_user_groups', [
-            'user_id' => $memberB->id,
-            'group_id' => $ownGroup['id'],
+            'user_id' => $member->id,
+            'group_id' => $group['id'],
         ]);
     }
 

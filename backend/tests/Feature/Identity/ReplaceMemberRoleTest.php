@@ -43,7 +43,7 @@ final class ReplaceMemberRoleTest extends TestCase
         $this->actingAs($owner)->patchJson('/api/v1/identity/users/'.$member->id.'/role', ['role_id' => $newRole])
             ->assertOk()->assertJsonPath('member.role_id', $newRole)->assertJsonPath('member.role_name', 'New Editorial Role');
 
-        self::assertSame($newRole, (int) DB::table('identity_membership_roles')->where('membership_id', $membershipId)->value('role_id'));
+        self::assertSame($newRole, (int) DB::table('identity_user_roles')->where('user_id', $member->id)->value('role_id'));
         self::assertSame(1, DB::table('identity_user_groups')->where('user_id', $member->id)->where('group_id', $group)->count());
         self::assertSame(1, DB::table('identity_user_permission_overrides')->where('tenant_id', $tenantId)->where('user_id', $member->id)->count());
         self::assertSame('identity.member.role_replaced', DB::table('identity_activity_logs')->where('target_user_id', $member->id)->value('event_key'));

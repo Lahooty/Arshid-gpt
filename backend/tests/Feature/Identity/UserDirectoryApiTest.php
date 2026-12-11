@@ -82,6 +82,7 @@ final class UserDirectoryApiTest extends TestCase
             'updated_at' => now(),
         ]);
         $groupId = DB::table('identity_groups')->insertGetId([
+            'tenant_id' => $tenantId,
             'name' => 'Editorial Team',
             'created_at' => now(),
             'updated_at' => now(),
@@ -92,8 +93,12 @@ final class UserDirectoryApiTest extends TestCase
             'created_at' => now(),
             'updated_at' => now(),
         ]);
+        $membershipId = (int) DB::table('identity_memberships')
+            ->where('tenant_id', $tenantId)
+            ->where('user_id', $member->id)
+            ->value('id');
         DB::table('identity_user_groups')->insert([
-            'user_id' => $member->id,
+            'membership_id' => $membershipId,
             'group_id' => $groupId,
             'created_at' => now(),
             'updated_at' => now(),
