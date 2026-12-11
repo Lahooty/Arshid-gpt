@@ -435,7 +435,6 @@ final class MediaAssetPurgeRecoveryTest extends TestCase
 
         Schema::create('media_asset_external_references', function (Blueprint $table): void {
             $table->id();
-            $table->string('tenant_id', 100);
             $table->foreignId('asset_id')->constrained('site_media_assets')->restrictOnDelete();
         });
         DB::table('media_asset_external_references')->insert([
