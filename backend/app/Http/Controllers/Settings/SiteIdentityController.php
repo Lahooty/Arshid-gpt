@@ -61,7 +61,7 @@ final class SiteIdentityController extends Controller
             maintenanceMessage: $attributes['maintenance_message'] ?? null,
         );
 
-        $identities->save((string) $account->tenant_id, $identity);
+        $identities->save($identity);
 
         return response()->json($identity->toArray());
     }
