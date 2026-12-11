@@ -49,7 +49,7 @@ final readonly class ReviewContentComment
                 'to_status' => $status,
                 'note' => $normalizedNote,
                 'body_snapshot' => (string) $comment->body,
-                'attachment_asset_ids_snapshot' => json_encode($this->mediaUsages->listCommentAssetIds($tenantId, $commentId), JSON_THROW_ON_ERROR),
+                'attachment_asset_ids_snapshot' => json_encode($this->mediaUsages->listCommentAssetIds($commentId, JSON_THROW_ON_ERROR),
                 'created_at' => $now,
             ]);
 
