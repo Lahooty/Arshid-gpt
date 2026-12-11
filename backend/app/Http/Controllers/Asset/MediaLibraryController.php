@@ -260,7 +260,7 @@ final class MediaLibraryController extends Controller
             return $this->failure('IDEMPOTENCY_KEY_INVALID', 'درخواست بارگذاری معتبر نیست.', 422);
         }
 
-        $settings = $this->getOrCreateSettings( $library, $userId);
+        $settings = $this->getOrCreateSettings($library, $userId);
         $policyTable = $library === 'site' ? 'site_media_processing_settings' : 'user_media_processing_settings';
         $policyRow = DB::table($policyTable)->first();
         $policy = $policyRow === null
@@ -1531,7 +1531,7 @@ final class MediaLibraryController extends Controller
         CurrentAccount $accounts,
         DeleteMediaAssetVersion $deleteVersion,
     ): JsonResponse {
-        [, $userId] = $this->identity($request, $accounts);
+        $userId = $this->identity($request, $accounts);
         $library = $this->library($library);
         $result = $deleteVersion->execute(
             $library,
@@ -2341,7 +2341,7 @@ final class MediaLibraryController extends Controller
         foreach ($reportableByOwner as $ownerId => $ownerResults) {
             $succeeded = count(array_filter($ownerResults, static fn (array $item): bool => $item['status'] === 'success'));
             $failed = count($ownerResults) - $succeeded;
-            $this->recordUserMediaBulkReport( (int) $ownerId, $userId, 'transfer_to_site_'.$data['operation'], $ownerResults, [
+            $this->recordUserMediaBulkReport((int) $ownerId, $userId, 'transfer_to_site_'.$data['operation'], $ownerResults, [
                 'requested' => count($ownerResults),
                 'succeeded' => $succeeded,
                 'failed' => $failed,
@@ -2561,7 +2561,7 @@ final class MediaLibraryController extends Controller
         $this->identity($request, $accounts);
         abort_unless($this->library($library) === 'site', 404);
 
-        return response()->json($altText->history( (int) $assetId));
+        return response()->json($altText->history('installation', (int) $assetId));
     }
 
     public function saveUsageAlt(
@@ -3817,7 +3817,7 @@ final class MediaLibraryController extends Controller
         return $denominator > 0 && $numerator > 0 ? $numerator / $denominator : null;
     }
 
-    /** @return array{string, int} */
+    /** @return int */
     private function identity(Request $request, CurrentAccount $accounts): int
     {
         $user = $request->user();
