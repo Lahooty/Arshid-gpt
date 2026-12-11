@@ -24,7 +24,7 @@ final class ContentCommentController extends Controller
         $tenantId = $this->tenantId($request, $accounts);
         $this->ensurePagesEnabled($tenantId, $siteTypes);
         $pageExists = \Illuminate\Support\Facades\DB::table('content_pages')
-            ->where('tenant_id', $tenantId)->where('id', $pageId)->whereNull('deleted_at')->exists();
+            where('id', $pageId)->whereNull('deleted_at')->exists();
         abort_unless($pageExists, 404, 'Page not found.');
 
         $validated = $request->validate([
