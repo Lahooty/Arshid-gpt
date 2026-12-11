@@ -26,8 +26,6 @@ final class PurgeMediaAssetVersion implements ShouldQueue
 
     public readonly string $library;
 
-    public readonly string $tenantId;
-
     public readonly int $ownerUserId;
 
     public readonly int $assetId;
@@ -38,14 +36,12 @@ final class PurgeMediaAssetVersion implements ShouldQueue
 
     public function __construct(
         string $library,
-        string $tenantId,
         int $ownerUserId,
         int $assetId,
         int $versionId,
         ?string $requestId = null,
     ) {
         $this->library = $library;
-        $this->tenantId = $tenantId;
         $this->ownerUserId = $ownerUserId;
         $this->assetId = $assetId;
         $this->versionId = $versionId;
@@ -94,7 +90,6 @@ final class PurgeMediaAssetVersion implements ShouldQueue
             if (now()->lt($purgeAfter)) {
                 self::dispatch(
                     $this->library,
-                    $this->tenantId,
                     $this->ownerUserId,
                     $this->assetId,
                     $this->versionId,
