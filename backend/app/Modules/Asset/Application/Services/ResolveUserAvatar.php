@@ -12,7 +12,6 @@ final class ResolveUserAvatar
     public function assertUsable(int $assetId, string $tenantId, int $ownerUserId, bool $lockForUpdate = false): UserMediaAsset
     {
         $query = UserMediaAsset::query()
-            ->where('tenant_id', $tenantId)
             ->where('owner_user_id', $ownerUserId)
             ->where('mime_type', 'like', 'image/%')
             ->where('processing_status', 'ready');
@@ -36,7 +35,6 @@ final class ResolveUserAvatar
         bool $lockForUpdate = false,
     ): UserMediaAsset {
         $query = UserMediaAsset::query()
-            ->where('tenant_id', $tenantId)
             ->whereIn('owner_user_id', array_values(array_unique([$actorUserId, $targetUserId])))
             ->where('mime_type', 'like', 'image/%')
             ->where('processing_status', 'ready');
@@ -55,7 +53,6 @@ final class ResolveUserAvatar
     public function assertReferenced(int $assetId, string $tenantId): UserMediaAsset
     {
         $asset = UserMediaAsset::query()
-            ->where('tenant_id', $tenantId)
             ->where('mime_type', 'like', 'image/%')
             ->where('processing_status', 'ready')
             ->find($assetId);
@@ -73,7 +70,6 @@ final class ResolveUserAvatar
         }
 
         $asset = UserMediaAsset::query()
-            ->where('tenant_id', $tenantId)
             ->where('mime_type', 'like', 'image/%')
             ->where('processing_status', 'ready')
             ->find($assetId);
