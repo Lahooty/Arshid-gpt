@@ -148,7 +148,6 @@ final class MediaTransferArtifactManifest
                         ->exists();
                     $committed = $legacyCompleted && DB::table('media_asset_transfer_lineages')
                         ->whereNull('transfer_operation_key')
-                        ->where('tenant_id', (string) $manifest['tenant_id'])
                         ->where('source_library', (string) $manifest['source_library'])
                         ->where('source_asset_id', (int) $manifest['source_asset_id'])
                         ->where('destination_library', (string) $manifest['destination_library'])
