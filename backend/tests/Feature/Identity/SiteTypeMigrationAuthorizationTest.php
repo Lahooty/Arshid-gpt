@@ -25,7 +25,6 @@ final class SiteTypeMigrationAuthorizationTest extends TestCase
     public function test_owner_can_resume_a_failed_migration_from_its_checkpoint_idempotently(): void
     {
         Queue::fake();
-
         $owner = app(BootstrapOwner::class)->execute(
             'Migration Recovery Owner',
             'migration-recovery-owner@example.test',
@@ -33,18 +32,19 @@ final class SiteTypeMigrationAuthorizationTest extends TestCase
             SiteCountryCode::AZ,
         );
         $installationContext = '';
-app(SelectSiteType::class)->execute($installationContext, SiteType::EDUCATION);
+        app(SelectSiteType::class)->execute($installationContext, SiteType::EDUCATION);
 
         $member = User::factory()->create(['group_code' => '1290']);
         DB::table('identity_memberships')->insert([
-                        'user_id' => $member->id,
+            'tenant_id' => 'installation',
+            'user_id' => $member->id,
             'status' => 'inactive',
             'created_at' => now(),
             'updated_at' => now(),
         ]);
 
         $migrationId = DB::table('identity_site_type_migrations')->insertGetId([
-                        'from_type' => 'education',
+            'from_type' => 'education',
             'target_type' => 'personal',
             'status' => 'failed',
             'active_lock' => null,
@@ -60,50 +60,28 @@ app(SelectSiteType::class)->execute($installationContext, SiteType::EDUCATION);
             'updated_at' => now(),
         ]);
 
-        $this->actingAs($owner)
-            ->postJson('/api/v1/settings/site-type-migration/retry')
-            ->assertAccepted()
-            ->assertJsonPath('migration_id', $migrationId)
-            ->assertJsonPath('status', 'running');
+        $this->actingAs($owner)->postJson('/api/v1/settings/site-type-migration/retry')
+            ->assertAccepted()->assertJsonPath('migration_id', $migrationId)->assertJsonPath('status', 'running');
 
         $this->assertDatabaseHas('identity_site_type_migrations', [
-            'id' => $migrationId,
-            'status' => 'running',
-            'active_lock' => 'site-type-change',
-            'failed_at' => null,
+            'id' => $migrationId, 'status' => 'running', 'active_lock' => 'site-type-change', 'failed_at' => null,
         ]);
         Queue::assertPushed(ReconcileSiteTypeDowngrade::class, 1);
 
         $job = new ReconcileSiteTypeDowngrade($migrationId);
-        $job->handle(
-            app(SiteTypeGroupPolicy::class),
-            app(SidGenerator::class),
-            app(SiteProfileRepository::class),
-        );
+        $job->handle(app(SiteTypeGroupPolicy::class), app(SidGenerator::class), app(SiteProfileRepository::class));
 
         $this->assertDatabaseHas('identity_site_type_migrations', [
-            'id' => $migrationId,
-            'status' => 'completed',
-            'processed_members' => 2,
-            'total_members' => 2,
+            'id' => $migrationId, 'status' => 'completed', 'processed_members' => 2, 'total_members' => 2,
         ]);
         self::assertSame('1300', $member->fresh()->group_code);
         self::assertSame(SiteType::PERSONAL, app(SelectSiteType::class)->current($installationContext)->siteType);
 
-        $job->handle(
-            app(SiteTypeGroupPolicy::class),
-            app(SidGenerator::class),
-            app(SiteProfileRepository::class),
-        );
+        $job->handle(app(SiteTypeGroupPolicy::class), app(SidGenerator::class), app(SiteProfileRepository::class));
         $this->assertDatabaseHas('identity_site_type_migrations', [
-            'id' => $migrationId,
-            'status' => 'completed',
-            'processed_members' => 2,
+            'id' => $migrationId, 'status' => 'completed', 'processed_members' => 2,
         ]);
-
-        $this->actingAs($owner)
-            ->postJson('/api/v1/settings/site-type-migration/retry')
-            ->assertNotFound();
+        $this->actingAs($owner)->postJson('/api/v1/settings/site-type-migration/retry')->assertNotFound();
     }
 
     public function test_non_owner_cannot_inspect_or_retry_site_type_migrations(): void
@@ -114,24 +92,9 @@ app(SelectSiteType::class)->execute($installationContext, SiteType::EDUCATION);
             'password',
             SiteCountryCode::AZ,
         );
-        $installationContext = '';
-$member = User::factory()->create(['name' => 'Ordinary Member']);
-        DB::table('identity_memberships')->insert([
-                        'user_id' => $member->id,
-            'status' => 'active',
-            'created_at' => now(),
-            'updated_at' => now(),
-        ]);
-
-        $this->actingAs($member)
-            ->getJson('/api/v1/settings/site-type-migration')
-            ->assertForbidden();
-
-        $this->actingAs($member)
-            ->postJson('/api/v1/settings/site-type-migration/retry')
-            ->assertForbidden();
-
-        $this->assertDatabaseMissing('identity_site_type_migrations', [
-                    ]);
+        $member = User::factory()->create(['name' => 'Ordinary Member']);
+        $this->actingAs($member)->getJson('/api/v1/settings/site-type-migration')->assertForbidden();
+        $this->actingAs($member)->postJson('/api/v1/settings/site-type-migration/retry')->assertForbidden();
+        self::assertSame(0, DB::table('identity_site_type_migrations')->count());
     }
 }

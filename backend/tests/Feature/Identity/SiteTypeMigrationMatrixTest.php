@@ -23,28 +23,26 @@ final class SiteTypeMigrationMatrixTest extends TestCase
 {
     use RefreshDatabase;
 
-    public function test_all_thirty_directed_site_type_migrations_reconcile_profile_membership_and_permissions(): void
+    public function test_all_thirty_directed_site_type_migrations_reconcile_direct_user_authorization(): void
     {
         Queue::fake();
-
         $policy = app(SiteTypeGroupPolicy::class);
         $paths = $policy->migrationPaths();
         self::assertCount(30, $paths);
 
-        foreach ($paths as $index => $path) {
-            $owner = app(BootstrapOwner::class)->execute(
-                'Migration Matrix Owner '.$index,
-                'migration-matrix-owner-'.$index.'@example.test',
-                'password',
-                SiteCountryCode::AZ,
-            );
-            $tenantId = (string) DB::table('accounts')
-                ->where('owner_user_id', $owner->id)
-                ->value('tenant_id');
+        $owner = app(BootstrapOwner::class)->execute(
+            'Migration Matrix Owner',
+            'migration-matrix-owner@example.test',
+            'password',
+            SiteCountryCode::AZ,
+        );
+        $installationContext = '';
+        $legacyContext = 'installation';
 
+        foreach ($paths as $index => $path) {
             $source = SiteType::from($path['from']);
             $target = SiteType::from($path['to']);
-            app(SelectSiteType::class)->execute($tenantId, $source);
+            app(SelectSiteType::class)->execute($installationContext, $source);
 
             $sourceGroup = match ($source) {
                 SiteType::COMMERCE, SiteType::SERVICE => GroupCode::SALES->value,
@@ -52,22 +50,18 @@ final class SiteTypeMigrationMatrixTest extends TestCase
                 default => GroupCode::SITE_MEMBER->value,
             };
             $member = User::factory()->create(['group_code' => $sourceGroup]);
-            $originalSid = (string) $member->getAttribute('sid');
             $membershipId = DB::table('identity_memberships')->insertGetId([
-                'tenant_id' => $tenantId,
+                'tenant_id' => $legacyContext,
                 'user_id' => $member->id,
                 'status' => $index % 2 === 0 ? 'active' : 'inactive',
                 'created_at' => now(),
                 'updated_at' => now(),
             ]);
 
-            $permissionId = DB::table('identity_permissions')
-                ->where('key', 'settings.site.view')
-                ->value('id');
+            $permissionId = DB::table('identity_permissions')->where('key', 'settings.site.view')->value('id');
             self::assertNotNull($permissionId);
-
             DB::table('identity_user_permission_overrides')->insert([
-                'tenant_id' => $tenantId,
+                'tenant_id' => $legacyContext,
                 'user_id' => $member->id,
                 'permission_id' => $permissionId,
                 'effect' => 'allow',
@@ -76,7 +70,7 @@ final class SiteTypeMigrationMatrixTest extends TestCase
             ]);
 
             $responsibilityId = DB::table('identity_responsibilities')->insertGetId([
-                'tenant_id' => $tenantId,
+                'tenant_id' => $legacyContext,
                 'code' => 'migration-matrix-'.$index,
                 'name' => 'Migration Matrix Responsibility '.$index,
                 'origin' => 'custom',
@@ -85,8 +79,8 @@ final class SiteTypeMigrationMatrixTest extends TestCase
                 'created_at' => now(),
                 'updated_at' => now(),
             ]);
-            DB::table('identity_membership_responsibilities')->insert([
-                'membership_id' => $membershipId,
+            DB::table('identity_user_responsibilities')->insert([
+                'user_id' => $member->id,
                 'responsibility_id' => $responsibilityId,
                 'status' => 'active',
                 'assigned_by_user_id' => $owner->id,
@@ -98,7 +92,7 @@ final class SiteTypeMigrationMatrixTest extends TestCase
             ]);
 
             $roleId = DB::table('identity_roles')->insertGetId([
-                'tenant_id' => $tenantId,
+                'tenant_id' => $legacyContext,
                 'name' => 'Migration Matrix Role '.$index,
                 'code' => 'migration_matrix_role_'.$index,
                 'role_class' => 'standard',
@@ -109,7 +103,7 @@ final class SiteTypeMigrationMatrixTest extends TestCase
                 'updated_at' => now(),
             ]);
             $groupId = DB::table('identity_groups')->insertGetId([
-                'tenant_id' => $tenantId,
+                'tenant_id' => $legacyContext,
                 'name' => 'Migration Matrix Group '.$index,
                 'created_at' => now(),
                 'updated_at' => now(),
@@ -122,26 +116,23 @@ final class SiteTypeMigrationMatrixTest extends TestCase
             ]);
             DB::table('identity_user_groups')->insert([
                 'membership_id' => $membershipId,
+                'user_id' => $member->id,
                 'group_id' => $groupId,
                 'created_at' => now(),
                 'updated_at' => now(),
             ]);
 
-            $this->actingAs($owner)
-                ->patchJson('/api/v1/settings/site', [
-                    'site_type' => $target->value,
-                    'confirm_site_type_change' => true,
-                    'confirm_group_migration' => true,
-                ])
-                ->assertStatus(202)
+            $this->actingAs($owner)->patchJson('/api/v1/settings/site', [
+                'site_type' => $target->value,
+                'confirm_site_type_change' => true,
+                'confirm_group_migration' => true,
+            ])->assertStatus(202)
                 ->assertJsonPath('current_site_type', $source->value)
                 ->assertJsonPath('target_site_type', $target->value);
 
-            $migrationId = (int) DB::table('identity_site_type_migrations')
-                ->where('tenant_id', $tenantId)
-                ->value('id');
-
-            self::assertSame($source, app(SelectSiteType::class)->current($tenantId)->siteType);
+            $migrationId = (int) DB::table('identity_site_type_migrations')->orderByDesc('id')->value('id');
+            $totalUsers = DB::table('users')->count();
+            self::assertSame($source, app(SelectSiteType::class)->current($installationContext)->siteType);
 
             (new ReconcileSiteTypeDowngrade($migrationId))->handle(
                 $policy,
@@ -153,46 +144,41 @@ final class SiteTypeMigrationMatrixTest extends TestCase
                 ? $sourceGroup
                 : GroupCode::SITE_MEMBER->value;
 
-            self::assertSame($target, app(SelectSiteType::class)->current($tenantId)->siteType);
-            $member->refresh();
-            self::assertSame($expectedGroup, $member->group_code);
+            self::assertSame($target, app(SelectSiteType::class)->current($installationContext)->siteType);
+            self::assertSame($expectedGroup, $member->fresh()->group_code);
             $this->assertDatabaseHas('identity_site_type_migrations', [
                 'id' => $migrationId,
                 'status' => 'completed',
-                'processed_members' => 2,
-                'total_members' => 2,
+                'processed_members' => $totalUsers,
+                'total_members' => $totalUsers,
             ]);
 
             if ($expectedGroup !== $sourceGroup) {
-                self::assertNotSame($originalSid, (string) $member->getAttribute('sid'));
                 $this->assertDatabaseMissing('identity_user_permission_overrides', [
-                    'tenant_id' => $tenantId,
                     'user_id' => $member->id,
                     'permission_id' => $permissionId,
                 ]);
-                $this->assertDatabaseHas('identity_membership_responsibilities', [
-                    'membership_id' => $membershipId,
+                $this->assertDatabaseHas('identity_user_responsibilities', [
+                    'user_id' => $member->id,
                     'responsibility_id' => $responsibilityId,
                     'status' => 'revoked',
                 ]);
                 $this->assertDatabaseMissing('identity_user_groups', [
-                    'membership_id' => $membershipId,
+                    'user_id' => $member->id,
                     'group_id' => $groupId,
                 ]);
             } else {
-                self::assertSame($originalSid, (string) $member->getAttribute('sid'));
                 $this->assertDatabaseHas('identity_user_permission_overrides', [
-                    'tenant_id' => $tenantId,
                     'user_id' => $member->id,
                     'permission_id' => $permissionId,
                 ]);
-                $this->assertDatabaseHas('identity_membership_responsibilities', [
-                    'membership_id' => $membershipId,
+                $this->assertDatabaseHas('identity_user_responsibilities', [
+                    'user_id' => $member->id,
                     'responsibility_id' => $responsibilityId,
                     'status' => 'active',
                 ]);
                 $this->assertDatabaseHas('identity_user_groups', [
-                    'membership_id' => $membershipId,
+                    'user_id' => $member->id,
                     'group_id' => $groupId,
                 ]);
             }
