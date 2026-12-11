@@ -2300,7 +2300,6 @@ final class MediaLibraryController extends Controller
 
             try {
                 $result = $transfer->execute(
-                    $tenantId,
                     $userId,
                     $sourceOwnerId,
                     $assetId,
@@ -2493,7 +2492,6 @@ final class MediaLibraryController extends Controller
 
             try {
                 $result = $transfer->execute(
-                    $tenantId,
                     $userId,
                     $destinationOwnerId,
                     $assetId,
