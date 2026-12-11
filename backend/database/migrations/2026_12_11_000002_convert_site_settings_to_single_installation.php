@@ -2,11 +2,11 @@
 
 declare(strict_types=1);
 
-use Illuminate\Database\Migrations\Migration;
-use Illuminate\Database\Schema\Blueprint;
-use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Schema;
-use Illuminate\Support\Str;
+use Illuminate\\Database\\Migrations\\Migration;
+use Illuminate\\Database\\Schema\\Blueprint;
+use Illuminate\\Support\\Facades\\DB;
+use Illuminate\\Support\\Facades\\Schema;
+use Illuminate\\Support\\Str;
 
 return new class extends Migration
 {
@@ -26,66 +26,70 @@ return new class extends Migration
 
     public function up(): void
     {
-        $singletonTables = array_keys($this->renames);
-
-        foreach ($singletonTables as $tableName) {
+        // A single-site installation cannot safely choose between records that
+        // belonged to different former tenants. Stop and require an explicit
+        // data reconciliation instead of silently deleting site configuration.
+        foreach (array_keys($this->renames) as $tableName) {
             if (! Schema::hasTable($tableName) || ! Schema::hasColumn($tableName, 'tenant_id')) {
                 continue;
             }
 
-            // A deployment has one site. Preserve the most recently created settings
-            // record as the installation-wide value; there is no tenant data to merge.
-            $latestId = DB::table($tableName)->orderByDesc('id')->value('id');
-            if ($latestId !== null) {
-                DB::table($tableName)->where('id', '<>', $latestId)->delete();
-                if ((int) $latestId !== 1) {
-                    DB::table($tableName)->where('id', $latestId)->update(['id' => 1]);
-                }
+            $count = DB::table($tableName)->count();
+            if ($count > 1) {
+                throw new RuntimeException(
+                    "Cannot convert {$tableName} to a single-installation table: {$count} records exist. "
+                    .'No records were deleted. Reconcile the records explicitly, then rerun migrations.',
+                );
             }
-        }
-
-        $indexes = [
-            'tenant_site_profiles' => [
-                'unique' => ['tenant_site_profiles_tenant_id_unique'],
-                'drop' => ['tenant_site_profiles_tenant_id_site_type_index'],
-            ],
-            'tenant_site_countries' => ['unique' => ['tenant_site_countries_tenant_id_unique']],
-            'tenant_settings' => ['unique' => ['tenant_settings_tenant_id_unique']],
-            'tenant_site_identities' => ['unique' => ['tenant_site_identities_tenant_id_unique']],
-            'tenant_site_domains' => ['unique' => ['tenant_site_domains_tenant_id_unique']],
-            'tenant_site_seo' => ['unique' => ['tenant_site_seo_tenant_id_unique']],
-            'tenant_site_sitemaps' => ['unique' => ['tenant_site_sitemaps_tenant_id_unique']],
-            'tenant_business_profiles' => [
-                'unique' => ['tenant_business_profiles_tenant_id_unique'],
-                'drop' => ['tenant_business_profiles_tenant_id_entity_type_index'],
-            ],
-            'tenant_measurement_unit_profiles' => [
-                'unique' => ['tenant_measurement_unit_profiles_tenant_id_unique'],
-                'drop' => ['tenant_measurement_unit_profiles_tenant_id_country_code_index'],
-            ],
-            'tenant_url_settings' => ['unique' => ['tenant_url_settings_tenant_id_unique']],
-        ];
-
-        foreach ($indexes as $tableName => $definitions) {
-            if (! Schema::hasTable($tableName) || ! Schema::hasColumn($tableName, 'tenant_id')) {
-                continue;
-            }
-
-            Schema::table($tableName, function (Blueprint $table) use ($definitions): void {
-                foreach ($definitions['drop'] ?? [] as $index) {
-                    $table->dropIndex($index);
-                }
-                foreach ($definitions['unique'] ?? [] as $index) {
-                    $table->dropUnique($index);
-                }
-                $table->dropColumn('tenant_id');
-            });
         }
 
         foreach ($this->renames as $from => $to) {
-            if (Schema::hasTable($from) && ! Schema::hasTable($to)) {
-                Schema::rename($from, $to);
+            if (! Schema::hasTable($from)) {
+                continue;
             }
+
+            if (Schema::hasTable($to)) {
+                throw new RuntimeException(
+                    "Cannot rename {$from} to {$to}: both tables exist. Resolve the schema collision before migrating.",
+                );
+            }
+
+            if (Schema::hasColumn($from, 'tenant_id')) {
+                $indexes = [
+                    'tenant_site_profiles' => [
+                        'unique' => ['tenant_site_profiles_tenant_id_unique'],
+                        'drop' => ['tenant_site_profiles_tenant_id_site_type_index'],
+                    ],
+                    'tenant_site_countries' => ['unique' => ['tenant_site_countries_tenant_id_unique']],
+                    'tenant_settings' => ['unique' => ['tenant_settings_tenant_id_unique']],
+                    'tenant_site_identities' => ['unique' => ['tenant_site_identities_tenant_id_unique']],
+                    'tenant_site_domains' => ['unique' => ['tenant_site_domains_tenant_id_unique']],
+                    'tenant_site_seo' => ['unique' => ['tenant_site_seo_tenant_id_unique']],
+                    'tenant_site_sitemaps' => ['unique' => ['tenant_site_sitemaps_tenant_id_unique']],
+                    'tenant_business_profiles' => [
+                        'unique' => ['tenant_business_profiles_tenant_id_unique'],
+                        'drop' => ['tenant_business_profiles_tenant_id_entity_type_index'],
+                    ],
+                    'tenant_measurement_unit_profiles' => [
+                        'unique' => ['tenant_measurement_unit_profiles_tenant_id_unique'],
+                        'drop' => ['tenant_measurement_unit_profiles_tenant_id_country_code_index'],
+                    ],
+                    'tenant_url_settings' => ['unique' => ['tenant_url_settings_tenant_id_unique']],
+                ];
+
+                $definitions = $indexes[$from] ?? [];
+                Schema::table($from, function (Blueprint $table) use ($definitions): void {
+                    foreach ($definitions['drop'] ?? [] as $index) {
+                        $table->dropIndex($index);
+                    }
+                    foreach ($definitions['unique'] ?? [] as $index) {
+                        $table->dropUnique($index);
+                    }
+                    $table->dropColumn('tenant_id');
+                });
+            }
+
+            Schema::rename($from, $to);
         }
 
         if (Schema::hasTable('identity_site_type_migrations') && Schema::hasColumn('identity_site_type_migrations', 'tenant_id')) {
