@@ -1800,7 +1800,7 @@ final class MediaLibraryController extends Controller
         return $this->mediaOwners($request, 'user');
     }
 
-    private function mediaOwners(Request $request, string string $library): JsonResponse
+    private function mediaOwners(Request $request, string $library): JsonResponse
     {
         $filters = $request->validate(['q' => ['sometimes', 'string', 'min:1', 'max:160']]);
         $ownersQuery = $library === 'site'
@@ -2583,6 +2583,7 @@ final class MediaLibraryController extends Controller
         ]);
 
         return response()->json(['usage' => $altText->save(
+            'installation',
             $userId,
             (int) $assetId,
             $validated['content_type'],
@@ -2840,7 +2841,7 @@ final class MediaLibraryController extends Controller
      * @param array<string, int> $summary
      */
     private function recordUserMediaBulkReport(
-        string int $ownerId,
+        int $ownerId,
         int $actorId,
         string $operation,
         array $results,
@@ -2876,7 +2877,7 @@ final class MediaLibraryController extends Controller
                 results: $results,
                 requestId: is_string($requestId) ? $requestId : null,
                 occurredAt: now()->toDateTimeImmutable(),
-            ));
+            ), 'installation');
         });
     }
 
@@ -3339,7 +3340,7 @@ final class MediaLibraryController extends Controller
      */
     private function restorableAssetError(
         string $library,
-        string int $userId,
+        int $userId,
         SiteMediaAsset|UserMediaAsset $asset,
     ): ?string {
         $settings = $this->getOrCreateSettings( $library, $userId);
@@ -3838,14 +3839,14 @@ final class MediaLibraryController extends Controller
     }
 
     /** @return EloquentBuilder<SiteMediaAsset>|EloquentBuilder<UserMediaAsset> */
-    private function assets(string $library, string int $userId): EloquentBuilder
+    private function assets(string $library, int $userId): EloquentBuilder
     {
         return $library === 'site'
             ? SiteMediaAsset::query()->where('processing_status', '<>', 'transfer_pending')
             : UserMediaAsset::query()->where('owner_user_id', $userId)->where('processing_status', '<>', 'transfer_pending');
     }
 
-    private function folder(string $library, string int $userId, int $folderId): SiteMediaFolder|UserMediaFolder|null
+    private function folder(string $library, int $userId, int $folderId): SiteMediaFolder|UserMediaFolder|null
     {
         return $library === 'site'
             ? SiteMediaFolder::query()->find($folderId)
@@ -4100,7 +4101,7 @@ final class MediaLibraryController extends Controller
         return substr_count($contents, 'ANMF') > 1 && str_contains($contents, 'ANIM');
     }
 
-    private function getOrCreateSettings(string string $library, int $userId): \stdClass
+    private function getOrCreateSettings(string $library, int $userId): \stdClass
     {
         $table = $this->settingsTable($library);
         $scope = $this->settingsScope($library, $userId);
@@ -4121,7 +4122,7 @@ final class MediaLibraryController extends Controller
     }
 
     /** @return array{owner_user_id?: int} */
-    private function settingsScope(string $library, string int $userId): array
+    private function settingsScope(string $library, int $userId): array
     {
         return $library === 'site'
             ? ['id' => 1]
@@ -4288,7 +4289,7 @@ final class MediaLibraryController extends Controller
     /** @param array<string, mixed> $metadata */
     private function recordAudit(
         string $library,
-        string int $userId,
+        int $userId,
         ?int $assetId,
         ?int $folderId,
         string $action,
