@@ -120,7 +120,7 @@ final class MediaLibraryApiTest extends TestCase
             ->assertJsonStructure(['versions', 'derivatives', 'audit_events']);
     }
 
-    public function test_media_owner_lookup_and_combined_site_and_admin_filters_are_scoped_to_the_tenant(): void
+    public function test_media_owner_lookup_and_combined_site_and_admin_filters_are_installation_wide(): void
     {
         [$owner, $tenantId] = $this->owner('media-filter-owner@example.com');
 
