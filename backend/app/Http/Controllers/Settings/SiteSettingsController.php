@@ -151,9 +151,7 @@ final class SiteSettingsController extends Controller
                     'A site type migration is already active or requires recovery.',
                 );
 
-                $total = DB::table('identity_memberships')
-                    ->where('tenant_id', $tenantId)
-                    ->count();
+                $total = DB::table('users')->count();
                 $id = DB::table('identity_site_type_migrations')->insertGetId([
                     'tenant_id' => $tenantId,
                     'from_type' => $current->siteType->value,

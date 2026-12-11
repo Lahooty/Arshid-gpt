@@ -56,8 +56,7 @@ final class ReconcileSiteTypeDowngrade implements ShouldQueue
         $lastUserId = (int) $migration->last_user_id;
 
         while (true) {
-            $ids = DB::table('identity_memberships')->where('tenant_id', $migration->tenant_id)
-                ->where('user_id', '>', $lastUserId)
+            $ids = DB::table('users')->where('id', '>', $lastUserId)
                 ->orderBy('user_id')->limit(200)->pluck('user_id')->map(fn ($id) => (int) $id)->all();
             if ($ids === []) {
                 break;
@@ -86,15 +85,12 @@ final class ReconcileSiteTypeDowngrade implements ShouldQueue
                         'username' => $username, 'group_code' => $group->value,
                         'sid' => $sidGenerator->generateUnique($username, $group, $created, now()), 'updated_at' => now(),
                     ]);
-                    $membership = DB::table('identity_memberships')->where('tenant_id', $migration->tenant_id)->where('user_id', $user->id)->first();
-                    if ($membership !== null) {
-                        DB::table('identity_user_groups')->where('membership_id', $membership->id)->delete();
-                        DB::table('identity_membership_responsibilities')->where('membership_id', $membership->id)
-                            ->whereIn('status', ['pending', 'active'])->update([
-                                'status' => 'revoked', 'revoked_by_user_id' => $migration->approved_by_user_id,
-                                'revoked_at' => now(), 'updated_at' => now(),
-                            ]);
-                    }
+                    DB::table('identity_user_groups')->where('user_id', $user->id)->delete();
+                    DB::table('identity_user_responsibilities')->where('user_id', $user->id)
+                        ->whereIn('status', ['pending', 'active'])->update([
+                            'status' => 'revoked', 'revoked_by_user_id' => $migration->approved_by_user_id,
+                            'revoked_at' => now(), 'updated_at' => now(),
+                        ]);
                     DB::table('identity_user_permission_overrides')->where('tenant_id', $migration->tenant_id)->where('user_id', $user->id)->delete();
                 }
                 DB::table('identity_site_type_migrations')->where('id', $this->migrationId)->update([
@@ -110,20 +106,17 @@ final class ReconcileSiteTypeDowngrade implements ShouldQueue
             if ($row === null || $row->status !== 'running') {
                 return;
             }
-            $membershipCount = DB::table('identity_memberships')
-                ->where('tenant_id', (string) $migration->tenant_id)
-                ->count();
+            $siteUserCount = DB::table('users')->count();
 
             if ((int) $row->processed_members !== (int) $row->total_members
-                || $membershipCount !== (int) $row->total_members) {
-                throw new RuntimeException('Migration verification found membership records that were not fully processed.');
+                || $siteUserCount !== (int) $row->total_members) {
+                throw new RuntimeException('Migration verification found site users that were not fully processed.');
             }
 
-            $remaining = DB::table('identity_memberships')->join('users', 'users.id', '=', 'identity_memberships.user_id')
-                ->where('identity_memberships.tenant_id', (string) $migration->tenant_id)
-                ->whereNotIn('users.group_code', ['1000', '1010'])
+            $remaining = DB::table('users')
+                ->whereNotIn('group_code', ['1000', '1010'])
                 ->where(function ($query) use ($allowed, $managers): void {
-                    $query->whereNotIn('users.group_code', $allowed)->orWhereIn('users.group_code', array_diff($managers, ['1190']));
+                    $query->whereNotIn('group_code', $allowed)->orWhereIn('group_code', array_diff($managers, ['1190']));
                 })->exists();
             if ($remaining) {
                 throw new RuntimeException('Downgrade verification found incompatible group assignments.');

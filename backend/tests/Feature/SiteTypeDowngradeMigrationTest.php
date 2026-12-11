@@ -34,16 +34,7 @@ final class SiteTypeDowngradeMigrationTest extends TestCase
         $member = User::factory()->create(['group_code' => '1250']);
         $manager = User::factory()->create(['group_code' => '1090']);
         $inactiveMember = User::factory()->create(['group_code' => '1250']);
-        foreach ([$member, $manager] as $siteMember) {
-            DB::table('identity_memberships')->insert(['tenant_id' => $tenantId, 'user_id' => $siteMember->id, 'status' => 'active', 'created_at' => now(), 'updated_at' => now()]);
-        }
-        DB::table('identity_memberships')->insert([
-            'tenant_id' => $tenantId,
-            'user_id' => $inactiveMember->id,
-            'status' => 'inactive',
-            'created_at' => now(),
-            'updated_at' => now(),
-        ]);
+        // Every user in this database belongs to this single site; membership rows are not required.
         $this->actingAs($owner)->patchJson('/api/v1/settings/site', ['site_type' => 'personal', 'confirm_group_migration' => true])
             ->assertStatus(202)->assertJsonPath('status', 'running');
 
