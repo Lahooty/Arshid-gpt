@@ -13,7 +13,7 @@ final class SiteMediaDerivative extends Model
 
     protected $table = 'site_media_derivatives';
 
-    protected $fillable = ['tenant_id', 'asset_id', 'version_id', 'variant', 'mime_type', 'width', 'height', 'storage_disk', 'storage_path', 'checksum_sha256', 'watermark_preset_key', 'status', 'created_at'];
+    protected $fillable = ['asset_id', 'version_id', 'variant', 'mime_type', 'width', 'height', 'storage_disk', 'storage_path', 'checksum_sha256', 'watermark_preset_key', 'status', 'created_at'];
 
     protected function casts(): array
     {
