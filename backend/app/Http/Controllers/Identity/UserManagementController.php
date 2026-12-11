@@ -190,12 +190,12 @@ final class UserManagementController extends Controller
         abort_unless(in_array($user->status, ['active', 'suspended'], true), 409, 'This user is not eligible for deactivation.');
         $isActiveSuperAdmin = DB::table('identity_super_admins')->where('user_id', $userId)->where('status', 'active')->exists();
         abort_if($isActiveSuperAdmin && $ownerId !== $actorUserId, 403, 'Only the installation Owner can deactivate an active Super Admin.');
-        $contentCount = DB::table('content_pages')->where('tenant_id', $installationKey)->where(static function ($query) use ($userId): void {
+        $contentCount = DB::table('content_pages')->where(static function ($query) use ($userId): void {
             $query->where('current_owner_user_id', $userId)->orWhere(static function ($fallback) use ($userId): void {
                 $fallback->whereNull('current_owner_user_id')->where('author_user_id', $userId);
             });
         })->count();
-        $commentCount = DB::table('content_comments')->where('tenant_id', $installationKey)->where('author_user_id', $userId)->whereNull('deleted_at')->count();
+        $commentCount = DB::table('content_comments')->where('author_user_id', $userId)->whereNull('deleted_at')->count();
         $phrase = Str::upper(Str::random(10));
         $expiresAt = now()->addMinutes(10);
         $token = Crypt::encryptString(json_encode([
