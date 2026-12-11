@@ -4141,7 +4141,7 @@ final class MediaLibraryController extends Controller
     private function settingsScope(string $library, string $tenantId, int $userId): array
     {
         return $library === 'site'
-            ? []
+            ? ['id' => 1]
             : ['owner_user_id' => $userId];
     }
 
