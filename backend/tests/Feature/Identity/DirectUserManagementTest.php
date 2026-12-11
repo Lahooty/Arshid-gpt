@@ -43,6 +43,9 @@ final class DirectUserManagementTest extends TestCase
         self::assertFalse(Schema::hasTable('identity_memberships'));
         self::assertFalse(Schema::hasTable('identity_membership_responsibilities'));
         self::assertFalse(Schema::hasTable('identity_invitations'));
+        self::assertTrue(Schema::hasTable('identity_membership_history'));
+        self::assertTrue(Schema::hasTable('identity_responsibility_assignment_history'));
+        self::assertTrue(Schema::hasTable('identity_invitation_history'));
     }
 
     public function test_suspension_and_restoration_change_the_user_record_directly(): void
