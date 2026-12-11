@@ -97,7 +97,7 @@ final class AutomationCampaignApiTest extends TestCase
         $event = new IntegrationEventPublished(
             deliveryId: 'delivery-1',
             messageId: 'message-1',
-            tenantId: 'primary',
+            tenantId: 'legacy-event-scope-does-not-apply',
             channel: 'notification',
             eventType: 'order.confirmed',
             schemaVersion: 1,
