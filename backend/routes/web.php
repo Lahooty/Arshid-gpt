@@ -2,12 +2,16 @@
 
 declare(strict_types=1);
 
+use App\Http\Controllers\Identity\SetupController;
 use Illuminate\Support\Facades\Route;
 use Modules\Url\Infrastructure\Http\ShortLinkController;
 use Modules\Url\Infrastructure\Http\SitemapController;
 use Modules\Url\Infrastructure\Http\UrlResolutionController;
 
-Route::get('/setup', [SetupController::class, 'status'])->name('setup.status');\nRoute::post('/setup', [SetupController::class, 'store'])->middleware('throttle:5,1')->name('setup.store');\n\nRoute::get('/', function () {
+Route::get('/setup', [SetupController::class, 'status'])->name('setup.status');
+Route::post('/setup', [SetupController::class, 'store'])->middleware('throttle:5,1')->name('setup.store');
+
+Route::get('/', function () {
     return view('welcome');
 });
 
