@@ -22,7 +22,6 @@ final class AuthorizationServiceTest extends TestCase
             'password' => 'hashed',
         ]);
         $membershipId = DB::table('identity_memberships')->insertGetId([
-            'tenant_id' => '11111111-1111-4111-8111-111111111111',
             'user_id' => $userId,
             'status' => 'active',
         ]);
@@ -32,7 +31,6 @@ final class AuthorizationServiceTest extends TestCase
         );
         $permissionId = (int) DB::table('identity_permissions')->where('key', 'content.publish')->value('id');
         $roleId = DB::table('identity_roles')->insertGetId([
-            'tenant_id' => '11111111-1111-4111-8111-111111111111',
             'name' => 'editor',
         ]);
         $groupId = DB::table('identity_groups')->insertGetId([
@@ -142,7 +140,6 @@ final class AuthorizationServiceTest extends TestCase
         );
         $permissionId = (int) DB::table('identity_permissions')->where('key', 'content.publish')->value('id');
         $roleId = DB::table('identity_roles')->insertGetId([
-            'tenant_id' => '22222222-2222-4222-8222-222222222222',
             'name' => 'foreign-editor',
         ]);
         $groupId = DB::table('identity_groups')->insertGetId([

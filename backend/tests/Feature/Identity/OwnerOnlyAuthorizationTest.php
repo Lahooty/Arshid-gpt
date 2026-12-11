@@ -39,7 +39,6 @@ final class OwnerOnlyAuthorizationTest extends TestCase
         self::assertNotNull($permissionId);
 
         $roleId = DB::table('identity_roles')->insertGetId([
-            'tenant_id' => $tenantId,
             'name' => 'All Permissions Admin',
             'code' => 'all_permissions_admin',
             'role_class' => 'admin',

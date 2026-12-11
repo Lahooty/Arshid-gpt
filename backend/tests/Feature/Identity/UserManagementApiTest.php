@@ -473,7 +473,7 @@ final class UserManagementApiTest extends TestCase
         $this->actingAs($member)->postJson('/api/v1/identity/groups', ['name' => 'Unauthorized Group'])->assertForbidden();
         $this->actingAs($member)->postJson('/api/v1/identity/invitations', ['email' => 'unauthorized@example.test'])->assertForbidden();
 
-        $this->assertDatabaseMissing('identity_roles', ['tenant_id' => $tenantId, 'name' => 'Unauthorized Role']);
+        $this->assertDatabaseMissing('identity_roles', ['name' => 'Unauthorized Role']);
         $this->assertDatabaseMissing('identity_groups', ['name' => 'Unauthorized Group']);
         $this->assertDatabaseMissing('identity_invitations', ['tenant_id' => $tenantId, 'email' => 'unauthorized@example.test']);
     }

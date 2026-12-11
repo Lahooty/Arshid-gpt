@@ -38,14 +38,14 @@ final class ReplaceMemberRoleTest extends TestCase
         DB::table('identity_group_roles')->insert(['group_id' => $group, 'role_id' => $oldRole, 'created_at' => now(), 'updated_at' => now()]);
         DB::table('identity_user_groups')->insert(['user_id' => $member->id, 'group_id' => $group, 'created_at' => now(), 'updated_at' => now()]);
         $permission = DB::table('identity_permissions')->insertGetId(['resource' => 'test', 'action' => 'override', 'key' => 'test.member.override', 'created_at' => now(), 'updated_at' => now()]);
-        DB::table('identity_user_permission_overrides')->insert(['tenant_id' => $tenantId, 'user_id' => $member->id, 'permission_id' => $permission, 'effect' => 'allow', 'created_at' => now(), 'updated_at' => now()]);
+        DB::table('identity_user_permission_overrides')->insert(['user_id' => $member->id, 'permission_id' => $permission, 'effect' => 'allow', 'created_at' => now(), 'updated_at' => now()]);
 
         $this->actingAs($owner)->patchJson('/api/v1/identity/users/'.$member->id.'/role', ['role_id' => $newRole])
             ->assertOk()->assertJsonPath('member.role_id', $newRole)->assertJsonPath('member.role_name', 'New Editorial Role');
 
         self::assertSame($newRole, (int) DB::table('identity_user_roles')->where('user_id', $member->id)->value('role_id'));
         self::assertSame(1, DB::table('identity_user_groups')->where('user_id', $member->id)->where('group_id', $group)->count());
-        self::assertSame(1, DB::table('identity_user_permission_overrides')->where('tenant_id', $tenantId)->where('user_id', $member->id)->count());
+        self::assertSame(1, DB::table('identity_user_permission_overrides')->where('user_id', $member->id)->count());
         self::assertSame('identity.member.role_replaced', DB::table('identity_activity_logs')->where('target_user_id', $member->id)->value('event_key'));
         $authorization = new AuthorizationService(
             new EloquentPermissionAssignmentRepository,
@@ -82,7 +82,7 @@ final class ReplaceMemberRoleTest extends TestCase
     private function role(string $tenantId, string $name): int
     {
         return (int) DB::table('identity_roles')->insertGetId([
-            'tenant_id' => $tenantId, 'name' => $name, 'code' => strtolower(str_replace(' ', '-', $name)),
+            'name' => $name, 'code' => strtolower(str_replace(' ', '-', $name)),
             'role_class' => 'custom', 'level' => 0, 'is_system' => false, 'grants_all_permissions' => false,
             'created_at' => now(), 'updated_at' => now(),
         ]);

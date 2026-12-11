@@ -33,7 +33,6 @@ final class UserDirectoryApiTest extends TestCase
             'group_code' => '1300',
         ]);
         DB::table('identity_memberships')->insert([
-            'tenant_id' => $tenantId,
             'user_id' => $member->id,
             'status' => 'active',
             'created_at' => now(),
@@ -71,7 +70,6 @@ final class UserDirectoryApiTest extends TestCase
         DB::table('identity_memberships')->where('tenant_id', $tenantId)->where('user_id', $member->id)->update(['status' => 'inactive', 'updated_at' => now()]);
 
         $roleId = DB::table('identity_roles')->insertGetId([
-            'tenant_id' => $tenantId,
             'name' => 'Content Editor',
             'code' => 'directory-content-editor',
             'role_class' => 'custom',
