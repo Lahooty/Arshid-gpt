@@ -172,7 +172,7 @@ final class ManageResponsibilities
             abort_if($assignment === null, 404, 'Responsibility assignment not found.');
             abort_unless(in_array($assignment->status, ['pending', 'active'], true), 409, 'Only pending or active assignments can be revoked.');
             DB::table('identity_user_responsibilities')->where('id', $assignmentId)->update(['status' => 'revoked', 'revoked_by_user_id' => $actorUserId, 'revoked_at' => now(), 'updated_at' => now()]);
-            $this->audit->record('', $actorUserId, 'responsibility.assignment_revoked', (int) $assignment->user_id, (int) $assignment->responsibility_id, $assignmentId);
+            $this->audit->record($actorUserId, 'responsibility.assignment_revoked', (int) $assignment->user_id, (int) $assignment->responsibility_id, $assignmentId);
             return (array) DB::table('identity_user_responsibilities')->where('id', $assignmentId)->first();
         });
     }
