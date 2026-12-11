@@ -225,7 +225,6 @@ final class MediaAssetPurgeRecoveryTest extends TestCase
 
         try {
             app(TransferUserMediaAssetToSite::class)->execute(
-                tenantId: $tenantId,
                 actorId: (int) $owner->id,
                 sourceOwnerId: (int) $owner->id,
                 assetId: $sourceAssetId,
