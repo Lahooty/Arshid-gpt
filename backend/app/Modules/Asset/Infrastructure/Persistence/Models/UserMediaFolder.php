@@ -17,7 +17,7 @@ final class UserMediaFolder extends Model
     protected $table = 'user_media_folders';
 
     protected $fillable = [
-        'tenant_id', 'owner_user_id', 'parent_id', 'name', 'slug', 'sort_order',
+        'owner_user_id', 'parent_id', 'name', 'slug', 'sort_order',
         'context_type', 'context_id', 'is_system',
     ];
 
@@ -31,7 +31,7 @@ final class UserMediaFolder extends Model
      */
     public function scopeForOwner(Builder $query, string $tenantId, int $ownerUserId): Builder
     {
-        return $query->where('tenant_id', $tenantId)->where('owner_user_id', $ownerUserId);
+        return $query->where('owner_user_id', $ownerUserId);
     }
 
     /** @return BelongsTo<UserMediaFolder, $this> */
