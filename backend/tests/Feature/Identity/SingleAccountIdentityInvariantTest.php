@@ -5,118 +5,95 @@ declare(strict_types=1);
 namespace Tests\Feature\Identity;
 
 use Illuminate\Database\QueryException;
-use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Schema;
-use Illuminate\Support\Str;
 use Modules\Identity\Application\Account\CurrentAccount;
 use Modules\Identity\Application\User\BootstrapOwner;
 use Modules\Settings\Domain\Site\SiteCountryCode;
-use RuntimeException;
+use Symfony\Component\HttpKernel\Exception\HttpException;
 use Tests\TestCase;
 
 final class SingleAccountIdentityInvariantTest extends TestCase
 {
     use RefreshDatabase;
 
-    public function test_bootstrap_creates_exactly_one_identity_account_and_membership(): void
+    public function test_bootstrap_registers_the_owner_directly_without_account_or_membership_rows(): void
     {
         $owner = app(BootstrapOwner::class)->execute(
-            'Single Account Owner',
-            'single-account-owner@example.test',
+            'Single Installation Owner',
+            'single-installation-owner@example.test',
             'password',
             SiteCountryCode::AZ,
         );
 
-        self::assertSame(1, DB::table('users')->where('id', $owner->id)->count());
-        self::assertSame(1, DB::table('accounts')->where('owner_user_id', $owner->id)->count());
-        self::assertSame(1, DB::table('identity_memberships')->where('user_id', $owner->id)->count());
-        self::assertNotNull(app(CurrentAccount::class)->forUser((int) $owner->id));
+        self::assertSame(1, DB::table('identity_site_owner')->count());
+        self::assertSame((int) $owner->id, (int) DB::table('identity_site_owner')->value('user_id'));
+        self::assertSame(0, DB::table('accounts')->count());
+        self::assertSame(0, DB::table('identity_memberships')->count());
+
+        $installation = app(CurrentAccount::class)->forUser((int) $owner->id);
+        self::assertNotNull($installation);
+        self::assertSame((int) $owner->id, $installation->owner_user_id);
+        self::assertSame('primary', $installation->tenant_id);
     }
 
-    public function test_database_rejects_a_second_account_membership_for_the_same_identity(): void
+    public function test_a_second_owner_cannot_be_bootstrapped_for_the_same_installation(): void
     {
-        $owner = app(BootstrapOwner::class)->execute(
-            'Unique Membership Owner',
-            'unique-membership-owner@example.test',
+        app(BootstrapOwner::class)->execute(
+            'Primary Owner',
+            'primary-owner@example.test',
             'password',
             SiteCountryCode::AZ,
         );
+
+        try {
+            app(BootstrapOwner::class)->execute(
+                'Second Owner',
+                'second-owner@example.test',
+                'password',
+                SiteCountryCode::AZ,
+            );
+            self::fail('A second Owner must not be created for the same installation.');
+        } catch (HttpException $exception) {
+            self::assertSame(409, $exception->getStatusCode());
+        }
+
+        self::assertSame(1, DB::table('identity_site_owner')->count());
+    }
+
+    public function test_database_rejects_a_second_installation_owner_record(): void
+    {
+        $owner = app(BootstrapOwner::class)->execute(
+            'Unique Owner',
+            'unique-owner@example.test',
+            'password',
+            SiteCountryCode::AZ,
+        );
+        $other = \App\Models\User::factory()->create();
 
         $this->expectException(QueryException::class);
 
-        DB::table('identity_memberships')->insert([
-            'tenant_id' => (string) Str::uuid(),
-            'user_id' => $owner->id,
-            'status' => 'active',
+        DB::table('identity_site_owner')->insert([
+            'site_key' => 'primary',
+            'user_id' => $other->id,
             'created_at' => now(),
             'updated_at' => now(),
         ]);
     }
 
-    public function test_current_account_fails_closed_when_membership_is_missing_or_ambiguous(): void
+    public function test_current_installation_is_resolved_from_owner_record_and_requires_active_user(): void
     {
         $owner = app(BootstrapOwner::class)->execute(
-            'Account Resolution Owner',
-            'account-resolution-owner@example.test',
+            'Resolver Owner',
+            'resolver-owner@example.test',
             'password',
             SiteCountryCode::AZ,
         );
         $resolver = app(CurrentAccount::class);
 
-        self::assertNotNull($resolver->forUser((int) $owner->id));
+        self::assertSame((int) $owner->id, $resolver->forUser((int) $owner->id)?->owner_user_id);
 
-        DB::table('identity_memberships')->where('user_id', $owner->id)->delete();
+        DB::table('users')->where('id', $owner->id)->update(['status' => 'suspended']);
         self::assertNull($resolver->forUser((int) $owner->id));
-
-        Schema::table('identity_memberships', function (Blueprint $table): void {
-            $table->dropUnique('identity_memberships_user_id_unique');
-        });
-
-        foreach (['active', 'active'] as $status) {
-            DB::table('identity_memberships')->insert([
-                'tenant_id' => (string) Str::uuid(),
-                'user_id' => $owner->id,
-                'status' => $status,
-                'created_at' => now(),
-                'updated_at' => now(),
-            ]);
-        }
-
-        self::assertNull($resolver->forUser((int) $owner->id));
-    }
-
-    public function test_single_account_migration_refuses_legacy_duplicates_without_deleting_them(): void
-    {
-        $owner = app(BootstrapOwner::class)->execute(
-            'Legacy Duplicate Owner',
-            'legacy-duplicate-owner@example.test',
-            'password',
-            SiteCountryCode::AZ,
-        );
-
-        Schema::table('identity_memberships', function ($table): void {
-            $table->dropUnique('identity_memberships_user_id_unique');
-        });
-
-        DB::table('identity_memberships')->insert([
-            'tenant_id' => (string) Str::uuid(),
-            'user_id' => $owner->id,
-            'status' => 'inactive',
-            'created_at' => now(),
-            'updated_at' => now(),
-        ]);
-
-        $migration = require database_path('migrations/2026_10_09_000009_enforce_single_account_per_identity.php');
-
-        try {
-            $migration->up();
-            self::fail('The migration must reject pre-existing duplicate membership rows.');
-        } catch (RuntimeException $exception) {
-            self::assertStringContainsString('duplicate membership rows exist', $exception->getMessage());
-        }
-
-        self::assertSame(2, DB::table('identity_memberships')->where('user_id', $owner->id)->count());
     }
 }

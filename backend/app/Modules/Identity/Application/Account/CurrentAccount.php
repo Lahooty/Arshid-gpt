@@ -5,41 +5,30 @@ declare(strict_types=1);
 namespace Modules\Identity\Application\Account;
 
 use Illuminate\Support\Facades\DB;
-use Modules\Identity\Infrastructure\Persistence\Models\Account;
+use Modules\Identity\Application\Installation\InstallationContext;
 
 final class CurrentAccount
 {
     /**
-     * Resolve the single account associated with this user's identity.
+     * Resolve the one installation directly from its persisted Owner.
      *
-     * Arshida has one website per account/deployment. A user has one identity
-     * and belongs to exactly one account; ambiguous membership must fail closed.
+     * The installation database is the site boundary. No account or membership
+     * record participates in resolving the active installation.
      */
-    public function forUser(int $userId): ?Account
+    public function forUser(int $userId): ?InstallationContext
     {
-        if (DB::table('users')->where('id', $userId)->value('status') !== 'active') {
+        if (DB::table('users')->where('id', $userId)->where('status', 'active')->doesntExist()) {
             return null;
         }
 
-        $memberships = DB::table('identity_memberships')
-            ->where('user_id', $userId)
-            ->where('status', 'active')
-            ->limit(2)
-            ->get(['tenant_id']);
+        $owner = DB::table('identity_site_owner')
+            ->where('site_key', 'primary')
+            ->first(['user_id']);
 
-        if ($memberships->count() !== 1) {
+        if ($owner === null) {
             return null;
         }
 
-        $tenantId = $memberships->first()->tenant_id;
-
-        if (! is_string($tenantId)) {
-            return null;
-        }
-
-        return Account::query()
-            ->where('tenant_id', $tenantId)
-            ->where('status', 'active')
-            ->first();
+        return new InstallationContext((int) $owner->user_id);
     }
 }

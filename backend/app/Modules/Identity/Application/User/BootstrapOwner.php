@@ -31,9 +31,8 @@ final class BootstrapOwner
         ?string $username = null,
     ): User {
         return DB::transaction(function () use ($name, $email, $password, $countryCode, $username): User {
-            abort_if(DB::table('identity_site_owner')->exists(), 409, 'This installation already has an Owner.');
+            abort_if(DB::table('identity_site_owner')->where('site_key', 'primary')->exists(), 409, 'This installation already has an Owner.');
 
-            $tenantId = (string) Str::uuid();
             $person = Person::create($countryCode);
             $this->persistPerson->execute($person);
             $createdAt = now();
@@ -61,36 +60,20 @@ final class BootstrapOwner
             DB::table('site_settings')->updateOrInsert(
                 ['id' => 1],
                 [
-                'country_code' => $countryCode->value,
-                'timezone' => 'UTC',
-                'calendar_system' => 'gregorian',
-                'locale' => 'en',
-                'week_starts_on' => 1,
-                'use_24_hour_clock' => true,
-                'created_at' => $createdAt,
-                'updated_at' => $createdAt,
+                    'country_code' => $countryCode->value,
+                    'timezone' => 'UTC',
+                    'calendar_system' => 'gregorian',
+                    'locale' => 'en',
+                    'week_starts_on' => 1,
+                    'use_24_hour_clock' => true,
+                    'created_at' => $createdAt,
+                    'updated_at' => $createdAt,
                 ],
             );
 
-            DB::table('accounts')->insert([
-                'tenant_id' => $tenantId,
-                'owner_user_id' => $user->id,
-                'name' => $name,
-                'status' => 'active',
-                'created_at' => $createdAt,
-                'updated_at' => $createdAt,
-            ]);
-
             DB::table('identity_site_owner')->insert([
+                'site_key' => 'primary',
                 'user_id' => $user->id,
-                'created_at' => $createdAt,
-                'updated_at' => $createdAt,
-            ]);
-
-            DB::table('identity_memberships')->insert([
-                'tenant_id' => $tenantId,
-                'user_id' => $user->id,
-                'status' => 'active',
                 'created_at' => $createdAt,
                 'updated_at' => $createdAt,
             ]);
