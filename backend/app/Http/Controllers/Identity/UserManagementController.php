@@ -129,7 +129,7 @@ final class UserManagementController extends Controller
                     abort_if($personCountry === null, 409, 'Existing person country configuration is invalid.');
                     $person = new Person((string) $personRow->id, $personCountry);
                 } else {
-                    $tenantSettings = DB::table('tenant_settings')->first();
+                    $tenantSettings = DB::table('site_settings')->first();
                     abort_if($tenantSettings === null, 409, 'Account identity settings are unavailable.');
                     $personCountry = SiteCountryCode::tryFrom((string) $tenantSettings->country_code);
                     abort_if($personCountry === null, 409, 'Account country configuration is invalid.');
@@ -148,7 +148,7 @@ final class UserManagementController extends Controller
             } else {
                 $name = trim((string) ($validated['name'] ?? ''));
                 abort_if($name === '', 422, 'Name is required for a new identity.');
-                $tenantSettings = DB::table('tenant_settings')->first();
+                $tenantSettings = DB::table('site_settings')->first();
                 abort_if($tenantSettings === null, 409, 'Account identity settings are unavailable.');
                 $countryCode = SiteCountryCode::tryFrom((string) $tenantSettings->country_code);
                 abort_if($countryCode === null, 409, 'Account country configuration is invalid.');

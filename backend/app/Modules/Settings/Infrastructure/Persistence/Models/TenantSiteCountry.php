@@ -8,7 +8,7 @@ use Illuminate\Database\Eloquent\Model;
 
 final class TenantSiteCountry extends Model
 {
-    protected $table = 'tenant_site_countries';
+    protected $table = 'site_countries';
 
     protected $guarded = [];
 }

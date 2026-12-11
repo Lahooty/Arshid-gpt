@@ -58,7 +58,7 @@ final class BootstrapOwner
                 'updated_at' => $createdAt,
             ])->save();
 
-            DB::table('tenant_settings')->updateOrInsert(
+            DB::table('site_settings')->updateOrInsert(
                 ['id' => 1],
                 [
                 'country_code' => $countryCode->value,

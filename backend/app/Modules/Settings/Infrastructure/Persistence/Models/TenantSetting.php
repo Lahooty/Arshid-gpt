@@ -8,7 +8,7 @@ use Illuminate\Database\Eloquent\Model;
 
 final class TenantSetting extends Model
 {
-    protected $table = 'tenant_settings';
+    protected $table = 'site_settings';
 
     protected $guarded = [];
 

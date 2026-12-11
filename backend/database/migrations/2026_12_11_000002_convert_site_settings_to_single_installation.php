@@ -11,7 +11,8 @@ return new class extends Migration
 {
     public function up(): void
     {
-        foreach (['tenant_site_profiles', 'tenant_site_countries', 'tenant_settings'] as $tableName) {
+        $legacyTables = ['tenant_site_profiles', 'tenant_site_countries', 'tenant_settings'];
+        foreach ($legacyTables as $tableName) {
             if (! Schema::hasTable($tableName) || ! Schema::hasColumn($tableName, 'tenant_id')) {
                 continue;
             }
@@ -50,23 +51,31 @@ return new class extends Migration
                 $table->dropColumn('tenant_id');
             });
         }
+
+        Schema::rename('tenant_site_profiles', 'site_profiles');
+        Schema::rename('tenant_site_countries', 'site_countries');
+        Schema::rename('tenant_settings', 'site_settings');
     }
 
     public function down(): void
     {
-        if (Schema::hasTable('tenant_site_profiles') && ! Schema::hasColumn('tenant_site_profiles', 'tenant_id')) {
+        if (Schema::hasTable('site_profiles')) {
+            Schema::rename('site_profiles', 'tenant_site_profiles');
             Schema::table('tenant_site_profiles', function (Blueprint $table): void {
                 $table->string('tenant_id', 100)->default('legacy-site')->unique();
+                $table->index(['tenant_id', 'site_type']);
             });
         }
 
-        if (Schema::hasTable('tenant_site_countries') && ! Schema::hasColumn('tenant_site_countries', 'tenant_id')) {
+        if (Schema::hasTable('site_countries')) {
+            Schema::rename('site_countries', 'tenant_site_countries');
             Schema::table('tenant_site_countries', function (Blueprint $table): void {
                 $table->string('tenant_id', 100)->default('legacy-site')->unique();
             });
         }
 
-        if (Schema::hasTable('tenant_settings') && ! Schema::hasColumn('tenant_settings', 'tenant_id')) {
+        if (Schema::hasTable('site_settings')) {
+            Schema::rename('site_settings', 'tenant_settings');
             Schema::table('tenant_settings', function (Blueprint $table): void {
                 $table->string('tenant_id', 100)->default('legacy-site')->unique();
             });
