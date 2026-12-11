@@ -1,6 +1,6 @@
 # Architecture
 
-Arshida is an AI-native business operating system built with Domain-Driven Design, an Event-Driven Architecture, and a Modular Monolith topology for V1. Each independent site runs with its own database and user/SID namespace; any retained `tenant_id` scopes data only inside that site's database.
+Arshida is an AI-native business operating system built with Domain-Driven Design, an Event-Driven Architecture, and a Modular Monolith topology for V1. **Each Arshida installation creates and operates exactly one website with one independent database.** Multiple websites are separate installations, not tenants inside one installation. Runtime application code and the installation database do not use `tenant_id`, tenant resolution, tenant-scoped repositories, or membership-based site boundaries.
 
 ## 1. System overview
 
@@ -58,7 +58,7 @@ Why a monolith: the domain is still being discovered. Boundaries are enforced by
 
 - **Laravel Events** handle in-process dispatching.
 - A **custom Event Bus abstraction** sits above Laravel's dispatcher so cross-context semantics (routing, serialization, middleware, retries) are explicit and testable.
-- **Transactional Outbox:** inside the same DB transaction as the state change, the application inserts rows into `outbox_messages` (payload, event type, occurred-at, tenant, trace). A relay process (Laravel Queue worker) reads pending rows and publishes to the Event Bus, marking them sent. Delivery is at-least-once; consumers must be idempotent.
+- **Transactional Outbox:** inside the same database transaction as the state change, the application inserts rows into `outbox_messages` (payload, event type, occurred-at, correlation, causation, and trace metadata). Outbox identity, deduplication, ordering, delivery policy, and consumer receipts are installation-local and do not carry tenant identifiers. A relay process (Laravel Queue worker) reads pending rows and publishes to the Event Bus, marking them sent. Delivery is at-least-once; consumers must be idempotent.
 
 `OutboxMessage` is infrastructure/integration persistence (rule 7): no business invariants, no aggregate root, no domain behavior.
 
@@ -67,7 +67,7 @@ Why a monolith: the domain is still being discovered. Boundaries are enforced by
 | Component | Role |
 |---|---|
 | Laravel 13 (PHP 8.3–8.5) | HTTP, console, queue, scheduler, DI container |
-| PostgreSQL | System of record for one deployed site; independent sites use separate databases; retained `tenant_id` scopes data inside that site's database; JSONB only where genuinely schemaless data is needed |
+| PostgreSQL | System of record for exactly one website per installation; each independent website uses a separate database; no tenant discriminator is used; JSONB only where genuinely schemaless data is needed |
 | Eloquent | Persistence only; models live in infrastructure, mapped to/from domain objects |
 | Laravel Migrations | Exclusive schema-change path (rule 17) |
 | Redis | Cache, queue broker, scheduler/lock support |
@@ -101,11 +101,20 @@ Admin Builder → Page/Component Model → structured page representation
 
 ## 7. Cross-cutting concerns
 
-- **Tenancy:** enforced at the application/repository layer; see `security.md`.
+- **Installation boundary:** one installation equals one website and one database. Separate websites require separate installations and databases; there is no in-installation multi-tenancy. See `security.md`.
 - **Audit:** domain-significant actions emit events; AI actions additionally write to the AI audit trail.
 - **Observability:** structured logs, correlation/trace ids propagated into outbox rows and queue jobs.
 
-## 8. What this architecture deliberately excludes (V1)
+## 8. Installation and ownership invariants
+
+- `/setup` initializes one installation once. The first successfully created account becomes the installation's unique Owner.
+- Exactly one Owner exists per installation. Owner identity is stored as a singleton installation invariant, not inferred from a role label or tenant membership.
+- Super Admin receives delegated authority but does not replace or remove the Owner's accountability. Owner-only operations remain non-delegable.
+- User, role, permission, content, URL, settings, event, queue, and reporting records belong directly to this installation. User-owned resources reference their owning `user_id` where applicable.
+- Site media and personal media remain separate libraries. Site media is installation-wide; personal media belongs to its user. Transfer, approval, notification, and audit lineage must remain intact.
+- Historical tenant-era migrations may mention legacy tenant columns while migrating old installations. Such historical references are not runtime tenancy and must not be reintroduced into current schemas or queries.
+
+## 9. What this architecture deliberately excludes (V1)
 
 - Microservices / separate deployables per context.
 - Cross-context table access or joins.
