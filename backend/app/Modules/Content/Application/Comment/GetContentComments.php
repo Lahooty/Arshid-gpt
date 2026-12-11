@@ -15,8 +15,7 @@ final readonly class GetContentComments
     public function forPage(string $tenantId, int $pageId, int $page = 1, int $perPage = 50): array
     {
         $base = DB::table('content_comments as comment')
-            ->where('comment.tenant_id', $tenantId)
-            ->where('comment.content_page_reference_id', $pageId)
+                        ->where('comment.content_page_reference_id', $pageId)
             ->whereNull('comment.deleted_at');
 
         $total = (clone $base)->count();
@@ -62,8 +61,7 @@ final readonly class GetContentComments
     {
         $row = DB::table('content_comments as comment')
             ->leftJoin('users as author', 'author.id', '=', 'comment.author_user_id')
-            ->where('comment.tenant_id', $tenantId)
-            ->where('comment.id', $commentId)
+                        ->where('comment.id', $commentId)
             ->whereNull('comment.deleted_at')
             ->first([
                 'comment.id',
