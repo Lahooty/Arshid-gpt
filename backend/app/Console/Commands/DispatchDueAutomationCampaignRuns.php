@@ -2,11 +2,11 @@
 
 declare(strict_types=1);
 
-namespace App\\Console\\Commands;
+namespace App\Console\Commands;
 
-use App\\Jobs\\PrepareAutomationCampaignRun;
-use Illuminate\\Console\\Command;
-use Illuminate\\Support\\Facades\\DB;
+use App\Jobs\PrepareAutomationCampaignRun;
+use Illuminate\Console\Command;
+use Illuminate\Support\Facades\DB;
 use Throwable;
 
 final class DispatchDueAutomationCampaignRuns extends Command
