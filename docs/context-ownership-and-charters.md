@@ -1,5 +1,7 @@
 # Arshida — Context Ownership Audit and Charters
 
+> **Schema inventory caveat (2026-12-11):** This document contains legacy table names and tenant-era ownership notes from the earlier implementation baseline. It is an ownership/history register, not a statement that these tables or runtime boundaries remain valid. ADR 0002 and `docs/architecture.md` define the target: one installation, one website, one database, direct user ownership, and no runtime tenant or membership layer. Reconcile this register as the remaining backend refactor is completed.
+
 **Status:** Phase 1 ownership baseline — refreshed against branch `backend`; media transfer lineage ownership added on 2026-12-03. The refresh includes the Automation campaign queue metadata migration and its execution-preparation job.  
 **Decision scope:** architecture classification and ownership documentation only. No runtime code, schema, data, or deployment changes are authorized by this document.
 
