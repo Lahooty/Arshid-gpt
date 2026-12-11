@@ -9,7 +9,7 @@ use App\Support\Exceptions\ResourceNotFoundException;
 use DateTimeImmutable;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
-use Modules\Settings\Application\Url\TenantUrlSettingsRepository;
+use Modules\Settings\Application\Url\SiteUrlSettingsRepository;
 use Modules\Url\Domain\Redirect\Redirect;
 use Modules\Url\Domain\Redirect\RedirectRepository;
 use Modules\Url\Domain\Url\Slug;
@@ -22,7 +22,7 @@ final readonly class UrlIdentityService
     public function __construct(
         private UrlIdentityRepository $identities,
         private RedirectRepository $redirects,
-        private TenantUrlSettingsRepository $urlSettings,
+        private SiteUrlSettingsRepository $urlSettings,
     ) {}
 
     /** @param array<string, mixed>|null $schema @param array<string, string> $components */

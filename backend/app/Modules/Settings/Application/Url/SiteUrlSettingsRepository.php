@@ -6,7 +6,7 @@ namespace Modules\Settings\Application\Url;
 
 use Modules\Settings\Domain\Url\UrlSettings;
 
-interface TenantUrlSettingsRepository
+interface SiteUrlSettingsRepository
 {
     public function get(): UrlSettings;
     public function save(UrlSettings $settings): void;

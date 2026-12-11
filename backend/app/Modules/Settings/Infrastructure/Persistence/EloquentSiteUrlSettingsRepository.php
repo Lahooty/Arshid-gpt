@@ -4,15 +4,15 @@ declare(strict_types=1);
 
 namespace Modules\Settings\Infrastructure\Persistence;
 
-use Modules\Settings\Application\Url\TenantUrlSettingsRepository;
+use Modules\Settings\Application\Url\SiteUrlSettingsRepository;
 use Modules\Settings\Domain\Url\UrlSettings;
-use Modules\Settings\Infrastructure\Persistence\Models\TenantUrlSetting;
+use Modules\Settings\Infrastructure\Persistence\Models\SiteUrlSetting;
 
-final class EloquentTenantUrlSettingsRepository implements TenantUrlSettingsRepository
+final class EloquentSiteUrlSettingsRepository implements SiteUrlSettingsRepository
 {
     public function get(): UrlSettings
     {
-        $settings = TenantUrlSetting::query()->orderBy('id')->first() ?? new TenantUrlSetting;
+        $settings = SiteUrlSetting::query()->orderBy('id')->first() ?? new SiteUrlSetting;
         return UrlSettings::fromArray([
             'homepage_path' => $settings->homepage_path ?? '/',
             'patterns' => $settings->patterns_json,
@@ -25,7 +25,7 @@ final class EloquentTenantUrlSettingsRepository implements TenantUrlSettingsRepo
     public function save(UrlSettings $settings): void
     {
         $data = $settings->toArray();
-        $record = TenantUrlSetting::query()->orderBy('id')->first() ?? new TenantUrlSetting;
+        $record = SiteUrlSetting::query()->orderBy('id')->first() ?? new SiteUrlSetting;
         $record->fill([
             'homepage_path' => $data['homepage_path'],
             'patterns_json' => $data['patterns'],

@@ -8,14 +8,14 @@ use App\Http\Controllers\Controller;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Modules\Settings\Application\Site\SelectSiteType;
-use Modules\Settings\Application\Url\TenantUrlSettingsRepository;
+use Modules\Settings\Application\Url\SiteUrlSettingsRepository;
 use Modules\Settings\Domain\Site\Capability;
 use Modules\Settings\Domain\Url\UrlPatternKey;
 use Modules\Settings\Domain\Url\UrlSettings;
 
 final class SiteUrlSettingsController extends Controller
 {
-    public function show(Request $request, SelectSiteType $siteTypes, TenantUrlSettingsRepository $urls): JsonResponse
+    public function show(Request $request, SelectSiteType $siteTypes, SiteUrlSettingsRepository $urls): JsonResponse
     {
         $settings = $urls->get();
         $commerce = $siteTypes->current('')?->has(Capability::COMMERCE) ?? false;
@@ -27,7 +27,7 @@ final class SiteUrlSettingsController extends Controller
         ]);
     }
 
-    public function update(Request $request, SelectSiteType $siteTypes, TenantUrlSettingsRepository $urls): JsonResponse
+    public function update(Request $request, SelectSiteType $siteTypes, SiteUrlSettingsRepository $urls): JsonResponse
     {
         $validated = $request->validate([
             'homepage_path' => ['sometimes', 'string', 'max:512'], 'patterns' => ['sometimes', 'array'], 'patterns.*' => ['string', 'max:512'],

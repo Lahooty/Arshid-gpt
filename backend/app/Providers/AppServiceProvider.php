@@ -28,7 +28,7 @@ use Modules\Settings\Application\Site\SiteIdentityRepository;
 use Modules\Settings\Application\Site\SiteProfileRepository;
 use Modules\Settings\Application\Site\SiteSeoRepository;
 use Modules\Settings\Application\Site\SiteSitemapRepository;
-use Modules\Settings\Application\Url\TenantUrlSettingsRepository;
+use Modules\Settings\Application\Url\SiteUrlSettingsRepository;
 use Modules\Settings\Infrastructure\Persistence\EloquentBusinessProfileRepository;
 use Modules\Settings\Infrastructure\Persistence\EloquentMeasurementUnitProfileRepository;
 use Modules\Settings\Infrastructure\Persistence\EloquentSiteCountryRepository;
@@ -38,7 +38,7 @@ use Modules\Settings\Infrastructure\Persistence\EloquentSiteProfileRepository;
 use Modules\Settings\Infrastructure\Persistence\EloquentSiteSeoRepository;
 use Modules\Settings\Infrastructure\Persistence\EloquentSiteSitemapRepository;
 use Modules\Settings\Infrastructure\Persistence\EloquentTenantSettingsRepository;
-use Modules\Settings\Infrastructure\Persistence\EloquentTenantUrlSettingsRepository;
+use Modules\Settings\Infrastructure\Persistence\EloquentSiteUrlSettingsRepository;
 use Modules\Settings\Infrastructure\Persistence\JsonSiteRegionRepository;
 use Modules\Url\Domain\Redirect\RedirectRepository;
 use Modules\Url\Domain\ShortLink\ShortLinkRepository;
@@ -81,6 +81,6 @@ class AppServiceProvider extends ServiceProvider
         $this->app->bind(UrlIdentityRepository::class, EloquentUrlIdentityRepository::class);
         $this->app->bind(RedirectRepository::class, EloquentRedirectRepository::class);
         $this->app->bind(ShortLinkRepository::class, EloquentShortLinkRepository::class);
-        $this->app->bind(TenantUrlSettingsRepository::class, EloquentTenantUrlSettingsRepository::class);
+        $this->app->bind(SiteUrlSettingsRepository::class, EloquentSiteUrlSettingsRepository::class);
     }
 }
