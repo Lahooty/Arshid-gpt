@@ -24,6 +24,16 @@ final class EloquentContentPageRepository implements ContentPageRepository
         return $model === null ? null : $this->toDomain($model);
     }
 
+    public function listForTenant(string $tenantId): array
+    {
+        return $this->listAll();
+    }
+
+    public function findForTenant(string $tenantId, int $pageId): ?ContentPage
+    {
+        return $this->findById($pageId);
+    }
+
     public function save(ContentPage $page): ContentPage
     {
         $model = $page->id === null
