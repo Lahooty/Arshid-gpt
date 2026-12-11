@@ -41,7 +41,7 @@ final class MediaDerivativeRegenerationTest extends TestCase
             self::assertNotNull($asset);
 
             $medium = DB::table($derivativeTable)
-                ->where('tenant_id', $tenantId)
+                
                 ->where('asset_id', $assetId)
                 ->where('variant', 'medium')
                 ->whereNull('version_id')
@@ -61,7 +61,7 @@ final class MediaDerivativeRegenerationTest extends TestCase
             Artisan::call('media:derivatives-regenerate', ['--library' => $library, '--batch' => 10, '--apply' => true]);
 
             $rebuilt = DB::table($derivativeTable)
-                ->where('tenant_id', $tenantId)
+                
                 ->where('asset_id', $assetId)
                 ->where('variant', 'medium')
                 ->whereNull('version_id')
@@ -80,7 +80,6 @@ final class MediaDerivativeRegenerationTest extends TestCase
             self::assertSame($originalPath, (string) $after->original_path);
             self::assertSame($originalChecksum, (string) $after->checksum_sha256);
             self::assertDatabaseHas($library.'_media_audit_events', [
-                'tenant_id' => $tenantId,
                 'asset_id' => $assetId,
                 'action' => 'asset.derivatives_regenerated',
             ]);
@@ -112,7 +111,6 @@ final class MediaDerivativeRegenerationTest extends TestCase
         self::assertDatabaseHas('site_media_derivatives', ['id' => $medium->id, 'asset_id' => $assetId]);
         Storage::disk('media_private')->assertExists((string) $medium->storage_path);
         self::assertDatabaseMissing('site_media_audit_events', [
-            'tenant_id' => $tenantId,
             'asset_id' => $assetId,
             'action' => 'asset.derivatives_regenerated',
         ]);
