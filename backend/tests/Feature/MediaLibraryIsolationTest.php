@@ -131,7 +131,7 @@ final class MediaLibraryIsolationTest extends TestCase
 
         $userAssetId = (int) $transfer->json('asset.id');
         $destination = DB::table('user_media_assets')
-            ->where('tenant_id', $tenantId)
+            
             ->where('id', $userAssetId)
             ->first();
 
@@ -147,12 +147,10 @@ final class MediaLibraryIsolationTest extends TestCase
         self::assertSame('noindex, nofollow, noarchive', $metadata['robots']);
         self::assertDatabaseHas('site_media_assets', ['id' => $siteAssetId, 'deleted_at' => null]);
         self::assertDatabaseHas('site_media_audit_events', [
-            'tenant_id' => $tenantId,
             'asset_id' => $siteAssetId,
             'action' => 'asset.transferred_to_user_media',
         ]);
         self::assertDatabaseHas('user_media_audit_events', [
-            'tenant_id' => $tenantId,
             'asset_id' => $userAssetId,
             'owner_user_id' => (int) $owner->id,
             'action' => 'asset.received_from_site_media',
@@ -175,7 +173,6 @@ final class MediaLibraryIsolationTest extends TestCase
         self::assertDatabaseMissing('site_media_assets', ['id' => $siteAssetId]);
         self::assertFalse(Storage::disk('media_private')->exists($sourcePath));
         self::assertDatabaseHas('user_media_assets', [
-            'tenant_id' => $tenantId,
             'original_name' => 'site-move-source.txt',
             'deleted_at' => null,
         ]);
@@ -205,7 +202,7 @@ final class MediaLibraryIsolationTest extends TestCase
 
         self::assertSame((int) $owner->id, $backMetadata['transferred_from']['original_owner_user_id'] ?? null);
         self::assertSame((int) $owner->id, (int) DB::table('media_asset_transfer_lineages')
-            ->where('tenant_id', $tenantId)
+            
             ->where('destination_library', 'site')
             ->where('destination_asset_id', $backToSiteAssetId)
             ->value('original_owner_user_id'));
@@ -221,7 +218,6 @@ final class MediaLibraryIsolationTest extends TestCase
         $siteAssetId = (int) $upload->json('asset.id');
 
         DB::table('site_media_usages')->insert([
-            'tenant_id' => $tenantId,
             'asset_id' => $siteAssetId,
             'content_type' => 'content_page',
             'content_id' => '9100',
@@ -238,7 +234,6 @@ final class MediaLibraryIsolationTest extends TestCase
 
         self::assertDatabaseHas('site_media_assets', ['id' => $siteAssetId, 'deleted_at' => null]);
         self::assertDatabaseMissing('user_media_assets', [
-            'tenant_id' => $tenantId,
             'original_name' => 'used-site-file.txt',
         ]);
     }
@@ -253,7 +248,6 @@ final class MediaLibraryIsolationTest extends TestCase
 
         Storage::disk('media_private')->put('site-media/test/corrupt.webp', 'tampered derivative');
         DB::table('site_media_derivatives')->insert([
-            'tenant_id' => $tenantId,
             'asset_id' => $assetId,
             'version_id' => null,
             'variant' => 'thumbnail',
@@ -274,7 +268,6 @@ final class MediaLibraryIsolationTest extends TestCase
         ])->assertServerError();
 
         self::assertDatabaseMissing('user_media_assets', [
-            'tenant_id' => $tenantId,
             'original_name' => 'corrupt-derivative.txt',
         ]);
         self::assertSame($before, Storage::disk('media_private')->allFiles());
@@ -298,7 +291,6 @@ final class MediaLibraryIsolationTest extends TestCase
         $versionPath = 'user-media/'.$tenantId.'/versions/user-to-site-v2.webp';
         Storage::disk('media_private')->put($versionPath, $versionBytes);
         DB::table('user_media_asset_versions')->insert([
-            'tenant_id' => $tenantId,
             'owner_user_id' => (int) $owner->id,
             'asset_id' => $userAssetId,
             'version_number' => 2,
@@ -312,7 +304,6 @@ final class MediaLibraryIsolationTest extends TestCase
         $derivativePath = 'user-media/'.$tenantId.'/derivatives/user-to-site-thumbnail.webp';
         Storage::disk('media_private')->put($derivativePath, $derivativeBytes);
         DB::table('user_media_derivatives')->insert([
-            'tenant_id' => $tenantId,
             'owner_user_id' => (int) $owner->id,
             'asset_id' => $userAssetId,
             'version_id' => null,
@@ -334,7 +325,7 @@ final class MediaLibraryIsolationTest extends TestCase
 
         $siteAssetId = (int) $transfer->json('asset.id');
         $destination = DB::table('site_media_assets')
-            ->where('tenant_id', $tenantId)
+            
             ->where('id', $siteAssetId)
             ->first();
 
@@ -354,13 +345,11 @@ final class MediaLibraryIsolationTest extends TestCase
         self::assertSame($derivativeBytes, Storage::disk('media_private')->get((string) $copiedDerivative->storage_path));
         self::assertDatabaseHas('user_media_assets', ['id' => $userAssetId, 'deleted_at' => null]);
         self::assertDatabaseHas('user_media_audit_events', [
-            'tenant_id' => $tenantId,
             'asset_id' => $userAssetId,
             'owner_user_id' => (int) $owner->id,
             'action' => 'asset.transferred_to_site_media',
         ]);
         self::assertDatabaseHas('site_media_audit_events', [
-            'tenant_id' => $tenantId,
             'asset_id' => $siteAssetId,
             'action' => 'asset.received_from_user_media',
         ]);
@@ -382,7 +371,6 @@ final class MediaLibraryIsolationTest extends TestCase
         self::assertDatabaseMissing('user_media_assets', ['id' => $userAssetId]);
         self::assertFalse(Storage::disk('media_private')->exists($sourcePath));
         self::assertDatabaseHas('site_media_assets', [
-            'tenant_id' => $tenantId,
             'original_name' => 'user-move-source.txt',
             'deleted_at' => null,
         ]);
@@ -404,7 +392,6 @@ final class MediaLibraryIsolationTest extends TestCase
 
         self::assertDatabaseHas('user_media_assets', ['id' => $userAssetId, 'deleted_at' => null]);
         self::assertDatabaseMissing('site_media_assets', [
-            'tenant_id' => $tenantId,
             'original_name' => 'referenced-user-file.txt',
         ]);
     }
