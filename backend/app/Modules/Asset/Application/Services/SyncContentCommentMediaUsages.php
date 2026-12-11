@@ -43,7 +43,6 @@ final class SyncContentCommentMediaUsages
 
         foreach ($assetIds as $index => $assetId) {
             DB::table('site_media_usages')->insert([
-                'tenant_id' => $tenantId,
                 'asset_id' => $assetId,
                 'content_type' => 'content_comment',
                 'content_id' => (string) $commentId,
