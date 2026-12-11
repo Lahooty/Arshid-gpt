@@ -96,7 +96,6 @@ final class BootstrapOwner
             ]);
 
             $roleId = DB::table('identity_roles')->insertGetId([
-                'tenant_id' => $tenantId,
                 'name' => 'System Owner',
                 'code' => 'system_owner',
                 'role_class' => RoleClass::OWNER->value,

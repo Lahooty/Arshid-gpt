@@ -398,11 +398,11 @@ final class UserManagementController extends Controller
         ]);
     }
 
-    public function replaceMemberRole(Request $request, int $userId, CurrentAccount $accounts, ReplaceMembershipRole $replaceRole): JsonResponse
+    public function replaceMemberRole(Request $request, int $userId, ReplaceMembershipRole $replaceRole): JsonResponse
     {
+        $this->assertSiteOwner($request);
         $validated = $request->validate(['role_id' => ['required', 'integer', 'min:1']]);
         $result = $replaceRole->execute(
-            $this->tenantId($request, $accounts),
             (int) $request->user()->getAuthIdentifier(),
             $userId,
             (int) $validated['role_id'],
@@ -565,10 +565,10 @@ final class UserManagementController extends Controller
         return response()->json(['member' => $result]);
     }
 
-    public function roles(Request $request, CurrentAccount $accounts): JsonResponse
+    public function roles(Request $request): JsonResponse
     {
-        $tenantId = $this->tenantId($request, $accounts);
-        $roles = DB::table('identity_roles')->where('tenant_id', $tenantId)->orderBy('name')->get();
+        $this->assertSiteOwner($request);
+        $roles = DB::table('identity_roles')->orderBy('name')->get();
         $items = $roles->map(static function (object $role): array {
             $permissions = DB::table('identity_role_permissions as rp')
                 ->join('identity_permissions as p', 'p.id', '=', 'rp.permission_id')
@@ -586,15 +586,15 @@ final class UserManagementController extends Controller
         return response()->json(['data' => $items]);
     }
 
-    public function createRole(Request $request, CurrentAccount $accounts): JsonResponse
+    public function createRole(Request $request): JsonResponse
     {
+        $this->assertSiteOwner($request);
         $validated = $request->validate([
             'name' => ['required', 'string', 'min:2', 'max:100'],
             'permissions' => ['sometimes', 'array', 'max:250'],
             'permissions.*.key' => ['required', 'string', 'max:201'],
             'permissions.*.effect' => ['required', 'in:allow,deny'],
         ]);
-        $tenantId = $this->tenantId($request, $accounts);
         /** @var list<array{key: string, effect: 'allow'|'deny'}> $permissions */
         $permissions = $validated['permissions'] ?? [];
         $permissionRows = collect($permissions);
@@ -615,9 +615,8 @@ final class UserManagementController extends Controller
             return response()->json(['message' => 'اختیارات مالک و مدیر ارشد از نقش عمومی قابل واگذاری نیست.'], 422);
         }
 
-        $roleId = DB::transaction(function () use ($tenantId, $validated, $permissionRows): int {
+        $roleId = DB::transaction(function () use ($validated, $permissionRows): int {
             $roleId = (int) DB::table('identity_roles')->insertGetId([
-                'tenant_id' => $tenantId,
                 'name' => trim($validated['name']),
                 'code' => 'custom_'.Str::lower(Str::random(16)),
                 'role_class' => 'custom',
@@ -638,7 +637,7 @@ final class UserManagementController extends Controller
             return $roleId;
         });
 
-        $this->log($request, $tenantId, 'identity.role.created', null, ['role_id' => $roleId]);
+        $this->log($request, null, 'identity.role.created', null, ['role_id' => $roleId]);
 
         return response()->json([
             'id' => $roleId,
@@ -646,17 +645,17 @@ final class UserManagementController extends Controller
         ], 201);
     }
 
-    public function updateRole(Request $request, int $roleId, CurrentAccount $accounts): JsonResponse
+    public function updateRole(Request $request, int $roleId): JsonResponse
     {
+        $this->assertSiteOwner($request);
         $validated = $request->validate([
             'name' => ['sometimes', 'required', 'string', 'min:2', 'max:100'],
             'permissions' => ['sometimes', 'array', 'max:250'],
             'permissions.*.key' => ['required', 'string', 'max:201'],
             'permissions.*.effect' => ['required', 'in:allow,deny'],
         ]);
-        $tenantId = $this->tenantId($request, $accounts);
-        $role = DB::table('identity_roles')->where('tenant_id', $tenantId)->where('id', $roleId)->first();
-        abort_if($role === null, 404, 'Role not found in this account.');
+        $role = DB::table('identity_roles')->where('id', $roleId)->first();
+        abort_if($role === null, 404, 'Role not found.');
         abort_if($role->role_class === 'owner' || (bool) $role->is_system, 403, 'System roles cannot be edited.');
 
         /** @var list<array{key: string, effect: 'allow'|'deny'}> $permissions */
@@ -693,7 +692,7 @@ final class UserManagementController extends Controller
                 }
             }
         });
-        $this->log($request, $tenantId, 'identity.role.updated', null, ['role_id' => $roleId]);
+        $this->log($request, null, 'identity.role.updated', null, ['role_id' => $roleId]);
 
         return response()->json([
             'id' => $roleId,

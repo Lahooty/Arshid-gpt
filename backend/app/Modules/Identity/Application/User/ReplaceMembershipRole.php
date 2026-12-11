@@ -9,7 +9,7 @@ use Illuminate\Support\Facades\DB;
 final class ReplaceMembershipRole
 {
     /** @return array{user_id: int, role_id: int, role_name: string, previous_role_ids: array<int, int>} */
-    public function execute(string $tenantId, int $actorId, int $targetUserId, int $newRoleId, ?string $ipAddress = null, ?string $userAgent = null): array
+    public function execute(int $actorId, int $targetUserId, int $newRoleId, ?string $ipAddress = null, ?string $userAgent = null): array
     {
         return DB::transaction(function () use ($actorId, $targetUserId, $newRoleId, $ipAddress, $userAgent): array {
             abort_if($actorId === $targetUserId, 422, 'You cannot change your own role.');

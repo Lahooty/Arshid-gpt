@@ -24,18 +24,6 @@ return new class extends Migration
             $table->unique(['user_id', 'role_id']);
             $table->index('user_id');
         });
-        Schema::table('identity_user_groups', function (Blueprint $table): void {
-            $table->foreignId('user_id')->nullable()->after('membership_id')->constrained('users')->cascadeOnDelete();
-        });
-        DB::table('identity_user_groups as ug')
-            ->join('identity_memberships as m', 'm.id', '=', 'ug.membership_id')
-            ->select(['ug.id', 'm.user_id'])
-            ->orderBy('ug.id')
-            ->chunk(500, static function ($rows): void {
-                foreach ($rows as $row) {
-                    DB::table('identity_user_groups')->where('id', $row->id)->update(['user_id' => $row->user_id]);
-                }
-            });
         Schema::create('identity_user_responsibilities', function (Blueprint $table): void {
             $table->id();
             $table->foreignId('user_id')->constrained('users')->cascadeOnDelete();

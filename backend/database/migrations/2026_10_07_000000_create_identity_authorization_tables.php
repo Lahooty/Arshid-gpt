@@ -27,10 +27,9 @@ return new class extends Migration
 
         Schema::create('identity_roles', function (Blueprint $table) {
             $table->id();
-            $table->string('tenant_id', 100);
             $table->string('name', 100);
             $table->timestamps();
-            $table->unique(['tenant_id', 'name']);
+            $table->unique('name');
         });
 
         Schema::create('identity_role_permissions', function (Blueprint $table) {
@@ -66,12 +65,11 @@ return new class extends Migration
 
         Schema::create('identity_user_permission_overrides', function (Blueprint $table) {
             $table->id();
-            $table->string('tenant_id', 100);
             $table->foreignId('user_id')->constrained('users')->cascadeOnDelete();
             $table->foreignId('permission_id')->constrained('identity_permissions')->cascadeOnDelete();
             $table->string('effect', 10);
             $table->timestamps();
-            $table->unique(['tenant_id', 'user_id', 'permission_id']);
+            $table->unique(['user_id', 'permission_id']);
         });
     }
 
