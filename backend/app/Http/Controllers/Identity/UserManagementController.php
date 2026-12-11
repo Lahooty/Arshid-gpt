@@ -565,7 +565,7 @@ final class UserManagementController extends Controller
         $allowed = ['require_email_verification', 'require_mobile_verification', 'password_min_length', 'allow_self_deletion'];
         $settings = array_intersect_key($validated['settings'], array_flip($allowed));
 
-        DB::transaction(function () use ($settings, $installationKey, $request): void {
+        DB::transaction(function () use ($settings, $request): void {
             foreach ($settings as $key => $value) {
                 DB::table('identity_settings')->updateOrInsert(
                     ['key' => $key],
