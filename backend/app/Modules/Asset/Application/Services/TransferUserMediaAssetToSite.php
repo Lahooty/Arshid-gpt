@@ -25,7 +25,6 @@ final class TransferUserMediaAssetToSite
      * @return array{asset: SiteMediaAsset, operation: string, usage_count: int, original_owner_user_id: ?int}
      */
     public function execute(
-        string $tenantId,
         int $actorId,
         int $sourceOwnerId,
         int $assetId,
@@ -51,7 +50,6 @@ final class TransferUserMediaAssetToSite
                 'operation' => $requestedOperation,
             ]);
             $result = DB::transaction(function () use (
-                $tenantId,
                 $actorId,
                 $sourceOwnerId,
                 $assetId,
@@ -193,7 +191,7 @@ final class TransferUserMediaAssetToSite
                     throw new RuntimeException('Source media checksum verification failed.');
                 }
 
-                $destinationPath = $this->copyToPrivateStorage($destinationDisk, $contents, $tenantId, $storedPaths, $transferOperationKey);
+                $destinationPath = $this->copyToPrivateStorage($destinationDisk, $contents, $storedPaths, $transferOperationKey);
                 $metadata = is_array($source->metadata) ? $source->metadata : [];
                 unset($metadata['robots'], $metadata['transferred_from']);
                 $metadata['transfer_lineage_id'] = $lineageId;
@@ -244,7 +242,6 @@ final class TransferUserMediaAssetToSite
                 ]);
 
                 $this->copyVersionsAndDerivatives(
-                    $tenantId,
                     $sourceOwnerId,
                     $actorId,
                     (int) $source->id,
@@ -299,7 +296,7 @@ final class TransferUserMediaAssetToSite
                         operation: $requestedOperation,
                         requestId: $requestId,
                         occurredAt: now()->toDateTimeImmutable(),
-                    ), $tenantId);
+                    ), 'installation');
                 }
 
                 if ($requestedOperation === 'move') {
@@ -348,7 +345,7 @@ final class TransferUserMediaAssetToSite
         if ($requestedOperation === 'move') {
             try {
                 PurgeMediaAsset::dispatchSync(
-                    'user', $tenantId, $sourceOwnerId, $assetId, $requestId, $actorId, true, $purgeOperationKey, true, $transferOperationKey,
+                    'user', 'installation', $sourceOwnerId, $assetId, $requestId, $actorId, true, $purgeOperationKey, true, $transferOperationKey,
                 );
             } catch (Throwable $exception) {
                 try {
@@ -397,7 +394,7 @@ final class TransferUserMediaAssetToSite
 
             if ($publishOwnerNotification) {
                 try {
-                    DB::transaction(function () use ($assetId, $result, $actorId, $requestId, $tenantId): void {
+                    DB::transaction(function () use ($assetId, $result, $actorId, $requestId): void {
                         app(EventBus::class)->publish(new UserMediaAssetTransferredToSite(
                             sourceAssetId: $assetId,
                             destinationAssetId: (int) $result['asset']->id,
@@ -406,7 +403,7 @@ final class TransferUserMediaAssetToSite
                             operation: 'move',
                             requestId: $requestId,
                             occurredAt: now()->toDateTimeImmutable(),
-                        ), $tenantId);
+                        ), 'installation');
                     });
                 } catch (Throwable $notificationException) {
                     Log::warning('Media transfer completed but its notification could not be published.', [
@@ -453,7 +450,6 @@ final class TransferUserMediaAssetToSite
 
     /** @param array<int, string> $storedPaths */
     private function copyVersionsAndDerivatives(
-        string $tenantId,
         int $sourceOwnerId,
         int $actorId,
         int $sourceAssetId,
@@ -479,7 +475,7 @@ final class TransferUserMediaAssetToSite
                 throw new RuntimeException('Historical media version checksum verification failed.');
             }
 
-            $path = $this->copyToPrivateStorage($destinationDisk, $versionContents, $tenantId, $storedPaths, $operationKey);
+            $path = $this->copyToPrivateStorage($destinationDisk, $versionContents, $storedPaths, $operationKey);
             $versionMap[(int) $version->id] = DB::table('site_media_asset_versions')->insertGetId([
                 'asset_id' => $destinationAssetId,
                 'version_number' => (int) $version->version_number,
@@ -510,7 +506,7 @@ final class TransferUserMediaAssetToSite
                 throw new RuntimeException('Media derivative checksum verification failed.');
             }
 
-            $path = $this->copyToPrivateStorage($destinationDisk, $derivativeContents, $tenantId, $storedPaths, $operationKey);
+            $path = $this->copyToPrivateStorage($destinationDisk, $derivativeContents, $storedPaths, $operationKey);
             DB::table('site_media_derivatives')->insert([
                 'asset_id' => $destinationAssetId,
                 'version_id' => $derivative->version_id === null ? null : ($versionMap[(int) $derivative->version_id] ?? null),
