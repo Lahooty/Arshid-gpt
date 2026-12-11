@@ -10,6 +10,7 @@ use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
@@ -502,11 +503,17 @@ final class UserManagementApiTest extends TestCase
         ]);
     }
 
-    public function test_group_management_uses_direct_user_assignments(): void
+    public function test_group_management_is_site_database_scoped_and_uses_direct_user_assignments(): void
     {
+        foreach (['identity_groups', 'identity_group_roles', 'identity_user_groups', 'identity_roles'] as $table) {
+            self::assertFalse(Schema::hasColumn($table, 'tenant_id'), $table.' must not carry tenant context.');
+        }
+        self::assertFalse(Schema::hasColumn('identity_user_groups', 'membership_id'));
+
         $owner = app(BootstrapOwner::class)->execute('Group Owner', 'group-owner@example.test', 'password', SiteCountryCode::AZ);
         $member = User::factory()->create(['name' => 'Group Member', 'email' => 'group-member@example.test']);
 
+        // This user has no identity_memberships row. Group assignment must still work.
         $role = $this->actingAs($owner)->postJson('/api/v1/identity/roles', [
             'name' => 'Group Member Role',
             'permissions' => [['key' => 'identity.members.view', 'effect' => 'allow']],
@@ -517,11 +524,17 @@ final class UserManagementApiTest extends TestCase
             'role_ids' => [$role['id']],
         ])->assertCreated()->json();
 
+        $this->assertDatabaseHas('identity_group_roles', [
+            'group_id' => $group['id'],
+            'role_id' => $role['id'],
+        ]);
+
         $this->actingAs($owner)->postJson('/api/v1/identity/groups/'.$group['id'].'/members', [
             'user_id' => $member->id,
         ])->assertOk()->assertJsonPath('status', 'assigned');
 
         $this->assertDatabaseHas('identity_user_groups', ['user_id' => $member->id, 'group_id' => $group['id']]);
+        $this->assertDatabaseMissing('identity_memberships', ['user_id' => $member->id]);
 
         $this->actingAs($owner)->deleteJson('/api/v1/identity/groups/'.$group['id'].'/members/'.$member->id)
             ->assertOk()->assertJsonPath('status', 'removed');
