@@ -13,7 +13,7 @@ final class UserMediaAssetVersion extends Model
 
     protected $table = 'user_media_asset_versions';
 
-    protected $fillable = ['tenant_id', 'owner_user_id', 'asset_id', 'version_number', 'storage_disk', 'original_path', 'checksum_sha256', 'byte_size', 'created_at'];
+    protected $fillable = ['owner_user_id', 'asset_id', 'version_number', 'storage_disk', 'original_path', 'checksum_sha256', 'byte_size', 'created_at'];
 
     protected function casts(): array
     {
