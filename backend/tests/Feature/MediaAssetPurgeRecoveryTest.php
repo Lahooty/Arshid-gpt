@@ -41,7 +41,6 @@ final class MediaAssetPurgeRecoveryTest extends TestCase
         $path = 'site-media/'.$tenantId.'/active-transfer-object.txt';
         $manifest = app(MediaTransferArtifactManifest::class);
         $manifest->begin($operationKey, [
-            'tenant_id' => $tenantId,
             'source_library' => 'user',
             'source_asset_id' => 900099,
             'destination_library' => 'site',
@@ -63,7 +62,6 @@ final class MediaAssetPurgeRecoveryTest extends TestCase
         $manifest = app(MediaTransferArtifactManifest::class);
 
         $manifest->begin($operationKey, [
-            'tenant_id' => $tenantId,
             'source_library' => 'user',
             'source_asset_id' => 900001,
             'destination_library' => 'site',
@@ -87,7 +85,6 @@ final class MediaAssetPurgeRecoveryTest extends TestCase
         $manifest = app(MediaTransferArtifactManifest::class);
 
         $manifest->begin($operationKey, [
-            'tenant_id' => $tenantId,
             'source_library' => 'user',
             'source_asset_id' => $sourceAssetId,
             'destination_library' => 'site',
@@ -97,7 +94,6 @@ final class MediaAssetPurgeRecoveryTest extends TestCase
         Storage::disk('media_private')->put($path, 'object owned by committed destination');
 
         DB::table('media_asset_transfer_lineages')->insert([
-            'tenant_id' => $tenantId,
             'lineage_id' => hash('sha256', $tenantId.'|user|'.$sourceAssetId),
             'source_library' => 'user',
             'source_asset_id' => $sourceAssetId,
@@ -134,7 +130,6 @@ final class MediaAssetPurgeRecoveryTest extends TestCase
         $versionPath = 'site-media/'.$tenantId.'/versions/recovery-version.txt';
         Storage::disk('media_private')->put($versionPath, 'version bytes');
         DB::table('site_media_asset_versions')->insert([
-            'tenant_id' => $tenantId,
             'asset_id' => $assetId,
             'version_number' => 2,
             'storage_disk' => 'media_private',
@@ -203,7 +198,6 @@ final class MediaAssetPurgeRecoveryTest extends TestCase
         $sourceVersionPath = 'user-media/'.$tenantId.'/'.$owner->id.'/versions/rollback-version.txt';
         Storage::disk('media_private')->put($sourceVersionPath, 'rollback version bytes');
         DB::table('user_media_asset_versions')->insert([
-            'tenant_id' => $tenantId,
             'owner_user_id' => (int) $owner->id,
             'asset_id' => $sourceAssetId,
             'version_number' => 2,
@@ -294,7 +288,6 @@ final class MediaAssetPurgeRecoveryTest extends TestCase
         DB::table('site_media_assets')->where('id', $siteAssetId)->update(['deleted_at' => now()->subDays(31)]);
 
         DB::table('site_media_usages')->insert([
-            'tenant_id' => $tenantId,
             'asset_id' => $siteAssetId,
             'content_type' => 'content_page',
             'content_id' => '1',
@@ -313,7 +306,6 @@ final class MediaAssetPurgeRecoveryTest extends TestCase
         DB::table('site_media_usages')->where('asset_id', $siteAssetId)->delete();
 
         DB::table('site_media_watermark_presets')->insert([
-            'tenant_id' => $tenantId,
             'name' => 'Protected site logo',
             'kind' => 'logo',
             'level' => 'site',
@@ -360,7 +352,6 @@ final class MediaAssetPurgeRecoveryTest extends TestCase
         DB::table('users')->where('id', $otherAvatarOwner->id)->update(['avatar_asset_id' => null]);
 
         DB::table('user_media_watermark_presets')->insert([
-            'tenant_id' => $tenantId,
             'owner_user_id' => $ownerId,
             'name' => 'Protected user logo',
             'kind' => 'logo',
@@ -448,7 +439,6 @@ final class MediaAssetPurgeRecoveryTest extends TestCase
             $table->foreignId('asset_id')->constrained('site_media_assets')->restrictOnDelete();
         });
         DB::table('media_asset_external_references')->insert([
-            'tenant_id' => $tenantId,
             'asset_id' => $assetId,
         ]);
 
@@ -477,7 +467,6 @@ final class MediaAssetPurgeRecoveryTest extends TestCase
             $table->foreignId('asset_id')->constrained('user_media_assets')->restrictOnDelete();
         });
         DB::table('media_user_external_references')->insert([
-            'tenant_id' => $tenantId,
             'asset_id' => $userAssetId,
         ]);
 
@@ -549,7 +538,6 @@ final class MediaAssetPurgeRecoveryTest extends TestCase
             'id' => (string) Str::uuid(),
             'operation_key' => $operationKey,
             'library' => 'site',
-            'tenant_id' => $tenantId,
             'owner_user_id' => null,
             'asset_id' => 999,
             'request_id' => null,
