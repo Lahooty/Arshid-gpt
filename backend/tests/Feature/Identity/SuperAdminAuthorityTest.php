@@ -30,13 +30,13 @@ final class SuperAdminAuthorityTest extends TestCase
 
         $authorization = new AuthorizationService(new EloquentPermissionAssignmentRepository, new PermissionReducer);
 
-        self::assertFalse($authorization->allows('', (int) $member->id, 'catalog.product.price.update'));
+        self::assertFalse($authorization->allows((int) $member->id, 'catalog.product.price.update'));
         $this->actingAs($owner)->postJson('/api/v1/identity/super-admins/'.$member->id, [
             'reason' => 'Initial security administrator assignment',
         ])->assertCreated()->assertJsonPath('authority', 'super_admin');
 
-        self::assertTrue($authorization->allows($tenantId, (int) $member->id, 'catalog.product.price.update'));
-        self::assertFalse($authorization->allows($tenantId, (int) $member->id, 'settings.site.type.change'));
+        self::assertTrue($authorization->allows((int) $member->id, 'catalog.product.price.update'));
+        self::assertFalse($authorization->allows((int) $member->id, 'settings.site.type.change'));
         $this->assertDatabaseHas('identity_authority_audit_events', [
             'subject_user_id' => $member->id,
             'event_key' => 'super_admin.assigned',
@@ -46,7 +46,7 @@ final class SuperAdminAuthorityTest extends TestCase
             'reason' => 'Assignment ended',
         ])->assertOk()->assertJsonPath('status', 'revoked');
 
-        self::assertFalse($authorization->allows($tenantId, (int) $member->id, 'catalog.product.price.update'));
+        self::assertFalse($authorization->allows((int) $member->id, 'catalog.product.price.update'));
         $this->assertDatabaseHas('identity_authority_audit_events', [
             'subject_user_id' => $member->id,
             'event_key' => 'super_admin.revoked',
@@ -68,7 +68,7 @@ final class SuperAdminAuthorityTest extends TestCase
         ])->assertUnprocessable();
 
         $authorization = new AuthorizationService(new EloquentPermissionAssignmentRepository, new PermissionReducer);
-        self::assertFalse($authorization->allows($tenantId, (int) $member->id, 'catalog.product.price.update'));
+        self::assertFalse($authorization->allows((int) $member->id, 'catalog.product.price.update'));
     }
 
     public function test_non_owner_cannot_assign_super_admin_authority(): void

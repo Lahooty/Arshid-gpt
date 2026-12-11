@@ -64,12 +64,11 @@ final class ResponsibilityManagementTest extends TestCase
         ])->assertAccepted()->assertJsonPath('assignment.status', 'pending')->json('assignment.id');
 
         $authorization = new AuthorizationService(new EloquentPermissionAssignmentRepository, new PermissionReducer);
-        self::assertFalse($authorization->allows($tenantId, (int) $member->id, 'content.publish'));
-        self::assertFalse($authorization->allowsForContext(
-            $tenantId, (int) $member->id, 'content.publish',
+        self::assertFalse($authorization->allows((int) $member->id, 'content.publish'));
+        self::assertFalse($authorization->allowsForContext((int) $member->id, 'content.publish',
             ['category_id' => 4, 'discount_percent' => 10],
         ));
-        self::assertFalse($authorization->allowsForContext($tenantId, (int) $member->id, 'catalog.product.seo.update', []));
+        self::assertFalse($authorization->allowsForContext((int) $member->id, 'catalog.product.seo.update', []));
 
         $this->actingAs($owner)->postJson('/api/v1/identity/responsibility-assignments/'.$contentAssignment.'/approve')
             ->assertOk()->assertJsonPath('assignment.status', 'active');
@@ -77,22 +76,19 @@ final class ResponsibilityManagementTest extends TestCase
             ->assertOk()->assertJsonPath('assignment.status', 'active');
 
         // An assignment cannot grant access through the context-free check.
-        self::assertFalse($authorization->allows($tenantId, (int) $member->id, 'content.publish'));
-        self::assertFalse($authorization->allows($tenantId, (int) $member->id, 'catalog.product.seo.update'));
+        self::assertFalse($authorization->allows((int) $member->id, 'content.publish'));
+        self::assertFalse($authorization->allows((int) $member->id, 'catalog.product.seo.update'));
 
-        self::assertTrue($authorization->allowsForContext(
-            $tenantId, (int) $member->id, 'content.publish',
+        self::assertTrue($authorization->allowsForContext((int) $member->id, 'content.publish',
             ['category_id' => 4, 'discount_percent' => 10],
         ));
-        self::assertFalse($authorization->allowsForContext(
-            $tenantId, (int) $member->id, 'content.publish',
+        self::assertFalse($authorization->allowsForContext((int) $member->id, 'content.publish',
             ['category_id' => 8, 'discount_percent' => 5],
         ));
-        self::assertFalse($authorization->allowsForContext(
-            $tenantId, (int) $member->id, 'content.publish',
+        self::assertFalse($authorization->allowsForContext((int) $member->id, 'content.publish',
             ['category_id' => 4, 'discount_percent' => 11],
         ));
-        self::assertTrue($authorization->allowsForContext($tenantId, (int) $member->id, 'catalog.product.seo.update', []));
+        self::assertTrue($authorization->allowsForContext((int) $member->id, 'catalog.product.seo.update', []));
     }
 
     public function test_template_catalog_and_audit_trail_are_available_to_the_owner(): void

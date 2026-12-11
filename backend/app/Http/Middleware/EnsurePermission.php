@@ -19,7 +19,7 @@ final class EnsurePermission
         if ($user === null) abort(401);
         $context = $request->attributes->get('authorization_context', []);
         if (! is_array($context)) $context = [];
-        if (! $this->authorization->allowsForContext('', (int) $user->getAuthIdentifier(), $permission, $context)) abort(403, 'Permission denied.');
+        if (! $this->authorization->allowsForContext((int) $user->getAuthIdentifier(), $permission, $context)) abort(403, 'Permission denied.');
         return $next($request);
     }
 }

@@ -2060,7 +2060,7 @@ final class MediaLibraryController extends Controller
         $authorizationContext = $request->attributes->get('authorization_context', []);
 
         if (! is_array($authorizationContext)
-            || ! $authorization->allowsForContext($tenantId, $userId, 'user_media.assets.manage', $authorizationContext)) {
+            || ! $authorization->allowsForContext($userId, 'user_media.assets.manage', $authorizationContext)) {
 
             return $this->failure('MEDIA_PERMISSION_DENIED', 'برای کتابخانه مقصد مجوز مدیریت رسانه ندارید.', 403);
         }
@@ -2098,17 +2098,13 @@ final class MediaLibraryController extends Controller
             }
 
             $destinationOwnerId = (int) $sourceLineage->original_owner_user_id;
-            $canRestoreOriginal = $authorization->allowsForContext(
-                $tenantId,
-                $userId,
+            $canRestoreOriginal = $authorization->allowsForContext($userId,
                 'user_media.assets.restore_original_owner',
                 $authorizationContext,
             );
 
             if ($destinationOwnerId !== $userId) {
-                $canRestoreOriginal = $canRestoreOriginal && $authorization->allowsForContext(
-                    $tenantId,
-                    $userId,
+                $canRestoreOriginal = $canRestoreOriginal && $authorization->allowsForContext($userId,
                     'user_media.assets.view_all',
                     $authorizationContext,
                 );
@@ -2134,9 +2130,7 @@ final class MediaLibraryController extends Controller
                 return $this->failure('MEDIA_ORIGINAL_OWNER_UNKNOWN', 'فقط بارگذار اصلی می‌تواند فایل Native Site را به گالری شخصی خود وارد کند.', 409);
             }
 
-            if (! $authorization->allowsForContext(
-                $tenantId,
-                $userId,
+            if (! $authorization->allowsForContext($userId,
                 'user_media.assets.import_site_asset',
                 $authorizationContext,
             )) {
@@ -2185,7 +2179,7 @@ final class MediaLibraryController extends Controller
         $authorizationContext = $request->attributes->get('authorization_context', []);
 
         if (! is_array($authorizationContext)
-            || ! $authorization->allowsForContext($tenantId, $userId, 'site_media.assets.manage', $authorizationContext)) {
+            || ! $authorization->allowsForContext($userId, 'site_media.assets.manage', $authorizationContext)) {
 
             return $this->failure('MEDIA_PERMISSION_DENIED', 'برای کتابخانه مقصد مجوز مدیریت رسانه ندارید.', 403);
         }
@@ -2209,7 +2203,7 @@ final class MediaLibraryController extends Controller
         }
 
         if ($sourceOwnerId !== $userId
-            && ! $authorization->allowsForContext($tenantId, $userId, 'user_media.assets.view_all', $authorizationContext)) {
+            && ! $authorization->allowsForContext($userId, 'user_media.assets.view_all', $authorizationContext)) {
 
             return $this->failure('MEDIA_PERMISSION_DENIED', 'برای مشاهده گالری این کاربر مجوز ندارید.', 403);
         }
@@ -2251,7 +2245,7 @@ final class MediaLibraryController extends Controller
         $authorizationContext = $request->attributes->get('authorization_context', []);
 
         if (! is_array($authorizationContext)
-            || ! $authorization->allowsForContext($tenantId, $userId, 'site_media.assets.manage', $authorizationContext)) {
+            || ! $authorization->allowsForContext($userId, 'site_media.assets.manage', $authorizationContext)) {
 
             return $this->failure('MEDIA_PERMISSION_DENIED', 'برای کتابخانه مقصد مجوز مدیریت رسانه ندارید.', 403);
         }
@@ -2309,7 +2303,7 @@ final class MediaLibraryController extends Controller
             }
 
             if ($sourceOwnerId !== $userId
-                && ! $authorization->allowsForContext($tenantId, $userId, 'user_media.assets.view_all', $authorizationContext)) {
+                && ! $authorization->allowsForContext($userId, 'user_media.assets.view_all', $authorizationContext)) {
                 $results[] = [
                     'asset_id' => $assetId,
                     'source_owner_user_id' => null,
@@ -2403,7 +2397,7 @@ final class MediaLibraryController extends Controller
         $authorizationContext = $request->attributes->get('authorization_context', []);
 
         if (! is_array($authorizationContext)
-            || ! $authorization->allowsForContext($tenantId, $userId, 'user_media.assets.manage', $authorizationContext)) {
+            || ! $authorization->allowsForContext($userId, 'user_media.assets.manage', $authorizationContext)) {
 
             return $this->failure('MEDIA_PERMISSION_DENIED', 'برای کتابخانه مقصد مجوز مدیریت رسانه ندارید.', 403);
         }
@@ -2456,17 +2450,13 @@ final class MediaLibraryController extends Controller
                 }
 
                 $destinationOwnerId = (int) $lineage->original_owner_user_id;
-                $canRestoreOriginal = $authorization->allowsForContext(
-                    $tenantId,
-                    $userId,
+                $canRestoreOriginal = $authorization->allowsForContext($userId,
                     'user_media.assets.restore_original_owner',
                     $authorizationContext,
                 );
 
                 if ($destinationOwnerId !== $userId) {
-                    $canRestoreOriginal = $canRestoreOriginal && $authorization->allowsForContext(
-                        $tenantId,
-                        $userId,
+                    $canRestoreOriginal = $canRestoreOriginal && $authorization->allowsForContext($userId,
                         'user_media.assets.view_all',
                         $authorizationContext,
                     );
@@ -2500,9 +2490,7 @@ final class MediaLibraryController extends Controller
                 }
 
                 if ((int) ($source->uploaded_by_user_id ?? 0) !== $userId
-                    || ! $authorization->allowsForContext(
-                        $tenantId,
-                        $userId,
+                    || ! $authorization->allowsForContext($userId,
                         'user_media.assets.import_site_asset',
                         $authorizationContext,
                     )) {
@@ -2727,7 +2715,7 @@ final class MediaLibraryController extends Controller
 
                         if ($ownerId !== $userId
                             && (! is_array($authorizationContext)
-                                || ! $authorization->allowsForContext($tenantId, $userId, 'user_media.assets.view_all', $authorizationContext))) {
+                                || ! $authorization->allowsForContext($userId, 'user_media.assets.view_all', $authorizationContext))) {
 
                             return ['asset_id' => $assetId, 'source_owner_user_id' => null, 'status' => 'failed', 'code' => 'MEDIA_PERMISSION_DENIED'];
                         }
@@ -2991,7 +2979,7 @@ final class MediaLibraryController extends Controller
 
                         if ($ownerId !== $userId
                             && (! is_array($authorizationContext)
-                                || ! $authorization->allowsForContext($tenantId, $userId, 'user_media.assets.view_all', $authorizationContext))) {
+                                || ! $authorization->allowsForContext($userId, 'user_media.assets.view_all', $authorizationContext))) {
 
                             return ['asset_id' => $assetId, 'source_owner_user_id' => null, 'status' => 'failed', 'code' => 'MEDIA_PERMISSION_DENIED'];
                         }

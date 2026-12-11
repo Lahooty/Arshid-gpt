@@ -126,12 +126,12 @@ final class ResponsibilityApprovalSecurityTest extends TestCase
             ->assertOk()->assertJsonPath('assignment.status', 'active');
 
         $authorization = new AuthorizationService(new EloquentPermissionAssignmentRepository, new PermissionReducer);
-        self::assertTrue($authorization->allowsForContext($tenantId, (int) $subject->id, 'catalog.product.view', []));
+        self::assertTrue($authorization->allowsForContext((int) $subject->id, 'catalog.product.view', []));
 
         $this->actingAs($owner)->deleteJson('/api/v1/identity/responsibility-assignments/'.$assignmentId)
             ->assertOk()->assertJsonPath('assignment.status', 'revoked');
 
-        self::assertFalse($authorization->allowsForContext($tenantId, (int) $subject->id, 'catalog.product.view', []));
+        self::assertFalse($authorization->allowsForContext((int) $subject->id, 'catalog.product.view', []));
         $this->assertDatabaseHas('identity_responsibility_audit_events', [
             'tenant_id' => $tenantId,
             'subject_user_id' => $subject->id,
@@ -170,7 +170,7 @@ final class ResponsibilityApprovalSecurityTest extends TestCase
         ]);
 
         $authorization = new AuthorizationService(new EloquentPermissionAssignmentRepository, new PermissionReducer);
-        self::assertFalse($authorization->allowsForContext($tenantId, (int) $subject->id, 'catalog.product.view', []));
+        self::assertFalse($authorization->allowsForContext((int) $subject->id, 'catalog.product.view', []));
     }
 
     private function createMember(string $tenantId, string $name): User

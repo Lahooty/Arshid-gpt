@@ -33,7 +33,7 @@ final class EloquentPermissionAssignmentRepository implements PermissionAssignme
         }
         return $decisions;
     }
-    public function responsibilityAssignments(string $tenantId, int $userId): array
+    public function responsibilityAssignments(int $userId): array
     {
         return DB::table('identity_responsibility_permissions')
             ->join('identity_permissions', 'identity_permissions.id', '=', 'identity_responsibility_permissions.permission_id')
@@ -46,7 +46,7 @@ final class EloquentPermissionAssignmentRepository implements PermissionAssignme
                     'scope' => self::decodePolicy($row->scope), 'constraints' => self::decodePolicy($row->constraints)];
             })->all();
     }
-    public function userOverrides(string $tenantId, int $userId): array
+    public function userOverrides(int $userId): array
     {
         return DB::table('identity_user_permission_overrides')
             ->join('identity_permissions', 'identity_permissions.id', '=', 'identity_user_permission_overrides.permission_id')
@@ -62,15 +62,15 @@ final class EloquentPermissionAssignmentRepository implements PermissionAssignme
         if ($roleIds === []) $roleIds = DB::table('identity_user_groups as ug')->join('identity_group_roles as gr', 'gr.group_id', '=', 'ug.group_id')->where('ug.user_id', $userId)->pluck('gr.role_id')->all();
         return $roleIds !== [] && DB::table('identity_roles')->whereIn('id', $roleIds)->where('role_class', '!=', 'owner')->where('grants_all_permissions', true)->exists();
     }
-    public function userBelongsToTenant(string $tenantId, int $userId): bool
+    public function userExists(int $userId): bool
     {
         return DB::table('users')->where('id', $userId)->exists();
     }
-    public function isOwner(string $tenantId, int $userId): bool
+    public function isOwner(int $userId): bool
     {
         return DB::table('identity_site_owner')->where('user_id', $userId)->exists();
     }
-    public function isSuperAdmin(string $tenantId, int $userId): bool
+    public function isSuperAdmin(int $userId): bool
     {
         return DB::table('identity_super_admins')->where('user_id', $userId)->where('status', 'active')->exists();
     }

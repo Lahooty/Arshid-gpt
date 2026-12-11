@@ -78,8 +78,8 @@ final class OwnerOnlyAuthorizationTest extends TestCase
             new PermissionReducer,
         );
 
-        self::assertTrue($authorization->allows($tenantId, (int) $owner->id, 'settings.site.type.change'));
-        self::assertFalse($authorization->allows($tenantId, $userId, 'settings.site.type.change'));
+        self::assertTrue($authorization->allows((int) $owner->id, 'settings.site.type.change'));
+        self::assertFalse($authorization->allows($userId, 'settings.site.type.change'));
 
         DB::table('identity_user_permission_overrides')->insert([
             'user_id' => $userId,
@@ -89,7 +89,7 @@ final class OwnerOnlyAuthorizationTest extends TestCase
             'updated_at' => now(),
         ]);
 
-        self::assertTrue($authorization->allows($tenantId, $userId, 'settings.site.type.change'));
+        self::assertTrue($authorization->allows($userId, 'settings.site.type.change'));
     }
 
     public function test_owner_only_delegation_status_is_visible_only_to_owner_or_target_member(): void

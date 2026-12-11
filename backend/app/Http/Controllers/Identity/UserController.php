@@ -191,7 +191,6 @@ final class UserController extends Controller
 
         abort_if($member === null, 404, 'Member not found in this account.');
         $canViewSensitive = $authorization->allows(
-            (string) $account->tenant_id,
             (int) $request->user()->getAuthIdentifier(),
             'identity.members.sensitive.view',
         );

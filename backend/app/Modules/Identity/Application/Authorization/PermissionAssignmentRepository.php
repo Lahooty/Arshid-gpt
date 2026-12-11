@@ -18,16 +18,16 @@ interface PermissionAssignmentRepository
      *
      * @return array<int, array{key: string, effect: string, scope: array<string, mixed>|null, constraints: array<string, mixed>|null}>
      */
-    public function responsibilityAssignments(string $tenantId, int $userId): array;
+    public function responsibilityAssignments(int $userId): array;
 
     /** @return array<string, PermissionDecision> */
-    public function userOverrides(string $tenantId, int $userId): array;
+    public function userOverrides(int $userId): array;
 
     public function roleGrantsAllPermissions(int $userId): bool;
 
-    public function userBelongsToTenant(string $tenantId, int $userId): bool;
+    public function userExists(int $userId): bool;
 
-    public function isOwner(string $tenantId, int $userId): bool;
+    public function isOwner(int $userId): bool;
 
-    public function isSuperAdmin(string $tenantId, int $userId): bool;
+    public function isSuperAdmin(int $userId): bool;
 }

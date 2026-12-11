@@ -47,9 +47,9 @@ final class ReplaceMemberRoleTest extends TestCase
             new EloquentPermissionAssignmentRepository,
             new PermissionReducer,
         );
-        self::assertFalse($authorization->allows('', (int) $member->id, 'test.role.old'));
-        self::assertTrue($authorization->allows($tenantId, (int) $member->id, 'test.role.new'));
-        self::assertTrue($authorization->allows($tenantId, (int) $member->id, 'test.member.override'));
+        self::assertFalse($authorization->allows((int) $member->id, 'test.role.old'));
+        self::assertTrue($authorization->allows((int) $member->id, 'test.role.new'));
+        self::assertTrue($authorization->allows((int) $member->id, 'test.member.override'));
     }
 
     public function test_owner_and_super_admin_roles_are_protected_while_custom_roles_are_installation_wide(): void

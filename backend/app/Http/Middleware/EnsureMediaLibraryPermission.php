@@ -6,7 +6,6 @@ namespace App\Http\Middleware;
 
 use Closure;
 use Illuminate\Http\Request;
-use Modules\Identity\Application\Account\CurrentAccount;
 use Modules\Identity\Application\Authorization\AuthorizationService;
 use Symfony\Component\HttpFoundation\Response;
 
@@ -30,7 +29,6 @@ final class EnsureMediaLibraryPermission
 
     public function __construct(
         private AuthorizationService $authorization,
-        private CurrentAccount $accounts,
     ) {}
 
     public function handle(Request $request, Closure $next, string $action): Response
@@ -45,12 +43,6 @@ final class EnsureMediaLibraryPermission
 
         if ($user === null) {
             abort(401);
-        }
-
-        $account = $this->accounts->forUser((int) $user->getAuthIdentifier());
-
-        if ($account === null) {
-            abort(403, 'Account access denied.');
         }
 
         // Personal Gallery uploads belong to the authenticated user and do not require
@@ -68,7 +60,6 @@ final class EnsureMediaLibraryPermission
         }
 
         if (! $this->authorization->allowsForContext(
-            (string) $account->tenant_id,
             (int) $user->getAuthIdentifier(),
             $permission,
             $context,

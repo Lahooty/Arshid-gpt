@@ -64,7 +64,7 @@ final class SiteSettingsController extends Controller
 
         if (isset($validated['site_type'])) {
             abort_unless(
-                $authorization->allows('', $actorId, 'settings.site.type.change'),
+                $authorization->allows($actorId, 'settings.site.type.change'),
                 403,
                 'Only the site owner or a user explicitly delegated by the owner may change the site type.',
             );

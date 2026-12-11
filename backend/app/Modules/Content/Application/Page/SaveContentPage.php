@@ -31,7 +31,7 @@ final readonly class SaveContentPage
                 return null;
             }
             if ($attributes['status'] === 'published'
-                && ! $this->authorization->allows($tenantId, $actorUserId, 'content.pages.review')) {
+                && ! $this->authorization->allows($actorUserId, 'content.pages.review')) {
                 abort(403, 'Only authorized content reviewers can publish pages.');
             }
             if ($previous?->status === 'waiting') {

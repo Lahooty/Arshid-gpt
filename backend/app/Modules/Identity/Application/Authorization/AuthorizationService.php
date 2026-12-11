@@ -20,13 +20,13 @@ final class AuthorizationService
     ) {}
 
     /**
-     * Check account-level permission grants that do not depend on a specific operation context.
+     * Check site-level permission grants that do not depend on a specific operation context.
      *
      * Responsibility grants with a scope or constraints are intentionally not considered here.
      */
-    public function allows(string $tenantId, int $userId, string $permission): bool
+    public function allows(int $userId, string $permission): bool
     {
-        return $this->decide($tenantId, $userId, $permission, null);
+        return $this->decide($userId, $permission, null);
     }
 
     /**
@@ -37,13 +37,13 @@ final class AuthorizationService
      *
      * @param array<string, mixed> $context
      */
-    public function allowsForContext(string $tenantId, int $userId, string $permission, array $context): bool
+    public function allowsForContext(int $userId, string $permission, array $context): bool
     {
-        return $this->decide($tenantId, $userId, $permission, $context);
+        return $this->decide($userId, $permission, $context);
     }
 
     /** @param array<string, mixed>|null $context */
-    private function decide(string $tenantId, int $userId, string $permission, ?array $context): bool
+    private function decide(int $userId, string $permission, ?array $context): bool
     {
         try {
             $permissionKey = PermissionIdentifier::fromKey($permission)->key();
@@ -56,17 +56,17 @@ final class AuthorizationService
             return false;
         }
 
-        if (! $this->assignments->userBelongsToTenant($tenantId, $userId)) {
+        if (! $this->assignments->userExists($userId)) {
             return false;
         }
 
-        // Ownership is an account invariant, not a role. The authenticated account owner
+        // Ownership is an site invariant, not a role. The authenticated site owner
         // has full control and cannot be constrained by role-level DENY overrides.
-        if ($this->assignments->isOwner($tenantId, $userId)) {
+        if ($this->assignments->isOwner($userId)) {
             return true;
         }
 
-        $overrides = $this->assignments->userOverrides($tenantId, $userId);
+        $overrides = $this->assignments->userOverrides($userId);
 
         // Owner-only permissions cannot be inherited from roles, groups, or wildcard/admin roles.
         // A non-owner requires an explicit per-user ALLOW override.
@@ -76,7 +76,7 @@ final class AuthorizationService
 
         // A Super Admin is a separately approved authority assignment, not a group-code label.
         // It grants site-wide permissions but never bypasses the Owner-only guard above.
-        if ($this->assignments->isSuperAdmin($tenantId, $userId)) {
+        if ($this->assignments->isSuperAdmin($userId)) {
             return true;
         }
 
@@ -94,7 +94,7 @@ final class AuthorizationService
         }
 
         if ($context !== null) {
-            foreach ($this->assignments->responsibilityAssignments($tenantId, $userId) as $assignment) {
+            foreach ($this->assignments->responsibilityAssignments($userId) as $assignment) {
                 if ($assignment['key'] !== $permissionKey) {
                     continue;
                 }
