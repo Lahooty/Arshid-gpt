@@ -43,7 +43,7 @@ final readonly class DeleteContentComment
                     'to_status' => 'deleted',
                     'note' => 'Parent comment deleted.',
                     'body_snapshot' => (string) $child->body,
-                    'attachment_asset_ids_snapshot' => json_encode($this->mediaUsages->listCommentAssetIds($tenantId, (int) $child->id), JSON_THROW_ON_ERROR),
+                    'attachment_asset_ids_snapshot' => json_encode($this->mediaUsages->listCommentAssetIds((int) $child->id), JSON_THROW_ON_ERROR),
                     'created_at' => now(),
                 ]);
                 DB::table('content_comments')->where('id', $child->id)->update([
@@ -62,7 +62,7 @@ final readonly class DeleteContentComment
                 'to_status' => 'deleted',
                 'note' => null,
                 'body_snapshot' => (string) $comment->body,
-                'attachment_asset_ids_snapshot' => json_encode($this->mediaUsages->listCommentAssetIds($tenantId, $commentId), JSON_THROW_ON_ERROR),
+                'attachment_asset_ids_snapshot' => json_encode($this->mediaUsages->listCommentAssetIds($commentId, JSON_THROW_ON_ERROR),
                 'created_at' => now(),
             ]);
             DB::table('content_comments')->where('id', $commentId)->update([
