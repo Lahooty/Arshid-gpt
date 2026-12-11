@@ -15,7 +15,22 @@ return new class extends Migration
             return;
         }
 
-        // Merge same-named groups left behind by the former per-account model.
+        if (Schema::hasTable('identity_user_groups')) {
+            if (! Schema::hasColumn('identity_user_groups', 'user_id')) {
+                Schema::table('identity_user_groups', function (Blueprint $table): void {
+                    $table->foreignId('user_id')->nullable()->after('id')->constrained('users')->cascadeOnDelete();
+                });
+            }
+
+            if (Schema::hasColumn('identity_user_groups', 'membership_id')
+                && Schema::hasTable('identity_memberships')) {
+                DB::table('identity_user_groups as ug')
+                    ->join('identity_memberships as m', 'm.id', '=', 'ug.membership_id')
+                    ->whereNull('ug.user_id')
+                    ->update(['ug.user_id' => DB::raw('m.user_id')]);
+            }
+        }
+
         $duplicates = DB::table('identity_groups')
             ->select('name')
             ->groupBy('name')
@@ -29,56 +44,104 @@ return new class extends Migration
             foreach ($ids->skip(1) as $duplicateId) {
                 $duplicateId = (int) $duplicateId;
 
-                $roleRows = DB::table('identity_group_roles')->where('group_id', $duplicateId)->get();
-                foreach ($roleRows as $row) {
-                    DB::table('identity_group_roles')->insertOrIgnore([
-                        'group_id' => $keepId, 'role_id' => $row->role_id,
-                        'created_at' => $row->created_at, 'updated_at' => $row->updated_at,
-                    ]);
+                if (Schema::hasTable('identity_group_roles')) {
+                    foreach (DB::table('identity_group_roles')->where('group_id', $duplicateId)->get() as $row) {
+                        DB::table('identity_group_roles')->insertOrIgnore([
+                            'group_id' => $keepId, 'role_id' => $row->role_id,
+                            'created_at' => $row->created_at, 'updated_at' => $row->updated_at,
+                        ]);
+                    }
                 }
 
-                $userRows = DB::table('identity_user_groups')->where('group_id', $duplicateId)->whereNotNull('user_id')->get();
-                foreach ($userRows as $row) {
-                    DB::table('identity_user_groups')->insertOrIgnore([
-                        'user_id' => $row->user_id, 'group_id' => $keepId,
-                        'created_at' => $row->created_at, 'updated_at' => $row->updated_at,
-                    ]);
+                if (Schema::hasTable('identity_user_groups')) {
+                    foreach (DB::table('identity_user_groups')->where('group_id', $duplicateId)->whereNotNull('user_id')->get() as $row) {
+                        DB::table('identity_user_groups')->insertOrIgnore([
+                            'user_id' => $row->user_id, 'group_id' => $keepId,
+                            'created_at' => $row->created_at, 'updated_at' => $row->updated_at,
+                        ]);
+                    }
                 }
 
                 DB::table('identity_groups')->where('id', $duplicateId)->delete();
             }
         }
 
-        Schema::table('identity_groups', function (Blueprint $table): void {
-            $table->dropIndex('identity_groups_name_index');
-        });
-        Schema::table('identity_groups', function (Blueprint $table): void {
-            $table->unique('name', 'identity_groups_name_unique');
-        });
+        if (Schema::hasColumn('identity_groups', 'tenant_id')) {
+            foreach (Schema::getIndexes('identity_groups') as $index) {
+                if (in_array('tenant_id', $index['columns'] ?? [], true)) {
+                    Schema::table('identity_groups', function (Blueprint $table) use ($index): void {
+                        if (($index['unique'] ?? false) === true) {
+                            $table->dropUnique($index['name']);
+                        } else {
+                            $table->dropIndex($index['name']);
+                        }
+                    });
+                }
+            }
+
+            Schema::table('identity_groups', function (Blueprint $table): void {
+                $table->dropColumn('tenant_id');
+            });
+        }
 
         if (Schema::hasTable('identity_user_groups') && Schema::hasColumn('identity_user_groups', 'membership_id')) {
+            foreach (Schema::getIndexes('identity_user_groups') as $index) {
+                if (in_array('membership_id', $index['columns'] ?? [], true)) {
+                    Schema::table('identity_user_groups', function (Blueprint $table) use ($index): void {
+                        if (($index['unique'] ?? false) === true) {
+                            $table->dropUnique($index['name']);
+                        } else {
+                            $table->dropIndex($index['name']);
+                        }
+                    });
+                }
+            }
+
+            foreach (Schema::getForeignKeys('identity_user_groups') as $foreign) {
+                if (in_array('membership_id', $foreign['columns'] ?? [], true)) {
+                    Schema::table('identity_user_groups', function (Blueprint $table) use ($foreign): void {
+                        $table->dropForeign($foreign['name']);
+                    });
+                }
+            }
+
             Schema::table('identity_user_groups', function (Blueprint $table): void {
-                $table->dropUnique('identity_user_groups_membership_id_group_id_unique');
-                $table->dropForeign('identity_user_groups_membership_id_foreign');
                 $table->dropColumn('membership_id');
             });
         }
 
+        if (Schema::hasTable('identity_user_groups')) {
+            DB::table('identity_user_groups')->whereNull('user_id')->delete();
+            $hasUserGroupUnique = false;
+            foreach (Schema::getIndexes('identity_user_groups') as $index) {
+                if (($index['unique'] ?? false) === true && ($index['columns'] ?? []) === ['user_id', 'group_id']) {
+                    $hasUserGroupUnique = true;
+                    break;
+                }
+            }
+            if (! $hasUserGroupUnique) {
+                Schema::table('identity_user_groups', function (Blueprint $table): void {
+                    $table->unique(['user_id', 'group_id'], 'identity_user_groups_user_id_group_id_unique');
+                });
+            }
+        }
 
+        $hasNameUnique = false;
+        foreach (Schema::getIndexes('identity_groups') as $index) {
+            if (($index['unique'] ?? false) === true && ($index['columns'] ?? []) === ['name']) {
+                $hasNameUnique = true;
+                break;
+            }
+        }
+        if (! $hasNameUnique) {
+            Schema::table('identity_groups', function (Blueprint $table): void {
+                $table->unique('name', 'identity_groups_name_unique');
+            });
+        }
     }
 
     public function down(): void
     {
-        if (Schema::hasTable('identity_user_groups') && ! Schema::hasColumn('identity_user_groups', 'membership_id')) {
-            Schema::table('identity_user_groups', function (Blueprint $table): void {
-                $table->foreignId('membership_id')->nullable()->constrained('identity_memberships')->cascadeOnDelete();
-            });
-        }
-        if (Schema::hasTable('identity_groups') && Schema::hasColumn('identity_groups', 'name')) {
-            Schema::table('identity_groups', function (Blueprint $table): void {
-                $table->dropUnique('identity_groups_name_unique');
-                $table->index('name', 'identity_groups_name_index');
-            });
-        }
+        // Restoring tenant and membership ownership would reintroduce the removed model.
     }
 };

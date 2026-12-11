@@ -44,10 +44,8 @@ return new class extends Migration
 
         Schema::create('identity_groups', function (Blueprint $table) {
             $table->id();
-            $table->string('tenant_id', 100);
-            $table->string('name', 100);
+            $table->string('name', 100)->unique();
             $table->timestamps();
-            $table->unique(['tenant_id', 'name']);
         });
 
         Schema::create('identity_group_roles', function (Blueprint $table) {
@@ -60,10 +58,10 @@ return new class extends Migration
 
         Schema::create('identity_user_groups', function (Blueprint $table) {
             $table->id();
-            $table->foreignId('membership_id')->constrained('identity_memberships')->cascadeOnDelete();
+            $table->foreignId('user_id')->constrained('users')->cascadeOnDelete();
             $table->foreignId('group_id')->constrained('identity_groups')->cascadeOnDelete();
             $table->timestamps();
-            $table->unique(['membership_id', 'group_id']);
+            $table->unique(['user_id', 'group_id']);
         });
 
         Schema::create('identity_user_permission_overrides', function (Blueprint $table) {
