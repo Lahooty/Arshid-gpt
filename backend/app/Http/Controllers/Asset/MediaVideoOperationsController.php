@@ -72,7 +72,7 @@ final class MediaVideoOperationsController extends Controller
             return response()->json(['message' => 'تنظیمات کتابخانه رسانه در دسترس نیست.'], 422);
         }
 
-        $policy = app(MediaProcessingPolicyResolver::class)->forLibrary($tenantId, $library);
+        $policy = app(MediaProcessingPolicyResolver::class)->forLibrary('primary', $library);
         $videoPolicy = $policy['media_types']['videos'] ?? [];
         $cropPolicy = $videoPolicy['crop'] ?? [];
         if (($videoPolicy['enabled'] ?? true) !== true || ($cropPolicy['enabled'] ?? true) !== true) {
@@ -327,9 +327,9 @@ final class MediaVideoOperationsController extends Controller
         abort_if($asset === null, 404, 'رسانه پیدا نشد.');
         abort_unless(in_array((string) $asset->mime_type, ['video/mp4', 'video/webm'], true), 422, 'واترمارک فقط برای MP4 و WebM پشتیبانی می‌شود.');
 
-        $settings = DB::table('site_media_library_settings')->where('tenant_id', $tenantId)->first();
+        $settings = DB::table('site_media_library_settings')->first();
         abort_if($settings === null, 422, 'تنظیمات کتابخانه رسانه در دسترس نیست.');
-        $policyRow = DB::table('site_media_processing_settings')->where('tenant_id', $tenantId)->first();
+        $policyRow = DB::table('site_media_processing_settings')->first();
         $policy = $policyRow === null ? [] : json_decode((string) $policyRow->configuration, true, 512, JSON_THROW_ON_ERROR);
         $video = $policy['media_types']['videos'] ?? [];
         $watermark = $video['processing']['watermark'] ?? [];
