@@ -34,8 +34,16 @@ final class PermissionScopeSingleSiteTest extends TestCase
 
         $directRoleId = $this->role('Direct role');
         $groupRoleId = $this->role('Group role');
+        $wildcardRoleId = $this->role('Wildcard group role');
+        DB::table('identity_roles')->where('id', $wildcardRoleId)->update(['grants_all_permissions' => true]);
+
         $groupId = DB::table('identity_groups')->insertGetId([
             'name' => 'Permission scope group',
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+        $wildcardGroupId = DB::table('identity_groups')->insertGetId([
+            'name' => 'Wildcard permission group',
             'created_at' => now(),
             'updated_at' => now(),
         ]);
@@ -69,11 +77,26 @@ final class PermissionScopeSingleSiteTest extends TestCase
             'updated_at' => now(),
         ]);
         DB::table('identity_user_groups')->insert([
-            'user_id' => $member->id,
-            'group_id' => $groupId,
+            [
+                'user_id' => $member->id,
+                'group_id' => $groupId,
+                'created_at' => now(),
+                'updated_at' => now(),
+            ],
+            [
+                'user_id' => $member->id,
+                'group_id' => $wildcardGroupId,
+                'created_at' => now(),
+                'updated_at' => now(),
+            ],
+        ]);
+        DB::table('identity_group_roles')->insert([
+            'group_id' => $wildcardGroupId,
+            'role_id' => $wildcardRoleId,
             'created_at' => now(),
             'updated_at' => now(),
         ]);
+        $this->permission('identity.test.wildcard.access');
 
         $authorization = new AuthorizationService(
             new EloquentPermissionAssignmentRepository(),
@@ -82,6 +105,7 @@ final class PermissionScopeSingleSiteTest extends TestCase
 
         self::assertTrue($authorization->allows((int) $member->id, 'identity.test.direct.view'));
         self::assertTrue($authorization->allows((int) $member->id, 'identity.test.group.edit'));
+        self::assertTrue($authorization->allows((int) $member->id, 'identity.test.wildcard.access'));
 
         DB::table('identity_role_permissions')->insert([
             'role_id' => $groupRoleId,
