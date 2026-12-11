@@ -42,7 +42,7 @@ final class MediaImageOperationsController extends Controller
             if ($settings === null) {
                 throw new DomainException('تنظیمات کتابخانه رسانه در دسترس نیست.');
             }
-            $policy = app(MediaProcessingPolicyResolver::class)->forLibrary('installation', $library);
+            $policy = app(MediaProcessingPolicyResolver::class)->forLibrary($library);
             $imagePolicy = $policy['media_types']['images'] ?? [];
             if (($imagePolicy['enabled'] ?? true) !== true || ($imagePolicy['crop']['enabled'] ?? true) !== true) {
                 throw new DomainException('ابزار برش تصویر توسط سیاست رسانه غیرفعال شده است.');
