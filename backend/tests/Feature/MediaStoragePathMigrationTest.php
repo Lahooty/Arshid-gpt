@@ -48,7 +48,7 @@ final class MediaStoragePathMigrationTest extends TestCase
         $this->assertSame(3, DB::table('site_media_audit_events')->count());
         $this->assertSame('media_private', DB::table('site_media_assets')->value('storage_disk'));
         $this->assertTrue(Storage::disk('legacy')->exists('site-old/image.webp'));
-        $this->assertTrue(Storage::disk('media_private')->allFiles('site-media/tenant-a/images/2026/10') !== []);
+        $this->assertTrue(Storage::disk('media_private')->allFiles('site-media/images/2026/10') !== []);
     }
 
     public function test_user_media_uses_owner_scoped_avatar_path_and_preserves_source(): void
@@ -62,7 +62,7 @@ final class MediaStoragePathMigrationTest extends TestCase
         $this->assertSame(1, $result['migrated']);
         $row = DB::table('user_media_assets')->first();
         $this->assertSame('media_private', $row->storage_disk);
-        $this->assertStringStartsWith('user-media/tenant-a/'.$owner->id.'/avatars/2026/10/', $row->original_path);
+        $this->assertStringStartsWith('user-media/'.$owner->id.'/avatars/2026/10/', $row->original_path);
         $this->assertTrue(Storage::disk('legacy')->exists('legacy/avatars/profile.webp'));
         $this->assertSame((int) $owner->id, (int) DB::table('user_media_audit_events')->value('owner_user_id'));
     }
