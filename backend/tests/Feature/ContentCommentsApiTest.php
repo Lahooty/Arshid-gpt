@@ -85,11 +85,10 @@ final class ContentCommentsApiTest extends TestCase
             ->assertJsonPath('history.4.to_status', 'deleted');
 
         $this->assertSoftDeleted('content_comments', [
-            'tenant_id' => $tenantId,
             'id' => $commentId,
         ]);
         self::assertSame(5, DB::table('content_comment_moderation_history')
-            ->where('tenant_id', $tenantId)
+            
             ->where('comment_reference_id', $commentId)
             ->count());
     }
@@ -139,7 +138,6 @@ final class ContentCommentsApiTest extends TestCase
             'status' => 'active',
         ]);
         DB::table('identity_memberships')->insert([
-            'tenant_id' => $tenantId,
             'user_id' => $member->id,
             'status' => 'active',
             'created_at' => now(),
@@ -148,7 +146,6 @@ final class ContentCommentsApiTest extends TestCase
         $permissionId = DB::table('identity_permissions')->where('key', 'content.comments.create')->value('id');
         self::assertNotNull($permissionId);
         DB::table('identity_user_permission_overrides')->insert([
-            'tenant_id' => $tenantId,
             'user_id' => $member->id,
             'permission_id' => (int) $permissionId,
             'effect' => 'allow',
@@ -157,7 +154,6 @@ final class ContentCommentsApiTest extends TestCase
         ]);
 
         $siteAssetId = DB::table('site_media_assets')->insertGetId([
-            'tenant_id' => $tenantId,
             'uploaded_by_user_id' => $owner->id,
             'original_name' => 'comment-attachment.jpg',
             'mime_type' => 'image/jpeg',
@@ -194,7 +190,6 @@ final class ContentCommentsApiTest extends TestCase
             ->assertJsonPath('comments.0.author_username', 'originalcommentauthor');
 
         $this->assertDatabaseHas('site_media_usages', [
-            'tenant_id' => $tenantId,
             'asset_id' => $siteAssetId,
             'content_type' => 'content_comment',
             'content_id' => (string) $commentId,
@@ -218,7 +213,6 @@ final class ContentCommentsApiTest extends TestCase
         $personalAssetId = 990001;
         DB::table('user_media_assets')->insert([
             'id' => $personalAssetId,
-            'tenant_id' => $tenantId,
             'owner_user_id' => $owner->id,
             'original_name' => 'private-personal-photo.jpg',
             'mime_type' => 'image/jpeg',
@@ -240,11 +234,9 @@ final class ContentCommentsApiTest extends TestCase
         ])->assertUnprocessable();
 
         $this->assertDatabaseMissing('content_comments', [
-            'tenant_id' => $tenantId,
             'body' => 'This must not expose a personal gallery file.',
         ]);
         $this->assertDatabaseMissing('site_media_usages', [
-            'tenant_id' => $tenantId,
             'asset_id' => $personalAssetId,
             'content_type' => 'content_comment',
         ]);
@@ -255,7 +247,6 @@ final class ContentCommentsApiTest extends TestCase
         [$owner, $tenantId, $pageId] = $this->createPublishedPage('comments-security@example.test');
         $member = User::factory()->create(['status' => 'active']);
         DB::table('identity_memberships')->insert([
-            'tenant_id' => $tenantId,
             'user_id' => $member->id,
             'status' => 'active',
             'created_at' => now(),
@@ -273,7 +264,6 @@ final class ContentCommentsApiTest extends TestCase
 
         $this->actingAs($other)->getJson('/api/v1/content/pages/'.$pageId.'/comments')->assertNotFound();
         $this->assertDatabaseMissing('content_comments', [
-            'tenant_id' => $tenantId,
             'body' => 'No permission comment',
         ]);
     }
