@@ -8,44 +8,32 @@ use App\Http\Controllers\Controller;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
-use Modules\Identity\Application\Account\CurrentAccount;
 use Modules\Identity\Domain\Authorization\OwnerOnlyPermission;
 
 final class OwnerPermissionController extends Controller
 {
-    public function show(
-        Request $request,
-        int $userId,
-        CurrentAccount $accounts,
-    ): JsonResponse {
-        $account = $accounts->forUser((int) $request->user()->getAuthIdentifier());
-        abort_if($account === null, 403, 'Account access denied.');
-
-        $tenantId = (string) $account->tenant_id;
-        $member = DB::table('identity_memberships')
-            ->where('tenant_id', $tenantId)
-            ->where('user_id', $userId)
-            ->where('status', 'active')
-            ->exists();
-
-        abort_unless($member, 404, 'Active site member not found.');
-
+    public function show(Request $request, int $userId): JsonResponse
+    {
         $actorUserId = (int) $request->user()->getAuthIdentifier();
+        $ownerUserId = (int) DB::table('identity_site_owner')->value('user_id');
+        abort_if($ownerUserId === 0, 403, 'Site owner is not configured.');
+
+        $targetExists = DB::table('users')->where('id', $userId)->where('status', 'active')->exists();
+        abort_unless($targetExists, 404, 'Active site user not found.');
+
         abort_unless(
-            $actorUserId === (int) $account->owner_user_id || $actorUserId === $userId,
+            $actorUserId === $ownerUserId || $actorUserId === $userId,
             403,
-            'Only the Owner or the target member may view this delegation.',
+            'Only the Owner or the target user may view this delegation.',
         );
 
         $permission = DB::table('identity_permissions')
             ->where('key', OwnerOnlyPermission::SITE_TYPE_CHANGE)
             ->first();
-
         abort_if($permission === null, 503, 'Owner-only permission is not configured.');
 
-        $enabled = (int) $account->owner_user_id === $userId
+        $enabled = $ownerUserId === $userId
             || DB::table('identity_user_permission_overrides')
-                ->where('tenant_id', $tenantId)
                 ->where('user_id', $userId)
                 ->where('permission_id', $permission->id)
                 ->where('effect', 'allow')
@@ -56,78 +44,47 @@ final class OwnerPermissionController extends Controller
             'user_id' => $userId,
             'enabled' => $enabled,
             'owner_only_grant' => true,
-            'can_manage' => (int) $account->owner_user_id === (int) $request->user()->getAuthIdentifier(),
-            'control_state' => (int) $account->owner_user_id === (int) $request->user()->getAuthIdentifier()
-                ? 'editable'
-                : 'disabled',
+            'can_manage' => $ownerUserId === $actorUserId,
+            'control_state' => $ownerUserId === $actorUserId ? 'editable' : 'disabled',
         ]);
     }
 
-    public function update(
-        Request $request,
-        int $userId,
-        CurrentAccount $accounts,
-    ): JsonResponse {
-        $account = $accounts->forUser((int) $request->user()->getAuthIdentifier());
-        abort_if($account === null, 403, 'Account access denied.');
-
+    public function update(Request $request, int $userId): JsonResponse
+    {
+        $actorUserId = (int) $request->user()->getAuthIdentifier();
+        $ownerUserId = (int) DB::table('identity_site_owner')->value('user_id');
+        abort_if($ownerUserId === 0, 403, 'Site owner is not configured.');
         abort_unless(
-            (int) $account->owner_user_id === (int) $request->user()->getAuthIdentifier(),
+            $ownerUserId === $actorUserId,
             403,
             'Only the site owner may grant or revoke owner-only permissions.',
         );
 
-        $validated = $request->validate([
-            'enabled' => ['required', 'boolean'],
-        ]);
+        $validated = $request->validate(['enabled' => ['required', 'boolean']]);
+        abort_if($userId === $ownerUserId, 422, 'The owner does not need a delegated grant.');
 
-        $tenantId = (string) $account->tenant_id;
-
-        abort_if($userId === (int) $account->owner_user_id, 422, 'The owner does not need a delegated grant.');
-
-        $member = DB::table('identity_memberships')
-            ->where('tenant_id', $tenantId)
-            ->where('user_id', $userId)
-            ->where('status', 'active')
-            ->exists();
-
-        abort_unless($member, 404, 'Active site member not found.');
+        $targetExists = DB::table('users')->where('id', $userId)->where('status', 'active')->exists();
+        abort_unless($targetExists, 404, 'Active site user not found.');
 
         $permission = DB::table('identity_permissions')
             ->where('key', OwnerOnlyPermission::SITE_TYPE_CHANGE)
             ->first();
-
         abort_if($permission === null, 503, 'Owner-only permission is not configured.');
 
-        DB::transaction(function () use ($validated, $tenantId, $userId, $permission): void {
-            $assignment = [
-                'tenant_id' => $tenantId,
-                'user_id' => $userId,
-                'permission_id' => $permission->id,
-                'effect' => 'allow',
-                'updated_at' => now(),
-            ];
+        DB::transaction(function () use ($validated, $userId, $permission): void {
+            $key = ['user_id' => $userId, 'permission_id' => $permission->id];
 
             if ($validated['enabled']) {
                 DB::table('identity_user_permission_overrides')->updateOrInsert(
-                    [
-                        'tenant_id' => $tenantId,
-                        'user_id' => $userId,
-                        'permission_id' => $permission->id,
-                    ],
-                    $assignment + ['created_at' => now()],
+                    $key,
+                    $key + ['effect' => 'allow', 'created_at' => now(), 'updated_at' => now()],
                 );
-
                 return;
             }
 
-            DB::table('identity_user_permission_overrides')
-                ->where('tenant_id', $tenantId)
-                ->where('user_id', $userId)
-                ->where('permission_id', $permission->id)
-                ->delete();
+            DB::table('identity_user_permission_overrides')->where($key)->delete();
         });
 
-        return $this->show($request, $userId, $accounts);
+        return $this->show($request, $userId);
     }
 }

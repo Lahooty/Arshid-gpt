@@ -34,13 +34,6 @@ final class OwnerOnlyAuthorizationTest extends TestCase
             'password' => 'hashed',
             'status' => 'active',
         ]);
-        $membershipId = DB::table('identity_memberships')->insertGetId([
-            'tenant_id' => $tenantId,
-            'user_id' => $userId,
-            'status' => 'active',
-            'created_at' => now(),
-            'updated_at' => now(),
-        ]);
 
         $permissionId = DB::table('identity_permissions')->where('key', 'settings.site.type.change')->value('id');
         self::assertNotNull($permissionId);
@@ -69,7 +62,7 @@ final class OwnerOnlyAuthorizationTest extends TestCase
             'updated_at' => now(),
         ]);
         DB::table('identity_user_groups')->insert([
-            'membership_id' => $membershipId,
+            'user_id' => $userId,
             'group_id' => $groupId,
             'created_at' => now(),
             'updated_at' => now(),
@@ -91,7 +84,6 @@ final class OwnerOnlyAuthorizationTest extends TestCase
         self::assertFalse($authorization->allows($tenantId, $userId, 'settings.site.type.change'));
 
         DB::table('identity_user_permission_overrides')->insert([
-            'tenant_id' => $tenantId,
             'user_id' => $userId,
             'permission_id' => $permissionId,
             'effect' => 'allow',
@@ -114,15 +106,6 @@ final class OwnerOnlyAuthorizationTest extends TestCase
         $memberA = User::factory()->create(['name' => 'Member A']);
         $memberB = User::factory()->create(['name' => 'Member B']);
 
-        foreach ([$memberA, $memberB] as $member) {
-            DB::table('identity_memberships')->insert([
-                'tenant_id' => $tenantId,
-                'user_id' => $member->id,
-                'status' => 'active',
-                'created_at' => now(),
-                'updated_at' => now(),
-            ]);
-        }
 
         $endpointForB = '/api/v1/identity/permissions/owner-only/'.$memberB->id;
         $this->actingAs($memberA)->getJson($endpointForB)->assertForbidden();
@@ -142,13 +125,6 @@ final class OwnerOnlyAuthorizationTest extends TestCase
         );
         $tenantId = (string) DB::table('accounts')->where('owner_user_id', $owner->id)->value('tenant_id');
         $member = User::factory()->create(['name' => 'Delegated Site Manager']);
-        DB::table('identity_memberships')->insert([
-            'tenant_id' => $tenantId,
-            'user_id' => $member->id,
-            'status' => 'active',
-            'created_at' => now(),
-            'updated_at' => now(),
-        ]);
 
         $endpoint = '/api/v1/identity/permissions/owner-only/'.$member->id;
         $this->actingAs($member)->putJson($endpoint, ['enabled' => true])->assertForbidden();
@@ -156,7 +132,6 @@ final class OwnerOnlyAuthorizationTest extends TestCase
         $this->actingAs($owner)->putJson($endpoint, ['enabled' => true])->assertOk();
         $permissionId = DB::table('identity_permissions')->where('key', 'settings.site.type.change')->value('id');
         $this->assertDatabaseHas('identity_user_permission_overrides', [
-            'tenant_id' => $tenantId,
             'user_id' => $member->id,
             'permission_id' => $permissionId,
             'effect' => 'allow',

@@ -8,7 +8,7 @@ use Illuminate\Database\Eloquent\Model;
 
 final class TenantMeasurementUnitProfile extends Model
 {
-    protected $table = 'tenant_measurement_unit_profiles';
+    protected $table = 'site_measurement_unit_profiles';
 
     protected $guarded = [];
 
