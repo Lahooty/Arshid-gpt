@@ -37,7 +37,7 @@ final class PublicMediaDeliveryTest extends TestCase
         $this->publishImageUsage($owner, $assetId);
 
         $derivative = DB::table('site_media_derivatives')
-            ->where('tenant_id', $tenantId)
+            
             ->where('asset_id', $assetId)
             ->where('variant', 'thumbnail')
             ->where('status', 'ready')
@@ -46,7 +46,6 @@ final class PublicMediaDeliveryTest extends TestCase
         $expectedBytes = Storage::disk('media_private')->get((string) $derivative->storage_path);
 
         DB::table('tenant_site_domains')->insert([
-            'tenant_id' => $tenantId,
             'hostname' => 'shop.example.test',
             'is_primary' => true,
             'https_only' => true,
@@ -92,7 +91,6 @@ final class PublicMediaDeliveryTest extends TestCase
 
         foreach ([[$tenantId, 'a.example.test'], [$otherTenantId, 'b.example.test']] as [$domainTenant, $hostname]) {
             DB::table('tenant_site_domains')->insert([
-                'tenant_id' => $domainTenant,
                 'hostname' => $hostname,
                 'is_primary' => true,
                 'https_only' => true,
@@ -116,7 +114,6 @@ final class PublicMediaDeliveryTest extends TestCase
         $assetId = (int) $upload->json('asset.id');
 
         DB::table('tenant_site_domains')->insert([
-            'tenant_id' => $tenantId,
             'hostname' => 'private-check.example.test',
             'is_primary' => true,
             'https_only' => true,
@@ -149,7 +146,6 @@ final class PublicMediaDeliveryTest extends TestCase
         ])->assertCreated();
 
         DB::table('tenant_site_domains')->insert([
-            'tenant_id' => $tenantId,
             'hostname' => 'draft.example.test',
             'is_primary' => true,
             'https_only' => true,
