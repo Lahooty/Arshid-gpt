@@ -120,7 +120,7 @@ final class TransferUserMediaAssetToSite
                         throw new DomainException('The claimed Site Media origin has no verifiable lineage; transfer is blocked.');
                     }
 
-                    $lineageId = hash('sha256', $tenantId.'|user|'.$source->id);
+                    $lineageId = hash('sha256', 'user|'.$source->id);
                     $originalOwnerId = $sourceOwnerId;
                 }
 
@@ -434,7 +434,7 @@ final class TransferUserMediaAssetToSite
         array &$storedPaths,
         string $operationKey,
     ): string {
-        $path = 'site-media/'.$tenantId.'/'.Str::random(40);
+        $path = 'site-media/'.Str::random(40);
 
         // Track the target before writing: a failed adapter may still leave a partial object.
         $storedPaths[] = $path;
