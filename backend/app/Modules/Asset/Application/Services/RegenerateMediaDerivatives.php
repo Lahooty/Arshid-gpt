@@ -90,7 +90,7 @@ final class RegenerateMediaDerivatives
 
         $table = $library === 'site' ? 'site_media_derivatives' : 'user_media_derivatives';
         $query = DB::table($table)
-            ->where('tenant_id', (string) $asset->tenant_id)
+             $asset->tenant_id)
             ->where('asset_id', (int) $asset->id)
             ->whereNull('version_id')
             ->whereNull('watermark_preset_key');
@@ -183,7 +183,7 @@ final class RegenerateMediaDerivatives
                 &$generated,
             ): void {
                 $assetQuery = DB::table($assetTable)
-                    ->where('tenant_id', (string) $asset->tenant_id)
+                     $asset->tenant_id)
                     ->where('id', (int) $asset->id)
                     ->where('processing_status', 'ready')
                     ->whereNull('deleted_at')
@@ -201,7 +201,7 @@ final class RegenerateMediaDerivatives
                 }
 
                 $oldQuery = DB::table($table)
-                    ->where('tenant_id', (string) $lockedAsset->tenant_id)
+                     $lockedAsset->tenant_id)
                     ->where('asset_id', (int) $lockedAsset->id)
                     ->whereNull('version_id')
                     ->whereNull('watermark_preset_key');
@@ -230,7 +230,6 @@ final class RegenerateMediaDerivatives
                 }
 
                 $audit = [
-                    'tenant_id' => (string) $lockedAsset->tenant_id,
                     'actor_user_id' => null,
                     'asset_id' => (int) $lockedAsset->id,
                     'action' => 'asset.derivatives_regenerated',
@@ -294,7 +293,7 @@ final class RegenerateMediaDerivatives
         }
 
         $settingsTable = $library === 'site' ? 'site_media_processing_settings' : 'user_media_processing_settings';
-        $row = DB::table($settingsTable)->where('tenant_id', $tenantId)->first();
+        $row = DB::table($settingsTable)->first();
         if ($row === null) {
             return $this->policyCache[$cacheKey] = [
                 'enabled' => true,
