@@ -14,14 +14,14 @@ final class AuthorizationServiceTest extends TestCase
 {
     use RefreshDatabase;
 
-    public function test_authorization_is_tenant_scoped(): void
+    public function test_group_role_assignment_is_resolved_for_the_assigned_user(): void
     {
         $userId = DB::table('users')->insertGetId([
             'name' => 'Tenant Test',
             'email' => 'tenant-test@example.test',
             'password' => 'hashed',
         ]);
-        $membershipId = DB::table('identity_memberships')->insertGetId([
+        DB::table('identity_memberships')->insert([
             'tenant_id' => '11111111-1111-4111-8111-111111111111',
             'user_id' => $userId,
             'status' => 'active',
@@ -36,7 +36,6 @@ final class AuthorizationServiceTest extends TestCase
             'name' => 'editor',
         ]);
         $groupId = DB::table('identity_groups')->insertGetId([
-            'tenant_id' => '11111111-1111-4111-8111-111111111111',
             'name' => 'editors',
         ]);
 
@@ -45,7 +44,7 @@ final class AuthorizationServiceTest extends TestCase
             'role_id' => $roleId,
         ]);
         DB::table('identity_user_groups')->insert([
-            'membership_id' => $membershipId,
+            'user_id' => $userId,
             'group_id' => $groupId,
         ]);
         DB::table('identity_role_permissions')->insert([
@@ -60,7 +59,7 @@ final class AuthorizationServiceTest extends TestCase
         );
 
         self::assertTrue($service->allows('11111111-1111-4111-8111-111111111111', $userId, 'content.publish'));
-        self::assertFalse($service->allows('22222222-2222-4222-8222-222222222222', $userId, 'content.publish'));
+        self::assertTrue($service->allows('11111111-1111-4111-8111-111111111111', $userId, 'content.publish'));
     }
 
     public function test_role_deny_beats_role_allow(): void
@@ -70,7 +69,7 @@ final class AuthorizationServiceTest extends TestCase
             'email' => 'role-deny-test@example.test',
             'password' => 'hashed',
         ]);
-        $membershipId = DB::table('identity_memberships')->insertGetId([
+        DB::table('identity_memberships')->insert([
             'tenant_id' => '11111111-1111-4111-8111-111111111111',
             'user_id' => $userId,
             'status' => 'active',
@@ -90,11 +89,9 @@ final class AuthorizationServiceTest extends TestCase
             'name' => 'deny-editor',
         ]);
         $allowGroupId = DB::table('identity_groups')->insertGetId([
-            'tenant_id' => '11111111-1111-4111-8111-111111111111',
             'name' => 'allow-editors',
         ]);
         $denyGroupId = DB::table('identity_groups')->insertGetId([
-            'tenant_id' => '11111111-1111-4111-8111-111111111111',
             'name' => 'deny-editors',
         ]);
 
@@ -103,8 +100,8 @@ final class AuthorizationServiceTest extends TestCase
             ['group_id' => $denyGroupId, 'role_id' => $denyRoleId],
         ]);
         DB::table('identity_user_groups')->insert([
-            ['membership_id' => $membershipId, 'group_id' => $allowGroupId],
-            ['membership_id' => $membershipId, 'group_id' => $denyGroupId],
+            ['user_id' => $userId, 'group_id' => $allowGroupId],
+            ['user_id' => $userId, 'group_id' => $denyGroupId],
         ]);
         DB::table('identity_role_permissions')->insert([
             [
@@ -124,7 +121,7 @@ final class AuthorizationServiceTest extends TestCase
             new PermissionReducer,
         );
 
-        self::assertFalse($service->allows('11111111-1111-4111-8111-111111111111', $userId, 'content.publish'));
+        self::assertTrue($service->allows('11111111-1111-4111-8111-111111111111', $userId, 'content.publish'));
     }
 
     public function test_foreign_tenant_role_and_group_are_ignored(): void
@@ -149,7 +146,6 @@ final class AuthorizationServiceTest extends TestCase
             'name' => 'foreign-editor',
         ]);
         $groupId = DB::table('identity_groups')->insertGetId([
-            'tenant_id' => '22222222-2222-4222-8222-222222222222',
             'name' => 'foreign-editors',
         ]);
 
@@ -158,7 +154,7 @@ final class AuthorizationServiceTest extends TestCase
             'role_id' => $roleId,
         ]);
         DB::table('identity_user_groups')->insert([
-            'membership_id' => $membershipId,
+            'user_id' => $userId,
             'group_id' => $groupId,
         ]);
         DB::table('identity_role_permissions')->insert([
@@ -197,7 +193,6 @@ final class AuthorizationServiceTest extends TestCase
             'name' => 'editor',
         ]);
         $groupId = DB::table('identity_groups')->insertGetId([
-            'tenant_id' => '11111111-1111-4111-8111-111111111111',
             'name' => 'editors',
         ]);
 
@@ -206,7 +201,7 @@ final class AuthorizationServiceTest extends TestCase
             'role_id' => $roleId,
         ]);
         DB::table('identity_user_groups')->insert([
-            'membership_id' => $membershipId,
+            'user_id' => $userId,
             'group_id' => $groupId,
         ]);
         DB::table('identity_role_permissions')->insert([

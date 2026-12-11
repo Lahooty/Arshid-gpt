@@ -751,7 +751,7 @@ final class UserManagementController extends Controller
             }
             return $groupId;
         });
-        $this->log($request, '', 'identity.group.created', null, ['group_id' => $groupId]);
+        $this->log($request, null, 'identity.group.created', null, ['group_id' => $groupId]);
 
         return response()->json(['id' => $groupId, 'name' => $name], 201);
     }
@@ -767,7 +767,7 @@ final class UserManagementController extends Controller
         DB::table('identity_user_groups')->insertOrIgnore([
             'user_id' => (int) $user->id, 'group_id' => $groupId, 'created_at' => now(), 'updated_at' => now(),
         ]);
-        $this->log($request, '', 'identity.group.member_assigned', (int) $user->id, ['group_id' => $groupId]);
+        $this->log($request, null, 'identity.group.member_assigned', (int) $user->id, ['group_id' => $groupId]);
 
         return response()->json(['status' => 'assigned']);
     }
@@ -778,7 +778,7 @@ final class UserManagementController extends Controller
         abort_if(! DB::table('identity_groups')->where('id', $groupId)->exists(), 404, 'Group not found.');
         $deleted = DB::table('identity_user_groups')->where('user_id', $userId)->where('group_id', $groupId)->delete();
         abort_if($deleted === 0, 404, 'User is not assigned to this group.');
-        $this->log($request, '', 'identity.group.member_removed', $userId, ['group_id' => $groupId]);
+        $this->log($request, null, 'identity.group.member_removed', $userId, ['group_id' => $groupId]);
 
         return response()->json(['status' => 'removed']);
     }
@@ -806,7 +806,9 @@ final class UserManagementController extends Controller
         $query = DB::table('identity_activity_logs as l')
             ->leftJoin('users as actor', 'actor.id', '=', 'l.actor_user_id')
             ->leftJoin('users as target', 'target.id', '=', 'l.target_user_id')
-            ->where('l.tenant_id', $tenantId)
+            ->where(static function ($scope) use ($tenantId): void {
+                $scope->where('l.tenant_id', $tenantId)->orWhereNull('l.tenant_id');
+            })
             ->select(['l.id', 'l.actor_user_id', 'l.target_user_id', 'l.event_key', 'l.metadata', 'l.ip_address', 'l.created_at', 'actor.name as actor_name', 'target.name as target_name']);
 
         if (isset($validated['event_key'])) {
@@ -930,7 +932,7 @@ final class UserManagementController extends Controller
     }
 
     /** @param array<string, mixed> $metadata */
-    private function log(Request $request, string $tenantId, string $eventKey, ?int $targetUserId, array $metadata): void
+    private function log(Request $request, ?string $tenantId, string $eventKey, ?int $targetUserId, array $metadata): void
     {
         DB::table('identity_activity_logs')->insert([
             'tenant_id' => $tenantId, 'actor_user_id' => (int) $request->user()->getAuthIdentifier(),

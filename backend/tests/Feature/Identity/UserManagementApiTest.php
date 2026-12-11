@@ -543,7 +543,7 @@ final class UserManagementApiTest extends TestCase
         ])->assertUnprocessable();
 
         $this->assertDatabaseMissing('identity_user_groups', [
-            'membership_id' => DB::table('identity_memberships')->where('tenant_id', $tenantB)->where('user_id', $memberB->id)->value('id'),
+            'user_id' => $memberB->id,
             'group_id' => $ownGroup['id'],
         ]);
     }

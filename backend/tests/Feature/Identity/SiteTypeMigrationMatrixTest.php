@@ -103,7 +103,6 @@ final class SiteTypeMigrationMatrixTest extends TestCase
                 'updated_at' => now(),
             ]);
             $groupId = DB::table('identity_groups')->insertGetId([
-                'tenant_id' => $legacyContext,
                 'name' => 'Migration Matrix Group '.$index,
                 'created_at' => now(),
                 'updated_at' => now(),
@@ -115,7 +114,6 @@ final class SiteTypeMigrationMatrixTest extends TestCase
                 'updated_at' => now(),
             ]);
             DB::table('identity_user_groups')->insert([
-                'membership_id' => $membershipId,
                 'user_id' => $member->id,
                 'group_id' => $groupId,
                 'created_at' => now(),

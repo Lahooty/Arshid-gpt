@@ -87,7 +87,7 @@ final class BootstrapOwner
                 'updated_at' => $createdAt,
             ]);
 
-            $membershipId = DB::table('identity_memberships')->insertGetId([
+            DB::table('identity_memberships')->insert([
                 'tenant_id' => $tenantId,
                 'user_id' => $user->id,
                 'status' => 'active',
@@ -128,7 +128,6 @@ final class BootstrapOwner
             ]);
 
             DB::table('identity_user_groups')->insert([
-                'membership_id' => $membershipId,
                 'user_id' => $user->id,
                 'group_id' => $groupId,
                 'created_at' => $createdAt,
