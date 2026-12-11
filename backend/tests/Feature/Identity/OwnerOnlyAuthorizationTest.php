@@ -102,10 +102,8 @@ final class OwnerOnlyAuthorizationTest extends TestCase
             'password',
             SiteCountryCode::AZ,
         );
-        $tenantId = (string) DB::table('accounts')->where('owner_user_id', $owner->id)->value('tenant_id');
         $memberA = User::factory()->create(['name' => 'Member A']);
         $memberB = User::factory()->create(['name' => 'Member B']);
-
 
         $endpointForB = '/api/v1/identity/permissions/owner-only/'.$memberB->id;
         $this->actingAs($memberA)->getJson($endpointForB)->assertForbidden();
@@ -123,7 +121,6 @@ final class OwnerOnlyAuthorizationTest extends TestCase
             'password',
             SiteCountryCode::AZ,
         );
-        $tenantId = (string) DB::table('accounts')->where('owner_user_id', $owner->id)->value('tenant_id');
         $member = User::factory()->create(['name' => 'Delegated Site Manager']);
 
         $endpoint = '/api/v1/identity/permissions/owner-only/'.$member->id;
@@ -139,7 +136,6 @@ final class OwnerOnlyAuthorizationTest extends TestCase
 
         $this->actingAs($owner)->putJson($endpoint, ['enabled' => false])->assertOk();
         $this->assertDatabaseMissing('identity_user_permission_overrides', [
-            'tenant_id' => $tenantId,
             'user_id' => $member->id,
             'permission_id' => $permissionId,
         ]);
