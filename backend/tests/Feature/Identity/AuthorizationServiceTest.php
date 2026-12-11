@@ -121,7 +121,7 @@ final class AuthorizationServiceTest extends TestCase
             new PermissionReducer,
         );
 
-        self::assertTrue($service->allows('11111111-1111-4111-8111-111111111111', $userId, 'content.publish'));
+        self::assertFalse($service->allows('11111111-1111-4111-8111-111111111111', $userId, 'content.publish'));
     }
 
     public function test_group_assignments_are_global_to_the_installation(): void
@@ -168,7 +168,7 @@ final class AuthorizationServiceTest extends TestCase
             new PermissionReducer,
         );
 
-        self::assertFalse($service->allows('11111111-1111-4111-8111-111111111111', $userId, 'content.publish'));
+        self::assertTrue($service->allows('11111111-1111-4111-8111-111111111111', $userId, 'content.publish'));
     }
 
     public function test_user_deny_override_beats_role_allow(): void

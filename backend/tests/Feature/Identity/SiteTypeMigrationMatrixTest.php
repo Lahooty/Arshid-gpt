@@ -60,7 +60,6 @@ final class SiteTypeMigrationMatrixTest extends TestCase
             $permissionId = DB::table('identity_permissions')->where('key', 'settings.site.view')->value('id');
             self::assertNotNull($permissionId);
             DB::table('identity_user_permission_overrides')->insert([
-                'tenant_id' => $legacyContext,
                 'user_id' => $member->id,
                 'permission_id' => $permissionId,
                 'effect' => 'allow',
