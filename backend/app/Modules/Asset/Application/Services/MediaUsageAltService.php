@@ -14,7 +14,7 @@ final class MediaUsageAltService
     public function __construct(private readonly ContentPageRepository $pages) {}
 
     /** @return array{asset_id: int, reused: bool, usages: list<array<string, mixed>>, previous_alt: string|null} */
-    public function history(string $tenantId, int $assetId): array
+    public function history(int $assetId): array
     {
         abort_unless(SiteMediaAsset::query()->whereKey($assetId)->exists(), 404, 'Site media asset not found.');
 
@@ -25,7 +25,7 @@ final class MediaUsageAltService
             ->get();
 
         $pagesById = [];
-        foreach ($this->pages->listForTenant($tenantId) as $page) {
+        foreach ($this->pages->listAll() as $page) {
             if ($page->id !== null) {
                 $pagesById[(string) $page->id] = $page;
             }
@@ -69,7 +69,6 @@ final class MediaUsageAltService
 
     /** @return array<string, mixed> */
     public function save(
-        string $tenantId,
         int $actorId,
         int $assetId,
         string $contentType,
@@ -83,13 +82,13 @@ final class MediaUsageAltService
         abort_unless($contentType === 'content_page', 422, 'Unsupported media usage content type.');
         abort_unless(SiteMediaAsset::query()->whereKey($assetId)->exists(), 404, 'Site media asset not found.');
 
-        $page = $this->pages->findForTenant($tenantId, $contentId);
+        $page = $this->pages->findById($contentId);
         abort_if($page === null, 404, 'Content page not found.');
 
         $alt = match ($altMode) {
             'h1' => trim($page->title),
             'manual' => trim((string) $manualAlt),
-            'previous' => $this->previousAlt($tenantId, $assetId, $contentType, (string) $contentId, $usageKey, $previousUsageId),
+            'previous' => $this->previousAlt($assetId, $contentType, (string) $contentId, $usageKey, $previousUsageId),
             default => '',
         };
 
@@ -97,7 +96,6 @@ final class MediaUsageAltService
         abort_if(mb_strlen($alt) > 2000, 422, 'Alt text exceeds the maximum length.');
 
         return DB::transaction(function () use (
-            $tenantId,
             $actorId,
             $assetId,
             $contentType,
@@ -151,7 +149,6 @@ final class MediaUsageAltService
     }
 
     private function previousAlt(
-        string $tenantId,
         int $assetId,
         string $contentType,
         string $contentId,
