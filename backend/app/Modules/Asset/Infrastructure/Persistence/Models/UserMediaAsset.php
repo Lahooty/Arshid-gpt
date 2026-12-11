@@ -51,7 +51,7 @@ final class UserMediaAsset extends Model
     /** @param Builder<UserMediaAsset> $query
      * @return Builder<UserMediaAsset>
      */
-    public function scopeForOwner(Builder $query, string $tenantId, int $ownerUserId): Builder
+    public function scopeForOwner(Builder $query, int $ownerUserId): Builder
     {
         return $query->where('owner_user_id', $ownerUserId);
     }
