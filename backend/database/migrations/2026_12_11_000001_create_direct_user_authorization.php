@@ -27,7 +27,15 @@ return new class extends Migration
         Schema::table('identity_user_groups', function (Blueprint $table): void {
             $table->foreignId('user_id')->nullable()->after('membership_id')->constrained('users')->cascadeOnDelete();
         });
-        DB::statement('UPDATE identity_user_groups ug INNER JOIN identity_memberships m ON m.id = ug.membership_id SET ug.user_id = m.user_id');
+        DB::table('identity_user_groups as ug')
+            ->join('identity_memberships as m', 'm.id', '=', 'ug.membership_id')
+            ->select(['ug.id', 'm.user_id'])
+            ->orderBy('ug.id')
+            ->chunk(500, static function ($rows): void {
+                foreach ($rows as $row) {
+                    DB::table('identity_user_groups')->where('id', $row->id)->update(['user_id' => $row->user_id]);
+                }
+            });
         Schema::create('identity_user_responsibilities', function (Blueprint $table): void {
             $table->id();
             $table->foreignId('user_id')->constrained('users')->cascadeOnDelete();
@@ -43,9 +51,33 @@ return new class extends Migration
             $table->unique(['user_id', 'responsibility_id']);
             $table->index(['user_id', 'status']);
         });
-        DB::statement("INSERT IGNORE INTO identity_user_roles (user_id, role_id, created_at, updated_at) SELECT m.user_id, mr.role_id, mr.created_at, mr.updated_at FROM identity_membership_roles mr INNER JOIN identity_memberships m ON m.id = mr.membership_id");
-        DB::statement("INSERT IGNORE INTO identity_user_responsibilities (user_id, responsibility_id, status, assigned_by_user_id, approved_by_user_id, revoked_by_user_id, assigned_at, approved_at, revoked_at, created_at, updated_at) SELECT m.user_id, mr.responsibility_id, mr.status, mr.assigned_by_user_id, mr.approved_by_user_id, mr.revoked_by_user_id, mr.assigned_at, mr.approved_at, mr.revoked_at, mr.created_at, mr.updated_at FROM identity_membership_responsibilities mr INNER JOIN identity_memberships m ON m.id = mr.membership_id");
-        DB::statement("INSERT IGNORE INTO identity_site_owner (user_id, created_at, updated_at) SELECT owner_user_id, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP FROM accounts WHERE status = 'active'");
+        if (Schema::hasTable('identity_membership_roles')) {
+            $legacyRoles = DB::table('identity_membership_roles as mr')
+                ->join('identity_memberships as m', 'm.id', '=', 'mr.membership_id')
+                ->select(['m.user_id', 'mr.role_id', 'mr.created_at', 'mr.updated_at']);
+            DB::table('identity_user_roles')->insertUsing(
+                ['user_id', 'role_id', 'created_at', 'updated_at'],
+                $legacyRoles,
+            );
+        }
+        $legacyResponsibilities = DB::table('identity_membership_responsibilities as mr')
+            ->join('identity_memberships as m', 'm.id', '=', 'mr.membership_id')
+            ->select([
+                'm.user_id', 'mr.responsibility_id', 'mr.status', 'mr.assigned_by_user_id',
+                'mr.approved_by_user_id', 'mr.revoked_by_user_id', 'mr.assigned_at',
+                'mr.approved_at', 'mr.revoked_at', 'mr.created_at', 'mr.updated_at',
+            ]);
+        DB::table('identity_user_responsibilities')->insertUsing(
+            ['user_id', 'responsibility_id', 'status', 'assigned_by_user_id', 'approved_by_user_id',
+                'revoked_by_user_id', 'assigned_at', 'approved_at', 'revoked_at', 'created_at', 'updated_at'],
+            $legacyResponsibilities,
+        );
+        DB::table('accounts')->where('status', 'active')->whereNotNull('owner_user_id')
+            ->orderBy('id')->pluck('owner_user_id')->each(static function ($userId): void {
+                DB::table('identity_site_owner')->insertOrIgnore([
+                    'user_id' => $userId, 'created_at' => now(), 'updated_at' => now(),
+                ]);
+            });
     }
 
     public function down(): void
