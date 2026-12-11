@@ -82,7 +82,7 @@ The following is the authoritative logical owner register for current business t
 | `user_media_derivatives`, `user_media_watermark_presets` | Asset | User media derivatives and watermark |
 | `user_media_audit_events` | Asset | User media audit |
 | `site_media_library_settings`, `user_media_library_settings`, `media_upload_idempotencies` | Asset | Independent Site/User media settings and upload idempotency |
-| `site_media_processing_settings`, `site_media_processing_setting_events` | Asset | Tenant-scoped media upload/conversion/processing policies and revisioned settings audit |
+| `site_media_processing_settings`, `site_media_processing_setting_events` | Asset | Installation-wide Site Media and owner-scoped Personal Media processing policies and revisioned settings audit |
 | `user_media_processing_settings`, `user_media_processing_setting_events` | Asset | Independent Personal Media upload/conversion/processing policies and revisioned settings audit |
 | `media_asset_transfer_lineages` | Asset | Durable cross-library transfer lineage, original-owner attribution, and destination deduplication |
 | `media_asset_purge_operations` | Asset | Durable purge manifest, retry state and recovery lifecycle |
@@ -313,7 +313,7 @@ Each charter records purpose, owned data, invariants, commands/queries, events, 
 ### 16. Asset
 - **Purpose:** manage binary media and file assets for the site and its users.
 - **Owns:** site/user libraries, folders, assets, versions, derivatives, usage, watermarks, retention and media audit.
-- **Invariants:** Site and User libraries are isolated; ownership/tenant checks precede mutation; originals and versions are preserved per policy; active usage blocks prohibited moves/deletes.
+- **Invariants:** Site and User libraries are isolated; installation and owner checks precede mutation; originals and versions are preserved per policy; active usage blocks prohibited moves/deletes.
 - **Commands / Queries:** upload, replace, crop, watermark, derive, transfer, restore, purge and inspect usage.
 - **Events:** media lifecycle contracts must be versioned before cross-context publication.
 - **Dependencies:** Identity for actors/permissions; Content and Website Builder through asset IDs/usage contracts; Platform storage runtime.
