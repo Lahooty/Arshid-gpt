@@ -21,7 +21,7 @@ final class SiteMediaProcessingSettingsController extends Controller
         [$tenantId] = $this->identity($request, $accounts);
         $library = $this->library($request);
         $table = $library === 'site' ? 'site_media_processing_settings' : 'user_media_processing_settings';
-        $row = DB::table($table)->where('tenant_id', $tenantId)->first();
+        $row = DB::table($table)->first();
         $configuration = $row === null ? $this->defaults() : json_decode((string) $row->configuration, true, 512, JSON_THROW_ON_ERROR);
         $configuration = MediaCropRatioPolicy::normalizeConfiguration($configuration);
         $revision = $row === null ? 0 : (int) $row->revision;
@@ -115,12 +115,11 @@ final class SiteMediaProcessingSettingsController extends Controller
         }
 
         $result = DB::transaction(function () use ($tenantId, $userId, $validated, $configuration, $request, $table, $eventsTable): array {
-            $settingsQuery = DB::table($table)->where('tenant_id', $tenantId);
+            $settingsQuery = DB::table($table);
             $row = (clone $settingsQuery)->lockForUpdate()->first();
             if ($row === null) {
                 $now = now();
                 DB::table($table)->insertOrIgnore([
-                    'tenant_id' => $tenantId,
                     'configuration' => json_encode($configuration, JSON_THROW_ON_ERROR),
                     'revision' => 0,
                     'updated_by_user_id' => $userId,
@@ -141,14 +140,13 @@ final class SiteMediaProcessingSettingsController extends Controller
             $before = $currentRevision === 0 ? null : json_decode((string) $row->configuration, true, 512, JSON_THROW_ON_ERROR);
             $nextRevision = $currentRevision + 1;
             $now = now();
-            DB::table($table)->where('tenant_id', $tenantId)->update([
+            DB::table($table)->update([
                 'configuration' => json_encode($configuration, JSON_THROW_ON_ERROR),
                 'revision' => $nextRevision,
                 'updated_by_user_id' => $userId,
                 'updated_at' => $now,
             ]);
             DB::table($eventsTable)->insert([
-                'tenant_id' => $tenantId,
                 'actor_user_id' => $userId,
                 'revision' => $nextRevision,
                 'before_configuration' => $before === null ? null : json_encode($before, JSON_THROW_ON_ERROR),
