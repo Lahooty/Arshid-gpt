@@ -16,10 +16,9 @@ final class MediaUsageAltService
     /** @return array{asset_id: int, reused: bool, usages: list<array<string, mixed>>, previous_alt: string|null} */
     public function history(string $tenantId, int $assetId): array
     {
-        abort_unless(SiteMediaAsset::query()->forTenant($tenantId)->whereKey($assetId)->exists(), 404, 'Site media asset not found.');
+        abort_unless(SiteMediaAsset::query()->whereKey($assetId)->exists(), 404, 'Site media asset not found.');
 
         $usages = SiteMediaUsage::query()
-            ->where('tenant_id', $tenantId)
             ->where('asset_id', $assetId)
             ->orderByDesc('updated_at')
             ->orderByDesc('id')
@@ -108,12 +107,11 @@ final class MediaUsageAltService
             $alt,
             $requestId,
         ): array {
-            $asset = SiteMediaAsset::query()->forTenant($tenantId)->lockForUpdate()->find($assetId);
+            $asset = SiteMediaAsset::query()->lockForUpdate()->find($assetId);
             abort_unless($asset !== null, 404, 'Site media asset not found.');
 
             $usage = SiteMediaUsage::query()->updateOrCreate(
                 [
-                    'tenant_id' => $tenantId,
                     'asset_id' => $assetId,
                     'content_type' => $contentType,
                     'content_id' => (string) $contentId,
@@ -126,7 +124,6 @@ final class MediaUsageAltService
             );
 
             DB::table('site_media_audit_events')->insert([
-                'tenant_id' => $tenantId,
                 'actor_user_id' => $actorId,
                 'asset_id' => $assetId,
                 'action' => 'asset.alt_usage_updated',
@@ -162,7 +159,6 @@ final class MediaUsageAltService
         ?int $previousUsageId,
     ): string {
         $query = SiteMediaUsage::query()
-            ->where('tenant_id', $tenantId)
             ->where('asset_id', $assetId)
             ->where('alt_override_set', true)
             ->whereNotNull('alt_override')
