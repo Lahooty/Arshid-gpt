@@ -1,0 +1,86 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Tests\Feature\Identity;
+
+use App\Models\User;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
+use Modules\Identity\Application\Authorization\AuthorizationService;
+use Modules\Identity\Application\User\BootstrapOwner;
+use Modules\Identity\Domain\Authorization\PermissionReducer;
+use Modules\Identity\Infrastructure\Persistence\EloquentPermissionAssignmentRepository;
+use Modules\Settings\Domain\Site\SiteCountryCode;
+use Tests\TestCase;
+
+final class ReplaceMemberRoleTest extends TestCase
+{
+    use RefreshDatabase;
+
+    public function test_owner_can_replace_members_role_without_changing_group_or_overrides(): void
+    {
+        $owner = app(BootstrapOwner::class)->execute('Role Owner', 'role-owner@example.test', 'password', SiteCountryCode::AZ);
+        $member = User::factory()->create(['name' => 'Role Member']);
+        $oldRole = $this->role('Old Editorial Role');
+        $newRole = $this->role('New Editorial Role');
+        $oldPermission = DB::table('identity_permissions')->insertGetId(['resource' => 'test', 'action' => 'old-role', 'key' => 'test.role.old', 'created_at' => now(), 'updated_at' => now()]);
+        $newPermission = DB::table('identity_permissions')->insertGetId(['resource' => 'test', 'action' => 'new-role', 'key' => 'test.role.new', 'created_at' => now(), 'updated_at' => now()]);
+        DB::table('identity_role_permissions')->insert([
+            ['role_id' => $oldRole, 'permission_id' => $oldPermission, 'effect' => 'allow', 'created_at' => now(), 'updated_at' => now()],
+            ['role_id' => $newRole, 'permission_id' => $newPermission, 'effect' => 'allow', 'created_at' => now(), 'updated_at' => now()],
+        ]);
+        $group = DB::table('identity_groups')->insertGetId(['name' => 'Editorial', 'created_at' => now(), 'updated_at' => now()]);
+        DB::table('identity_group_roles')->insert(['group_id' => $group, 'role_id' => $oldRole, 'created_at' => now(), 'updated_at' => now()]);
+        DB::table('identity_user_groups')->insert(['user_id' => $member->id, 'group_id' => $group, 'created_at' => now(), 'updated_at' => now()]);
+        $permission = DB::table('identity_permissions')->insertGetId(['resource' => 'test', 'action' => 'override', 'key' => 'test.member.override', 'created_at' => now(), 'updated_at' => now()]);
+        DB::table('identity_user_permission_overrides')->insert(['user_id' => $member->id, 'permission_id' => $permission, 'effect' => 'allow', 'created_at' => now(), 'updated_at' => now()]);
+
+        $this->actingAs($owner)->patchJson('/api/v1/identity/users/'.$member->id.'/role', ['role_id' => $newRole])
+            ->assertOk()->assertJsonPath('member.role_id', $newRole)->assertJsonPath('member.role_name', 'New Editorial Role');
+
+        self::assertSame($newRole, (int) DB::table('identity_user_roles')->where('user_id', $member->id)->value('role_id'));
+        self::assertSame(1, DB::table('identity_user_groups')->where('user_id', $member->id)->where('group_id', $group)->count());
+        self::assertSame(1, DB::table('identity_user_permission_overrides')->where('user_id', $member->id)->count());
+        self::assertSame('identity.member.role_replaced', DB::table('identity_activity_logs')->where('target_user_id', $member->id)->value('event_key'));
+        $authorization = new AuthorizationService(
+            new EloquentPermissionAssignmentRepository,
+            new PermissionReducer,
+        );
+        self::assertFalse($authorization->allows((int) $member->id, 'test.role.old'));
+        self::assertTrue($authorization->allows((int) $member->id, 'test.role.new'));
+        self::assertTrue($authorization->allows((int) $member->id, 'test.member.override'));
+    }
+
+    public function test_owner_and_super_admin_roles_are_protected_while_custom_roles_are_installation_wide(): void
+    {
+        $owner = app(BootstrapOwner::class)->execute('Protected Role Owner', 'protected-role-owner@example.test', 'password', SiteCountryCode::AZ);
+        $role = $this->role('', 'Safe Member Role');
+        $member = User::factory()->create();
+        $super = User::factory()->create(['name' => 'Protected Super Admin']);
+        DB::table('identity_super_admins')->insert([
+            'user_id' => $super->id,
+            'previous_group_code' => null,
+            'assigned_by_user_id' => $owner->id,
+            'status' => 'active',
+            'assigned_at' => now(),
+            'revoked_at' => null,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        $this->actingAs($owner)->patchJson('/api/v1/identity/users/'.$owner->id.'/role', ['role_id' => $role])->assertForbidden();
+        $this->actingAs($owner)->patchJson('/api/v1/identity/users/'.$super->id.'/role', ['role_id' => $role])->assertForbidden();
+        $this->actingAs($owner)->patchJson('/api/v1/identity/users/'.$member->id.'/role', ['role_id' => $role])
+            ->assertOk()->assertJsonPath('member.role_id', $role);
+    }
+
+    private function role(string $name): int
+    {
+        return (int) DB::table('identity_roles')->insertGetId([
+            'name' => $name, 'code' => strtolower(str_replace(' ', '-', $name)),
+            'role_class' => 'custom', 'level' => 0, 'is_system' => false, 'grants_all_permissions' => false,
+            'created_at' => now(), 'updated_at' => now(),
+        ]);
+    }
+}
