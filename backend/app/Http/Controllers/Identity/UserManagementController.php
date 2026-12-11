@@ -36,8 +36,7 @@ final class UserManagementController extends Controller
         $actorId = (int) $request->user()->getAuthIdentifier();
         abort_unless(DB::table('users')->where('id', $userId)->whereIn('status', ['active', 'suspended'])->whereNull('deleted_at')->exists(), 404);
         $filters = $request->validate(['q' => ['sometimes', 'string', 'max:160'], 'per_page' => ['sometimes', 'integer', 'min:1', 'max:100']]);
-        $query = UserMediaAsset::query()->where('tenant_id', $tenantId)
-            ->whereIn('owner_user_id', array_values(array_unique([$actorId, $userId])))
+        $query = UserMediaAsset::query()->whereIn('owner_user_id', array_values(array_unique([$actorId, $userId])))
             ->where('mime_type', 'like', 'image/%')->where('processing_status', 'ready');
         if (isset($filters['q']) && trim($filters['q']) !== '') $query->where('original_name', 'like', '%'.addcslashes(trim($filters['q']), '%_\\').'%');
         $assets = $query->orderByDesc('created_at')->orderByDesc('id')->paginate((int) ($filters['per_page'] ?? 30));
@@ -58,8 +57,7 @@ final class UserManagementController extends Controller
         $asset = UserMediaAsset::query()->where('tenant_id', $tenantId)
             ->whereIn('owner_user_id', array_values(array_unique([$actorId, $userId])))
             ->where('mime_type', 'like', 'image/%')->where('processing_status', 'ready')->findOrFail($assetId);
-        $derivative = DB::table('user_media_derivatives')->where('tenant_id', $tenantId)
-            ->where('owner_user_id', (int) $asset->owner_user_id)->where('asset_id', (int) $asset->id)
+        $derivative = DB::table('user_media_derivatives')->where('owner_user_id', (int) $asset->owner_user_id)->where('asset_id', (int) $asset->id)
             ->where('variant', 'thumbnail')->where('status', 'ready')->orderByDesc('created_at')->first();
         $path = $derivative === null ? (string) $asset->original_path : (string) $derivative->storage_path;
         $disk = Storage::disk('media_private');
@@ -91,7 +89,7 @@ final class UserManagementController extends Controller
             if ($avatarProvided) {
                 $nextAvatarAssetId = $validated['avatar_asset_id'] === null ? null : (int) $validated['avatar_asset_id'];
                 if ($nextAvatarAssetId !== null) {
-                    $avatarAsset = $avatars->assertSelectableForTarget($nextAvatarAssetId, $tenantId, $actorId, $userId, true);
+                    $avatarAsset = $avatars->assertSelectableForTarget($nextAvatarAssetId, $actorId, $userId, true);
                     $avatarAssetOwnerId = (int) $avatarAsset->owner_user_id;
                 }
             }
@@ -116,7 +114,7 @@ final class UserManagementController extends Controller
             }
             return ['id' => $userId, 'name' => (string) $target->fresh()->name, 'avatar_asset_id' => $nextAvatarAssetId, 'changed_fields' => $changedFields];
         });
-        $avatarPayload = $avatars->payload($member['avatar_asset_id'], $tenantId, $userId);
+        $avatarPayload = $avatars->payload($member['avatar_asset_id'], $userId);
         if ($avatarPayload !== null) $avatarPayload['url'] = route('identity.users.avatar', ['userId' => $userId]);
         return response()->json(['member' => ['id' => $member['id'], 'name' => $member['name'], 'avatar' => $avatarPayload, 'changed_fields' => $member['changed_fields']]]);
     }
