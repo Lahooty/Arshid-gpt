@@ -396,9 +396,7 @@ final class TransferSiteMediaAssetToUser
                                 operationActorUserId: $actorId,
                                 requestId: $requestId,
                                 occurredAt: now()->toDateTimeImmutable(),
-                            ),
-                            'installation',
-                        );
+                            ));
                     });
                 } catch (Throwable $notificationException) {
                     Log::warning('Media transfer completed but its notification could not be published.', [
