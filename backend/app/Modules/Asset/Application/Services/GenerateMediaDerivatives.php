@@ -26,7 +26,6 @@ final class GenerateMediaDerivatives
      */
     public function execute(
         string $library,
-        string $tenantId,
         int $ownerUserId,
         int $assetId,
         string $originalPath,
