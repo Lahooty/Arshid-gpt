@@ -39,15 +39,6 @@ return new class extends Migration
             $table->unique(['user_id', 'responsibility_id']);
             $table->index(['user_id', 'status']);
         });
-        if (Schema::hasTable('identity_membership_roles')) {
-            $legacyRoles = DB::table('identity_membership_roles as mr')
-                ->join('identity_memberships as m', 'm.id', '=', 'mr.membership_id')
-                ->select(['m.user_id', 'mr.role_id', 'mr.created_at', 'mr.updated_at']);
-            DB::table('identity_user_roles')->insertUsing(
-                ['user_id', 'role_id', 'created_at', 'updated_at'],
-                $legacyRoles,
-            );
-        }
         $legacyResponsibilities = DB::table('identity_membership_responsibilities as mr')
             ->join('identity_memberships as m', 'm.id', '=', 'mr.membership_id')
             ->select([

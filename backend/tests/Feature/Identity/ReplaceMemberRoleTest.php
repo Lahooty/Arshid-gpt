@@ -21,13 +21,9 @@ final class ReplaceMemberRoleTest extends TestCase
     public function test_owner_can_replace_members_role_without_changing_group_or_overrides(): void
     {
         $owner = app(BootstrapOwner::class)->execute('Role Owner', 'role-owner@example.test', 'password', SiteCountryCode::AZ);
-        $tenantId = (string) DB::table('accounts')->where('owner_user_id', $owner->id)->value('tenant_id');
         $member = User::factory()->create(['name' => 'Role Member']);
-        $membershipId = DB::table('identity_memberships')->insertGetId([
-            'tenant_id' => $tenantId, 'user_id' => $member->id, 'status' => 'active', 'created_at' => now(), 'updated_at' => now(),
-        ]);
-        $oldRole = $this->role($tenantId, 'Old Editorial Role');
-        $newRole = $this->role($tenantId, 'New Editorial Role');
+        $oldRole = $this->role('Old Editorial Role');
+        $newRole = $this->role('New Editorial Role');
         $oldPermission = DB::table('identity_permissions')->insertGetId(['resource' => 'test', 'action' => 'old-role', 'key' => 'test.role.old', 'created_at' => now(), 'updated_at' => now()]);
         $newPermission = DB::table('identity_permissions')->insertGetId(['resource' => 'test', 'action' => 'new-role', 'key' => 'test.role.new', 'created_at' => now(), 'updated_at' => now()]);
         DB::table('identity_role_permissions')->insert([
@@ -51,7 +47,7 @@ final class ReplaceMemberRoleTest extends TestCase
             new EloquentPermissionAssignmentRepository,
             new PermissionReducer,
         );
-        self::assertFalse($authorization->allows($tenantId, (int) $member->id, 'test.role.old'));
+        self::assertFalse($authorization->allows('', (int) $member->id, 'test.role.old'));
         self::assertTrue($authorization->allows($tenantId, (int) $member->id, 'test.role.new'));
         self::assertTrue($authorization->allows($tenantId, (int) $member->id, 'test.member.override'));
     }
@@ -79,7 +75,7 @@ final class ReplaceMemberRoleTest extends TestCase
             ->assertOk()->assertJsonPath('member.role_id', $role);
     }
 
-    private function role(string $tenantId, string $name): int
+    private function role(string $name): int
     {
         return (int) DB::table('identity_roles')->insertGetId([
             'name' => $name, 'code' => strtolower(str_replace(' ', '-', $name)),

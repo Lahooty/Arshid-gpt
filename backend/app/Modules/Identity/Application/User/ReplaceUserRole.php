@@ -6,7 +6,7 @@ namespace Modules\Identity\Application\User;
 
 use Illuminate\Support\Facades\DB;
 
-final class ReplaceMembershipRole
+final class ReplaceUserRole
 {
     /** @return array{user_id: int, role_id: int, role_name: string, previous_role_ids: array<int, int>} */
     public function execute(int $actorId, int $targetUserId, int $newRoleId, ?string $ipAddress = null, ?string $userAgent = null): array

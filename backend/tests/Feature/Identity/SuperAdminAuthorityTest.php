@@ -26,19 +26,11 @@ final class SuperAdminAuthorityTest extends TestCase
             'password',
             SiteCountryCode::AZ,
         );
-        $tenantId = (string) DB::table('accounts')->where('owner_user_id', $owner->id)->value('tenant_id');
         $member = User::factory()->create(['name' => 'Super Admin Candidate']);
-        DB::table('identity_memberships')->insert([
-            'tenant_id' => $tenantId,
-            'user_id' => $member->id,
-            'status' => 'active',
-            'created_at' => now(),
-            'updated_at' => now(),
-        ]);
 
         $authorization = new AuthorizationService(new EloquentPermissionAssignmentRepository, new PermissionReducer);
 
-        self::assertFalse($authorization->allows($tenantId, (int) $member->id, 'catalog.product.price.update'));
+        self::assertFalse($authorization->allows('', (int) $member->id, 'catalog.product.price.update'));
         $this->actingAs($owner)->postJson('/api/v1/identity/super-admins/'.$member->id, [
             'reason' => 'Initial security administrator assignment',
         ])->assertCreated()->assertJsonPath('authority', 'super_admin');
@@ -69,15 +61,7 @@ final class SuperAdminAuthorityTest extends TestCase
             'password',
             SiteCountryCode::AZ,
         );
-        $tenantId = (string) DB::table('accounts')->where('owner_user_id', $owner->id)->value('tenant_id');
         $member = User::factory()->create(['name' => 'Code Only Member']);
-        DB::table('identity_memberships')->insert([
-            'tenant_id' => $tenantId,
-            'user_id' => $member->id,
-            'status' => 'active',
-            'created_at' => now(),
-            'updated_at' => now(),
-        ]);
 
         $this->actingAs($owner)->patchJson('/api/v1/identity/users/'.$member->id.'/group', [
             'group_code' => '1010',
@@ -95,19 +79,8 @@ final class SuperAdminAuthorityTest extends TestCase
             'password',
             SiteCountryCode::AZ,
         );
-        $tenantId = (string) DB::table('accounts')->where('owner_user_id', $owner->id)->value('tenant_id');
         $manager = User::factory()->create(['name' => 'Ordinary Manager']);
         $candidate = User::factory()->create(['name' => 'Candidate']);
-        foreach ([$manager, $candidate] as $member) {
-            DB::table('identity_memberships')->insert([
-                'tenant_id' => $tenantId,
-                'user_id' => $member->id,
-                'status' => 'active',
-                'created_at' => now(),
-                'updated_at' => now(),
-            ]);
-        }
-
         $this->actingAs($manager)->postJson('/api/v1/identity/super-admins/'.$candidate->id)
             ->assertForbidden();
     }

@@ -21,7 +21,7 @@ use Modules\Identity\Application\Account\CurrentAccount;
 use Modules\Identity\Application\Person\PersistPerson;
 use Modules\Identity\Application\Person\RegisterPersonEmailIdentity;
 use Modules\Identity\Application\User\DeleteMember;
-use Modules\Identity\Application\User\ReplaceMembershipRole;
+use Modules\Identity\Application\User\ReplaceUserRole;
 use Modules\Identity\Application\User\SidGenerator;
 use Modules\Identity\Domain\Authorization\GroupCode;
 use Modules\Identity\Domain\Authorization\OwnerOnlyPermission;
@@ -398,7 +398,7 @@ final class UserManagementController extends Controller
         ]);
     }
 
-    public function replaceMemberRole(Request $request, int $userId, ReplaceMembershipRole $replaceRole): JsonResponse
+    public function replaceMemberRole(Request $request, int $userId, ReplaceUserRole $replaceRole): JsonResponse
     {
         $this->assertSiteOwner($request);
         $validated = $request->validate(['role_id' => ['required', 'integer', 'min:1']]);
