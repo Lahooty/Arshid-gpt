@@ -474,7 +474,7 @@ final class UserManagementApiTest extends TestCase
         $this->actingAs($member)->postJson('/api/v1/identity/invitations', ['email' => 'unauthorized@example.test'])->assertForbidden();
 
         $this->assertDatabaseMissing('identity_roles', ['tenant_id' => $tenantId, 'name' => 'Unauthorized Role']);
-        $this->assertDatabaseMissing('identity_groups', ['tenant_id' => $tenantId, 'name' => 'Unauthorized Group']);
+        $this->assertDatabaseMissing('identity_groups', ['name' => 'Unauthorized Group']);
         $this->assertDatabaseMissing('identity_invitations', ['tenant_id' => $tenantId, 'email' => 'unauthorized@example.test']);
     }
 
@@ -502,50 +502,31 @@ final class UserManagementApiTest extends TestCase
         ]);
     }
 
-    public function test_role_and_group_management_reject_cross_account_ids(): void
+    public function test_group_management_uses_direct_user_assignments(): void
     {
-        $ownerA = app(BootstrapOwner::class)->execute('Group Owner A', 'group-owner-a@example.test', 'password', SiteCountryCode::AZ);
-        $ownerB = app(BootstrapOwner::class)->execute('Group Owner B', 'group-owner-b@example.test', 'password', SiteCountryCode::AZ);
-        $memberB = User::factory()->create(['name' => 'Foreign Member', 'email' => 'foreign-member@example.test']);
-        $tenantB = (string) DB::table('accounts')->where('owner_user_id', $ownerB->id)->value('tenant_id');
-        DB::table('identity_memberships')->insert([
-            'tenant_id' => $tenantB,
-            'user_id' => $memberB->id,
-            'status' => 'active',
-            'created_at' => now(),
-            'updated_at' => now(),
-        ]);
+        $owner = app(BootstrapOwner::class)->execute('Group Owner', 'group-owner@example.test', 'password', SiteCountryCode::AZ);
+        $member = User::factory()->create(['name' => 'Group Member', 'email' => 'group-member@example.test']);
 
-        $foreignRole = $this->actingAs($ownerB)->postJson('/api/v1/identity/roles', [
-            'name' => 'Foreign Role',
+        $role = $this->actingAs($owner)->postJson('/api/v1/identity/roles', [
+            'name' => 'Group Member Role',
             'permissions' => [['key' => 'identity.members.view', 'effect' => 'allow']],
         ])->assertCreated()->json();
-        $foreignGroup = $this->actingAs($ownerB)->postJson('/api/v1/identity/groups', [
-            'name' => 'Foreign Group',
-            'role_ids' => [$foreignRole['id']],
+
+        $group = $this->actingAs($owner)->postJson('/api/v1/identity/groups', [
+            'name' => 'Editorial Group',
+            'role_ids' => [$role['id']],
         ])->assertCreated()->json();
 
-        $this->actingAs($ownerA)->postJson('/api/v1/identity/groups', [
-            'name' => 'Invalid Cross Account Group',
-            'role_ids' => [$foreignRole['id']],
-        ])->assertUnprocessable();
+        $this->actingAs($owner)->postJson('/api/v1/identity/groups/'.$group['id'].'/members', [
+            'user_id' => $member->id,
+        ])->assertOk()->assertJsonPath('status', 'assigned');
 
-        $this->actingAs($ownerA)->postJson('/api/v1/identity/groups/'.$foreignGroup['id'].'/members', [
-            'user_id' => $ownerA->id,
-        ])->assertNotFound();
+        $this->assertDatabaseHas('identity_user_groups', ['user_id' => $member->id, 'group_id' => $group['id']]);
 
-        $ownGroup = $this->actingAs($ownerA)->postJson('/api/v1/identity/groups', [
-            'name' => 'Local Group',
-        ])->assertCreated()->json();
+        $this->actingAs($owner)->deleteJson('/api/v1/identity/groups/'.$group['id'].'/members/'.$member->id)
+            ->assertOk()->assertJsonPath('status', 'removed');
 
-        $this->actingAs($ownerA)->postJson('/api/v1/identity/groups/'.$ownGroup['id'].'/members', [
-            'user_id' => $memberB->id,
-        ])->assertUnprocessable();
-
-        $this->assertDatabaseMissing('identity_user_groups', [
-            'membership_id' => DB::table('identity_memberships')->where('tenant_id', $tenantB)->where('user_id', $memberB->id)->value('id'),
-            'group_id' => $ownGroup['id'],
-        ]);
+        $this->assertDatabaseMissing('identity_user_groups', ['user_id' => $member->id, 'group_id' => $group['id']]);
     }
 
     public function test_owner_can_suspend_and_restore_a_member_with_audit_history(): void

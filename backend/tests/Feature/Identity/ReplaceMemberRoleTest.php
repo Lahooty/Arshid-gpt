@@ -34,17 +34,17 @@ final class ReplaceMemberRoleTest extends TestCase
             ['role_id' => $oldRole, 'permission_id' => $oldPermission, 'effect' => 'allow', 'created_at' => now(), 'updated_at' => now()],
             ['role_id' => $newRole, 'permission_id' => $newPermission, 'effect' => 'allow', 'created_at' => now(), 'updated_at' => now()],
         ]);
-        $group = DB::table('identity_groups')->insertGetId(['tenant_id' => $tenantId, 'name' => 'Editorial', 'created_at' => now(), 'updated_at' => now()]);
+        $group = DB::table('identity_groups')->insertGetId(['name' => 'Editorial', 'created_at' => now(), 'updated_at' => now()]);
         DB::table('identity_group_roles')->insert(['group_id' => $group, 'role_id' => $oldRole, 'created_at' => now(), 'updated_at' => now()]);
-        DB::table('identity_user_groups')->insert(['membership_id' => $membershipId, 'group_id' => $group, 'created_at' => now(), 'updated_at' => now()]);
+        DB::table('identity_user_groups')->insert(['user_id' => $member->id, 'group_id' => $group, 'created_at' => now(), 'updated_at' => now()]);
         $permission = DB::table('identity_permissions')->insertGetId(['resource' => 'test', 'action' => 'override', 'key' => 'test.member.override', 'created_at' => now(), 'updated_at' => now()]);
         DB::table('identity_user_permission_overrides')->insert(['tenant_id' => $tenantId, 'user_id' => $member->id, 'permission_id' => $permission, 'effect' => 'allow', 'created_at' => now(), 'updated_at' => now()]);
 
         $this->actingAs($owner)->patchJson('/api/v1/identity/users/'.$member->id.'/role', ['role_id' => $newRole])
             ->assertOk()->assertJsonPath('member.role_id', $newRole)->assertJsonPath('member.role_name', 'New Editorial Role');
 
-        self::assertSame($newRole, (int) DB::table('identity_membership_roles')->where('membership_id', $membershipId)->value('role_id'));
-        self::assertSame(1, DB::table('identity_user_groups')->where('membership_id', $membershipId)->where('group_id', $group)->count());
+        self::assertSame($newRole, (int) DB::table('identity_user_roles')->where('user_id', $member->id)->value('role_id'));
+        self::assertSame(1, DB::table('identity_user_groups')->where('user_id', $member->id)->where('group_id', $group)->count());
         self::assertSame(1, DB::table('identity_user_permission_overrides')->where('tenant_id', $tenantId)->where('user_id', $member->id)->count());
         self::assertSame('identity.member.role_replaced', DB::table('identity_activity_logs')->where('target_user_id', $member->id)->value('event_key'));
         $authorization = new AuthorizationService(

@@ -51,7 +51,6 @@ final class SiteTypeMigrationMatrixTest extends TestCase
             };
             $member = User::factory()->create(['group_code' => $sourceGroup]);
             $membershipId = DB::table('identity_memberships')->insertGetId([
-                'tenant_id' => $legacyContext,
                 'user_id' => $member->id,
                 'status' => $index % 2 === 0 ? 'active' : 'inactive',
                 'created_at' => now(),
@@ -115,7 +114,6 @@ final class SiteTypeMigrationMatrixTest extends TestCase
                 'updated_at' => now(),
             ]);
             DB::table('identity_user_groups')->insert([
-                'membership_id' => $membershipId,
                 'user_id' => $member->id,
                 'group_id' => $groupId,
                 'created_at' => now(),
