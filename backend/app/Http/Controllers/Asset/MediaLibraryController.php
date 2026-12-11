@@ -1537,7 +1537,6 @@ final class MediaLibraryController extends Controller
         $library = $this->library($library);
         $result = $deleteVersion->execute(
             $library,
-            $tenantId,
             $userId,
             (int) $assetId,
             (int) $versionId,
@@ -2760,7 +2759,6 @@ final class MediaLibraryController extends Controller
                     DB::afterCommit(static function () use ($library, $tenantId, $ownerId, $assetId, $request, $userId): void {
                         PurgeMediaAsset::dispatch(
                             $library,
-                            $tenantId,
                             $ownerId,
                             $assetId,
                             $request->attributes->get('request_id'),
@@ -3253,7 +3251,6 @@ final class MediaLibraryController extends Controller
 
         PurgeMediaAsset::dispatch(
             $library,
-            $tenantId,
             $userId,
             $assetId,
             $request->attributes->get('request_id'),
