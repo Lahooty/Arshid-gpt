@@ -15,7 +15,6 @@ final readonly class ReviewContentComment
     {
         return DB::transaction(function () use ($tenantId, $commentId, $actorUserId, $decision, $note): array {
             $comment = DB::table('content_comments')
-                
                 ->where('id', $commentId)
                 ->whereNull('deleted_at')
                 ->lockForUpdate()
@@ -49,7 +48,7 @@ final readonly class ReviewContentComment
                 'to_status' => $status,
                 'note' => $normalizedNote,
                 'body_snapshot' => (string) $comment->body,
-                'attachment_asset_ids_snapshot' => json_encode($this->mediaUsages->listCommentAssetIds($commentId, JSON_THROW_ON_ERROR),
+                'attachment_asset_ids_snapshot' => json_encode($this->mediaUsages->listCommentAssetIds($commentId), JSON_THROW_ON_ERROR),
                 'created_at' => $now,
             ]);
 
