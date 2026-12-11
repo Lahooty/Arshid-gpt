@@ -120,7 +120,6 @@ final class MediaLibraryTransferSecurityTest extends TestCase
         $restoredAssetId = (int) $restored->json('asset.id');
         self::assertDatabaseHas('user_media_assets', [
             'id' => $restoredAssetId,
-            'tenant_id' => $tenantId,
             'owner_user_id' => (int) $owner->id,
         ]);
         self::assertDatabaseMissing('site_media_assets', ['id' => $siteAssetId]);
@@ -170,7 +169,6 @@ final class MediaLibraryTransferSecurityTest extends TestCase
         $destinationId = (int) $response->json('results.0.destination_asset_id');
         self::assertDatabaseHas('user_media_assets', [
             'id' => $destinationId,
-            'tenant_id' => $tenantId,
             'owner_user_id' => (int) $owner->id,
         ]);
         self::assertDatabaseMissing('site_media_assets', ['id' => $siteAssetId]);
@@ -217,7 +215,6 @@ final class MediaLibraryTransferSecurityTest extends TestCase
 
         self::assertDatabaseHas('user_media_assets', [
             'id' => $userAssetThree,
-            'tenant_id' => $tenantId,
             'owner_user_id' => (int) $owner->id,
         ]);
         self::assertDatabaseCount('site_media_assets', 0);
@@ -226,7 +223,7 @@ final class MediaLibraryTransferSecurityTest extends TestCase
         self::assertSame(
             1,
             DB::table('media_asset_transfer_lineages')
-                ->where('tenant_id', $tenantId)
+                
                 ->distinct()
                 ->count('lineage_id'),
         );
@@ -253,7 +250,6 @@ final class MediaLibraryTransferSecurityTest extends TestCase
         $destinationUserAssetId = (int) $destinationUpload->json('asset.id');
 
         DB::table('user_media_audit_events')->insert([
-            'tenant_id' => $tenantId,
             'actor_user_id' => $ownerId,
             'owner_user_id' => $ownerId,
             'asset_id' => $sourceUserAssetId,
@@ -271,7 +267,6 @@ final class MediaLibraryTransferSecurityTest extends TestCase
         $lineageId = hash('sha256', $tenantId.'|user|'.$sourceUserAssetId);
         DB::table('media_asset_transfer_lineages')->insert([
             [
-                'tenant_id' => $tenantId,
                 'lineage_id' => $lineageId,
                 'source_library' => 'user',
                 'source_asset_id' => $sourceUserAssetId,
@@ -287,7 +282,6 @@ final class MediaLibraryTransferSecurityTest extends TestCase
                 'updated_at' => now(),
             ],
             [
-                'tenant_id' => $tenantId,
                 'lineage_id' => $lineageId,
                 'source_library' => 'site',
                 'source_asset_id' => $siteAssetId,
@@ -312,12 +306,12 @@ final class MediaLibraryTransferSecurityTest extends TestCase
         (new ReflectionMethod($migration, 'up'))->invoke($migration);
 
         $siteLineage = DB::table('media_asset_transfer_lineages')
-            ->where('tenant_id', $tenantId)
+            
             ->where('destination_library', 'site')
             ->where('destination_asset_id', $siteAssetId)
             ->first();
         $userLineage = DB::table('media_asset_transfer_lineages')
-            ->where('tenant_id', $tenantId)
+            
             ->where('destination_library', 'user')
             ->where('destination_asset_id', $destinationUserAssetId)
             ->first();
@@ -373,11 +367,9 @@ final class MediaLibraryTransferSecurityTest extends TestCase
 
         self::assertDatabaseHas('site_media_assets', [
             'id' => $siteAssetId,
-            'tenant_id' => $tenantId,
             'deleted_at' => null,
         ]);
         self::assertDatabaseHas('user_media_assets', [
-            'tenant_id' => $tenantId,
             'owner_user_id' => (int) $actor->id,
             'original_name' => 'native-site.txt',
         ]);
@@ -405,12 +397,10 @@ final class MediaLibraryTransferSecurityTest extends TestCase
             ->assertJsonPath('results.1.source_owner_user_id', (int) $secondOwner->id);
 
         self::assertDatabaseHas('user_media_audit_events', [
-            'tenant_id' => $tenantId,
             'owner_user_id' => (int) $owner->id,
             'action' => 'asset.bulk_operation_completed',
         ]);
         self::assertDatabaseHas('user_media_audit_events', [
-            'tenant_id' => $tenantId,
             'owner_user_id' => (int) $secondOwner->id,
             'action' => 'asset.bulk_operation_completed',
         ]);
@@ -493,7 +483,6 @@ final class MediaLibraryTransferSecurityTest extends TestCase
     {
         $member = User::factory()->create(['name' => $name]);
         DB::table('identity_memberships')->insert([
-            'tenant_id' => $tenantId,
             'user_id' => $member->id,
             'status' => 'active',
             'created_at' => now(),
@@ -510,7 +499,6 @@ final class MediaLibraryTransferSecurityTest extends TestCase
             $permissionId = DB::table('identity_permissions')->where('key', $key)->value('id');
             self::assertNotNull($permissionId, 'Missing permission '.$key);
             DB::table('identity_user_permission_overrides')->insert([
-                'tenant_id' => $tenantId,
                 'user_id' => $userId,
                 'permission_id' => $permissionId,
                 'effect' => 'allow',
