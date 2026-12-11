@@ -168,8 +168,8 @@ final class MediaWatermarkPresetController extends Controller
         $asset = $assetQuery->first();
         abort_if($asset === null || ! str_starts_with((string) $asset->mime_type, 'image/'), 404, 'تصویر پیدا نشد.');
 
-        $settingsQuery = DB::table($library === 'site' ? 'site_media_library_settings' : 'user_media_library_settings')
-            ;
+        $settingsQuery = DB::table($library === 'site' ? 'site_media_library_settings' : 'user_media_library_settings');
+        if ($library === 'site') { $settingsQuery->where('id', 1); }
         if ($library === 'user') {
             $settingsQuery->where('owner_user_id', $userId);
         }
