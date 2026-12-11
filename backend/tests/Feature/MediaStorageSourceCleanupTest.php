@@ -60,7 +60,6 @@ final class MediaStorageSourceCleanupTest extends TestCase
     {
         $this->seedMigratedSiteAsset();
         DB::table('site_media_asset_versions')->insert([
-            'tenant_id' => 'tenant-a',
             'asset_id' => 1,
             'version_number' => 2,
             'storage_disk' => 'legacy',
@@ -85,7 +84,6 @@ final class MediaStorageSourceCleanupTest extends TestCase
 
         DB::table('site_media_assets')->insert([
             'id' => 1,
-            'tenant_id' => 'tenant-a',
             'original_name' => 'photo.webp',
             'mime_type' => 'image/webp',
             'extension' => 'webp',
@@ -100,7 +98,6 @@ final class MediaStorageSourceCleanupTest extends TestCase
         ]);
 
         DB::table('site_media_audit_events')->insert([
-            'tenant_id' => 'tenant-a',
             'asset_id' => 1,
             'action' => 'asset.storage_path_migrated',
             'metadata' => json_encode([
