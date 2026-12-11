@@ -32,23 +32,19 @@ final class SiteTypeMigrationAuthorizationTest extends TestCase
             'password',
             SiteCountryCode::AZ,
         );
-        $tenantId = (string) DB::table('accounts')
-            ->where('owner_user_id', $owner->id)
-            ->value('tenant_id');
-        app(SelectSiteType::class)->execute($tenantId, SiteType::EDUCATION);
+        $installationContext = '';
+app(SelectSiteType::class)->execute($installationContext, SiteType::EDUCATION);
 
         $member = User::factory()->create(['group_code' => '1290']);
         DB::table('identity_memberships')->insert([
-            'tenant_id' => $tenantId,
-            'user_id' => $member->id,
+                        'user_id' => $member->id,
             'status' => 'inactive',
             'created_at' => now(),
             'updated_at' => now(),
         ]);
 
         $migrationId = DB::table('identity_site_type_migrations')->insertGetId([
-            'tenant_id' => $tenantId,
-            'from_type' => 'education',
+                        'from_type' => 'education',
             'target_type' => 'personal',
             'status' => 'failed',
             'active_lock' => null,
@@ -73,7 +69,7 @@ final class SiteTypeMigrationAuthorizationTest extends TestCase
         $this->assertDatabaseHas('identity_site_type_migrations', [
             'id' => $migrationId,
             'status' => 'running',
-            'active_lock' => $tenantId,
+            'active_lock' => 'site-type-change',
             'failed_at' => null,
         ]);
         Queue::assertPushed(ReconcileSiteTypeDowngrade::class, 1);
@@ -92,7 +88,7 @@ final class SiteTypeMigrationAuthorizationTest extends TestCase
             'total_members' => 2,
         ]);
         self::assertSame('1300', $member->fresh()->group_code);
-        self::assertSame(SiteType::PERSONAL, app(SelectSiteType::class)->current($tenantId)->siteType);
+        self::assertSame(SiteType::PERSONAL, app(SelectSiteType::class)->current($installationContext)->siteType);
 
         $job->handle(
             app(SiteTypeGroupPolicy::class),
@@ -118,14 +114,10 @@ final class SiteTypeMigrationAuthorizationTest extends TestCase
             'password',
             SiteCountryCode::AZ,
         );
-        $tenantId = (string) DB::table('accounts')
-            ->where('owner_user_id', $owner->id)
-            ->value('tenant_id');
-
-        $member = User::factory()->create(['name' => 'Ordinary Member']);
+        $installationContext = '';
+$member = User::factory()->create(['name' => 'Ordinary Member']);
         DB::table('identity_memberships')->insert([
-            'tenant_id' => $tenantId,
-            'user_id' => $member->id,
+                        'user_id' => $member->id,
             'status' => 'active',
             'created_at' => now(),
             'updated_at' => now(),
@@ -140,7 +132,6 @@ final class SiteTypeMigrationAuthorizationTest extends TestCase
             ->assertForbidden();
 
         $this->assertDatabaseMissing('identity_site_type_migrations', [
-            'tenant_id' => $tenantId,
-        ]);
+                    ]);
     }
 }

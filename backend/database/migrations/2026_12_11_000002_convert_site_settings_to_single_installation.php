@@ -19,6 +19,7 @@ return new class extends Migration
             DB::table($tableName)->whereNotIn('id', function ($query) use ($tableName): void {
                 $query->from($tableName)->selectRaw('MAX(id)');
             })->delete();
+            DB::table($tableName)->where('id', '<>', 1)->update(['id' => 1]);
         }
 
         if (Schema::hasColumn('tenant_site_profiles', 'tenant_id')) {

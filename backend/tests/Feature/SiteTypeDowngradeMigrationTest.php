@@ -9,7 +9,6 @@ use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Queue;
-use Modules\Identity\Application\Account\CurrentAccount;
 use Modules\Identity\Application\User\BootstrapOwner;
 use Modules\Identity\Application\User\SidGenerator;
 use Modules\Identity\Domain\Authorization\SiteTypeGroupPolicy;
@@ -27,10 +26,8 @@ final class SiteTypeDowngradeMigrationTest extends TestCase
     {
         Queue::fake();
         $owner = app(BootstrapOwner::class)->execute('Education Owner', 'education-owner@example.com', 'password', SiteCountryCode::AZ);
-        $account = app(CurrentAccount::class)->forUser((int) $owner->getAuthIdentifier());
-        self::assertNotNull($account);
-        $tenantId = (string) $account->tenant_id;
-        app(SelectSiteType::class)->execute($tenantId, SiteType::EDUCATION);
+        $installationContext = '';
+        app(SelectSiteType::class)->execute($installationContext, SiteType::EDUCATION);
         $member = User::factory()->create(['group_code' => '1250']);
         $manager = User::factory()->create(['group_code' => '1090']);
         $inactiveMember = User::factory()->create(['group_code' => '1250']);
@@ -40,15 +37,15 @@ final class SiteTypeDowngradeMigrationTest extends TestCase
 
         $this->actingAs($owner)->patchJson('/api/v1/settings/site', ['site_type' => 'personal', 'confirm_group_migration' => true])
             ->assertStatus(503);
-        self::assertSame(1, DB::table('identity_site_type_migrations')->where('tenant_id', $tenantId)->count());
+        self::assertSame(1, DB::table('identity_site_type_migrations')->count());
         Queue::assertPushed(ReconcileSiteTypeDowngrade::class, 1);
 
-        self::assertSame(SiteType::EDUCATION, app(SelectSiteType::class)->current($tenantId)->siteType);
+        self::assertSame(SiteType::EDUCATION, app(SelectSiteType::class)->current($installationContext)->siteType);
         Queue::assertPushed(ReconcileSiteTypeDowngrade::class);
         $this->getJson('/api/v1/user')->assertStatus(503)->assertJsonPath('error.code', 'SITE_TYPE_MIGRATION_IN_PROGRESS');
         $this->getJson('/api/v1/settings/site-type-migration')->assertOk()->assertJsonPath('migration.status', 'running');
 
-        $migrationId = (int) DB::table('identity_site_type_migrations')->where('tenant_id', $tenantId)->value('id');
+        $migrationId = (int) DB::table('identity_site_type_migrations')->value('id');
         (new ReconcileSiteTypeDowngrade($migrationId))->handle(
             app(SiteTypeGroupPolicy::class),
             app(SidGenerator::class),
@@ -61,7 +58,7 @@ final class SiteTypeDowngradeMigrationTest extends TestCase
         self::assertSame('1190', $manager->group_code);
         $inactiveMember->refresh();
         self::assertSame('1300', $inactiveMember->group_code);
-        self::assertSame(SiteType::PERSONAL, app(SelectSiteType::class)->current($tenantId)->siteType);
+        self::assertSame(SiteType::PERSONAL, app(SelectSiteType::class)->current($installationContext)->siteType);
         self::assertDatabaseHas('identity_site_type_migrations', ['id' => $migrationId, 'status' => 'completed']);
         $this->getJson('/api/v1/user')->assertOk();
     }
@@ -69,12 +66,10 @@ final class SiteTypeDowngradeMigrationTest extends TestCase
     public function test_downgrade_requires_explicit_owner_confirmation(): void
     {
         $owner = app(BootstrapOwner::class)->execute('Education Owner Two', 'education-owner-two@example.com', 'password', SiteCountryCode::AZ);
-        $account = app(CurrentAccount::class)->forUser((int) $owner->getAuthIdentifier());
-        self::assertNotNull($account);
-        $tenantId = (string) $account->tenant_id;
-        app(SelectSiteType::class)->execute($tenantId, SiteType::EDUCATION);
+        $installationContext = '';
+        app(SelectSiteType::class)->execute($installationContext, SiteType::EDUCATION);
         $this->actingAs($owner)->patchJson('/api/v1/settings/site', ['site_type' => 'personal'])
             ->assertStatus(409)->assertJsonPath('error.code', 'SITE_TYPE_GROUP_MIGRATION_CONFIRMATION_REQUIRED');
-        self::assertDatabaseMissing('identity_site_type_migrations', ['tenant_id' => $tenantId]);
+        self::assertSame(0, DB::table('identity_site_type_migrations')->count());
     }
 }

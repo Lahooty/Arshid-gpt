@@ -56,8 +56,9 @@ final class BootstrapOwner
                 'updated_at' => $createdAt,
             ])->save();
 
-            DB::table('tenant_settings')->insert([
-                'tenant_id' => $tenantId,
+            DB::table('tenant_settings')->updateOrInsert(
+                ['id' => 1],
+                [
                 'country_code' => $countryCode->value,
                 'timezone' => 'UTC',
                 'calendar_system' => 'gregorian',
@@ -66,7 +67,8 @@ final class BootstrapOwner
                 'use_24_hour_clock' => true,
                 'created_at' => $createdAt,
                 'updated_at' => $createdAt,
-            ]);
+                ],
+            );
 
             DB::table('accounts')->insert([
                 'tenant_id' => $tenantId,

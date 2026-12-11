@@ -8,7 +8,6 @@ use App\Jobs\ReconcileSiteTypeDowngrade;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Queue;
-use Modules\Identity\Application\Account\CurrentAccount;
 use Modules\Identity\Application\User\BootstrapOwner;
 use Modules\Identity\Application\User\SidGenerator;
 use Modules\Identity\Domain\Authorization\SiteTypeGroupPolicy;
@@ -34,18 +33,16 @@ final class SiteTypeChangeWarningTest extends TestCase
         );
         $this->actingAs($user);
 
-        $account = app(CurrentAccount::class)->forUser((int) $user->getAuthIdentifier());
-        self::assertNotNull($account);
-        $tenantId = (string) $account->tenant_id;
+        $installationContext = '';
         $siteTypes = app(SelectSiteType::class);
-        $siteTypes->execute($tenantId, SiteType::PERSONAL);
+        $siteTypes->execute($installationContext, SiteType::PERSONAL);
 
         $this->patchJson('/api/v1/settings/site', ['site_type' => 'commerce'])
             ->assertStatus(409)
             ->assertJsonPath('warning.code', 'commerce_activation')
             ->assertJsonPath('warning.confirmation_field', 'confirm_site_type_change');
 
-        self::assertSame(SiteType::PERSONAL, $siteTypes->current($tenantId)->siteType);
+        self::assertSame(SiteType::PERSONAL, $siteTypes->current($installationContext)->siteType);
 
         $this->patchJson('/api/v1/settings/site', [
             'site_type' => 'commerce',
@@ -53,18 +50,16 @@ final class SiteTypeChangeWarningTest extends TestCase
             'confirm_group_migration' => true,
         ])->assertStatus(202)->assertJsonPath('status', 'running');
 
-        self::assertDatabaseHas('tenant_site_profiles', ['tenant_id' => $tenantId, 'site_type' => 'personal']);
+        self::assertDatabaseHas('tenant_site_profiles', ['site_type' => 'personal']);
 
-        $migrationId = (int) DB::table('identity_site_type_migrations')
-            ->where('tenant_id', $tenantId)
-            ->value('id');
+        $migrationId = (int) DB::table('identity_site_type_migrations')->orderByDesc('id')->value('id');
         (new ReconcileSiteTypeDowngrade($migrationId))->handle(
             app(SiteTypeGroupPolicy::class),
             app(SidGenerator::class),
             app(SiteProfileRepository::class),
         );
 
-        self::assertDatabaseHas('tenant_site_profiles', ['tenant_id' => $tenantId, 'site_type' => 'commerce']);
+        self::assertDatabaseHas('tenant_site_profiles', ['site_type' => 'commerce']);
         $this->assertDatabaseHas('identity_site_type_migrations', ['id' => $migrationId, 'status' => 'completed']);
     }
 
@@ -80,11 +75,9 @@ final class SiteTypeChangeWarningTest extends TestCase
         );
         $this->actingAs($user);
 
-        $account = app(CurrentAccount::class)->forUser((int) $user->getAuthIdentifier());
-        self::assertNotNull($account);
-        $tenantId = (string) $account->tenant_id;
+        $installationContext = '';
         $siteTypes = app(SelectSiteType::class);
-        $siteTypes->execute($tenantId, SiteType::COMMERCE);
+        $siteTypes->execute($installationContext, SiteType::COMMERCE);
 
         $this->patchJson('/api/v1/settings/site', ['site_type' => 'corporate'])
             ->assertStatus(409)
@@ -92,7 +85,7 @@ final class SiteTypeChangeWarningTest extends TestCase
             ->assertJsonPath('warning.irreversible', false)
             ->assertJsonPath('warning.confirmation_field', 'confirm_site_type_change');
 
-        self::assertDatabaseHas('tenant_site_profiles', ['tenant_id' => $tenantId, 'site_type' => 'commerce']);
+        self::assertDatabaseHas('tenant_site_profiles', ['site_type' => 'commerce']);
 
         $this->patchJson('/api/v1/settings/site', [
             'site_type' => 'corporate',
@@ -100,7 +93,7 @@ final class SiteTypeChangeWarningTest extends TestCase
             'confirm_group_migration' => true,
         ])->assertStatus(202)->assertJsonPath('status', 'running');
 
-        self::assertDatabaseHas('tenant_site_profiles', ['tenant_id' => $tenantId, 'site_type' => 'commerce']);
+        self::assertDatabaseHas('tenant_site_profiles', ['site_type' => 'commerce']);
         Queue::assertPushed(ReconcileSiteTypeDowngrade::class);
     }
 }
