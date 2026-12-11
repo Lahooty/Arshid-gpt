@@ -41,9 +41,7 @@ final class UserController extends Controller
         $account = $accounts->forUser((int) $request->user()->getAuthIdentifier());
         abort_if($account === null, 403, 'Account access denied.');
 
-        $members = DB::table('identity_memberships as m')
-            ->join('users as u', 'u.id', '=', 'm.user_id')
-            ->where('m.tenant_id', (string) $account->tenant_id)
+        $members = DB::table('users as u')
             ->select([
                 'u.id',
                 'u.name',
@@ -54,9 +52,8 @@ final class UserController extends Controller
                 'u.deleted_at',
                 'u.deleted_by_user_id',
                 'u.avatar_asset_id',
-                'm.id as membership_id',
-                'm.status as membership_status',
-                'm.created_at as joined_at',
+                'u.status as membership_status',
+                'u.created_at as joined_at',
             ]);
 
         if (isset($validated['q']) && trim($validated['q']) !== '') {
@@ -69,43 +66,35 @@ final class UserController extends Controller
         }
         if (isset($validated['status'])) {
             if ($validated['status'] === 'deleted') {
-                $members->where('u.status', 'deleted')->where('m.status', 'revoked');
+                $members->where('u.status', 'deleted');
             } else {
-                $members->where('m.status', $validated['status']);
+                $members->where('u.status', $validated['status']);
             }
         }
         if (isset($validated['group_code'])) {
             $members->where('u.group_code', $validated['group_code']);
         }
         if (isset($validated['joined_from'])) {
-            $members->whereDate('m.created_at', '>=', $validated['joined_from']);
+            $members->whereDate('u.created_at', '>=', $validated['joined_from']);
         }
         if (isset($validated['joined_to'])) {
-            $members->whereDate('m.created_at', '<=', $validated['joined_to']);
+            $members->whereDate('u.created_at', '<=', $validated['joined_to']);
         }
         if (isset($validated['role_id'])) {
-            $members->where(static function ($query) use ($validated, $account): void {
-                $query->whereExists(static function ($direct) use ($validated, $account): void {
-                    $direct->selectRaw('1')->from('identity_membership_roles as mr')
-                        ->join('identity_roles as r', 'r.id', '=', 'mr.role_id')
-                        ->whereColumn('mr.membership_id', 'm.id')->where('mr.tenant_id', (string) $account->tenant_id)
-                        ->where('r.id', $validated['role_id'])->where('r.tenant_id', (string) $account->tenant_id);
-                })->orWhere(static function ($legacy) use ($validated, $account): void {
-                    $legacy->whereNotExists(static function ($direct) {
-                        $direct->selectRaw('1')->from('identity_membership_roles as mr')->whereColumn('mr.membership_id', 'm.id');
-                    })->whereExists(static function ($q) use ($validated, $account): void {
-                        $q->selectRaw('1')->from('identity_user_groups as ug')
-                            ->join('identity_group_roles as gr', 'gr.group_id', '=', 'ug.group_id')
-                            ->join('identity_roles as r', 'r.id', '=', 'gr.role_id')
-                            ->whereColumn('ug.membership_id', 'm.id')->where('r.id', $validated['role_id'])
-                            ->where('r.tenant_id', (string) $account->tenant_id);
-                    });
+            $members->where(static function ($query) use ($validated): void {
+                $query->whereExists(static function ($direct) use ($validated): void {
+                    $direct->selectRaw('1')->from('identity_user_roles as ur')
+                        ->whereColumn('ur.user_id', 'u.id')->where('ur.role_id', $validated['role_id']);
+                })->orWhereExists(static function ($group) use ($validated): void {
+                    $group->selectRaw('1')->from('identity_user_groups as ug')
+                        ->join('identity_group_roles as gr', 'gr.group_id', '=', 'ug.group_id')
+                        ->whereColumn('ug.user_id', 'u.id')->where('gr.role_id', $validated['role_id']);
                 });
             });
         }
 
         $sortColumn = match ($validated['sort'] ?? 'name') {
-            'joined_at' => 'm.created_at',
+            'joined_at' => 'u.created_at',
             'email' => 'u.email',
             default => 'u.name',
         };
@@ -113,18 +102,16 @@ final class UserController extends Controller
         $members->orderBy($sortColumn, $validated['direction'] ?? 'asc')->orderBy('u.id');
 
         $results = $members->paginate((int) ($validated['per_page'] ?? 25))->withQueryString();
-        $membershipIds = $results->getCollection()->pluck('membership_id')->map(static fn ($id): int => (int) $id)->all();
+        $userIds = $results->getCollection()->pluck('id')->map(static fn ($id): int => (int) $id)->all();
         $assignments = DB::table('identity_user_groups as ug')
             ->join('identity_groups as g', 'g.id', '=', 'ug.group_id')
             ->join('identity_group_roles as gr', 'gr.group_id', '=', 'g.id')
             ->join('identity_roles as r', 'r.id', '=', 'gr.role_id')
-            ->whereIn('ug.membership_id', $membershipIds)
-            ->where('g.tenant_id', (string) $account->tenant_id)
-            ->where('r.tenant_id', (string) $account->tenant_id)
+            ->whereIn('ug.user_id', $userIds)
             ->orderBy('g.name')
             ->orderBy('r.name')
             ->get([
-                'ug.membership_id',
+                'ug.user_id',
                 'g.id as group_id',
                 'g.name as group_name',
                 'r.id as role_id',
@@ -132,18 +119,17 @@ final class UserController extends Controller
                 'r.role_class',
                 'r.is_system',
             ])
-            ->groupBy('membership_id');
+            ->groupBy('user_id');
 
-        $directAssignments = DB::table('identity_membership_roles as mr')
-            ->join('identity_roles as r', 'r.id', '=', 'mr.role_id')
-            ->whereIn('mr.membership_id', $membershipIds)->where('mr.tenant_id', (string) $account->tenant_id)
-            ->where('r.tenant_id', (string) $account->tenant_id)
-            ->get(['mr.membership_id', 'r.id as role_id', 'r.name as role_name', 'r.role_class', 'r.is_system'])
-            ->groupBy('membership_id');
+        $directAssignments = DB::table('identity_user_roles as ur')
+            ->join('identity_roles as r', 'r.id', '=', 'ur.role_id')
+            ->whereIn('ur.user_id', $userIds)
+            ->get(['ur.user_id', 'r.id as role_id', 'r.name as role_name', 'r.role_class', 'r.is_system'])
+            ->groupBy('user_id');
 
         $results->through(function (object $member) use ($avatars, $account, $assignments, $directAssignments): array {
-            $membershipAssignments = $assignments->get((int) $member->membership_id, collect());
-            $direct = $directAssignments->get((int) $member->membership_id, collect());
+            $membershipAssignments = $assignments->get((int) $member->id, collect());
+            $direct = $directAssignments->get((int) $member->id, collect());
             $roleSource = $direct->isNotEmpty() ? $direct : $membershipAssignments;
             $memberRoles = $roleSource->unique('role_id')->map(static fn (object $assignment): array => [
                 'id' => (int) $assignment->role_id,
@@ -164,7 +150,7 @@ final class UserController extends Controller
                 : implode('، ', array_column($memberRoles, 'name'));
 
             $avatarAssetId = $member->avatar_asset_id === null ? null : (int) $member->avatar_asset_id;
-            unset($member->avatar_asset_id, $member->membership_id);
+            unset($member->avatar_asset_id);
             $member->avatar = $avatars->payload($avatarAssetId, (string) $account->tenant_id, (int) $member->id);
             if ($member->avatar !== null) {
                 $member->avatar['url'] = route('identity.users.avatar', ['userId' => (int) $member->id]);
@@ -181,13 +167,10 @@ final class UserController extends Controller
         $account = $accounts->forUser((int) $request->user()->getAuthIdentifier());
         abort_if($account === null, 403, 'Account access denied.');
 
-        $member = DB::table('identity_memberships as m')
-            ->join('users as u', 'u.id', '=', 'm.user_id')
-            ->where('m.tenant_id', (string) $account->tenant_id)
+        $member = DB::table('users as u')
             ->where('u.username', $username)
             ->first([
                 'u.id',
-                'm.id as membership_id',
                 'u.username',
                 'u.name',
                 'u.email',
@@ -201,8 +184,8 @@ final class UserController extends Controller
                 'u.password_changed_at',
                 'u.created_at',
                 'u.updated_at',
-                'm.status as membership_status',
-                'm.created_at as joined_at',
+                'u.status as membership_status',
+                'u.created_at as joined_at',
                 'u.avatar_asset_id',
             ]);
 
@@ -261,24 +244,20 @@ final class UserController extends Controller
             ? 'red'
             : ($passwordAgeDays > 45 ? 'yellow' : 'green');
 
-        $directRole = DB::table('identity_membership_roles as mr')
-            ->join('identity_roles as r', 'r.id', '=', 'mr.role_id')
-            ->where('mr.membership_id', (int) $member->membership_id)
-            ->where('mr.tenant_id', (string) $account->tenant_id)
-            ->where('r.tenant_id', (string) $account->tenant_id)
+        $directRole = DB::table('identity_user_roles as ur')
+            ->join('identity_roles as r', 'r.id', '=', 'ur.role_id')
+            ->where('ur.user_id', (int) $member->id)
             ->first(['r.id', 'r.name', 'r.role_class']);
         $roles = $directRole !== null
             ? collect([$directRole])
             : DB::table('identity_user_groups as ug')
                 ->join('identity_group_roles as gr', 'gr.group_id', '=', 'ug.group_id')
                 ->join('identity_roles as r', 'r.id', '=', 'gr.role_id')
-                ->where('ug.membership_id', (int) $member->membership_id)
-                ->where('r.tenant_id', (string) $account->tenant_id)
+                ->where('ug.user_id', (int) $member->id)
                 ->orderBy('r.name')->get(['r.id', 'r.name', 'r.role_class']);
 
         $activity = DB::table('identity_activity_logs as l')
             ->leftJoin('users as actor', 'actor.id', '=', 'l.actor_user_id')
-            ->where('l.tenant_id', (string) $account->tenant_id)
             ->where('l.target_user_id', (int) $member->id)
             ->orderByDesc('l.created_at')
             ->limit(10)
