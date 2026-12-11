@@ -73,7 +73,7 @@ final readonly class CreateContentComment
                 'updated_at' => now(),
             ]);
 
-            $this->mediaUsages->syncComment($tenantId, $commentId, $attachmentAssetIds);
+            $this->mediaUsages->syncComment($commentId, $attachmentAssetIds);
             DB::table('content_comment_moderation_history')->insert([
                 'tenant_id' => $tenantId,
                 'comment_id' => $commentId,
@@ -84,7 +84,7 @@ final readonly class CreateContentComment
                 'to_status' => 'waiting',
                 'note' => null,
                 'body_snapshot' => $normalizedBody,
-                'attachment_asset_ids_snapshot' => json_encode($this->mediaUsages->listCommentAssetIds($tenantId, $commentId), JSON_THROW_ON_ERROR),
+                'attachment_asset_ids_snapshot' => json_encode($this->mediaUsages->listCommentAssetIds($commentId, JSON_THROW_ON_ERROR),
                 'created_at' => now(),
             ]);
 
