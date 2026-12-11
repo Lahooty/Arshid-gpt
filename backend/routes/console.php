@@ -109,7 +109,7 @@ Artisan::command('media:reconcile-purges {--limit=100}', function () {
 
             PurgeMediaAsset::dispatch(
                 (string) $operation->library,
-                (string) $operation->tenant_id,
+                'primary',
                 (int) ($operation->owner_user_id ?? $operation->actor_user_id ?? 0),
                 (int) $operation->asset_id,
                 $operation->request_id !== null ? (string) $operation->request_id : null,
