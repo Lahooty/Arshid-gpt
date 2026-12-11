@@ -2,11 +2,11 @@
 
 declare(strict_types=1);
 
-namespace Modules\\Automation\\Infrastructure\\Consumers;
+namespace Modules\Automation\Infrastructure\Consumers;
 
-use App\\Infrastructure\\EventBus\\IntegrationEventPublished;
-use Illuminate\\Support\\Facades\\DB;
-use Illuminate\\Support\\Str;
+use App\Infrastructure\EventBus\IntegrationEventPublished;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use JsonException;
 
 final class CaptureCampaignTrigger
