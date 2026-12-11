@@ -252,7 +252,7 @@ final class UserManagementController extends Controller
             'group_id' => ['sometimes', 'integer', 'min:1'],
         ]);
         $created = DB::transaction(function () use ($validated, $request, $sidGenerator, $persistPerson, $registerEmailIdentity): User {
-            $settings = DB::table('site_settings')->where('id', 1)->first();
+            $settings = DB::table('site_settings')->orderBy('id')->first();
             abort_if($settings === null, 409, 'Installation settings are not configured.');
             $countryCode = SiteCountryCode::tryFrom((string) $settings->country_code);
             abort_if($countryCode === null, 409, 'Installation country configuration is invalid.');
