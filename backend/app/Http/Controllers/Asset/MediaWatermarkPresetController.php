@@ -16,7 +16,7 @@ final class MediaWatermarkPresetController extends Controller
 {
     public function index(Request $request, string $library, CurrentAccount $accounts): JsonResponse
     {
-        [$tenantId, $userId] = $this->identity($request, $library, $accounts);
+        $userId = $this->identity($request, $library, $accounts);
         $query = DB::table($this->table($library));
         if ($library === 'user') {
             $query->where('owner_user_id', $userId);
@@ -28,13 +28,12 @@ final class MediaWatermarkPresetController extends Controller
     public function store(Request $request, string $library, CurrentAccount $accounts): JsonResponse
     {
         [$tenantId, $userId] = $this->identity($request, $library, $accounts);
-        $data = $this->validated($request, $library, $tenantId, $userId);
+        $data = $this->validated($request, $library, $userId);
         $table = $this->table($library);
 
-        $id = DB::transaction(function () use ($data, $table, $library, $tenantId, $userId, $request): int {
+        $id = DB::transaction(function () use ($data, $table, $library, $userId, $request): int {
             $this->lockLogoAsset(
                 $library,
-                $tenantId,
                 $userId,
                 isset($data['logo_asset_id']) ? (int) $data['logo_asset_id'] : null,
             );
@@ -68,7 +67,7 @@ final class MediaWatermarkPresetController extends Controller
             }
 
             $id = (int) DB::table($table)->insertGetId($attributes);
-            $this->audit($library, $tenantId, $userId, 'watermark.preset.created', $id, $request);
+            $this->audit($library, $userId, 'watermark.preset.created', $id, $request);
 
             return $id;
         });
@@ -99,7 +98,7 @@ final class MediaWatermarkPresetController extends Controller
         if ($effectiveKind === 'image' && $effectiveLogoId === null) {
             abort(422, 'انتخاب لوگوی واترمارک الزامی است.');
         }
-        DB::transaction(function () use ($data, $table, $library, $tenantId, $userId, $presetId, $request, $existing): void {
+        DB::transaction(function () use ($data, $table, $library, $userId, $presetId, $request, $existing): void {
             $effectiveLogoId = array_key_exists('logo_asset_id', $data)
                 ? $data['logo_asset_id']
                 : $existing->logo_asset_id;
@@ -296,7 +295,7 @@ final class MediaWatermarkPresetController extends Controller
             return response()->json(['message' => 'قالب به مشتقات موجود ارجاع دارد و قابل حذف نیست.'], 409);
         }
 
-        DB::transaction(function () use ($query, $library, $tenantId, $userId, $presetId, $request): void {
+        DB::transaction(function () use ($query, $library, $userId, $presetId, $request): void {
             $query->delete();
             $this->audit($library, $tenantId, $userId, 'watermark.preset.deleted', $presetId, $request);
         });
@@ -305,7 +304,7 @@ final class MediaWatermarkPresetController extends Controller
     }
 
     /** @return array<string, mixed> */
-    private function validated(Request $request, string $library, string $tenantId, int $userId, bool $partial = false): array
+    private function validated(Request $request, string $library, int $userId, bool $partial = false): array
     {
         $required = $partial ? 'sometimes' : 'required';
         $rules = [
@@ -354,8 +353,7 @@ final class MediaWatermarkPresetController extends Controller
         return $data;
     }
 
-    /** @return array{0: string, 1: int} */
-    private function identity(Request $request, string $library, CurrentAccount $accounts): array
+    private function identity(Request $request, string $library, CurrentAccount $accounts): int
     {
         // Watermark is a Site Media capability only. User Gallery may receive
         // already-watermarked bytes through transfer, but cannot create or manage marks.
@@ -364,7 +362,7 @@ final class MediaWatermarkPresetController extends Controller
         $account = $accounts->forUser($userId);
         abort_if($account === null, 403, 'حساب کاربری معتبر نیست.');
 
-        return ['installation', $userId];
+        return $userId;
     }
 
     private function table(string $library): string
@@ -372,7 +370,7 @@ final class MediaWatermarkPresetController extends Controller
         return $library === 'site' ? 'site_media_watermark_presets' : 'user_media_watermark_presets';
     }
 
-    private function audit(string $library, string $tenantId, int $userId, string $action, int $presetId, Request $request): void
+    private function audit(string $library, int $userId, string $action, int $presetId, Request $request): void
     {
         $attributes = [
 'actor_user_id' => $userId,
@@ -404,7 +402,7 @@ final class MediaWatermarkPresetController extends Controller
         };
     }
 
-    private function lockLogoAsset(string $library, string $tenantId, int $userId, ?int $assetId): void
+    private function lockLogoAsset(string $library, int $userId, ?int $assetId): void
     {
         if ($assetId === null) {
             return;
