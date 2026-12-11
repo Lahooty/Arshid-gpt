@@ -34,6 +34,7 @@ final class MediaImageOperationsController extends Controller
 
         return $this->operate($request, $library, $assetId, $accounts, function (object $asset, string $contents) use ($validated, $library): array {
             $settingsQuery = DB::table($library === 'site' ? 'site_media_library_settings' : 'user_media_library_settings');
+            if ($library === 'site') { $settingsQuery->where('id', 1); }
             if ($library === 'user') {
                 $settingsQuery->where('owner_user_id', (int) $asset->owner_user_id);
             }
@@ -94,7 +95,7 @@ final class MediaImageOperationsController extends Controller
 
         return $this->operate($request, $library, $assetId, $accounts, function (object $asset, string $contents) use ($validated): array {
             $tenantId = 'primary';
-            $settingsQuery = DB::table('site_media_library_settings');
+            $settingsQuery = DB::table('site_media_library_settings')->where('id', 1);
             $settings = $settingsQuery->first();
             if ($settings === null) {
                 throw new DomainException('تنظیمات کتابخانه رسانه در دسترس نیست.');
