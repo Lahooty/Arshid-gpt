@@ -20,7 +20,7 @@ final class SiteDomainController extends Controller
         abort_if($account === null, 403, 'Account access denied.');
 
         return response()->json([
-            'domain' => $repository->get((string) $account->tenant_id)->toArray(),
+            'domain' => $repository->get()->toArray(),
         ]);
     }
 
@@ -38,10 +38,9 @@ final class SiteDomainController extends Controller
             'verification_token' => ['sometimes', 'nullable', 'string', 'max:255'],
         ]);
 
-        $tenantId = (string) $account->tenant_id;
-        $current = $repository->get($tenantId)->toArray();
+        $current = $repository->get()->toArray();
 
-        $repository->save($tenantId, new SiteDomain(
+        $repository->save(new SiteDomain(
             hostname: $validated['hostname'] ?? $current['hostname'],
             isPrimary: $validated['is_primary'] ?? $current['is_primary'],
             httpsOnly: $validated['https_only'] ?? $current['https_only'],

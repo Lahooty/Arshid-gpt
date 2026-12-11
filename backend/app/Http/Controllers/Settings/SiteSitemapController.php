@@ -20,7 +20,7 @@ final class SiteSitemapController extends Controller
         abort_if($account === null, 403, 'Account access denied.');
 
         return response()->json([
-            'sitemap' => $repository->get((string) $account->tenant_id)->toArray(),
+            'sitemap' => $repository->get()->toArray(),
         ]);
     }
 
@@ -41,10 +41,9 @@ final class SiteSitemapController extends Controller
             'change_frequency' => ['sometimes', 'in:always,hourly,daily,weekly,monthly,yearly,never'],
         ]);
 
-        $tenantId = (string) $account->tenant_id;
-        $current = $repository->get($tenantId)->toArray();
+        $current = $repository->get()->toArray();
 
-        $repository->save($tenantId, new SiteSitemap(
+        $repository->save(new SiteSitemap(
             enabled: $validated['enabled'] ?? $current['enabled'],
             includePages: $validated['include_pages'] ?? $current['include_pages'],
             includePosts: $validated['include_posts'] ?? $current['include_posts'],

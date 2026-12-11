@@ -20,7 +20,7 @@ final class SiteIdentityController extends Controller
         abort_if($account === null, 403, 'Account access denied.');
 
         return response()->json(
-            $identities->get((string) $account->tenant_id)->toArray(),
+            $identities->get()->toArray(),
         );
     }
 
@@ -44,7 +44,7 @@ final class SiteIdentityController extends Controller
             'maintenance_message' => ['sometimes', 'nullable', 'string', 'max:2000'],
         ]);
 
-        $current = $identities->get((string) $account->tenant_id)->toArray();
+        $current = $identities->get()->toArray();
         $attributes = array_merge($current, $validated);
 
         $identity = new SiteIdentity(

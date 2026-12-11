@@ -20,7 +20,7 @@ final class SiteSeoController extends Controller
         abort_if($account === null, 403, 'Account access denied.');
 
         return response()->json([
-            'seo' => $repository->get((string) $account->tenant_id)->toArray(),
+            'seo' => $repository->get()->toArray(),
         ]);
     }
 
@@ -41,10 +41,9 @@ final class SiteSeoController extends Controller
             'twitter_card' => ['sometimes', 'in:summary,summary_large_image'],
         ]);
 
-        $tenantId = (string) $account->tenant_id;
-        $current = $repository->get($tenantId)->toArray();
+        $current = $repository->get()->toArray();
 
-        $repository->save($tenantId, new SiteSeo(
+        $repository->save(new SiteSeo(
             defaultTitle: $validated['default_title'] ?? $current['default_title'],
             titleTemplate: array_key_exists('title_template', $validated) ? $validated['title_template'] : $current['title_template'],
             defaultDescription: array_key_exists('default_description', $validated) ? $validated['default_description'] : $current['default_description'],
