@@ -58,7 +58,7 @@ final class EloquentContentPageRepository implements ContentPageRepository
             ->leftJoin('users as previous_owner', 'previous_owner.id', '=', 'h.previous_owner_user_id')
             ->join('users as new_owner', 'new_owner.id', '=', 'h.new_owner_user_id')
             ->join('users as actor', 'actor.id', '=', 'h.transferred_by_user_id')
-            ->where('h.tenant_id', $tenantId)
+            
             ->where('h.content_page_id', $pageId)
             ->orderBy('h.transferred_at')
             ->orderBy('h.id')
