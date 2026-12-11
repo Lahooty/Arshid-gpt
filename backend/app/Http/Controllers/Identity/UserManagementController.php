@@ -429,7 +429,6 @@ final class UserManagementController extends Controller
 
     public function groups(Request $request): JsonResponse
     {
-        $this->assertSiteOwner($request);
         $groups = DB::table('identity_groups')->orderBy('name')->get();
 
         return response()->json(['data' => $groups->map(static function (object $group): array {
@@ -448,7 +447,6 @@ final class UserManagementController extends Controller
 
     public function createGroup(Request $request): JsonResponse
     {
-        $this->assertSiteOwner($request);
         $validated = $request->validate([
             'name' => ['required', 'string', 'min:2', 'max:100'],
             'role_ids' => ['sometimes', 'array', 'max:100'],
@@ -484,7 +482,6 @@ final class UserManagementController extends Controller
 
     public function assignGroupMember(Request $request, int $groupId): JsonResponse
     {
-        $this->assertSiteOwner($request);
         $validated = $request->validate(['user_id' => ['required', 'integer', 'min:1']]);
         abort_if(! DB::table('identity_groups')->where('id', $groupId)->exists(), 404, 'Group not found.');
         $user = DB::table('users')->where('id', (int) $validated['user_id'])->where('status', 'active')->first();
@@ -500,22 +497,12 @@ final class UserManagementController extends Controller
 
     public function removeGroupMember(Request $request, int $groupId, int $userId): JsonResponse
     {
-        $this->assertSiteOwner($request);
         abort_if(! DB::table('identity_groups')->where('id', $groupId)->exists(), 404, 'Group not found.');
         $deleted = DB::table('identity_user_groups')->where('user_id', $userId)->where('group_id', $groupId)->delete();
         abort_if($deleted === 0, 404, 'User is not assigned to this group.');
         $this->log($request, null, 'identity.group.member_removed', $userId, ['group_id' => $groupId]);
 
         return response()->json(['status' => 'removed']);
-    }
-
-    private function assertSiteOwner(Request $request): void
-    {
-        abort_unless(
-            DB::table('identity_site_owner')->where('user_id', (int) $request->user()->getAuthIdentifier())->exists(),
-            403,
-            'Only the site Owner may manage groups.',
-        );
     }
 
     public function activity(Request $request, CurrentAccount $accounts): JsonResponse

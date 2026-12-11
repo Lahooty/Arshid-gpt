@@ -17,12 +17,24 @@ final class EloquentPermissionAssignmentRepository implements PermissionAssignme
 
     public function roleDecisions(int $userId): array
     {
-        $roleIds = DB::table('identity_user_roles')->where('user_id', $userId)->pluck('role_id')->map(static fn ($id): int => (int) $id)->all();
+        $directRoleIds = DB::table('identity_user_roles')
+            ->where('user_id', $userId)
+            ->pluck('role_id');
+
+        $groupRoleIds = DB::table('identity_user_groups as ug')
+            ->join('identity_group_roles as gr', 'gr.group_id', '=', 'ug.group_id')
+            ->where('ug.user_id', $userId)
+            ->pluck('gr.role_id');
+
+        $roleIds = $directRoleIds->merge($groupRoleIds)
+            ->map(static fn ($id): int => (int) $id)
+            ->unique()
+            ->values()
+            ->all();
+
         if ($roleIds === []) {
-            $roleIds = DB::table('identity_user_groups as ug')->join('identity_group_roles as gr', 'gr.group_id', '=', 'ug.group_id')
-                ->where('ug.user_id', $userId)->pluck('gr.role_id')->map(static fn ($id): int => (int) $id)->all();
+            return [];
         }
-        if ($roleIds === []) return [];
         $rows = DB::table('identity_role_permissions')->join('identity_permissions', 'identity_permissions.id', '=', 'identity_role_permissions.permission_id')
             ->whereIn('identity_role_permissions.role_id', $roleIds)->select('identity_permissions.key', 'identity_role_permissions.effect')->get();
         $decisions = [];
@@ -58,13 +70,27 @@ final class EloquentPermissionAssignmentRepository implements PermissionAssignme
 
     public function roleGrantsAllPermissions(int $userId): bool
     {
-        $roleIds = DB::table('identity_user_roles')->where('user_id', $userId)->pluck('role_id')->all();
-        if ($roleIds === []) $roleIds = DB::table('identity_user_groups as ug')->join('identity_group_roles as gr', 'gr.group_id', '=', 'ug.group_id')->where('ug.user_id', $userId)->pluck('gr.role_id')->all();
-        return $roleIds !== [] && DB::table('identity_roles')->whereIn('id', $roleIds)->where('role_class', '!=', 'owner')->where('grants_all_permissions', true)->exists();
+        $directRoleIds = DB::table('identity_user_roles')
+            ->where('user_id', $userId)
+            ->pluck('role_id');
+
+        $groupRoleIds = DB::table('identity_user_groups as ug')
+            ->join('identity_group_roles as gr', 'gr.group_id', '=', 'ug.group_id')
+            ->where('ug.user_id', $userId)
+            ->pluck('gr.role_id');
+
+        $roleIds = $directRoleIds->merge($groupRoleIds)->unique()->values()->all();
+
+        return $roleIds !== []
+            && DB::table('identity_roles')
+                ->whereIn('id', $roleIds)
+                ->where('role_class', '!=', 'owner')
+                ->where('grants_all_permissions', true)
+                ->exists();
     }
     public function userExists(int $userId): bool
     {
-        return DB::table('users')->where('id', $userId)->exists();
+        return DB::table('users')->where('id', $userId)->where('status', 'active')->whereNull('deleted_at')->exists();
     }
     public function isOwner(int $userId): bool
     {

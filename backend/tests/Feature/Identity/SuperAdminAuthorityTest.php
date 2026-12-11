@@ -108,4 +108,42 @@ final class SuperAdminAuthorityTest extends TestCase
         $ordinaryUser = User::factory()->create();
         $this->actingAs($ordinaryUser)->getJson('/api/v1/identity/super-admins')->assertForbidden();
     }
+    public function test_super_admin_can_use_delegated_role_and_group_permissions_but_not_owner_only_controls(): void
+    {
+        $owner = app(BootstrapOwner::class)->execute(
+            'Delegating Owner',
+            'super-admin-delegated-owner@example.test',
+            'StrongPass9!',
+            SiteCountryCode::AZ,
+        );
+        $superAdmin = User::factory()->create(['name' => 'Delegated Super Admin', 'status' => 'active']);
+        $member = User::factory()->create(['name' => 'Group Member', 'status' => 'active']);
+
+        $this->actingAs($owner)->postJson('/api/v1/identity/super-admins/'.$superAdmin->id)->assertCreated();
+
+        $this->actingAs($superAdmin)->getJson('/api/v1/identity/roles')->assertOk();
+        $role = $this->postJson('/api/v1/identity/roles', [
+            'name' => 'Super Admin Managed Role',
+            'permissions' => [],
+        ])->assertCreated();
+
+        $group = $this->postJson('/api/v1/identity/groups', [
+            'name' => 'Super Admin Managed Group',
+            'role_ids' => [(int) $role->json('id')],
+        ])->assertCreated();
+
+        $this->getJson('/api/v1/identity/groups')->assertOk();
+        $this->postJson('/api/v1/identity/groups/'.$group->json('id').'/members', [
+            'user_id' => (int) $member->id,
+        ])->assertOk();
+
+        $this->putJson('/api/v1/identity/permissions/owner-only/'.$member->id, ['enabled' => true])
+            ->assertForbidden();
+
+        $this->assertDatabaseHas('identity_user_groups', [
+            'user_id' => $member->id,
+            'group_id' => $group->json('id'),
+        ]);
+    }
+
 }
