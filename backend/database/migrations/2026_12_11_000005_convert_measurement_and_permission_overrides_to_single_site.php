@@ -11,13 +11,43 @@ return new class extends Migration
 {
     public function up(): void
     {
-        if (Schema::hasTable('tenant_measurement_unit_profiles')) {
-            DB::table('tenant_measurement_unit_profiles')
-                ->whereNotIn('id', function ($query): void {
-                    $query->from('tenant_measurement_unit_profiles')->selectRaw('MAX(id)');
-                })->delete();
-            DB::table('tenant_measurement_unit_profiles')->where('id', '<>', 1)->update(['id' => 1]);
+        // Preflight all collisions before changing the schema. Data from
+        // different former tenants is never silently discarded or selected.
+        if (Schema::hasTable('tenant_measurement_unit_profiles')
+            && Schema::hasTable('site_measurement_unit_profiles')) {
+            throw new RuntimeException(
+                'Both legacy and single-installation measurement profile tables exist. '
+                .'Reconcile the schema explicitly; no records were changed.',
+            );
+        }
 
+        if (Schema::hasTable('tenant_measurement_unit_profiles')) {
+            $count = DB::table('tenant_measurement_unit_profiles')->count();
+            if ($count > 1) {
+                throw new RuntimeException(
+                    "Cannot convert measurement unit profiles: {$count} rows exist. "
+                    .'No records were deleted. Reconcile the profiles explicitly.',
+                );
+            }
+        }
+
+        if (Schema::hasTable('identity_user_permission_overrides')
+            && Schema::hasColumn('identity_user_permission_overrides', 'tenant_id')) {
+            $duplicate = DB::table('identity_user_permission_overrides')
+                ->select(['user_id', 'permission_id'])
+                ->groupBy(['user_id', 'permission_id'])
+                ->havingRaw('COUNT(*) > 1')
+                ->first();
+
+            if ($duplicate !== null) {
+                throw new RuntimeException(
+                    'Cannot remove permission override tenant scope: duplicate user/permission overrides exist. '
+                    .'No override or audit row was deleted. Reconcile conflicting allow/deny effects explicitly.',
+                );
+            }
+        }
+
+        if (Schema::hasTable('tenant_measurement_unit_profiles')) {
             if (Schema::hasColumn('tenant_measurement_unit_profiles', 'tenant_id')) {
                 Schema::table('tenant_measurement_unit_profiles', function (Blueprint $table): void {
                     $table->dropUnique('tenant_measurement_unit_profiles_tenant_id_unique');
@@ -31,20 +61,6 @@ return new class extends Migration
 
         if (Schema::hasTable('identity_user_permission_overrides')
             && Schema::hasColumn('identity_user_permission_overrides', 'tenant_id')) {
-            DB::table('identity_user_permission_overrides')
-                ->orderByDesc('id')
-                ->get()
-                ->each(function (object $row): void {
-                    $duplicate = DB::table('identity_user_permission_overrides')
-                        ->where('user_id', $row->user_id)
-                        ->where('permission_id', $row->permission_id)
-                        ->where('id', '>', $row->id)
-                        ->exists();
-                    if ($duplicate) {
-                        DB::table('identity_user_permission_overrides')->where('id', $row->id)->delete();
-                    }
-                });
-
             Schema::table('identity_user_permission_overrides', function (Blueprint $table): void {
                 $table->dropUnique('identity_user_permission_overrides_tenant_id_user_id_permission_id_unique');
                 $table->dropColumn('tenant_id');
@@ -55,21 +71,8 @@ return new class extends Migration
 
     public function down(): void
     {
-        if (Schema::hasTable('site_measurement_unit_profiles')) {
-            Schema::rename('site_measurement_unit_profiles', 'tenant_measurement_unit_profiles');
-            Schema::table('tenant_measurement_unit_profiles', function (Blueprint $table): void {
-                $table->string('tenant_id', 100)->default('legacy-site')->unique();
-                $table->index(['tenant_id', 'country_code']);
-            });
-        }
-
-        if (Schema::hasTable('identity_user_permission_overrides')
-            && ! Schema::hasColumn('identity_user_permission_overrides', 'tenant_id')) {
-            Schema::table('identity_user_permission_overrides', function (Blueprint $table): void {
-                $table->dropUnique('identity_user_permission_overrides_user_id_permission_id_unique');
-                $table->string('tenant_id', 100)->default('legacy-site');
-                $table->unique(['tenant_id', 'user_id', 'permission_id']);
-            });
-        }
+        throw new RuntimeException(
+            'Single-installation measurement and permission data cannot be safely returned to tenant scope automatically.',
+        );
     }
 };
