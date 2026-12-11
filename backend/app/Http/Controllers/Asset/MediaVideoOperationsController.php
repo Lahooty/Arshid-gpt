@@ -62,8 +62,8 @@ final class MediaVideoOperationsController extends Controller
             return response()->json(['message' => 'عملیات برش فقط برای ویدئوی MP4 و WebM پشتیبانی می‌شود.'], 422);
         }
 
-        $settingsQuery = DB::table($library === 'site' ? 'site_media_library_settings' : 'user_media_library_settings')
-            ;
+        $settingsQuery = DB::table($library === 'site' ? 'site_media_library_settings' : 'user_media_library_settings');
+        if ($library === 'site') { $settingsQuery->where('id', 1); }
         if ($library === 'user') {
             $settingsQuery->where('owner_user_id', $userId);
         }
@@ -327,7 +327,7 @@ final class MediaVideoOperationsController extends Controller
         abort_if($asset === null, 404, 'رسانه پیدا نشد.');
         abort_unless(in_array((string) $asset->mime_type, ['video/mp4', 'video/webm'], true), 422, 'واترمارک فقط برای MP4 و WebM پشتیبانی می‌شود.');
 
-        $settings = DB::table('site_media_library_settings')->first();
+        $settings = DB::table('site_media_library_settings')->where('id', 1)->first();
         abort_if($settings === null, 422, 'تنظیمات کتابخانه رسانه در دسترس نیست.');
         $policyRow = DB::table('site_media_processing_settings')->first();
         $policy = $policyRow === null ? [] : json_decode((string) $policyRow->configuration, true, 512, JSON_THROW_ON_ERROR);
