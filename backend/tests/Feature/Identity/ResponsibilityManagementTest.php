@@ -107,6 +107,7 @@ final class ResponsibilityManagementTest extends TestCase
         self::assertFalse(Schema::hasColumn('identity_responsibilities', 'tenant_id'));
         self::assertFalse(Schema::hasColumn('identity_responsibility_audit_events', 'tenant_id'));
         self::assertFalse(Schema::hasColumn('identity_user_responsibilities', 'membership_id'));
+        self::assertTrue(Schema::hasColumn('identity_user_responsibilities', 'rejected_by_user_id'));
     }
 
     public function test_scope_and_constraints_are_enforced_by_the_shared_evaluator(): void

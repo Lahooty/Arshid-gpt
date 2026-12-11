@@ -128,7 +128,7 @@ final class ManageResponsibilities
             if ($existing !== null && in_array($existing->status, ['pending', 'active'], true)) abort(409, 'This responsibility is already assigned or awaiting approval.');
             $now = now();
             $values = ['status' => 'pending', 'assigned_by_user_id' => $actorUserId, 'approved_by_user_id' => null,
-                'revoked_by_user_id' => null, 'assigned_at' => $now, 'approved_at' => null, 'revoked_at' => null, 'updated_at' => $now];
+                'revoked_by_user_id' => null, 'rejected_by_user_id' => null, 'assigned_at' => $now, 'approved_at' => null, 'revoked_at' => null, 'rejected_at' => null, 'updated_at' => $now];
             if ($existing !== null) {
                 DB::table('identity_user_responsibilities')->where('id', $existing->id)->update($values);
                 $id = (int) $existing->id;
@@ -160,7 +160,7 @@ final class ManageResponsibilities
             abort_if($assignment === null, 404, 'Responsibility assignment not found.');
             abort_unless($assignment->status === 'pending', 409, 'Only pending assignments can be rejected.');
             abort_if((int) $assignment->assigned_by_user_id === $reviewerUserId, 403, 'The requester cannot reject their own assignment.');
-            DB::table('identity_user_responsibilities')->where('id', $assignmentId)->update(['status' => 'rejected', 'revoked_by_user_id' => $reviewerUserId, 'revoked_at' => now(), 'updated_at' => now()]);
+            DB::table('identity_user_responsibilities')->where('id', $assignmentId)->update(['status' => 'rejected', 'rejected_by_user_id' => $reviewerUserId, 'rejected_at' => now(), 'updated_at' => now()]);
             $this->audit->record($reviewerUserId, 'responsibility.assignment_rejected', (int) $assignment->user_id, (int) $assignment->responsibility_id, $assignmentId, $reason === null ? [] : ['reason' => $reason]);
             return (array) DB::table('identity_user_responsibilities')->where('id', $assignmentId)->first();
         });

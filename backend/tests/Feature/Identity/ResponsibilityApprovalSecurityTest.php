@@ -80,7 +80,7 @@ final class ResponsibilityApprovalSecurityTest extends TestCase
         $assignmentId = $this->assign($manager, $subject, $owner, 'rejected-assignment', [['key' => 'catalog.product.view', 'effect' => 'allow']]);
         $this->actingAs($owner)->postJson("/api/v1/identity/responsibility-assignments/{$assignmentId}/reject", ['reason' => 'Insufficient business justification'])
             ->assertOk()->assertJsonPath('assignment.status', 'rejected');
-        $this->assertDatabaseHas('identity_user_responsibilities', ['id' => $assignmentId, 'status' => 'rejected', 'revoked_by_user_id' => $owner->id]);
+        $this->assertDatabaseHas('identity_user_responsibilities', ['id' => $assignmentId, 'status' => 'rejected', 'rejected_by_user_id' => $owner->id]);
         $this->assertDatabaseHas('identity_responsibility_audit_events', ['subject_user_id' => $subject->id, 'event_key' => 'responsibility.assignment_rejected']);
         $authorization = new AuthorizationService(new EloquentPermissionAssignmentRepository, new PermissionReducer);
         self::assertFalse($authorization->allowsForContext((int) $subject->id, 'catalog.product.view', []));

@@ -11,6 +11,23 @@ return new class extends Migration
 {
     public function up(): void
     {
+        Schema::table('identity_user_responsibilities', function (Blueprint $table): void {
+            $table->foreignId('rejected_by_user_id')->nullable()->constrained('users')->nullOnDelete();
+            $table->timestamp('rejected_at')->nullable();
+        });
+
+        DB::table('identity_membership_responsibilities as mr')
+            ->join('identity_memberships as m', 'm.id', '=', 'mr.membership_id')
+            ->whereNotNull('mr.rejected_by_user_id')
+            ->select(['m.user_id', 'mr.responsibility_id', 'mr.rejected_by_user_id', 'mr.rejected_at'])
+            ->get()
+            ->each(function (object $row): void {
+                DB::table('identity_user_responsibilities')
+                    ->where('user_id', $row->user_id)
+                    ->where('responsibility_id', $row->responsibility_id)
+                    ->update(['rejected_by_user_id' => $row->rejected_by_user_id, 'rejected_at' => $row->rejected_at]);
+            });
+
         if (DB::table('identity_responsibilities')->select('code')->groupBy('code')->havingRaw('COUNT(*) > 1')->exists()) {
             throw new RuntimeException('Duplicate responsibility codes exist. Reconcile them before removing tenant scope.');
         }
@@ -49,6 +66,11 @@ return new class extends Migration
 
     public function down(): void
     {
+        Schema::table('identity_user_responsibilities', function (Blueprint $table): void {
+            $table->dropConstrainedForeignId('rejected_by_user_id');
+            $table->dropColumn('rejected_at');
+        });
+
         Schema::table('identity_responsibility_audit_events', function (Blueprint $table): void {
             $table->dropForeign(['assignment_id']);
         });
