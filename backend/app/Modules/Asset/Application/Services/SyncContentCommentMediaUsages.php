@@ -19,7 +19,7 @@ final class SyncContentCommentMediaUsages
 
         if ($assetIds !== []) {
             $available = DB::table('site_media_assets')
-                ->where('tenant_id', $tenantId)
+                
                 ->whereNull('deleted_at')
                 ->where('processing_status', '<>', 'transfer_pending')
                 ->whereIn('id', $assetIds)
@@ -36,7 +36,7 @@ final class SyncContentCommentMediaUsages
         }
 
         DB::table('site_media_usages')
-            ->where('tenant_id', $tenantId)
+            
             ->where('content_type', 'content_comment')
             ->where('content_id', (string) $commentId)
             ->delete();
@@ -67,7 +67,7 @@ final class SyncContentCommentMediaUsages
 
         $result = [];
         foreach (DB::table('site_media_usages')
-            ->where('tenant_id', $tenantId)
+            
             ->where('content_type', 'content_comment')
             ->whereIn('content_id', array_map('strval', $commentIds))
             ->orderBy('usage_key')
@@ -82,7 +82,7 @@ final class SyncContentCommentMediaUsages
     public function listCommentAssetIds(string $tenantId, int $commentId): array
     {
         return DB::table('site_media_usages')
-            ->where('tenant_id', $tenantId)
+            
             ->where('content_type', 'content_comment')
             ->where('content_id', (string) $commentId)
             ->orderBy('usage_key')
