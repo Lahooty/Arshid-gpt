@@ -1100,7 +1100,6 @@ final class MediaLibraryApiTest extends TestCase
         self::assertGreaterThan(now()->timestamp, $scheduledAt);
         Queue::assertPushed(PurgeMediaAsset::class, static fn (PurgeMediaAsset $job): bool => (
             $job->library === 'site'
-            && $job->tenantId === $tenantId
             && $job->ownerUserId === (int) $owner->id
             && $job->assetId === $assetId
         ));
@@ -1209,7 +1208,7 @@ final class MediaLibraryApiTest extends TestCase
             'deleted_at' => now()->subDays(31),
         ]);
 
-        (new PurgeMediaAsset('site', $tenantId, (int) $owner->id, $assetId, 'purge-test-request'))->handle();
+        (new PurgeMediaAsset('site', (int) $owner->id, $assetId, 'purge-test-request'))->handle();
 
         self::assertDatabaseMissing('site_media_assets', ['id' => $assetId]);
         Storage::disk('media_private')->assertMissing((string) $asset->original_path);
@@ -1247,7 +1246,7 @@ final class MediaLibraryApiTest extends TestCase
             'deleted_at' => now()->subDays(31),
         ]);
 
-        (new PurgeMediaAsset('site', $tenantId, (int) $owner->id, $assetId))->handle();
+        (new PurgeMediaAsset('site', (int) $owner->id, $assetId))->handle();
 
         self::assertDatabaseHas('site_media_assets', ['id' => $assetId]);
         self::assertTrue(Storage::disk('media_private')->exists((string) $asset->original_path));
@@ -1278,7 +1277,7 @@ final class MediaLibraryApiTest extends TestCase
             'deleted_at' => now()->subDays(31),
         ]);
 
-        (new PurgeMediaAsset('site', $tenantId, (int) $owner->id, $assetId, 'site-watermark-reference-purge-test'))->handle();
+        (new PurgeMediaAsset('site', (int) $owner->id, $assetId, 'site-watermark-reference-purge-test'))->handle();
 
         self::assertDatabaseHas('site_media_assets', ['id' => $assetId]);
         self::assertDatabaseHas('site_media_watermark_presets', [
@@ -1439,7 +1438,7 @@ final class MediaLibraryApiTest extends TestCase
             'deleted_at' => now()->subDays(31),
         ]);
 
-        (new PurgeMediaAsset('user', $tenantId, (int) $owner->id, $assetId, 'user-purge-test'))->handle();
+        (new PurgeMediaAsset('user', (int) $owner->id, $assetId, 'user-purge-test'))->handle();
 
         self::assertDatabaseMissing('user_media_assets', [
             'owner_user_id' => $owner->id,
@@ -1478,7 +1477,7 @@ final class MediaLibraryApiTest extends TestCase
         self::assertNotNull($asset);
         DB::table('user_media_assets')->where('id', $assetId)->update(['deleted_at' => now()->subDays(31)]);
 
-        (new PurgeMediaAsset('user', $tenantId, (int) $owner->id, $assetId, 'avatar-reference-purge-test'))->handle();
+        (new PurgeMediaAsset('user', (int) $owner->id, $assetId, 'avatar-reference-purge-test'))->handle();
 
         self::assertDatabaseHas('user_media_assets', [
             'owner_user_id' => $owner->id,
@@ -1523,7 +1522,7 @@ final class MediaLibraryApiTest extends TestCase
             'deleted_at' => now()->subDays(31),
         ]);
 
-        (new PurgeMediaAsset('user', $tenantId, (int) $owner->id, $assetId, 'user-watermark-reference-purge-test'))->handle();
+        (new PurgeMediaAsset('user', (int) $owner->id, $assetId, 'user-watermark-reference-purge-test'))->handle();
 
         self::assertDatabaseHas('user_media_assets', [
             'owner_user_id' => $owner->id,
@@ -1598,7 +1597,7 @@ final class MediaLibraryApiTest extends TestCase
         );
         Storage::getFacadeRoot()->set('media_private', $disk);
 
-        $job = new PurgeMediaAsset('site', $tenantId, (int) $owner->id, $assetId, 'partial-purge-request');
+        $job = new PurgeMediaAsset('site', (int) $owner->id, $assetId, 'partial-purge-request');
         try {
             $job->handle();
             self::fail('The first purge attempt must propagate the storage failure for queue retry.');
