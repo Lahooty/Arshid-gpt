@@ -41,6 +41,16 @@ return new class extends Migration
                     .'No records were deleted. Reconcile the records explicitly, then rerun migrations.',
                 );
             }
+
+            // Preserve the legacy singleton-row convention used by settings
+            // repositories. This changes only the primary key of the sole row;
+            // it never selects one row from several or deletes another row.
+            if ($count === 1) {
+                $recordId = DB::table($tableName)->value('id');
+                if ((int) $recordId !== 1) {
+                    DB::table($tableName)->where('id', $recordId)->update(['id' => 1]);
+                }
+            }
         }
 
         // Check every table-name collision before changing any table so a
