@@ -537,8 +537,8 @@ final class MediaLibraryController extends Controller
         }
         $finalChecksum = hash('sha256', $finalContents);
         $basePath = $isAvatar
-            ? "user-media/{$tenantId}/{$userId}/avatars"
-            : ($library === 'site' ? "site-media/{$tenantId}" : "user-media/{$tenantId}/{$userId}");
+            ? "user-media/{$userId}/avatars"
+            : ($library === 'site' ? "site-media" : "user-media/{$userId}");
         $pathPrefix = $isAvatar ? $basePath : $basePath.'/'.$this->mediaCategory($sourceMime);
 
         if ((bool) $settings->use_date_path) {
@@ -1690,7 +1690,6 @@ final class MediaLibraryController extends Controller
         }
 
         $asset = SiteMediaAsset::query()
-             $site->tenant_id)
             ->where('processing_status', 'ready')
             ->find((int) $assetId);
 
@@ -1699,7 +1698,6 @@ final class MediaLibraryController extends Controller
         }
 
         $publishedPageIds = DB::table('site_media_usages')
-             $site->tenant_id)
             ->where('asset_id', (int) $asset->id)
             ->where('content_type', 'content_page')
             ->pluck('content_id')
@@ -1708,7 +1706,6 @@ final class MediaLibraryController extends Controller
             ->all();
 
         $isPublishedUsage = $publishedPageIds !== [] && DB::table('content_pages')
-             $site->tenant_id)
             ->where('status', 'published')
             ->whereIn('id', $publishedPageIds)
             ->exists();
@@ -1722,7 +1719,6 @@ final class MediaLibraryController extends Controller
         ]);
         $variant = (string) ($validated['variant'] ?? 'medium');
         $derivative = DB::table('site_media_derivatives')
-             $site->tenant_id)
             ->where('asset_id', (int) $asset->id)
             ->where('status', 'ready')
             ->where('variant', $variant)
@@ -1731,7 +1727,6 @@ final class MediaLibraryController extends Controller
 
         if ($derivative === null && $variant !== 'webp') {
             $derivative = DB::table('site_media_derivatives')
-                 $site->tenant_id)
                 ->where('asset_id', (int) $asset->id)
                 ->where('status', 'ready')
                 ->where('variant', 'webp')
@@ -3846,7 +3841,7 @@ final class MediaLibraryController extends Controller
         $account = $accounts->forUser((int) $user->getAuthIdentifier());
         abort_if($account === null, 403, 'Account access denied.');
 
-        return [(string) $account->tenant_id, (int) $user->getAuthIdentifier()];
+        return ['installation', (int) $user->getAuthIdentifier()];
     }
 
     private function library(Request|string $request): string
