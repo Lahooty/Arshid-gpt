@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Modules\Asset\Infrastructure\Persistence\Models;
 
-use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -24,14 +23,6 @@ final class SiteMediaFolder extends Model
     protected function casts(): array
     {
         return ['sort_order' => 'integer', 'is_system' => 'boolean'];
-    }
-
-    /** @param Builder<SiteMediaFolder> $query
-     * @return Builder<SiteMediaFolder>
-     */
-    public function scopeForTenant(Builder $query, string $tenantId): Builder
-    {
-        return $query;
     }
 
     /** @return BelongsTo<SiteMediaFolder, $this> */
