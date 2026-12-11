@@ -2,18 +2,18 @@
 
 declare(strict_types=1);
 
-namespace Tests\Feature\Automation;
+namespace Tests\\Feature\\Automation;
 
-use App\Jobs\PrepareAutomationCampaignRun;
-use Illuminate\Foundation\Testing\RefreshDatabase;
-use Illuminate\Support\Carbon;
-use Illuminate\Support\Facades\Artisan;
-use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Queue;
-use Illuminate\Support\Str;
-use Modules\Identity\Application\User\BootstrapOwner;
-use Modules\Settings\Domain\Site\SiteCountryCode;
-use Tests\TestCase;
+use App\\Jobs\\PrepareAutomationCampaignRun;
+use Illuminate\\Foundation\\Testing\\RefreshDatabase;
+use Illuminate\\Support\\Carbon;
+use Illuminate\\Support\\Facades\\Artisan;
+use Illuminate\\Support\\Facades\\DB;
+use Illuminate\\Support\\Facades\\Queue;
+use Illuminate\\Support\\Str;
+use Modules\\Identity\\Application\\User\\BootstrapOwner;
+use Modules\\Settings\\Domain\\Site\\SiteCountryCode;
+use Tests\\TestCase;
 
 final class AutomationCampaignQueueTest extends TestCase
 {
@@ -24,11 +24,10 @@ final class AutomationCampaignQueueTest extends TestCase
         Queue::fake();
 
         $owner = app(BootstrapOwner::class)->execute('Queue Owner', 'automation-queue@example.test', 'password', SiteCountryCode::AZ);
-        $tenantId = (string) DB::table('accounts')->where('owner_user_id', $owner->id)->value('tenant_id');
-        $campaignId = $this->createActiveCampaign($owner->id, $tenantId);
+        $campaignId = $this->createActiveCampaign($owner->id);
 
-        $dueRunId = $this->createRun($tenantId, $campaignId, 1, 'due-run', now()->subMinute());
-        $this->createRun($tenantId, $campaignId, 1, 'future-run', now()->addHour());
+        $dueRunId = $this->createRun($campaignId, 1, 'due-run', now()->subMinute());
+        $this->createRun($campaignId, 1, 'future-run', now()->addHour());
 
         self::assertSame(0, Artisan::call('automation:dispatch-due-runs'));
         $this->assertDatabaseHas('automation_campaign_runs', ['id' => $dueRunId, 'status' => 'queued']);
@@ -39,11 +38,10 @@ final class AutomationCampaignQueueTest extends TestCase
     public function test_prepare_job_freezes_campaign_configuration_and_is_idempotent(): void
     {
         $owner = app(BootstrapOwner::class)->execute('Prepare Owner', 'automation-prepare@example.test', 'password', SiteCountryCode::AZ);
-        $tenantId = (string) DB::table('accounts')->where('owner_user_id', $owner->id)->value('tenant_id');
-        $campaignId = $this->createActiveCampaign($owner->id, $tenantId);
-        $runId = $this->createRun($tenantId, $campaignId, 1, 'prepare-run', now()->subMinute(), 'queued');
+        $campaignId = $this->createActiveCampaign($owner->id);
+        $runId = $this->createRun($campaignId, 1, 'prepare-run', now()->subMinute(), 'queued');
 
-        $job = new PrepareAutomationCampaignRun($tenantId, $runId);
+        $job = new PrepareAutomationCampaignRun($runId);
         $job->handle();
         $job->handle();
 
@@ -57,12 +55,11 @@ final class AutomationCampaignQueueTest extends TestCase
     public function test_prepare_job_cancels_run_when_campaign_version_no_longer_matches(): void
     {
         $owner = app(BootstrapOwner::class)->execute('Stale Owner', 'automation-stale@example.test', 'password', SiteCountryCode::AZ);
-        $tenantId = (string) DB::table('accounts')->where('owner_user_id', $owner->id)->value('tenant_id');
-        $campaignId = $this->createActiveCampaign($owner->id, $tenantId);
+        $campaignId = $this->createActiveCampaign($owner->id);
         DB::table('automation_campaigns')->where('id', $campaignId)->update(['version' => 2]);
-        $runId = $this->createRun($tenantId, $campaignId, 1, 'stale-run', now()->subMinute(), 'queued');
+        $runId = $this->createRun($campaignId, 1, 'stale-run', now()->subMinute(), 'queued');
 
-        (new PrepareAutomationCampaignRun($tenantId, $runId))->handle();
+        (new PrepareAutomationCampaignRun($runId))->handle();
 
         $this->assertDatabaseHas('automation_campaign_runs', [
             'id' => $runId,
@@ -71,12 +68,11 @@ final class AutomationCampaignQueueTest extends TestCase
         ]);
     }
 
-    private function createActiveCampaign(int $ownerId, string $tenantId): string
+    private function createActiveCampaign(int $ownerId): string
     {
         $id = (string) Str::uuid();
         DB::table('automation_campaigns')->insert([
             'id' => $id,
-            'tenant_id' => $tenantId,
             'name' => 'Queue test campaign',
             'trigger_type' => 'event',
             'trigger_config' => json_encode(['event_type' => 'customer.created'], JSON_THROW_ON_ERROR),
@@ -95,7 +91,6 @@ final class AutomationCampaignQueueTest extends TestCase
     }
 
     private function createRun(
-        string $tenantId,
         string $campaignId,
         int $version,
         string $key,
@@ -105,7 +100,6 @@ final class AutomationCampaignQueueTest extends TestCase
         $id = (string) Str::uuid();
         DB::table('automation_campaign_runs')->insert([
             'id' => $id,
-            'tenant_id' => $tenantId,
             'campaign_id' => $campaignId,
             'campaign_version' => $version,
             'idempotency_key' => $key,
