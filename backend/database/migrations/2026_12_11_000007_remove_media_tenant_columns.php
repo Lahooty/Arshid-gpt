@@ -25,7 +25,7 @@ return new class extends Migration
         'user_media_audit_events' => ['user_media_audit_lookup'],
         'media_asset_transfer_lineages' => ['media_asset_transfer_transition_unique', 'media_asset_transfer_lineage_destination_lookup', 'media_asset_transfer_lineage_source_lookup'],
         'media_asset_purge_operations' => ['media_purge_asset_lookup'],
-        'media_upload_idempotencies' => ['media_upload_idempotencies_tenant_id_library_owner_scope_idempotency_key_unique', 'media_upload_idempotency_asset_idx'],
+        'media_upload_idempotencies' => ['media_upload_idempotency_scope_unique', 'media_upload_idempotency_asset_idx'],
         'site_media_library_settings' => ['site_media_settings_tenant_unique'],
         'user_media_library_settings' => ['user_media_settings_owner_unique'],
         'site_media_processing_settings' => ['site_media_processing_settings_tenant_id_unique'],
