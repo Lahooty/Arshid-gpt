@@ -1533,7 +1533,7 @@ final class MediaLibraryController extends Controller
         CurrentAccount $accounts,
         DeleteMediaAssetVersion $deleteVersion,
     ): JsonResponse {
-        [$tenantId, $userId] = $this->identity($request, $accounts);
+        [, $userId] = $this->identity($request, $accounts);
         $library = $this->library($library);
         $result = $deleteVersion->execute(
             $library,
