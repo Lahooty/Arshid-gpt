@@ -39,7 +39,6 @@ Artisan::command('media:reconcile-purges {--limit=100}', function () {
                         $blocked->where('status', 'blocked')->whereExists(function ($lineage): void {
                             $lineage->select(DB::raw(1))
                                 ->from('media_asset_transfer_lineages')
-                                ->whereColumn('media_asset_transfer_lineages.tenant_id', 'media_asset_purge_operations.tenant_id')
                                 ->whereColumn('media_asset_transfer_lineages.source_library', 'media_asset_purge_operations.library')
                                 ->whereColumn('media_asset_transfer_lineages.source_asset_id', 'media_asset_purge_operations.asset_id')
                                 ->where('media_asset_transfer_lineages.operation', 'move');
@@ -77,7 +76,6 @@ Artisan::command('media:reconcile-purges {--limit=100}', function () {
             }
 
             $lineageQuery = DB::table('media_asset_transfer_lineages')
-                ->where('tenant_id', (string) $operation->tenant_id)
                 ->where('source_library', (string) $operation->library)
                 ->where('source_asset_id', (int) $operation->asset_id)
                 ->where('operation', 'move');
@@ -96,7 +94,7 @@ Artisan::command('media:reconcile-purges {--limit=100}', function () {
             if ($needsRollback) {
                 app(RollbackMediaAssetTransfer::class)->execute(
                     (string) $operation->library,
-                    (string) $operation->tenant_id,
+                    'primary',
                     (int) ($operation->owner_user_id ?? $operation->actor_user_id ?? 0),
                     (int) $operation->asset_id,
                     (string) $lineage->destination_library,
