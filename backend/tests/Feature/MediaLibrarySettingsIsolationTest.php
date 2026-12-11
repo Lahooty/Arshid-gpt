@@ -172,6 +172,7 @@ final class MediaLibrarySettingsIsolationTest extends TestCase
             
             ->where('id', (int) $siteUpload->json('asset.id'))
             ->update(['byte_size' => 1048576]);
+        DB::table('user_media_assets')->where('id', (int) $userUpload->json('asset.id'))->update(['deleted_at' => now()]);
 
         $this->patchJson('/api/v1/media/user/settings', ['storage_quota_bytes' => 1048576])->assertOk();
         $this->postJson('/api/v1/media/user/assets', [
