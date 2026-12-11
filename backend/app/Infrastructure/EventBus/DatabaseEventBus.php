@@ -10,8 +10,8 @@ final class DatabaseEventBus implements EventBus
         private readonly OutboxMessageWriter $writer,
     ) {}
 
-    public function publish(IntegrationEvent $event, string $tenantId): string
+    public function publish(IntegrationEvent $event): string
     {
-        return $this->writer->record($event, $tenantId);
+        return $this->writer->record($event);
     }
 }
