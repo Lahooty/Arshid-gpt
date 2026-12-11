@@ -12,6 +12,14 @@ final class InstallationSetupTest extends TestCase
 {
     use RefreshDatabase;
 
+    public function test_browser_setup_route_renders_the_persian_installation_form(): void
+    {
+        $this->get('/setup')
+            ->assertOk()
+            ->assertSee('راه‌اندازی آرشیدا')
+            ->assertSee('ایجاد سایت و حساب مالک');
+    }
+
     public function test_setup_status_reports_an_unconfigured_installation(): void
     {
         $this->getJson('/setup')
