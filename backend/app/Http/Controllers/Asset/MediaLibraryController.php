@@ -732,7 +732,6 @@ final class MediaLibraryController extends Controller
                     try {
                         app(GenerateMediaDerivatives::class)->execute(
                             $library,
-                            $tenantId,
                             $userId,
                             (int) $asset->id,
                             $storagePath,
