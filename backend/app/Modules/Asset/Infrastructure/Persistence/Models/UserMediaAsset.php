@@ -12,8 +12,7 @@ use Illuminate\Database\Eloquent\SoftDeletes;
 
 /**
  * @property int $id
- * @property string $tenant_id
- * @property int $owner_user_id
+ *  * @property int $owner_user_id
  * @property int|null $folder_id
  * @property string $original_name
  * @property string $mime_type
@@ -32,7 +31,7 @@ final class UserMediaAsset extends Model
     protected $table = 'user_media_assets';
 
     protected $fillable = [
-        'tenant_id', 'owner_user_id', 'folder_id', 'original_name',
+        'owner_user_id', 'folder_id', 'original_name',
         'mime_type', 'extension', 'byte_size', 'source_byte_size', 'checksum_sha256', 'source_checksum_sha256', 'width',
         'height', 'storage_disk', 'original_path', 'processing_status',
         'upload_key', 'metadata',
@@ -54,7 +53,7 @@ final class UserMediaAsset extends Model
      */
     public function scopeForOwner(Builder $query, string $tenantId, int $ownerUserId): Builder
     {
-        return $query->where('tenant_id', $tenantId)->where('owner_user_id', $ownerUserId);
+        return $query->where('owner_user_id', $ownerUserId);
     }
 
     /** @return BelongsTo<UserMediaFolder, $this> */
