@@ -14,6 +14,7 @@ final class ReplaceUserRole
         return DB::transaction(function () use ($actorId, $targetUserId, $newRoleId, $ipAddress, $userAgent): array {
             abort_if($actorId === $targetUserId, 422, 'You cannot change your own role.');
             abort_if(DB::table('identity_site_owner')->where('user_id', $targetUserId)->exists(), 403, 'The site owner role is immutable.');
+            abort_unless(DB::table('users')->where('id', $targetUserId)->where('status', 'active')->whereNull('deleted_at')->exists(), 404, 'Active user not found.');
             abort_if(DB::table('identity_super_admins')->where('user_id', $targetUserId)->where('status', 'active')->exists(), 403, 'Super Admin authority cannot be changed through ordinary role management.');
             $role = DB::table('identity_roles')->where('id', $newRoleId)->lockForUpdate()->first();
             abort_if($role === null, 404, 'Role not found.');

@@ -29,7 +29,7 @@ final class UserController extends Controller
         $validated = $request->validate([
             'per_page' => ['sometimes', 'integer', 'min:1', 'max:100'],
             'q' => ['sometimes', 'string', 'max:160'],
-            'status' => ['sometimes', 'in:active,inactive,suspended,pending,revoked,deleted'],
+            'status' => ['sometimes', 'in:active,suspended,deleted'],
             'group_code' => ['sometimes', 'string', 'size:4'],
             'role_id' => ['sometimes', 'integer', 'min:1'],
             'joined_from' => ['sometimes', 'date'],
@@ -48,12 +48,11 @@ final class UserController extends Controller
                 'u.email',
                 'u.username',
                 'u.group_code',
-                'u.status as identity_status',
+                'u.status',
                 'u.deleted_at',
                 'u.deleted_by_user_id',
                 'u.avatar_asset_id',
-                'u.status as membership_status',
-                'u.created_at as joined_at',
+                                'u.created_at as joined_at',
             ]);
 
         if (isset($validated['q']) && trim($validated['q']) !== '') {
@@ -128,16 +127,16 @@ final class UserController extends Controller
             ->groupBy('user_id');
 
         $results->through(function (object $member) use ($avatars, $account, $assignments, $directAssignments): array {
-            $membershipAssignments = $assignments->get((int) $member->id, collect());
+            $groupRoleAssignments = $assignments->get((int) $member->id, collect());
             $direct = $directAssignments->get((int) $member->id, collect());
-            $roleSource = $direct->isNotEmpty() ? $direct : $membershipAssignments;
+            $roleSource = $direct->isNotEmpty() ? $direct : $groupRoleAssignments;
             $memberRoles = $roleSource->unique('role_id')->map(static fn (object $assignment): array => [
                 'id' => (int) $assignment->role_id,
                 'name' => (string) $assignment->role_name,
                 'role_class' => (string) $assignment->role_class,
                 'is_system' => (bool) $assignment->is_system,
             ])->values()->all();
-            $memberGroups = $membershipAssignments->unique('group_id')->map(static fn (object $assignment): array => [
+            $memberGroups = $groupRoleAssignments->unique('group_id')->map(static fn (object $assignment): array => [
                 'id' => (int) $assignment->group_id,
                 'name' => (string) $assignment->group_name,
             ])->values()->all();
@@ -174,7 +173,7 @@ final class UserController extends Controller
                 'u.username',
                 'u.name',
                 'u.email',
-                'u.status as identity_status',
+                'u.status',
                 'u.deleted_at',
                 'u.deleted_by_user_id',
                 'u.group_code',
@@ -184,8 +183,7 @@ final class UserController extends Controller
                 'u.password_changed_at',
                 'u.created_at',
                 'u.updated_at',
-                'u.status as membership_status',
-                'u.created_at as joined_at',
+                                'u.created_at as joined_at',
                 'u.avatar_asset_id',
             ]);
 
@@ -290,9 +288,8 @@ final class UserController extends Controller
                 'username' => (string) $member->username,
                 'name' => (string) $member->name,
                 'email' => (string) $member->email,
-                'identity_status' => (string) $member->identity_status,
-                'membership_status' => (string) $member->membership_status,
-                'deleted_at' => $member->deleted_at,
+                'status' => (string) $member->status,
+                                'deleted_at' => $member->deleted_at,
                 'deleted_by_user_id' => $member->deleted_by_user_id === null ? null : (int) $member->deleted_by_user_id,
                 'group_code' => $member->group_code,
                 'email_verified' => $member->email_verified_at !== null,
@@ -372,10 +369,7 @@ final class UserController extends Controller
         abort_if($account === null, 403, 'Account access denied.');
 
         if ($requireMembership) {
-            $member = DB::table('identity_memberships')
-                ->where('tenant_id', (string) $account->tenant_id)
-                ->where('user_id', $userId)
-                ->exists();
+            $member = DB::table('users')->where('id', $userId)->whereIn('status', ['active', 'suspended'])->whereNull('deleted_at')->exists();
             abort_unless($member, 404);
         }
 

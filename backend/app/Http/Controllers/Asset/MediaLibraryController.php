@@ -1832,10 +1832,7 @@ final class MediaLibraryController extends Controller
                 ->whereNull('a.deleted_at')
                 ->select('a.owner_user_id');
 
-        $owners = DB::table('users as u')
-            ->join('identity_memberships as m', 'm.user_id', '=', 'u.id')
-            ->where('m.tenant_id', $tenantId)
-            ->whereIn('u.id', $ownersQuery)
+        $owners = DB::table('users as u')->where('u.status', 'active')->whereNull('u.deleted_at')->whereIn('u.id', $ownersQuery)
             ->when(isset($filters['q']) && trim($filters['q']) !== '', static function ($query) use ($filters): void {
                 $term = '%'.addcslashes(trim($filters['q']), '%_\\\\').'%';
                 $query->where(static function ($search) use ($term, $filters): void {
@@ -2285,11 +2282,7 @@ final class MediaLibraryController extends Controller
 
             $sourceOwnerId = (int) $source->owner_user_id;
 
-            if (! DB::table('identity_memberships')
-                ->where('tenant_id', $tenantId)
-                ->where('user_id', $sourceOwnerId)
-                ->where('status', 'active')
-                ->exists()) {
+            if (! DB::table('users')->where('id', $sourceOwnerId)->where('status', 'active')->whereNull('deleted_at')->exists()) {
                 $item = [
                     'asset_id' => $assetId,
                     'source_owner_user_id' => null,
@@ -2708,7 +2701,7 @@ final class MediaLibraryController extends Controller
                         }
                         $ownerId = (int) $asset->getAttribute('owner_user_id');
 
-                        if (! DB::table('identity_memberships')->where('tenant_id', $tenantId)->where('user_id', $ownerId)->where('status', 'active')->exists()) {
+                        if (! DB::table('users')->where('id', $ownerId)->where('status', 'active')->whereNull('deleted_at')->exists()) {
 
                             return ['asset_id' => $assetId, 'source_owner_user_id' => null, 'status' => 'failed', 'code' => 'OWNER_NOT_IN_TENANT'];
                         }
@@ -2984,7 +2977,7 @@ final class MediaLibraryController extends Controller
                             return ['asset_id' => $assetId, 'source_owner_user_id' => null, 'status' => 'failed', 'code' => 'MEDIA_PERMISSION_DENIED'];
                         }
 
-                        if (! DB::table('identity_memberships')->where('tenant_id', $tenantId)->where('user_id', $ownerId)->where('status', 'active')->exists()) {
+                        if (! DB::table('users')->where('id', $ownerId)->where('status', 'active')->whereNull('deleted_at')->exists()) {
 
                             return ['asset_id' => $assetId, 'source_owner_user_id' => null, 'status' => 'failed', 'code' => 'OWNER_NOT_IN_TENANT'];
                         }

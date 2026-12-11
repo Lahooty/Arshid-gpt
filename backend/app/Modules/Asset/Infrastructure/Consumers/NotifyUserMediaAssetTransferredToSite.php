@@ -65,11 +65,7 @@ final readonly class NotifyUserMediaAssetTransferredToSite
                 return;
             }
 
-            $ownerExists = DB::table('identity_memberships')
-                ->where('tenant_id', $event->tenantId)
-                ->where('user_id', $ownerId)
-                ->where('status', 'active')
-                ->exists();
+            $ownerExists = DB::table('users')->where('id', $ownerId)->where('status', 'active')->whereNull('deleted_at')->exists();
 
             if (! $ownerExists) {
                 return;
@@ -130,11 +126,7 @@ final readonly class NotifyUserMediaAssetTransferredToSite
                 return;
             }
 
-            if (! DB::table('identity_memberships')
-                ->where('tenant_id', $event->tenantId)
-                ->where('user_id', $ownerId)
-                ->where('status', 'active')
-                ->exists()) {
+            if (! DB::table('users')->where('id', $ownerId)->where('status', 'active')->whereNull('deleted_at')->exists()) {
                 return;
             }
 
@@ -192,7 +184,7 @@ final readonly class NotifyUserMediaAssetTransferredToSite
                 return;
             }
 
-            if (! DB::table('identity_memberships')->where('tenant_id', $event->tenantId)->where('user_id', $ownerId)->where('status', 'active')->exists()) {
+            if (! DB::table('users')->where('id', $ownerId)->where('status', 'active')->whereNull('deleted_at')->exists()) {
                 return;
             }
 

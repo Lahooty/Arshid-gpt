@@ -72,11 +72,7 @@ final class TransferSiteMediaAssetToUser
                 }
 
                 DB::table('users')->where('id', $destinationOwnerId)->lockForUpdate()->first();
-                if (! DB::table('identity_memberships')
-                    ->where('tenant_id', $tenantId)
-                    ->where('user_id', $destinationOwnerId)
-                    ->where('status', 'active')
-                    ->exists()) {
+                if (! DB::table('users')->where('id', $destinationOwnerId)->where('status', 'active')->whereNull('deleted_at')->exists()) {
                     throw new DomainException('Destination media owner is not an active member of this tenant.');
                 }
 

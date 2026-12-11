@@ -9,10 +9,8 @@ use App\Models\User;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Contracts\Encryption\DecryptException;
-use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Crypt;
-use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Modules\Asset\Application\Services\ResolveUserAvatar;
@@ -32,300 +30,64 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
 
 final class UserManagementController extends Controller
 {
-    public function invitations(Request $request, CurrentAccount $accounts): JsonResponse
-    {
-        $tenantId = $this->tenantId($request, $accounts);
-
-        return response()->json(DB::table('identity_invitations')
-            ->where('tenant_id', $tenantId)
-            ->orderByDesc('created_at')
-            ->paginate(min(100, max(1, (int) $request->query('per_page', 25)))));
-    }
-
-    public function createInvitation(Request $request, CurrentAccount $accounts): JsonResponse
-    {
-        $validated = $request->validate(['email' => ['required', 'email:rfc', 'max:254']]);
-        $tenantId = $this->tenantId($request, $accounts);
-        $email = mb_strtolower(trim($validated['email']));
-
-        $alreadyMember = DB::table('identity_memberships as m')
-            ->join('users as u', 'u.id', '=', 'm.user_id')
-            ->where('m.tenant_id', $tenantId)
-            ->whereRaw('LOWER(u.email) = ?', [$email])
-            ->exists();
-
-        if ($alreadyMember) {
-
-            return response()->json(['message' => 'این ایمیل از قبل عضو این سایت است.'], 422);
-        }
-
-        $configuredExpiry = DB::table('identity_settings')->where('tenant_id', $tenantId)->where('key', 'invitation_expiry_days')->value('value');
-        $expiryDays = min(30, max(1, (int) (json_decode((string) $configuredExpiry, true) ?? 7)));
-        $rawToken = Str::random(64);
-        $id = DB::table('identity_invitations')->insertGetId([
-            'tenant_id' => $tenantId,
-            'email' => $email,
-            'token_hash' => hash('sha256', $rawToken),
-            'invited_by' => (int) $request->user()->getAuthIdentifier(),
-            'status' => 'pending',
-            'expires_at' => now()->addDays($expiryDays),
-            'created_at' => now(),
-            'updated_at' => now(),
-        ]);
-
-        $this->log($request, $tenantId, 'identity.invitation.created', null, ['invitation_id' => $id, 'email' => $email]);
-
-        return response()->json([
-            'invitation' => DB::table('identity_invitations')->where('id', $id)->first(),
-            'token' => $rawToken,
-            'delivery' => 'copy_link',
-            'message' => 'دعوت‌نامه ساخته شد؛ ارسال ایمیل خودکار هنوز به سرویس ایمیل متصل نشده است.',
-        ], 201);
-    }
-
-    public function revokeInvitation(Request $request, int $invitationId, CurrentAccount $accounts): JsonResponse
-    {
-        $tenantId = $this->tenantId($request, $accounts);
-        $updated = DB::table('identity_invitations')
-            ->where('id', $invitationId)->where('tenant_id', $tenantId)
-            ->where('status', 'pending')
-            ->update(['status' => 'revoked', 'revoked_at' => now(), 'updated_at' => now()]);
-
-        abort_if($updated === 0, 404, 'دعوت‌نامه فعال پیدا نشد.');
-        $this->log($request, $tenantId, 'identity.invitation.revoked', null, ['invitation_id' => $invitationId]);
-
-        return response()->json(['status' => 'revoked']);
-    }
-
-    public function acceptInvitation(Request $request, SidGenerator $sidGenerator, PersistPerson $persistPerson, RegisterPersonEmailIdentity $registerEmailIdentity): JsonResponse
-    {
-        $validated = $request->validate([
-            'token' => ['required', 'string', 'size:64'],
-            'name' => ['nullable', 'string', 'max:160'],
-            'password' => ['required', 'string', 'min:8', 'confirmed'],
-        ]);
-        $tokenHash = hash('sha256', $validated['token']);
-        $acceptedUser = DB::transaction(function () use ($validated, $tokenHash, $sidGenerator, $persistPerson, $registerEmailIdentity): User {
-            $invitation = DB::table('identity_invitations')->where('token_hash', $tokenHash)->lockForUpdate()->first();
-            abort_if($invitation === null, 404, 'Invitation not found.');
-            abort_if($invitation->status !== 'pending', 409, 'Invitation is no longer pending.');
-            abort_if(now()->greaterThanOrEqualTo($invitation->expires_at), 410, 'Invitation has expired.');
-            $account = DB::table('accounts')->where('tenant_id', (string) $invitation->tenant_id)->where('status', 'active')->first();
-            abort_if($account === null, 409, 'The invited account is not active.');
-
-            $email = mb_strtolower(trim((string) $invitation->email));
-            $existing = User::query()->whereRaw('LOWER(email) = ?', [$email])->lockForUpdate()->first();
-            if ($existing !== null) {
-                abort_if($existing->status !== 'active', 403, 'This identity is not active.');
-                abort_unless(Hash::check($validated['password'], (string) $existing->getAuthPassword()), 422, 'The existing account password is invalid.');
-                abort_if(DB::table('identity_memberships')->where('user_id', $existing->id)->exists(), 409, 'This identity already belongs to an account.');
-                $user = $existing;
-                $personId = $user->getAttribute('person_id');
-                $personRow = is_string($personId) && $personId !== ''
-                    ? DB::table('persons')->where('id', $personId)->first()
-                    : null;
-                if ($personRow !== null) {
-                    $personCountry = SiteCountryCode::tryFrom((string) $personRow->country_code);
-                    abort_if($personCountry === null, 409, 'Existing person country configuration is invalid.');
-                    $person = new Person((string) $personRow->id, $personCountry);
-                } else {
-                    $tenantSettings = DB::table('site_settings')->first();
-                    abort_if($tenantSettings === null, 409, 'Account identity settings are unavailable.');
-                    $personCountry = SiteCountryCode::tryFrom((string) $tenantSettings->country_code);
-                    abort_if($personCountry === null, 409, 'Account country configuration is invalid.');
-                    $person = is_string($personId) && $personId !== ''
-                        ? new Person($personId, $personCountry)
-                        : Person::create($personCountry);
-                    $persistPerson->execute($person);
-                    if ($personId === null || $personId === '') {
-                        $user->forceFill(['person_id' => $person->id])->save();
-                    }
-                }
-                $registerEmailIdentity->execute($person, $email, PersonIdentityStatus::VERIFIED);
-                if ($user->email_verified_at === null) {
-                    $user->forceFill(['email_verified_at' => now()])->save();
-                }
-            } else {
-                $name = trim((string) ($validated['name'] ?? ''));
-                abort_if($name === '', 422, 'Name is required for a new identity.');
-                $tenantSettings = DB::table('site_settings')->first();
-                abort_if($tenantSettings === null, 409, 'Account identity settings are unavailable.');
-                $countryCode = SiteCountryCode::tryFrom((string) $tenantSettings->country_code);
-                abort_if($countryCode === null, 409, 'Account country configuration is invalid.');
-
-                $person = Person::create($countryCode);
-                $persistPerson->execute($person);
-                $usernameBase = mb_strtolower(preg_replace('/[^A-Za-z0-9]/', '', Str::ascii(strstr($email, '@', true) ?: $name)) ?? '');
-                $usernameBase = $usernameBase !== '' ? substr($usernameBase, 0, 56) : 'user';
-                $username = $usernameBase;
-                while (User::query()->where('username', $username)->exists()) {
-                    $username = substr($usernameBase, 0, 56).mb_strtolower(Str::random(6));
-                }
-
-                $user = User::query()->create([
-                    'name' => $name,
-                    'email' => $email,
-                    'password' => $validated['password'],
-                    'person_id' => $person->id,
-                    'status' => 'active',
-                    'username' => $username,
-                ]);
-                $registerEmailIdentity->execute($person, $email, PersonIdentityStatus::VERIFIED);
-                $user->forceFill([
-                    'email_verified_at' => now(),
-                    'password_changed_at' => now(),
-                    'group_code' => GroupCode::SITE_MEMBER->value,
-                    'sid' => $sidGenerator->generateUnique($username, GroupCode::SITE_MEMBER, $user->created_at),
-                ])->save();
-            }
-
-            DB::table('identity_memberships')->insert([
-                'tenant_id' => (string) $invitation->tenant_id,
-                'user_id' => (int) $user->getAuthIdentifier(),
-                'status' => 'active',
-                'created_at' => now(),
-                'updated_at' => now(),
-            ]);
-            DB::table('identity_invitations')->where('id', $invitation->id)->update([
-                'status' => 'accepted',
-                'accepted_at' => now(),
-                'updated_at' => now(),
-            ]);
-            DB::table('identity_activity_logs')->insert([
-                'tenant_id' => (string) $invitation->tenant_id,
-                'actor_user_id' => (int) $user->getAuthIdentifier(),
-                'target_user_id' => (int) $user->getAuthIdentifier(),
-                'event_key' => 'identity.invitation.accepted',
-                'metadata' => json_encode(['invitation_id' => (int) $invitation->id], JSON_THROW_ON_ERROR),
-                'created_at' => now(),
-            ]);
-
-            return $user->refresh();
-        });
-
-        Auth::login($acceptedUser);
-        $request->session()->regenerate();
-
-        return response()->json(['status' => 'accepted', 'user' => $acceptedUser]);
-    }
-
     public function avatarOptions(Request $request, int $userId, CurrentAccount $accounts): JsonResponse
     {
         $tenantId = $this->tenantId($request, $accounts);
         $actorId = (int) $request->user()->getAuthIdentifier();
-        $membershipStatus = DB::table('identity_memberships')->where('tenant_id', $tenantId)->where('user_id', $userId)->value('status');
-        abort_unless(in_array($membershipStatus, ['active', 'suspended'], true), 404);
-
-        $filters = $request->validate([
-            'q' => ['sometimes', 'string', 'max:160'],
-            'per_page' => ['sometimes', 'integer', 'min:1', 'max:100'],
-        ]);
-
-        $query = UserMediaAsset::query()
-            ->where('tenant_id', $tenantId)
+        abort_unless(DB::table('users')->where('id', $userId)->whereIn('status', ['active', 'suspended'])->whereNull('deleted_at')->exists(), 404);
+        $filters = $request->validate(['q' => ['sometimes', 'string', 'max:160'], 'per_page' => ['sometimes', 'integer', 'min:1', 'max:100']]);
+        $query = UserMediaAsset::query()->where('tenant_id', $tenantId)
             ->whereIn('owner_user_id', array_values(array_unique([$actorId, $userId])))
-            ->where('mime_type', 'like', 'image/%')
-            ->where('processing_status', 'ready');
-
-        if (isset($filters['q']) && trim($filters['q']) !== '') {
-            $query->where('original_name', 'like', '%'.addcslashes(trim($filters['q']), '%_\\\\').'%');
-        }
-
-        $assets = $query->orderByDesc('created_at')
-            ->orderByDesc('id')
-            ->paginate((int) ($filters['per_page'] ?? 30));
-
+            ->where('mime_type', 'like', 'image/%')->where('processing_status', 'ready');
+        if (isset($filters['q']) && trim($filters['q']) !== '') $query->where('original_name', 'like', '%'.addcslashes(trim($filters['q']), '%_\\').'%');
+        $assets = $query->orderByDesc('created_at')->orderByDesc('id')->paginate((int) ($filters['per_page'] ?? 30));
         $assets->through(static fn (UserMediaAsset $asset): array => [
-            'id' => (int) $asset->id,
-            'owner_user_id' => (int) $asset->owner_user_id,
-            'original_name' => $asset->original_name,
-            'mime_type' => $asset->mime_type,
-            'width' => $asset->width,
-            'height' => $asset->height,
-            'created_at' => $asset->created_at,
+            'id' => (int) $asset->id, 'owner_user_id' => (int) $asset->owner_user_id,
+            'original_name' => $asset->original_name, 'mime_type' => $asset->mime_type,
+            'width' => $asset->width, 'height' => $asset->height, 'created_at' => $asset->created_at,
             'preview_url' => route('identity.users.avatar-options.preview', ['userId' => $userId, 'assetId' => $asset->id]),
         ]);
-
         return response()->json(['assets' => $assets]);
     }
 
-    public function avatarOptionPreview(
-        Request $request,
-        int $userId,
-        int $assetId,
-        CurrentAccount $accounts,
-    ): StreamedResponse {
+    public function avatarOptionPreview(Request $request, int $userId, int $assetId, CurrentAccount $accounts): StreamedResponse
+    {
         $tenantId = $this->tenantId($request, $accounts);
         $actorId = (int) $request->user()->getAuthIdentifier();
-        $membershipStatus = DB::table('identity_memberships')->where('tenant_id', $tenantId)->where('user_id', $userId)->value('status');
-        abort_unless(in_array($membershipStatus, ['active', 'suspended'], true), 404);
-
-        $asset = UserMediaAsset::query()
-            ->where('tenant_id', $tenantId)
+        abort_unless(DB::table('users')->where('id', $userId)->whereIn('status', ['active', 'suspended'])->whereNull('deleted_at')->exists(), 404);
+        $asset = UserMediaAsset::query()->where('tenant_id', $tenantId)
             ->whereIn('owner_user_id', array_values(array_unique([$actorId, $userId])))
-            ->where('mime_type', 'like', 'image/%')
-            ->where('processing_status', 'ready')
-            ->findOrFail($assetId);
-
-        $derivative = DB::table('user_media_derivatives')
-            ->where('tenant_id', $tenantId)
-            ->where('owner_user_id', (int) $asset->owner_user_id)
-            ->where('asset_id', (int) $asset->id)
-            ->where('variant', 'thumbnail')
-            ->where('status', 'ready')
-            ->orderByDesc('created_at')
-            ->first();
-
+            ->where('mime_type', 'like', 'image/%')->where('processing_status', 'ready')->findOrFail($assetId);
+        $derivative = DB::table('user_media_derivatives')->where('tenant_id', $tenantId)
+            ->where('owner_user_id', (int) $asset->owner_user_id)->where('asset_id', (int) $asset->id)
+            ->where('variant', 'thumbnail')->where('status', 'ready')->orderByDesc('created_at')->first();
         $path = $derivative === null ? (string) $asset->original_path : (string) $derivative->storage_path;
         $disk = Storage::disk('media_private');
         abort_unless($disk->exists($path), 404);
-
-        return response()->stream(
-            static function () use ($disk, $path): void {
-                $stream = $disk->readStream($path);
-                if (is_resource($stream)) {
-                    fpassthru($stream);
-                    fclose($stream);
-                }
-            },
-            200,
-            [
-                'Content-Type' => $derivative === null ? (string) $asset->mime_type : 'image/webp',
-                'X-Content-Type-Options' => 'nosniff',
-                'X-Robots-Tag' => 'noindex, nofollow, noarchive',
-                'Cache-Control' => 'private, max-age=60',
-            ],
-        );
+        return response()->stream(static function () use ($disk, $path): void {
+            $stream = $disk->readStream($path);
+            if (is_resource($stream)) { fpassthru($stream); fclose($stream); }
+        }, 200, [
+            'Content-Type' => $derivative === null ? (string) $asset->mime_type : 'image/webp',
+            'X-Content-Type-Options' => 'nosniff', 'X-Robots-Tag' => 'noindex, nofollow, noarchive', 'Cache-Control' => 'private, max-age=60',
+        ]);
     }
 
     public function updateMemberProfile(Request $request, int $userId, CurrentAccount $accounts, ResolveUserAvatar $avatars): JsonResponse
     {
-        $validated = $request->validate([
-            'name' => ['required', 'string', 'max:160'],
-            'avatar_asset_id' => ['sometimes', 'nullable', 'integer', 'min:1'],
-        ]);
+        $validated = $request->validate(['name' => ['required', 'string', 'max:160'], 'avatar_asset_id' => ['sometimes', 'nullable', 'integer', 'min:1']]);
         $tenantId = $this->tenantId($request, $accounts);
         $avatarProvided = array_key_exists('avatar_asset_id', $validated);
         $actorId = (int) $request->user()->getAuthIdentifier();
-
         $member = DB::transaction(function () use ($request, $userId, $tenantId, $validated, $avatarProvided, $avatars, $actorId): array {
-            $account = DB::table('accounts')->where('tenant_id', $tenantId)->lockForUpdate()->first();
-            abort_if($account === null, 404, 'Account not found.');
-            abort_if((int) $account->owner_user_id === $userId, 403, 'The account owner profile is protected.');
-
-            $membership = DB::table('identity_memberships')->where('tenant_id', $tenantId)
-                ->where('user_id', $userId)->lockForUpdate()->first();
-            abort_if($membership === null, 404, 'Membership not found in this account.');
-            abort_unless(in_array($membership->status, ['active', 'suspended'], true), 409, 'This membership is no longer active in this site.');
-
+            abort_if(DB::table('identity_site_owner')->where('user_id', $userId)->exists(), 403, 'The installation Owner profile is protected.');
             $target = User::query()->whereKey($userId)->lockForUpdate()->first();
             abort_if($target === null, 404, 'User not found.');
-
+            abort_unless(in_array($target->status, ['active', 'suspended'], true) && $target->deleted_at === null, 409, 'This user is not active in this installation.');
             $beforeName = (string) $target->name;
             $beforeAvatarAssetId = $target->avatar_asset_id === null ? null : (int) $target->avatar_asset_id;
             $nextAvatarAssetId = $beforeAvatarAssetId;
             $avatarAssetOwnerId = null;
-
             if ($avatarProvided) {
                 $nextAvatarAssetId = $validated['avatar_asset_id'] === null ? null : (int) $validated['avatar_asset_id'];
                 if ($nextAvatarAssetId !== null) {
@@ -333,69 +95,30 @@ final class UserManagementController extends Controller
                     $avatarAssetOwnerId = (int) $avatarAsset->owner_user_id;
                 }
             }
-
             $changedFields = [];
-            if ($beforeName !== trim($validated['name'])) {
-                $changedFields[] = 'name';
-            }
-            if ($avatarProvided && $beforeAvatarAssetId !== $nextAvatarAssetId) {
-                $changedFields[] = 'avatar';
-            }
-
+            if ($beforeName !== trim($validated['name'])) $changedFields[] = 'name';
+            if ($avatarProvided && $beforeAvatarAssetId !== $nextAvatarAssetId) $changedFields[] = 'avatar';
             if ($changedFields !== []) {
-                $target->forceFill([
-                    'name' => trim($validated['name']),
-                    'avatar_asset_id' => $nextAvatarAssetId,
-                ])->save();
-
-                $metadata = [
-                    'changed_fields' => $changedFields,
-                    'before' => ['name' => $beforeName],
-                    'after' => ['name' => trim($validated['name'])],
-                ];
+                $target->forceFill(['name' => trim($validated['name']), 'avatar_asset_id' => $nextAvatarAssetId])->save();
+                $metadata = ['changed_fields' => $changedFields, 'before' => ['name' => $beforeName], 'after' => ['name' => trim($validated['name'])]];
                 if (in_array('avatar', $changedFields, true)) {
                     $metadata['before']['avatar_asset_id'] = $beforeAvatarAssetId;
                     $metadata['after']['avatar_asset_id'] = $nextAvatarAssetId;
                 }
-
-                $this->log($request, $tenantId, 'identity.member.profile_updated', $userId, $metadata);
-
+                $this->log($request, $tenantId, 'identity.user.profile_updated', $userId, $metadata);
                 if (in_array('avatar', $changedFields, true)) {
-                    $this->log($request, $tenantId, 'identity.member.avatar_assigned', $userId, [
-                        'asset_id_before' => $beforeAvatarAssetId,
-                        'asset_id_after' => $nextAvatarAssetId,
-                        'asset_owner_user_id' => $avatarAssetOwnerId,
-                        'operation_actor_user_id' => $actorId,
-                        'target_user_id' => $userId,
+                    $this->log($request, $tenantId, 'identity.user.avatar_assigned', $userId, [
+                        'asset_id_before' => $beforeAvatarAssetId, 'asset_id_after' => $nextAvatarAssetId,
+                        'asset_owner_user_id' => $avatarAssetOwnerId, 'operation_actor_user_id' => $actorId, 'target_user_id' => $userId,
                     ]);
-
-                    if ($nextAvatarAssetId !== null && $avatarAssetOwnerId !== null) {
-                        $this->notifyAvatarUsage($tenantId, $actorId, $userId, $avatarAssetOwnerId, $nextAvatarAssetId);
-                    }
+                    if ($nextAvatarAssetId !== null && $avatarAssetOwnerId !== null) $this->notifyAvatarUsage($tenantId, $actorId, $userId, $avatarAssetOwnerId, $nextAvatarAssetId);
                 }
             }
-
-            return [
-                'id' => $userId,
-                'name' => (string) $target->fresh()->name,
-                'avatar_asset_id' => $nextAvatarAssetId,
-                'changed_fields' => $changedFields,
-            ];
+            return ['id' => $userId, 'name' => (string) $target->fresh()->name, 'avatar_asset_id' => $nextAvatarAssetId, 'changed_fields' => $changedFields];
         });
-
         $avatarPayload = $avatars->payload($member['avatar_asset_id'], $tenantId, $userId);
-        if ($avatarPayload !== null) {
-            $avatarPayload['url'] = route('identity.users.avatar', ['userId' => $userId]);
-        }
-
-        return response()->json([
-            'member' => [
-                'id' => $member['id'],
-                'name' => $member['name'],
-                'avatar' => $avatarPayload,
-                'changed_fields' => $member['changed_fields'],
-            ],
-        ]);
+        if ($avatarPayload !== null) $avatarPayload['url'] = route('identity.users.avatar', ['userId' => $userId]);
+        return response()->json(['member' => ['id' => $member['id'], 'name' => $member['name'], 'avatar' => $avatarPayload, 'changed_fields' => $member['changed_fields']]]);
     }
 
     public function replaceMemberRole(Request $request, int $userId, ReplaceUserRole $replaceRole): JsonResponse
@@ -412,116 +135,81 @@ final class UserManagementController extends Controller
         return response()->json(['member' => $result]);
     }
 
-    public function changeMemberStatus(Request $request, int $userId, CurrentAccount $accounts): JsonResponse
+    public function changeMemberStatus(Request $request, int $userId): JsonResponse
     {
-        $validated = $request->validate([
-            'status' => ['required', 'in:active,suspended'],
-        ]);
-        $tenantId = $this->tenantId($request, $accounts);
+        $validated = $request->validate(['status' => ['required', 'in:active,suspended']]);
         $actorId = (int) $request->user()->getAuthIdentifier();
 
-        $result = DB::transaction(function () use ($tenantId, $userId, $actorId, $validated): array {
-            $account = DB::table('accounts')->where('tenant_id', $tenantId)->lockForUpdate()->first();
-            abort_if($account === null, 404, 'Account not found.');
-            abort_if((int) $account->owner_user_id === $userId, 403, 'The account owner cannot be suspended or restored through member management.');
-            abort_if($actorId === $userId, 422, 'You cannot change your own membership status.');
-
-            $membership = DB::table('identity_memberships')->where('tenant_id', $tenantId)
-                ->where('user_id', $userId)->lockForUpdate()->first();
-            abort_if($membership === null, 404, 'Membership not found in this account.');
-
+        $result = DB::transaction(function () use ($userId, $actorId, $validated, $request): array {
+            abort_if(DB::table('identity_site_owner')->where('user_id', $userId)->exists(), 403, 'The installation Owner cannot be suspended or restored.');
+            abort_if($actorId === $userId, 422, 'You cannot change your own account status.');
             $user = DB::table('users')->where('id', $userId)->lockForUpdate()->first();
-            abort_if($user === null, 404, 'Identity not found.');
+            abort_if($user === null || $user->deleted_at !== null || $user->status === 'deleted', 404, 'User not found.');
+            if ($validated['status'] === 'suspended') abort_if($user->status !== 'active', 409, 'Only an active user can be suspended.');
+            else abort_if($user->status !== 'suspended', 409, 'Only a suspended user can be restored.');
 
-            if ($validated['status'] === 'suspended') {
-                abort_if($membership->status !== 'active' || $user->status !== 'active', 409, 'Only an active member can be suspended.');
-            } else {
-                abort_if($membership->status !== 'suspended' || $user->status !== 'suspended', 409, 'Only a consistently suspended member can be restored.');
-            }
-
-            DB::table('identity_memberships')->where('id', $membership->id)->update([
-                'status' => $validated['status'], 'updated_at' => now(),
-            ]);
+            $now = now();
             DB::table('users')->where('id', $userId)->update([
-                'status' => $validated['status'], 'updated_at' => now(),
+                'status' => $validated['status'],
+                'remember_token' => $validated['status'] === 'suspended' ? null : $user->remember_token,
+                'updated_at' => $now,
             ]);
-
+            if ($validated['status'] === 'suspended') {
+                DB::table('sessions')->where('user_id', $userId)->delete();
+                if (DB::getSchemaBuilder()->hasTable('personal_access_tokens')) {
+                    DB::table('personal_access_tokens')->where('tokenable_type', User::class)->where('tokenable_id', $userId)->delete();
+                }
+            }
             DB::table('identity_activity_logs')->insert([
-                'tenant_id' => $tenantId,
+                'tenant_id' => 'primary',
                 'actor_user_id' => $actorId,
                 'target_user_id' => $userId,
-                'event_key' => $validated['status'] === 'suspended' ? 'identity.member.suspended' : 'identity.member.restored',
-                'metadata' => json_encode([
-                    'previous_identity_status' => $user->status,
-                    'previous_membership_status' => $membership->status,
-                    'new_status' => $validated['status'],
-                ], JSON_THROW_ON_ERROR),
-                'created_at' => now(),
+                'event_key' => $validated['status'] === 'suspended' ? 'identity.user.suspended' : 'identity.user.restored',
+                'metadata' => json_encode(['previous_status' => $user->status, 'new_status' => $validated['status']], JSON_THROW_ON_ERROR),
+                'ip_address' => $request->ip(),
+                'user_agent' => mb_substr((string) $request->userAgent(), 0, 512),
+                'created_at' => $now,
             ]);
-
-            return ['user_id' => $userId, 'identity_status' => $validated['status'], 'membership_status' => $validated['status']];
+            return ['user_id' => $userId, 'status' => $validated['status']];
         });
-
-        return response()->json(['member' => $result]);
+        return response()->json(['user' => $result]);
     }
 
     public function deletionPreview(Request $request, int $userId, CurrentAccount $accounts): JsonResponse
     {
-        $tenantId = $this->tenantId($request, $accounts);
+        $installation = $accounts->forUser((int) $request->user()->getAuthIdentifier());
+        abort_if($installation === null, 403, 'Installation access denied.');
+        $installationKey = (string) $installation->tenant_id;
         $actorUserId = (int) $request->user()->getAuthIdentifier();
-        $account = DB::table('accounts')->where('tenant_id', $tenantId)->first();
-        abort_if($account === null, 404, 'Account not found.');
-        abort_if((int) $account->owner_user_id === $userId, 403, 'The account Owner cannot be deleted.');
-        abort_if($actorUserId === $userId, 422, 'You cannot delete your own account through member management.');
-
-        $membership = DB::table('identity_memberships')->where('tenant_id', $tenantId)->where('user_id', $userId)->first();
-        abort_if($membership === null, 404, 'Member not found in this account.');
+        $ownerId = (int) (DB::table('identity_site_owner')->where('site_key', 'primary')->value('user_id') ?? 0);
+        abort_if($ownerId === $userId, 403, 'The installation Owner cannot be deactivated.');
+        abort_if($actorUserId === $userId, 422, 'You cannot deactivate your own account.');
         $user = DB::table('users')->where('id', $userId)->first();
-        abort_if($user === null, 404, 'Identity not found.');
-        abort_if($user->status === 'deleted' || $user->deleted_at !== null, 409, 'This identity has already been deleted.');
-        abort_unless(in_array($user->status, ['active', 'suspended'], true), 409, 'This identity is not eligible for deletion.');
-        abort_unless(in_array($membership->status, ['active', 'suspended'], true), 409, 'This membership is not eligible for deletion.');
-
-        $isActiveSuperAdmin = DB::table('identity_super_admins')
-            ->where('user_id', $userId)->where('status', 'active')->exists();
-        abort_if($isActiveSuperAdmin && (int) $account->owner_user_id !== $actorUserId, 403, 'Only the account Owner can delete an active Super Admin.');
-
-        $contentCount = DB::table('content_pages')->where('tenant_id', $tenantId)
-            ->where(static function ($query) use ($userId): void {
-                $query->where('current_owner_user_id', $userId)
-                    ->orWhere(static function ($fallback) use ($userId): void {
-                        $fallback->whereNull('current_owner_user_id')->where('author_user_id', $userId);
-                    });
-            })->count();
-        $commentCount = DB::table('content_comments')
-            ->where('tenant_id', $tenantId)->where('author_user_id', $userId)->whereNull('deleted_at')->count();
-
+        abort_if($user === null, 404, 'User not found.');
+        abort_if($user->status === 'deleted' || $user->deleted_at !== null, 409, 'This user has already been deactivated.');
+        abort_unless(in_array($user->status, ['active', 'suspended'], true), 409, 'This user is not eligible for deactivation.');
+        $isActiveSuperAdmin = DB::table('identity_super_admins')->where('user_id', $userId)->where('status', 'active')->exists();
+        abort_if($isActiveSuperAdmin && $ownerId !== $actorUserId, 403, 'Only the installation Owner can deactivate an active Super Admin.');
+        $contentCount = DB::table('content_pages')->where('tenant_id', $installationKey)->where(static function ($query) use ($userId): void {
+            $query->where('current_owner_user_id', $userId)->orWhere(static function ($fallback) use ($userId): void {
+                $fallback->whereNull('current_owner_user_id')->where('author_user_id', $userId);
+            });
+        })->count();
+        $commentCount = DB::table('content_comments')->where('tenant_id', $installationKey)->where('author_user_id', $userId)->whereNull('deleted_at')->count();
         $phrase = Str::upper(Str::random(10));
         $expiresAt = now()->addMinutes(10);
         $token = Crypt::encryptString(json_encode([
-            'tenant_id' => $tenantId,
-            'actor_user_id' => $actorUserId,
-            'target_user_id' => $userId,
-            'phrase_hash' => hash('sha256', $phrase),
-            'content_count' => $contentCount,
-            'comment_count' => $commentCount,
-            'expires_at' => $expiresAt->timestamp,
-            'nonce' => Str::random(32),
+            'installation_key' => $installationKey, 'actor_user_id' => $actorUserId, 'target_user_id' => $userId,
+            'phrase_hash' => hash('sha256', $phrase), 'content_count' => $contentCount, 'comment_count' => $commentCount,
+            'expires_at' => $expiresAt->timestamp, 'nonce' => Str::random(32),
         ], JSON_THROW_ON_ERROR));
-
-        return response()->json([
-            'challenge' => [
-                'token' => $token,
-                'phrase' => $phrase,
-                'expires_at' => $expiresAt->toISOString(),
-                'impacts' => [
-                    'content_pages_to_transfer' => $contentCount,
-                    'comments_to_anonymize' => $commentCount,
-                    'personal_gallery_transferred' => false,
-                    'identity_and_activity_history_preserved' => true,
-                ],
+        return response()->json(['challenge' => [
+            'token' => $token, 'phrase' => $phrase, 'expires_at' => $expiresAt->toISOString(),
+            'impacts' => [
+                'content_pages_to_transfer' => $contentCount, 'comments_to_anonymize' => $commentCount,
+                'personal_gallery_transferred' => false, 'identity_and_activity_history_preserved' => true,
             ],
-        ]);
+        ]]);
     }
 
     public function deleteMember(Request $request, int $userId, CurrentAccount $accounts, DeleteMember $deleteMember): JsonResponse
@@ -532,36 +220,79 @@ final class UserManagementController extends Controller
             'confirm_impacts' => ['required', 'accepted'],
             'reason' => ['sometimes', 'nullable', 'string', 'max:1000'],
         ]);
-
         try {
             $challenge = json_decode(Crypt::decryptString($validated['challenge_token']), true, 512, JSON_THROW_ON_ERROR);
         } catch (DecryptException|\JsonException $exception) {
-            abort(422, 'The deletion confirmation has expired or is invalid.');
+            abort(422, 'The deactivation confirmation has expired or is invalid.');
         }
-
-        $tenantId = $this->tenantId($request, $accounts);
+        $installation = $accounts->forUser((int) $request->user()->getAuthIdentifier());
+        abort_if($installation === null, 403, 'Installation access denied.');
+        $installationKey = (string) $installation->tenant_id;
         $actorUserId = (int) $request->user()->getAuthIdentifier();
         abort_unless(is_array($challenge)
-            && ($challenge['tenant_id'] ?? null) === $tenantId
+            && ($challenge['installation_key'] ?? null) === $installationKey
             && (int) ($challenge['actor_user_id'] ?? 0) === $actorUserId
             && (int) ($challenge['target_user_id'] ?? 0) === $userId
             && (int) ($challenge['expires_at'] ?? 0) >= now()->timestamp
             && isset($challenge['phrase_hash'])
             && hash_equals((string) $challenge['phrase_hash'], hash('sha256', $validated['challenge_phrase']))
-            && isset($challenge['content_count'], $challenge['comment_count']), 422, 'The deletion confirmation is invalid or has expired.');
-
+            && isset($challenge['content_count'], $challenge['comment_count']), 422, 'The deactivation confirmation is invalid or has expired.');
         $result = $deleteMember->execute(
-            $tenantId,
-            $actorUserId,
-            $userId,
-            (int) $challenge['content_count'],
-            (int) $challenge['comment_count'],
-            isset($validated['reason']) ? trim((string) $validated['reason']) : null,
-            $request->ip(),
-            $request->userAgent(),
+            $installationKey, $actorUserId, $userId, (int) $challenge['content_count'], (int) $challenge['comment_count'],
+            isset($validated['reason']) ? trim((string) $validated['reason']) : null, $request->ip(), $request->userAgent(),
         );
+        return response()->json(['user' => $result]);
+    }
 
-        return response()->json(['member' => $result]);
+    public function store(Request $request, SidGenerator $sidGenerator, PersistPerson $persistPerson, RegisterPersonEmailIdentity $registerEmailIdentity): JsonResponse
+    {
+        $validated = $request->validate([
+            'name' => ['required', 'string', 'min:2', 'max:160'],
+            'email' => ['required', 'email:rfc', 'max:254', 'unique:users,email'],
+            'password' => ['required', 'string', 'min:8', 'confirmed'],
+            'role_id' => ['sometimes', 'integer', 'min:1'],
+            'group_id' => ['sometimes', 'integer', 'min:1'],
+        ]);
+        $created = DB::transaction(function () use ($validated, $request, $sidGenerator, $persistPerson, $registerEmailIdentity): User {
+            $settings = DB::table('site_settings')->where('id', 1)->first();
+            abort_if($settings === null, 409, 'Installation settings are not configured.');
+            $countryCode = SiteCountryCode::tryFrom((string) $settings->country_code);
+            abort_if($countryCode === null, 409, 'Installation country configuration is invalid.');
+            $person = Person::create($countryCode);
+            $persistPerson->execute($person);
+            $email = mb_strtolower(trim($validated['email']));
+            $base = mb_strtolower(preg_replace('/[^A-Za-z0-9]/', '', Str::ascii(strstr($email, '@', true) ?: $validated['name'])) ?? '');
+            $base = $base !== '' ? substr($base, 0, 56) : 'user';
+            $username = $base;
+            while (User::query()->where('username', $username)->exists()) $username = substr($base, 0, 56).mb_strtolower(Str::random(6));
+            $user = User::query()->create([
+                'name' => trim($validated['name']), 'email' => $email, 'password' => $validated['password'],
+                'person_id' => $person->id, 'status' => 'active', 'username' => $username,
+            ]);
+            $registerEmailIdentity->execute($person, $email, PersonIdentityStatus::UNVERIFIED);
+            $user->forceFill([
+                'group_code' => GroupCode::SITE_MEMBER->value,
+                'sid' => $sidGenerator->generateUnique($username, GroupCode::SITE_MEMBER, $user->created_at),
+                'password_changed_at' => now(),
+            ])->save();
+            if (isset($validated['role_id'])) {
+                $role = DB::table('identity_roles')->where('id', (int) $validated['role_id'])->first();
+                abort_if($role === null || $role->role_class === 'owner' || (bool) $role->grants_all_permissions, 422, 'The selected role cannot be assigned.');
+                DB::table('identity_user_roles')->insert(['user_id' => $user->id, 'role_id' => $role->id, 'created_at' => now(), 'updated_at' => now()]);
+            }
+            if (isset($validated['group_id'])) {
+                abort_unless(DB::table('identity_groups')->where('id', (int) $validated['group_id'])->exists(), 422, 'The selected group does not exist.');
+                DB::table('identity_user_groups')->insert(['user_id' => $user->id, 'group_id' => (int) $validated['group_id'], 'created_at' => now(), 'updated_at' => now()]);
+            }
+            DB::table('identity_activity_logs')->insert([
+                'tenant_id' => 'primary', 'actor_user_id' => (int) $request->user()->getAuthIdentifier(),
+                'target_user_id' => (int) $user->id, 'event_key' => 'identity.user.created',
+                'metadata' => json_encode(['role_id' => $validated['role_id'] ?? null, 'group_id' => $validated['group_id'] ?? null, 'email_verified' => false], JSON_THROW_ON_ERROR),
+                'ip_address' => $request->ip(), 'user_agent' => mb_substr((string) $request->userAgent(), 0, 512), 'created_at' => now(),
+            ]);
+            return $user->refresh();
+        });
+        return response()->json(['user' => $created->makeHidden('sid', 'avatar_asset_id')], 201);
     }
 
     public function roles(Request $request): JsonResponse
@@ -844,15 +575,13 @@ final class UserManagementController extends Controller
     {
         $validated = $request->validate([
             'settings' => ['required', 'array', 'min:1', 'max:30'],
-            'settings.registration_enabled' => ['sometimes', 'boolean'],
             'settings.require_email_verification' => ['sometimes', 'boolean'],
             'settings.require_mobile_verification' => ['sometimes', 'boolean'],
             'settings.password_min_length' => ['sometimes', 'integer', 'min:8', 'max:128'],
             'settings.allow_self_deletion' => ['sometimes', 'boolean'],
-            'settings.invitation_expiry_days' => ['sometimes', 'integer', 'min:1', 'max:30'],
         ]);
         $tenantId = $this->tenantId($request, $accounts);
-        $allowed = ['registration_enabled', 'require_email_verification', 'require_mobile_verification', 'password_min_length', 'allow_self_deletion', 'invitation_expiry_days'];
+        $allowed = ['require_email_verification', 'require_mobile_verification', 'password_min_length', 'allow_self_deletion'];
         $settings = array_intersect_key($validated['settings'], array_flip($allowed));
 
         DB::transaction(function () use ($settings, $tenantId, $request): void {

@@ -22,9 +22,6 @@ final readonly class GetContentComments
         $total = (clone $base)->count();
         $rows = (clone $base)
             ->leftJoin('users as author', 'author.id', '=', 'comment.author_user_id')
-            ->leftJoin('identity_memberships as membership', function ($join) use ($tenantId): void {
-                $join->on('membership.user_id', '=', 'comment.author_user_id')->where('membership.tenant_id', '=', $tenantId);
-            })
             ->orderBy('comment.created_at')
             ->orderBy('comment.id')
             ->offset(($page - 1) * $perPage)
@@ -38,7 +35,6 @@ final readonly class GetContentComments
                 'comment.author_username_snapshot',
                 'author.status as live_author_status',
                 'author.deleted_at as live_author_deleted_at',
-                'membership.status as live_membership_status',
                 'comment.body',
                 'comment.status',
                 'comment.review_note',
@@ -66,9 +62,6 @@ final readonly class GetContentComments
     {
         $row = DB::table('content_comments as comment')
             ->leftJoin('users as author', 'author.id', '=', 'comment.author_user_id')
-            ->leftJoin('identity_memberships as membership', function ($join) use ($tenantId): void {
-                $join->on('membership.user_id', '=', 'comment.author_user_id')->where('membership.tenant_id', '=', $tenantId);
-            })
             ->where('comment.tenant_id', $tenantId)
             ->where('comment.id', $commentId)
             ->whereNull('comment.deleted_at')
@@ -81,7 +74,6 @@ final readonly class GetContentComments
                 'comment.author_username_snapshot',
                 'author.status as live_author_status',
                 'author.deleted_at as live_author_deleted_at',
-                'membership.status as live_membership_status',
                 'comment.body',
                 'comment.status',
                 'comment.review_note',
@@ -98,8 +90,7 @@ final readonly class GetContentComments
     private function serialize(object $row, array $attachmentAssetIds): array
     {
         $isDeletedAuthor = $row->author_user_id === null || $row->live_author_status === 'deleted' || $row->live_author_deleted_at !== null;
-        $isMembershipRevoked = $row->live_membership_status === null || $row->live_membership_status === 'revoked';
-        $isAnonymous = $isDeletedAuthor || $isMembershipRevoked;
+        $isAnonymous = $isDeletedAuthor;
         $authorName = (string) $row->author_name_snapshot;
 
         return [
@@ -111,7 +102,6 @@ final readonly class GetContentComments
             'author_username' => $row->author_username_snapshot,
             'author_display_name' => $isAnonymous ? 'Anonymous User' : $authorName,
             'author_identity_deleted' => $isDeletedAuthor,
-            'author_membership_revoked' => $isMembershipRevoked,
             'body' => (string) $row->body,
             'status' => (string) $row->status,
             'review_note' => $row->review_note,

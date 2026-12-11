@@ -36,7 +36,6 @@ use Illuminate\Support\Facades\Route;
 
 Route::prefix('v1')->middleware('web')->group(function (): void {
     Route::post('/auth/login', [AuthenticationController::class, 'login'])->middleware(['guest', RejectFilledHoneypot::class])->name('auth.login');
-    Route::post('/identity/invitations/accept', [UserManagementController::class, 'acceptInvitation'])->middleware(['guest', RejectFilledHoneypot::class])->name('identity.invitations.accept');
     Route::get('/public/media/{assetId}', [MediaLibraryController::class, 'publicDownload'])
         ->whereNumber('assetId')->middleware('throttle:120,1')->name('public.media.show');
 
@@ -53,6 +52,8 @@ Route::prefix('v1')->middleware('web')->group(function (): void {
         Route::patch('/user', [UserController::class, 'update'])->name('user.update');
         Route::get('/user/password-policy', [UserController::class, 'passwordPolicy'])->name('user.password-policy.show');
         Route::patch('/user/password', [UserController::class, 'changePassword'])->middleware('throttle:6,1')->name('user.password.update');
+        Route::post('/identity/users', [UserManagementController::class, 'store'])
+            ->middleware('permission:identity.members.create')->name('identity.users.store');
         Route::get('/identity/users', [UserController::class, 'index'])
             ->middleware('permission:identity.members.view')->name('identity.users.index');
         Route::get('/identity/users/by-username/{username}', [UserController::class, 'memberProfile'])
@@ -108,12 +109,6 @@ Route::prefix('v1')->middleware('web')->group(function (): void {
             ->whereNumber('groupId')->middleware('permission:identity.groups.manage')->name('identity.groups.members.store');
         Route::delete('/identity/groups/{groupId}/members/{userId}', [UserManagementController::class, 'removeGroupMember'])
             ->whereNumber('groupId')->whereNumber('userId')->middleware('permission:identity.groups.manage')->name('identity.groups.members.destroy');
-        Route::get('/identity/invitations', [UserManagementController::class, 'invitations'])
-            ->middleware('permission:identity.invitations.view')->name('identity.invitations.index');
-        Route::post('/identity/invitations', [UserManagementController::class, 'createInvitation'])
-            ->middleware('permission:identity.members.create')->name('identity.invitations.store');
-        Route::delete('/identity/invitations/{invitationId}', [UserManagementController::class, 'revokeInvitation'])
-            ->whereNumber('invitationId')->middleware('permission:identity.invitations.manage')->name('identity.invitations.destroy');
         Route::get('/identity/activity', [UserManagementController::class, 'activity'])
             ->middleware('permission:identity.activity.view')->name('identity.activity.index');
         Route::get('/identity/otp-gateways', [OtpGatewayController::class, 'index'])
