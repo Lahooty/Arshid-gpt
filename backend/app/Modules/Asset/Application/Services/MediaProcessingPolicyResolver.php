@@ -15,7 +15,7 @@ final class MediaProcessingPolicyResolver
         $table = $library === 'site'
             ? 'site_media_processing_settings'
             : 'user_media_processing_settings';
-        $row = DB::table($table)->first();
+        $row = DB::table($table)->where('id', 1)->first();
 
         $configuration = $row === null
             ? []
