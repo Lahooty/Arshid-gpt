@@ -170,7 +170,7 @@ final class MediaImageOperationsTest extends TestCase
 
         self::assertNotSame($assetId, $newId);
         self::assertDatabaseHas('site_media_assets', ['id' => $assetId, 'original_path' => $before->original_path]);
-        self::assertDatabaseHas('site_media_assets', ['id' => $newId, 'tenant_id' => $tenantId, 'width' => 32, 'height' => 24]);
+        self::assertDatabaseHas('site_media_assets', ['id' => $newId, 'uploaded_by_user_id' => (int) $owner->id, 'width' => 32, 'height' => 24]);
         self::assertDatabaseHas('site_media_asset_versions', ['asset_id' => $newId, 'version_number' => 1]);
     }
 
