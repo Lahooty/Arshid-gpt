@@ -49,7 +49,7 @@ final class RegenerateMediaDerivatives
             return ['status' => 'skipped', 'reason' => 'asset_not_active'];
         }
 
-        $policy = $this->imagePolicy($library, 'installation');
+        $policy = $this->imagePolicy($library);
         if ($policy === null) {
             return ['status' => 'skipped', 'reason' => 'derivatives_disabled'];
         }
@@ -282,7 +282,7 @@ final class RegenerateMediaDerivatives
     /**
      * @return array<string, mixed>|null
      */
-    private function imagePolicy(string $library, string $tenantId): ?array
+    private function imagePolicy(string $library): ?array
     {
         $cacheKey = $library.':single-install';
         if (array_key_exists($cacheKey, $this->policyCache)) {
