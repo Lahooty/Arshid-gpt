@@ -1680,7 +1680,7 @@ final class MediaLibraryController extends Controller
             return $this->failure('PUBLIC_SITE_NOT_FOUND', 'وب‌سایت عمومی پیدا نشد.', 404);
         }
 
-        $site = DB::table('tenant_site_domains')
+        $site = DB::table('site_domains')
             ->whereRaw('LOWER(hostname) = ?', [$host])
             ->where('is_primary', true)
             ->first();
