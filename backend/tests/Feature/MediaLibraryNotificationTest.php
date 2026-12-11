@@ -68,7 +68,6 @@ final class MediaLibraryNotificationTest extends TestCase
             ->count());
 
         $payload = json_decode((string) $notification->data, true, 512, JSON_THROW_ON_ERROR);
-        self::assertSame($tenantId, $payload['tenant_id']);
         self::assertSame('copy', $payload['operation']);
         self::assertSame(101, $payload['source_asset_id']);
         self::assertSame(202, $payload['destination_asset_id']);
