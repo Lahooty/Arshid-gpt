@@ -2,13 +2,13 @@
 
 declare(strict_types=1);
 
-namespace Tests\Feature;
+namespace Tests\\Feature;
 
-use Illuminate\Foundation\Testing\RefreshDatabase;
-use Modules\Settings\Application\Url\TenantUrlSettingsRepository;
-use Modules\Settings\Domain\Url\UrlPatternKey;
-use Modules\Settings\Domain\Url\UrlSettings;
-use Tests\TestCase;
+use Illuminate\\Foundation\\Testing\\RefreshDatabase;
+use Modules\\Settings\\Application\\Url\\TenantUrlSettingsRepository;
+use Modules\\Settings\\Domain\\Url\\UrlPatternKey;
+use Modules\\Settings\\Domain\\Url\\UrlSettings;
+use Tests\\TestCase;
 
 final class SiteUrlSettingsTest extends TestCase
 {
@@ -16,8 +16,7 @@ final class SiteUrlSettingsTest extends TestCase
 
     public function test_defaults_define_homepage_blog_and_store_url_patterns(): void
     {
-        $settings = app(TenantUrlSettingsRepository::class)->get('installation');
-
+        $settings = app(TenantUrlSettingsRepository::class)->get();
         self::assertSame('/', $settings->homepagePath);
         self::assertSame('/blog', $settings->patterns[UrlPatternKey::BLOG->value]);
         self::assertSame('/blog/category/{slug}', $settings->patterns[UrlPatternKey::BLOG_CATEGORY->value]);
@@ -27,25 +26,18 @@ final class SiteUrlSettingsTest extends TestCase
 
     public function test_unknown_placeholder_is_rejected(): void
     {
-        $this->expectException(\InvalidArgumentException::class);
+        $this->expectException(\\InvalidArgumentException::class);
         new UrlSettings('/', [UrlPatternKey::PAGE->value => '/pages/{id}']);
     }
 
     public function test_patterns_round_trip_through_installation_repository(): void
     {
         $urls = app(TenantUrlSettingsRepository::class);
-        $urls->save('installation', UrlSettings::fromArray([
-            'homepage_path' => '/',
-            'patterns' => [
-                UrlPatternKey::BLOG->value => '/mag',
-                UrlPatternKey::BLOG_POST->value => '/mag/{slug}',
-            ],
-            'trailing_slash_policy' => 'always',
-            'lowercase_slugs' => false,
-            'redirect_on_slug_change' => false,
+        $urls->save(UrlSettings::fromArray([
+            'homepage_path' => '/', 'patterns' => [UrlPatternKey::BLOG->value => '/mag', UrlPatternKey::BLOG_POST->value => '/mag/{slug}'],
+            'trailing_slash_policy' => 'always', 'lowercase_slugs' => false, 'redirect_on_slug_change' => false,
         ]));
-
-        $settings = $urls->get('installation');
+        $settings = $urls->get();
         self::assertSame('/mag', $settings->patterns[UrlPatternKey::BLOG->value]);
         self::assertSame('/mag/{slug}', $settings->patterns[UrlPatternKey::BLOG_POST->value]);
         self::assertSame('always', $settings->trailingSlashPolicy);

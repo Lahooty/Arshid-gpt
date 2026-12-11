@@ -2,35 +2,28 @@
 
 declare(strict_types=1);
 
-namespace Modules\Url\Application;
+namespace Modules\\Url\\Application;
 
-use Modules\Url\Domain\Url\UrlIdentity;
-use Modules\Url\Domain\Url\UrlIdentityRepository;
+use Modules\\Url\\Domain\\Url\\UrlIdentity;
+use Modules\\Url\\Domain\\Url\\UrlIdentityRepository;
 
 final readonly class SitemapService
 {
-    public function __construct(
-        private UrlIdentityRepository $identities,
-    ) {}
+    public function __construct(private UrlIdentityRepository $identities) {}
 
     /** @return list<UrlIdentity> */
-    public function entries(string $tenantId, ?string $contentType = null): array
+    public function entries(?string $contentType = null): array
     {
-        return $this->identities->indexable($tenantId, $contentType);
+        return $this->identities->indexable($contentType);
     }
 
     /** @return list<string> */
-    public function contentTypes(string $tenantId): array
+    public function contentTypes(): array
     {
         $types = [];
-
-        foreach ($this->identities->indexable($tenantId) as $identity) {
-            $types[$identity->contentType] = true;
-        }
-
+        foreach ($this->identities->indexable() as $identity) $types[$identity->contentType] = true;
         $types = array_keys($types);
         sort($types);
-
         return $types;
     }
 }

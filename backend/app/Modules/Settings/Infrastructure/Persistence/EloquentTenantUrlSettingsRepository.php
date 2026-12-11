@@ -2,18 +2,17 @@
 
 declare(strict_types=1);
 
-namespace Modules\Settings\Infrastructure\Persistence;
+namespace Modules\\Settings\\Infrastructure\\Persistence;
 
-use Modules\Settings\Application\Url\TenantUrlSettingsRepository;
-use Modules\Settings\Domain\Url\UrlSettings;
-use Modules\Settings\Infrastructure\Persistence\Models\TenantUrlSetting;
+use Modules\\Settings\\Application\\Url\\TenantUrlSettingsRepository;
+use Modules\\Settings\\Domain\\Url\\UrlSettings;
+use Modules\\Settings\\Infrastructure\\Persistence\\Models\\TenantUrlSetting;
 
 final class EloquentTenantUrlSettingsRepository implements TenantUrlSettingsRepository
 {
-    public function get(string $installationContext): UrlSettings
+    public function get(): UrlSettings
     {
-        $settings = TenantUrlSetting::query()->find(1) ?? new TenantUrlSetting;
-
+        $settings = TenantUrlSetting::query()->orderBy('id')->first() ?? new TenantUrlSetting;
         return UrlSettings::fromArray([
             'homepage_path' => $settings->homepage_path ?? '/',
             'patterns' => $settings->patterns_json,
@@ -23,15 +22,17 @@ final class EloquentTenantUrlSettingsRepository implements TenantUrlSettingsRepo
         ]);
     }
 
-    public function save(string $installationContext, UrlSettings $settings): void
+    public function save(UrlSettings $settings): void
     {
         $data = $settings->toArray();
-        TenantUrlSetting::query()->updateOrCreate(['id' => 1], [
+        $record = TenantUrlSetting::query()->orderBy('id')->first() ?? new TenantUrlSetting;
+        $record->fill([
             'homepage_path' => $data['homepage_path'],
             'patterns_json' => $data['patterns'],
             'trailing_slash_policy' => $data['trailing_slash_policy'],
             'lowercase_slugs' => $data['lowercase_slugs'],
             'redirect_on_slug_change' => $data['redirect_on_slug_change'],
         ]);
+        $record->save();
     }
 }
