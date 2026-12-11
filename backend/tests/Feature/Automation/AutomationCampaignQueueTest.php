@@ -2,18 +2,18 @@
 
 declare(strict_types=1);
 
-namespace Tests\\Feature\\Automation;
+namespace Tests\Feature\Automation;
 
-use App\\Jobs\\PrepareAutomationCampaignRun;
-use Illuminate\\Foundation\\Testing\\RefreshDatabase;
-use Illuminate\\Support\\Carbon;
-use Illuminate\\Support\\Facades\\Artisan;
-use Illuminate\\Support\\Facades\\DB;
-use Illuminate\\Support\\Facades\\Queue;
-use Illuminate\\Support\\Str;
-use Modules\\Identity\\Application\\User\\BootstrapOwner;
-use Modules\\Settings\\Domain\\Site\\SiteCountryCode;
-use Tests\\TestCase;
+use App\Jobs\PrepareAutomationCampaignRun;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Queue;
+use Illuminate\Support\Str;
+use Modules\Identity\Application\User\BootstrapOwner;
+use Modules\Settings\Domain\Site\SiteCountryCode;
+use Tests\TestCase;
 
 final class AutomationCampaignQueueTest extends TestCase
 {
