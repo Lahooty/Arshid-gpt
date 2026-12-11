@@ -10,12 +10,9 @@ use Modules\Settings\Infrastructure\Persistence\Models\TenantBusinessProfile;
 
 final class EloquentBusinessProfileRepository implements BusinessProfileRepository
 {
-    public function get(string $tenantId): ?BusinessProfile
+    public function get(string $installationContext): ?BusinessProfile
     {
-        $model = TenantBusinessProfile::query()
-            ->where('tenant_id', $tenantId)
-            ->first();
-
+        $model = TenantBusinessProfile::query()->find(1);
         if ($model === null) {
             return null;
         }
@@ -34,11 +31,8 @@ final class EloquentBusinessProfileRepository implements BusinessProfileReposito
         );
     }
 
-    public function save(string $tenantId, BusinessProfile $profile): void
+    public function save(string $installationContext, BusinessProfile $profile): void
     {
-        TenantBusinessProfile::query()->updateOrCreate(
-            ['tenant_id' => $tenantId],
-            $profile->toArray(),
-        );
+        TenantBusinessProfile::query()->updateOrCreate(['id' => 1], $profile->toArray());
     }
 }
