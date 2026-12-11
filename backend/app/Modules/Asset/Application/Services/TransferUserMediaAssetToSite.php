@@ -382,7 +382,7 @@ final class TransferUserMediaAssetToSite
                 ->whereKey($assetId)
                 ->exists()) {
                 app(RollbackMediaAssetTransfer::class)->execute(
-                    'user', $tenantId, $sourceOwnerId, $assetId, 'site', 0, (int) $result['asset']->id, $purgeOperationKey,
+                    'user', 'installation', $sourceOwnerId, $assetId, 'site', 0, (int) $result['asset']->id, $purgeOperationKey,
                 );
                 $artifactManifest->cleanup($transferOperationKey);
                 throw new RuntimeException('Transfer was rolled back because the source asset still existed after purge.');
@@ -427,7 +427,6 @@ final class TransferUserMediaAssetToSite
     private function copyToPrivateStorage(
         FilesystemAdapter $disk,
         string $contents,
-        string $tenantId,
         array &$storedPaths,
         string $operationKey,
     ): string {
