@@ -11,7 +11,7 @@ use Modules\Asset\Application\Services\ResolveUserAvatar;
 
 final class UpdateUserProfile
 {
-    public function execute(User $user, string $name, ?int $avatarAssetId, bool $avatarWasProvided, string $tenantId, ResolveUserAvatar $avatars): User
+    public function execute(User $user, string $name, ?int $avatarAssetId, bool $avatarWasProvided, ResolveUserAvatar $avatars): User
     {
         $name = trim($name);
 
@@ -19,7 +19,7 @@ final class UpdateUserProfile
             throw new \InvalidArgumentException('User name is required.');
         }
 
-        return DB::transaction(function () use ($user, $name, $avatarAssetId, $avatarWasProvided, $tenantId, $avatars): User {
+        return DB::transaction(function () use ($user, $name, $avatarAssetId, $avatarWasProvided, $avatars): User {
             $userId = (int) $user->getAuthIdentifier();
             $lockedUser = DB::table('users')->where('id', $userId)->lockForUpdate()->first();
             if ($lockedUser === null) {
@@ -27,7 +27,7 @@ final class UpdateUserProfile
             }
 
             if ($avatarWasProvided && $avatarAssetId !== null) {
-                $avatars->assertUsable($avatarAssetId, $tenantId, $userId, true);
+                $avatars->assertUsable($avatarAssetId, $userId, true);
             }
 
             $attributes = ['name' => $name];
