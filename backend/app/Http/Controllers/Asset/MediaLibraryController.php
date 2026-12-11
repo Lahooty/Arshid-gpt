@@ -4142,12 +4142,12 @@ final class MediaLibraryController extends Controller
         return $library === 'site' ? 'site_media_library_settings' : 'user_media_library_settings';
     }
 
-    /** @return array{tenant_id: string, owner_user_id?: int} */
+    /** @return array{owner_user_id?: int} */
     private function settingsScope(string $library, string $tenantId, int $userId): array
     {
         return $library === 'site'
-            ? ['tenant_id' => $tenantId]
-            : ['tenant_id' => $tenantId, 'owner_user_id' => $userId];
+            ? []
+            : ['owner_user_id' => $userId];
     }
 
     /**
@@ -4210,7 +4210,6 @@ final class MediaLibraryController extends Controller
         }
 
         $firstAsset = reset($assets);
-        $tenantId = (string) $firstAsset->tenant_id;
         $assetIds = array_values(array_map(static fn (SiteMediaAsset|UserMediaAsset $asset): int => (int) $asset->id, $assets));
         $ownerIds = [];
         $usageCounts = [];
