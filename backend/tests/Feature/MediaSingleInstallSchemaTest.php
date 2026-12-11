@@ -22,7 +22,7 @@ final class MediaSingleInstallSchemaTest extends TestCase
             'user_media_audit_events', 'media_asset_transfer_lineages', 'media_asset_purge_operations',
             'media_upload_idempotencies', 'site_media_library_settings', 'user_media_library_settings',
             'site_media_processing_settings', 'user_media_processing_settings',
-            'site_media_processing_setting_events', 'user_media_processing_setting_events',
+            'site_media_processing_setting_events', 'user_media_processing_setting_events', 'media_malware_scan_records',
         ];
 
         foreach ($tables as $table) {
