@@ -54,7 +54,7 @@ final class PurgeMediaAsset implements ShouldQueue
         $generation = $this->requestId ?? (string) Str::uuid();
         $this->operationKey = $operationKey ?? hash(
             'sha256',
-            $this->library.'|'.$this->tenantId.'|'.$this->assetId.'|'.$generation,
+            $this->library.'|'.$this->assetId.'|'.$generation,
         );
     }
 
