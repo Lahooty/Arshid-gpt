@@ -27,7 +27,7 @@ final class MediaWatermarkPresetController extends Controller
 
     public function store(Request $request, string $library, CurrentAccount $accounts): JsonResponse
     {
-        [$tenantId, $userId] = $this->identity($request, $library, $accounts);
+        $userId = $this->identity($request, $library, $accounts);
         $data = $this->validated($request, $library, $userId);
         $table = $this->table($library);
 
@@ -77,7 +77,7 @@ final class MediaWatermarkPresetController extends Controller
 
     public function update(Request $request, string $library, int $presetId, CurrentAccount $accounts): JsonResponse
     {
-        [$tenantId, $userId] = $this->identity($request, $library, $accounts);
+        $userId = $this->identity($request, $library, $accounts);
         $table = $this->table($library);
         $query = DB::table($table)->where('id', $presetId);
         if ($library === 'user') {
@@ -88,7 +88,7 @@ final class MediaWatermarkPresetController extends Controller
             return response()->json(['message' => 'قالب واترمارک پیدا نشد.'], 404);
         }
 
-        $data = $this->validated($request, $library, $tenantId, $userId, true);
+        $data = $this->validated($request, $library, $userId, true);
         $effectiveKind = $data['kind'] ?? $existing->kind;
         $effectiveText = $data['text'] ?? $existing->text;
         $effectiveLogoId = $data['logo_asset_id'] ?? $existing->logo_asset_id;
@@ -104,7 +104,6 @@ final class MediaWatermarkPresetController extends Controller
                 : $existing->logo_asset_id;
             $this->lockLogoAsset(
                 $library,
-                $tenantId,
                 $userId,
                 $effectiveLogoId === null ? null : (int) $effectiveLogoId,
             );
@@ -134,7 +133,7 @@ final class MediaWatermarkPresetController extends Controller
             $updates['config_version'] = (int) $existing->config_version + 1;
             $updates['updated_at'] = now();
             DB::table($table)->where('id', $presetId)->update($updates);
-            $this->audit($library, $tenantId, $userId, 'watermark.preset.updated', $presetId, $request);
+            $this->audit($library, $userId, 'watermark.preset.updated', $presetId, $request);
         });
 
         return response()->json(['preset' => DB::table($table)->where('id', $presetId)->first()]);
@@ -142,7 +141,7 @@ final class MediaWatermarkPresetController extends Controller
 
     public function preview(Request $request, string $library, CurrentAccount $accounts): SymfonyResponse
     {
-        [$tenantId, $userId] = $this->identity($request, $library, $accounts);
+        $userId = $this->identity($request, $library, $accounts);
         $data = $request->validate([
             'asset_id' => ['required', 'integer', 'min:1'],
             'kind' => ['required', 'in:text,image'],
@@ -276,7 +275,7 @@ final class MediaWatermarkPresetController extends Controller
 
     public function destroy(Request $request, string $library, int $presetId, CurrentAccount $accounts): JsonResponse
     {
-        [$tenantId, $userId] = $this->identity($request, $library, $accounts);
+        $userId = $this->identity($request, $library, $accounts);
         $table = $this->table($library);
         $query = DB::table($table)->where('id', $presetId);
         if ($library === 'user') {
@@ -297,7 +296,7 @@ final class MediaWatermarkPresetController extends Controller
 
         DB::transaction(function () use ($query, $library, $userId, $presetId, $request): void {
             $query->delete();
-            $this->audit($library, $tenantId, $userId, 'watermark.preset.deleted', $presetId, $request);
+            $this->audit($library, $userId, 'watermark.preset.deleted', $presetId, $request);
         });
 
         return response()->json(['message' => 'قالب واترمارک حذف شد.']);
