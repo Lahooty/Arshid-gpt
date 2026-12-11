@@ -920,15 +920,14 @@ final class MediaLibraryApiTest extends TestCase
         self::assertSame(1, DB::table('site_media_asset_versions')->where('asset_id', $assetId)->count());
     }
 
-    public function test_alt_h1_lookup_cannot_cross_account_boundaries(): void
+    public function test_alt_h1_lookup_uses_installation_wide_content(): void
     {
-        [$firstOwner, $firstTenant] = $this->owner('media-alt-tenant-one@example.com');
-        [$secondOwner, $secondTenant] = $this->owner('media-alt-tenant-two@example.com');
+        [$owner, $installationKey] = $this->owner('media-alt-installation@example.com');
         $page = app(ContentPageRepository::class)->save(
-            new ContentPage(null, $secondTenant, 'عنوان متعلق به حساب دیگر', 'other-tenant-alt-page', [['type' => 'text', 'data' => []]], 'draft'),
+            new ContentPage(null, $installationKey, 'عنوان صفحه نصب', 'installation-alt-page', [['type' => 'text', 'data' => []]], 'draft'),
         );
-        $upload = $this->actingAs($firstOwner)->postJson('/api/v1/media/site/assets', [
-            'file' => UploadedFile::fake()->image('tenant-alt.jpg', 64, 48)->mimeType('image/jpeg'),
+        $upload = $this->actingAs($owner)->postJson('/api/v1/media/site/assets', [
+            'file' => UploadedFile::fake()->image('installation-alt.jpg', 64, 48)->mimeType('image/jpeg'),
         ])->assertCreated();
         $assetId = (int) $upload->json('asset.id');
 
@@ -936,9 +935,9 @@ final class MediaLibraryApiTest extends TestCase
             'content_type' => 'content_page',
             'content_id' => $page->id,
             'alt_mode' => 'h1',
-        ])->assertNotFound();
+        ])->assertOk()->assertJsonPath('usage.alt', 'عنوان صفحه نصب');
 
-        self::assertSame(0, DB::table('site_media_usages')->where('asset_id', $assetId)->count());
+        self::assertSame(1, DB::table('site_media_usages')->where('asset_id', $assetId)->count());
     }
 
     public function test_user_media_upload_obeys_owner_scoped_format_size_and_ppi_settings(): void
