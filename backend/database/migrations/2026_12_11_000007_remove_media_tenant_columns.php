@@ -14,7 +14,7 @@ return new class extends Migration
         'site_media_assets' => ['site_media_assets_tenant_id_folder_id_created_at_index', 'site_media_assets_tenant_id_mime_type_created_at_index', 'site_media_upload_key_unique', 'site_media_source_checksum_idx'],
         'site_media_asset_versions' => ['site_media_asset_versions_tenant_id_asset_id_version_number_unique'],
         'site_media_derivatives' => ['site_media_derivatives_tenant_id_asset_id_variant_index'],
-        'site_media_usages' => ['site_media_usages_tenant_id_content_type_content_id_index', 'site_media_usages_tenant_id_asset_id_index'],
+        'site_media_usages' => ['site_media_usages_tenant_id_content_type_content_id_index', 'site_media_usages_tenant_id_asset_id_index', 'site_media_usage_placement_unique'],
         'site_media_watermark_presets' => ['site_media_watermark_presets_tenant_id_folder_id_is_default_index'],
         'site_media_audit_events' => ['site_media_audit_events_tenant_id_action_created_at_index'],
         'user_media_folders' => ['user_media_folder_parent_slug_unique', 'user_media_folders_tenant_id_owner_user_id_parent_id_sort_order_index', 'user_media_folder_context_idx'],
@@ -62,6 +62,7 @@ return new class extends Migration
             $table->unique('upload_key', 'site_media_upload_key_single_site_unique');
             $table->index(['folder_id', 'created_at']);
             $table->index(['mime_type', 'created_at']);
+            $table->index('source_checksum_sha256', 'site_media_source_checksum_single_site_idx');
         });
         Schema::table('site_media_asset_versions', function (Blueprint $table): void {
             $table->unique(['asset_id', 'version_number'], 'site_media_version_single_site_unique');
@@ -87,6 +88,7 @@ return new class extends Migration
             $table->unique(['owner_user_id', 'upload_key'], 'user_media_upload_owner_key_unique');
             $table->index(['owner_user_id', 'folder_id', 'created_at'], 'user_media_owner_folder_created_idx');
             $table->index(['owner_user_id', 'mime_type', 'created_at'], 'user_media_owner_mime_created_idx');
+            $table->index(['owner_user_id', 'source_checksum_sha256'], 'user_media_source_checksum_single_site_idx');
         });
         Schema::table('user_media_asset_versions', function (Blueprint $table): void {
             $table->unique(['owner_user_id', 'asset_id', 'version_number'], 'user_media_version_owner_asset_unique');
