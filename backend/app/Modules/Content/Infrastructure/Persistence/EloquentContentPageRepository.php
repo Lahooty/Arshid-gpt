@@ -11,13 +11,13 @@ use Modules\Content\Infrastructure\Persistence\Models\StoredContentPage;
 
 final class EloquentContentPageRepository implements ContentPageRepository
 {
-    public function listForTenant(string $tenantId): array
+    public function listAll(): array
     {
         return StoredContentPage::query()->orderBy('id')->get()
             ->map(fn (StoredContentPage $model): ContentPage => $this->toDomain($model))->all();
     }
 
-    public function findForTenant(string $tenantId, int $pageId): ?ContentPage
+    public function findById(int $pageId): ?ContentPage
     {
         $model = StoredContentPage::query()->whereKey($pageId)->first();
 
