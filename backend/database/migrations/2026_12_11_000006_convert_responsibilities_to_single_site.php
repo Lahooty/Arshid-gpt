@@ -11,10 +11,37 @@ return new class extends Migration
 {
     public function up(): void
     {
-        Schema::table('identity_user_responsibilities', function (Blueprint $table): void {
-            $table->foreignId('rejected_by_user_id')->nullable()->constrained('users')->nullOnDelete();
-            $table->timestamp('rejected_at')->nullable();
-        });
+        // All ambiguity checks run before the first DDL or data update.
+        if (DB::table('identity_responsibilities')->select('code')->groupBy('code')->havingRaw('COUNT(*) > 1')->exists()) {
+            throw new RuntimeException(
+                'Duplicate responsibility codes exist across legacy tenants. '
+                .'No responsibility, assignment, or audit records were changed.',
+            );
+        }
+
+        $unmappedAudit = DB::table('identity_responsibility_audit_events as e')
+            ->join('identity_membership_responsibilities as mr', 'mr.id', '=', 'e.assignment_id')
+            ->join('identity_memberships as m', 'm.id', '=', 'mr.membership_id')
+            ->leftJoin('identity_user_responsibilities as ur', function ($join): void {
+                $join->on('ur.user_id', '=', 'm.user_id')
+                    ->on('ur.responsibility_id', '=', 'mr.responsibility_id');
+            })
+            ->whereNotNull('e.assignment_id')
+            ->whereNull('ur.id')
+            ->exists();
+        if ($unmappedAudit) {
+            throw new RuntimeException(
+                'Some responsibility audit events cannot be linked to a direct user assignment. '
+                .'No audit links or history were changed.',
+            );
+        }
+
+        if (! Schema::hasColumn('identity_user_responsibilities', 'rejected_by_user_id')) {
+            Schema::table('identity_user_responsibilities', function (Blueprint $table): void {
+                $table->foreignId('rejected_by_user_id')->nullable()->constrained('users')->nullOnDelete();
+                $table->timestamp('rejected_at')->nullable();
+            });
+        }
 
         DB::table('identity_membership_responsibilities as mr')
             ->join('identity_memberships as m', 'm.id', '=', 'mr.membership_id')
@@ -27,10 +54,6 @@ return new class extends Migration
                     ->where('responsibility_id', $row->responsibility_id)
                     ->update(['rejected_by_user_id' => $row->rejected_by_user_id, 'rejected_at' => $row->rejected_at]);
             });
-
-        if (DB::table('identity_responsibilities')->select('code')->groupBy('code')->havingRaw('COUNT(*) > 1')->exists()) {
-            throw new RuntimeException('Duplicate responsibility codes exist. Reconcile them before removing tenant scope.');
-        }
 
         Schema::table('identity_responsibility_audit_events', function (Blueprint $table): void {
             $table->dropForeign(['assignment_id']);
