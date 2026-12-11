@@ -1160,8 +1160,8 @@ final class MediaLibraryApiTest extends TestCase
         $asset = DB::table('site_media_assets')->where('id', $assetId)->first();
         self::assertNotNull($asset);
 
-        $versionPath = 'site-media/'versions/purge-version.webp';
-        $derivativePath = 'site-media/'derivatives/purge-thumbnail.webp';
+        $versionPath = 'site-media/versions/purge-version.webp';
+        $derivativePath = 'site-media/derivatives/purge-thumbnail.webp';
         Storage::disk('media_private')->put($versionPath, 'version-bytes');
         Storage::disk('media_private')->put($derivativePath, 'derivative-bytes');
         $versionId = DB::table('site_media_asset_versions')->insertGetId([
@@ -1534,8 +1534,8 @@ final class MediaLibraryApiTest extends TestCase
         $asset = DB::table('site_media_assets')->where('id', $assetId)->first();
         self::assertNotNull($asset);
 
-        $versionPath = 'site-media/'versions/partial-purge-version.webp';
-        $derivativePath = 'site-media/'derivatives/partial-purge-thumbnail.webp';
+        $versionPath = 'site-media/versions/partial-purge-version.webp';
+        $derivativePath = 'site-media/derivatives/partial-purge-thumbnail.webp';
         Storage::disk('media_private')->put($versionPath, 'version-bytes');
         Storage::disk('media_private')->put($derivativePath, 'derivative-bytes');
 
