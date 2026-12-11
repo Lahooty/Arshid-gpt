@@ -132,7 +132,7 @@ final class TransferSiteMediaAssetToUser
                     }
 
                     $originalOwnerId = null;
-                    $lineageId = hash('sha256', $tenantId.'|site|'.$source->id);
+                    $lineageId = hash('sha256', 'site|'.$source->id);
                 }
 
                 $usageRows = SiteMediaUsage::query()
@@ -431,7 +431,7 @@ final class TransferSiteMediaAssetToUser
         array &$storedPaths,
         string $operationKey,
     ): string {
-        $path = 'user-media/'.$tenantId.'/'.$ownerId.'/'.Str::random(40);
+        $path = 'user-media/'.$ownerId.'/'.Str::random(40);
 
         // Track the target before writing: a failed adapter may still leave a partial object.
         $storedPaths[] = $path;
