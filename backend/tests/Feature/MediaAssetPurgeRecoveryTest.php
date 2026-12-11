@@ -38,7 +38,7 @@ final class MediaAssetPurgeRecoveryTest extends TestCase
     {
         [, $tenantId] = $this->owner('media-transfer-active-lease@example.com');
         $operationKey = (string) Str::uuid();
-        $path = 'site-media/'.$tenantId.'/active-transfer-object.txt';
+        $path = 'site-media/'/active-transfer-object.txt';
         $manifest = app(MediaTransferArtifactManifest::class);
         $manifest->begin($operationKey, [
             'source_library' => 'user',
@@ -58,7 +58,7 @@ final class MediaAssetPurgeRecoveryTest extends TestCase
     {
         [, $tenantId] = $this->owner('media-transfer-crash-journal@example.com');
         $operationKey = (string) Str::uuid();
-        $path = 'site-media/'.$tenantId.'/crash-leftover-object.txt';
+        $path = 'site-media/'/crash-leftover-object.txt';
         $manifest = app(MediaTransferArtifactManifest::class);
 
         $manifest->begin($operationKey, [
@@ -81,7 +81,7 @@ final class MediaAssetPurgeRecoveryTest extends TestCase
         [$owner, $tenantId] = $this->owner('media-transfer-committed-journal@example.com');
         $operationKey = (string) Str::uuid();
         $sourceAssetId = 900002;
-        $path = 'site-media/'.$tenantId.'/committed-transfer-object.txt';
+        $path = 'site-media/'/committed-transfer-object.txt';
         $manifest = app(MediaTransferArtifactManifest::class);
 
         $manifest->begin($operationKey, [
@@ -127,7 +127,7 @@ final class MediaAssetPurgeRecoveryTest extends TestCase
         $asset = DB::table('site_media_assets')->where('id', $assetId)->first();
         self::assertNotNull($asset);
 
-        $versionPath = 'site-media/'.$tenantId.'/versions/recovery-version.txt';
+        $versionPath = 'site-media/'/versions/recovery-version.txt';
         Storage::disk('media_private')->put($versionPath, 'version bytes');
         DB::table('site_media_asset_versions')->insert([
             'asset_id' => $assetId,
@@ -195,7 +195,7 @@ final class MediaAssetPurgeRecoveryTest extends TestCase
         ])->assertCreated();
         $sourceAssetId = (int) $sourceUpload->json('asset.id');
         $sourcePath = (string) DB::table('user_media_assets')->where('id', $sourceAssetId)->value('original_path');
-        $sourceVersionPath = 'user-media/'.$tenantId.'/'.$owner->id.'/versions/rollback-version.txt';
+        $sourceVersionPath = 'user-media/'.$owner->id.'/versions/rollback-version.txt';
         Storage::disk('media_private')->put($sourceVersionPath, 'rollback version bytes');
         DB::table('user_media_asset_versions')->insert([
             'owner_user_id' => (int) $owner->id,
@@ -271,7 +271,7 @@ final class MediaAssetPurgeRecoveryTest extends TestCase
         self::assertNotNull($purgeOperation);
         self::assertNotSame($purgeOperation->operation_key, $lineageOperationKey);
         self::assertSame($lineageOperationKey, $purgeOperation->transfer_operation_key);
-        self::assertSame([], $realDisk->allFiles('site-media/'.$tenantId));
+        self::assertSame([], $realDisk->allFiles('site-media'));
     }
 
     public function test_all_known_live_reference_types_block_purge_until_the_reference_is_removed(): void
@@ -488,7 +488,7 @@ final class MediaAssetPurgeRecoveryTest extends TestCase
         $sourceAssetId = (int) $upload->json('asset.id');
 
         $realDisk = Storage::disk('media_private');
-        $before = $realDisk->allFiles('site-media/'.$tenantId);
+        $before = $realDisk->allFiles('site-media');
         $failingDisk = Mockery::mock($realDisk)->makePartial();
         $failingDisk->shouldReceive('put')->andReturnUsing(
             static function (string $path, mixed $contents) use ($realDisk): bool {
@@ -522,7 +522,7 @@ final class MediaAssetPurgeRecoveryTest extends TestCase
         }
 
         Storage::getFacadeRoot()->set('media_private', $realDisk);
-        self::assertSame($before, $realDisk->allFiles('site-media/'.$tenantId));
+        self::assertSame($before, $realDisk->allFiles('site-media'));
         self::assertDatabaseHas('user_media_assets', ['id' => $sourceAssetId]);
         self::assertDatabaseMissing('site_media_assets', ['original_name' => 'transfer-source.txt']);
     }
@@ -531,7 +531,7 @@ final class MediaAssetPurgeRecoveryTest extends TestCase
     {
         [$owner, $tenantId] = $this->owner('media-transfer-cleanup-retry@example.com');
         $operationKey = (string) Str::uuid();
-        $path = 'site-media/'.$tenantId.'/rollback-snapshot-retry.txt';
+        $path = 'site-media/'/rollback-snapshot-retry.txt';
         Storage::disk('media_private')->put($path, 'snapshot bytes');
 
         DB::table('media_asset_purge_operations')->insert([
