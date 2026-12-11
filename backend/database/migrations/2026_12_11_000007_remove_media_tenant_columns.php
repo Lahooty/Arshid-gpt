@@ -91,7 +91,7 @@ return new class extends Migration
             $table->index(['owner_user_id', 'asset_id', 'variant'], 'user_media_derivative_owner_lookup');
         });
         Schema::table('user_media_watermark_presets', function (Blueprint $table): void {
-            $table->unique(['owner_user_id', 'name'], 'user_media_watermark_owner_name_unique');
+            $table->index(['owner_user_id', 'is_default'], 'user_media_watermark_owner_default_idx');
         });
         Schema::table('user_media_audit_events', function (Blueprint $table): void {
             $table->index(['owner_user_id', 'action', 'created_at'], 'user_media_audit_owner_lookup');
