@@ -16,7 +16,6 @@ final class RollbackMediaAssetTransfer
 {
     public function execute(
         string $sourceLibrary,
-        string $tenantId,
         int $sourceOwnerId,
         int $sourceAssetId,
         string $destinationLibrary,
@@ -30,16 +29,16 @@ final class RollbackMediaAssetTransfer
             throw new RuntimeException('Invalid media transfer rollback scope.');
         }
 
-        $source = $this->asset($sourceLibrary, $tenantId, $sourceOwnerId, $sourceAssetId, true);
-        $destination = $this->asset($destinationLibrary, $tenantId, $destinationOwnerId, $destinationAssetId, false);
+        $source = $this->asset($sourceLibrary, $sourceOwnerId, $sourceAssetId, true);
+        $destination = $this->asset($destinationLibrary, $destinationOwnerId, $destinationAssetId, false);
         if ($source === null || $destination === null) {
             throw new RuntimeException('The source or staged destination is missing; transfer rollback is blocked.');
         }
 
         $this->restoreFile((string) $source->storage_disk, (string) $source->original_path, (string) $destination->storage_disk, (string) $destination->original_path, (string) $source->checksum_sha256);
 
-        $sourceVersions = $this->versions($sourceLibrary, $tenantId, $sourceOwnerId, $sourceAssetId);
-        $destinationVersions = $this->versions($destinationLibrary, $tenantId, $destinationOwnerId, $destinationAssetId);
+        $sourceVersions = $this->versions($sourceLibrary, $sourceOwnerId, $sourceAssetId);
+        $destinationVersions = $this->versions($destinationLibrary, $destinationOwnerId, $destinationAssetId);
         if ($sourceVersions->count() !== $destinationVersions->count()) {
             throw new RuntimeException('Transfer snapshot version inventory does not match the source.');
         }
@@ -51,8 +50,8 @@ final class RollbackMediaAssetTransfer
             $this->restoreFile((string) $sourceVersion->storage_disk, (string) $sourceVersion->original_path, (string) $destinationVersion->storage_disk, (string) $destinationVersion->original_path, (string) $sourceVersion->checksum_sha256);
         }
 
-        $sourceDerivatives = $this->derivatives($sourceLibrary, $tenantId, $sourceOwnerId, $sourceAssetId);
-        $destinationDerivatives = $this->derivatives($destinationLibrary, $tenantId, $destinationOwnerId, $destinationAssetId);
+        $sourceDerivatives = $this->derivatives($sourceLibrary, $sourceOwnerId, $sourceAssetId);
+        $destinationDerivatives = $this->derivatives($destinationLibrary, $destinationOwnerId, $destinationAssetId);
         if ($sourceDerivatives->count() !== $destinationDerivatives->count()) {
             throw new RuntimeException('Transfer snapshot derivative inventory does not match the source.');
         }
@@ -72,10 +71,10 @@ final class RollbackMediaAssetTransfer
             $source->restore();
         }
 
-        $snapshotPaths = $this->snapshotPaths($destinationLibrary, $tenantId, $destinationOwnerId, $destinationAssetId, $destination);
-        DB::transaction(function () use ($sourceLibrary, $tenantId, $sourceOwnerId, $sourceAssetId, $destinationLibrary, $destinationOwnerId, $destinationAssetId, $purgeOperationKey, $snapshotPaths): void {
-            $source = $this->asset($sourceLibrary, $tenantId, $sourceOwnerId, $sourceAssetId, true);
-            $destination = $this->asset($destinationLibrary, $tenantId, $destinationOwnerId, $destinationAssetId, true);
+        $snapshotPaths = $this->snapshotPaths($destinationLibrary, $destinationOwnerId, $destinationAssetId, $destination);
+        DB::transaction(function () use ($sourceLibrary, $sourceOwnerId, $sourceAssetId, $destinationLibrary, $destinationOwnerId, $destinationAssetId, $purgeOperationKey, $snapshotPaths): void {
+            $source = $this->asset($sourceLibrary, $sourceOwnerId, $sourceAssetId, true);
+            $destination = $this->asset($destinationLibrary, $destinationOwnerId, $destinationAssetId, true);
             if ($source === null || $destination === null) {
                 throw new RuntimeException('Transfer rollback records changed before commit.');
             }
@@ -139,7 +138,7 @@ final class RollbackMediaAssetTransfer
         }
     }
 
-    private function asset(string $library, string $tenantId, int $ownerId, int $assetId, bool $withTrashed): SiteMediaAsset|UserMediaAsset|null
+    private function asset(string $library, int $ownerId, int $assetId, bool $withTrashed): SiteMediaAsset|UserMediaAsset|null
     {
         if ($library === 'site') {
             $query = $withTrashed ? SiteMediaAsset::withTrashed() : SiteMediaAsset::query();
@@ -152,7 +151,7 @@ final class RollbackMediaAssetTransfer
     }
 
     /** @return Collection<int, \stdClass> */
-    private function versions(string $library, string $tenantId, int $ownerId, int $assetId): Collection
+    private function versions(string $library, int $ownerId, int $assetId): Collection
     {
         $table = $library === 'site' ? 'site_media_asset_versions' : 'user_media_asset_versions';
         $query = DB::table($table)->where('asset_id', $assetId);
@@ -164,7 +163,7 @@ final class RollbackMediaAssetTransfer
     }
 
     /** @return Collection<int, \stdClass> */
-    private function derivatives(string $library, string $tenantId, int $ownerId, int $assetId): Collection
+    private function derivatives(string $library, int $ownerId, int $assetId): Collection
     {
         $table = $library === 'site' ? 'site_media_derivatives' : 'user_media_derivatives';
         $query = DB::table($table)->where('asset_id', $assetId);
@@ -176,13 +175,13 @@ final class RollbackMediaAssetTransfer
     }
 
     /** @return array<int, array{disk: string, path: string}> */
-    private function snapshotPaths(string $library, string $tenantId, int $ownerId, int $assetId, SiteMediaAsset|UserMediaAsset $asset): array
+    private function snapshotPaths(string $library, int $ownerId, int $assetId, SiteMediaAsset|UserMediaAsset $asset): array
     {
         $paths = [['disk' => (string) $asset->storage_disk, 'path' => (string) $asset->original_path]];
-        foreach ($this->versions($library, $tenantId, $ownerId, $assetId) as $version) {
+        foreach ($this->versions($library, $ownerId, $assetId) as $version) {
             $paths[] = ['disk' => (string) $version->storage_disk, 'path' => (string) $version->original_path];
         }
-        foreach ($this->derivatives($library, $tenantId, $ownerId, $assetId) as $derivative) {
+        foreach ($this->derivatives($library, $ownerId, $assetId) as $derivative) {
             $paths[] = ['disk' => (string) $derivative->storage_disk, 'path' => (string) $derivative->storage_path];
         }
 
