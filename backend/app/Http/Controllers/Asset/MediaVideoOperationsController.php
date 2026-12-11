@@ -72,7 +72,7 @@ final class MediaVideoOperationsController extends Controller
             return response()->json(['message' => 'تنظیمات کتابخانه رسانه در دسترس نیست.'], 422);
         }
 
-        $policy = app(MediaProcessingPolicyResolver::class)->forLibrary('installation', $library);
+        $policy = app(MediaProcessingPolicyResolver::class)->forLibrary($library);
         $videoPolicy = $policy['media_types']['videos'] ?? [];
         $cropPolicy = $videoPolicy['crop'] ?? [];
         if (($videoPolicy['enabled'] ?? true) !== true || ($cropPolicy['enabled'] ?? true) !== true) {
