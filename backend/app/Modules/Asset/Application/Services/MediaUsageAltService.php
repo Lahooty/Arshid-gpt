@@ -81,7 +81,7 @@ final class MediaUsageAltService
         ?string $requestId,
     ): array {
         abort_unless($contentType === 'content_page', 422, 'Unsupported media usage content type.');
-        abort_unless(SiteMediaAsset::query()->forTenant($tenantId)->whereKey($assetId)->exists(), 404, 'Site media asset not found.');
+        abort_unless(SiteMediaAsset::query()->whereKey($assetId)->exists(), 404, 'Site media asset not found.');
 
         $page = $this->pages->findForTenant($tenantId, $contentId);
         abort_if($page === null, 404, 'Content page not found.');
