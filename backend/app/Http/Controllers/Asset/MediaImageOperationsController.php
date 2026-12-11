@@ -34,7 +34,6 @@ final class MediaImageOperationsController extends Controller
 
         return $this->operate($request, $library, $assetId, $accounts, function (object $asset, string $contents) use ($validated, $library): array {
             $settingsQuery = DB::table($library === 'site' ? 'site_media_library_settings' : 'user_media_library_settings')
-                 $asset->tenant_id);
             if ($library === 'user') {
                 $settingsQuery->where('owner_user_id', (int) $asset->owner_user_id);
             }
@@ -42,7 +41,7 @@ final class MediaImageOperationsController extends Controller
             if ($settings === null) {
                 throw new DomainException('تنظیمات کتابخانه رسانه در دسترس نیست.');
             }
-            $policy = app(MediaProcessingPolicyResolver::class)->forLibrary((string) $asset->tenant_id, $library);
+            $policy = app(MediaProcessingPolicyResolver::class)->forLibrary('primary', $library);
             $imagePolicy = $policy['media_types']['images'] ?? [];
             if (($imagePolicy['enabled'] ?? true) !== true || ($imagePolicy['crop']['enabled'] ?? true) !== true) {
                 throw new DomainException('ابزار برش تصویر توسط سیاست رسانه غیرفعال شده است.');
@@ -94,13 +93,13 @@ final class MediaImageOperationsController extends Controller
         ]);
 
         return $this->operate($request, $library, $assetId, $accounts, function (object $asset, string $contents) use ($validated): array {
-            $tenantId = (string) $asset->tenant_id;
+            $tenantId = 'primary';
             $settingsQuery = DB::table('site_media_library_settings');
             $settings = $settingsQuery->first();
             if ($settings === null) {
                 throw new DomainException('تنظیمات کتابخانه رسانه در دسترس نیست.');
             }
-            $policyRow = DB::table('site_media_processing_settings')->where('tenant_id', $tenantId)->first();
+            $policyRow = DB::table('site_media_processing_settings')->first();
             $policy = $policyRow === null ? [] : json_decode((string) $policyRow->configuration, true, 512, JSON_THROW_ON_ERROR);
             $imagePolicy = $policy['media_types']['images'] ?? [];
             if (($imagePolicy['enabled'] ?? true) !== true
