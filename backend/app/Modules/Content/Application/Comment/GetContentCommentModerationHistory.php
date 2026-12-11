@@ -12,7 +12,7 @@ final readonly class GetContentCommentModerationHistory
     public function execute(string $tenantId, int $commentId): ?array
     {
         $exists = DB::table('content_comments')
-            ->where('tenant_id', $tenantId)
+            
             ->where('id', $commentId)
             ->exists();
         if (! $exists) {
@@ -20,7 +20,7 @@ final readonly class GetContentCommentModerationHistory
         }
 
         return DB::table('content_comment_moderation_history')
-            ->where('tenant_id', $tenantId)
+            
             ->where('comment_reference_id', $commentId)
             ->orderBy('created_at')
             ->orderBy('id')
