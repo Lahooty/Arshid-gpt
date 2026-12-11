@@ -73,7 +73,7 @@ final class ContentPageMediaUsageSyncTest extends TestCase
         ]);
 
         DB::table('site_media_assets')->where('id', $firstAssetId)->update(['deleted_at' => now()->subDays(31)]);
-        (new PurgeMediaAsset('site', $tenantId, (int) $owner->id, $firstAssetId, 'content-page-reference-test'))->handle();
+        (new PurgeMediaAsset('site', (int) $owner->id, $firstAssetId, 'content-page-reference-test'))->handle();
         self::assertDatabaseHas('media_asset_purge_operations', [
             'library' => 'site',
             'asset_id' => $firstAssetId,
