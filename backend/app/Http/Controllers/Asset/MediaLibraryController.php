@@ -84,10 +84,10 @@ final class MediaLibraryController extends Controller
 
     public function index(Request $request, CurrentAccount $accounts): JsonResponse
     {
-        [$tenantId, $userId] = $this->identity($request, $accounts);
+        $userId = $this->identity($request, $accounts);
         $library = $this->library($request);
 
-        $query = $this->assets($library, $tenantId, $userId);
+        $query = $this->assets($library, $userId);
         $filters = $request->validate([
             'q' => ['sometimes', 'string', 'max:160'],
             'type' => ['sometimes', 'in:image,video,audio,document,font,other'],
@@ -229,7 +229,7 @@ final class MediaLibraryController extends Controller
 
     public function upload(Request $request, CurrentAccount $accounts): JsonResponse
     {
-        [$tenantId, $userId] = $this->identity($request, $accounts);
+        $userId = $this->identity($request, $accounts);
         $library = $this->library($request);
         $validated = $request->validate([
             'file' => ['required', 'file'],
@@ -260,7 +260,7 @@ final class MediaLibraryController extends Controller
             return $this->failure('IDEMPOTENCY_KEY_INVALID', 'درخواست بارگذاری معتبر نیست.', 422);
         }
 
-        $settings = $this->getOrCreateSettings($tenantId, $library, $userId);
+        $settings = $this->getOrCreateSettings( $library, $userId);
         $policyTable = $library === 'site' ? 'site_media_processing_settings' : 'user_media_processing_settings';
         $policyRow = DB::table($policyTable)->first();
         $policy = $policyRow === null
@@ -293,7 +293,7 @@ final class MediaLibraryController extends Controller
             return $this->failure('USER_MEDIA_FOLDERS_DISABLED', 'کتابخانه شخصی پوشه‌بندی ندارد.', 422);
         }
 
-        if ($folderId !== null && ! $this->folder($library, $tenantId, $userId, (int) $folderId)) {
+        if ($folderId !== null && ! $this->folder($library, $userId, (int) $folderId)) {
 
             return $this->failure('FOLDER_NOT_FOUND', 'پوشه موردنظر پیدا نشد.', 404);
         }
@@ -330,7 +330,7 @@ final class MediaLibraryController extends Controller
             return $this->failure('EDITOR_OUTPUT_INVALID', 'خروجی ویرایشگر فقط برای تصویر پذیرفته می‌شود.', 422);
         }
         if ($editorOutput) {
-            $sourceAsset = $this->assets($library, $tenantId, $userId)->find((int) $validated['editor_source_asset_id']);
+            $sourceAsset = $this->assets($library, $userId)->find((int) $validated['editor_source_asset_id']);
             if ($sourceAsset === null) {
                 return $this->failure('EDITOR_SOURCE_ASSET_NOT_FOUND', 'تصویر مبدأ ویرایشگر در این کتابخانه پیدا نشد.', 404);
             }
@@ -551,7 +551,6 @@ final class MediaLibraryController extends Controller
             /** @var array{asset: SiteMediaAsset|UserMediaAsset|null, duplicate: bool, idempotency_conflict: bool, asset_missing: bool, quota_exceeded: bool, settings_changed: bool} $result */
             $result = DB::transaction(function () use (
                 $library,
-                $tenantId,
                 $userId,
                 $folderId,
                 $file,
@@ -580,7 +579,7 @@ final class MediaLibraryController extends Controller
                 &$storedPaths,
             ): array {
                 $lockedSettings = DB::table($this->settingsTable($library))
-                    ->where($this->settingsScope($library, $tenantId, $userId))
+                    ->where($this->settingsScope($library, $userId))
                     ->lockForUpdate()
                     ->first();
 
@@ -612,7 +611,7 @@ final class MediaLibraryController extends Controller
                             return ['asset' => null, 'duplicate' => false, 'idempotency_conflict' => true, 'asset_missing' => false, 'quota_exceeded' => false, 'settings_changed' => false];
                         }
 
-                        $existing = $this->assets($library, $tenantId, $userId)->find((int) $idempotency->asset_id);
+                        $existing = $this->assets($library, $userId)->find((int) $idempotency->asset_id);
 
                         return [
                             'asset' => $existing,
@@ -625,13 +624,13 @@ final class MediaLibraryController extends Controller
                     }
                 }
 
-                $duplicate = $this->assets($library, $tenantId, $userId)
+                $duplicate = $this->assets($library, $userId)
                     ->where('source_checksum_sha256', $sourceChecksum)
                     ->where('processing_status', 'ready')
                     ->first();
 
                 if ($duplicate !== null) {
-                    $this->recordAudit($library, $tenantId, $userId, (int) $duplicate->id, $duplicate->folder_id, 'asset.duplicate_reused', $request, [
+                    $this->recordAudit($library, $userId, (int) $duplicate->id, $duplicate->folder_id, 'asset.duplicate_reused', $request, [
                         'source_checksum_sha256' => $sourceChecksum,
                         'requested_folder_id' => $folderId,
                     ]);
@@ -786,7 +785,7 @@ final class MediaLibraryController extends Controller
                     'source_byte_size' => strlen($sourceContents),
                     'stored_byte_size' => strlen($finalContents),
                 ];
-                $this->recordAudit($library, $tenantId, $userId, (int) $asset->id, $folderId, 'asset.uploaded', $request, $audit);
+                $this->recordAudit($library, $userId, (int) $asset->id, $folderId, 'asset.uploaded', $request, $audit);
 
                 return [
                     'asset' => $asset->fresh() ?? $asset,
@@ -840,9 +839,9 @@ final class MediaLibraryController extends Controller
     public function versionHistory(Request $request, string $library, int|string $assetId, CurrentAccount $accounts): JsonResponse
     {
         $assetId = (int) $assetId;
-        [$tenantId, $userId] = $this->identity($request, $accounts);
+        $userId = $this->identity($request, $accounts);
         $library = $this->library($library);
-        $asset = $this->assets($library, $tenantId, $userId)->find($assetId);
+        $asset = $this->assets($library, $userId)->find($assetId);
 
         if ($asset === null) {
 
@@ -889,7 +888,7 @@ final class MediaLibraryController extends Controller
     public function replaceVersion(Request $request, string $library, int|string $assetId, CurrentAccount $accounts): JsonResponse
     {
         $assetId = (int) $assetId;
-        [$tenantId, $userId] = $this->identity($request, $accounts);
+        $userId = $this->identity($request, $accounts);
         $library = $this->library($library);
         $validated = $request->validate([
             'file' => ['required', 'file'],
@@ -908,7 +907,7 @@ final class MediaLibraryController extends Controller
             return $this->failure('UPLOAD_INVALID', 'فایل بارگذاری‌شده معتبر نیست.', 422);
         }
 
-        $asset = $this->assets($library, $tenantId, $userId)->lockForUpdate()->find($assetId);
+        $asset = $this->assets($library, $userId)->lockForUpdate()->find($assetId);
 
         if ($asset === null || $asset->processing_status !== 'ready') {
 
@@ -963,7 +962,7 @@ final class MediaLibraryController extends Controller
             }
         }
 
-        $settings = $this->getOrCreateSettings($tenantId, $library, $userId);
+        $settings = $this->getOrCreateSettings( $library, $userId);
         $allowedMimes = $settings->allowed_mimes === null
             ? $this->defaultAllowedMimes()
             : json_decode((string) $settings->allowed_mimes, true);
@@ -1130,11 +1129,11 @@ final class MediaLibraryController extends Controller
 
         try {
             $result = DB::transaction(function () use (
-                $library, $tenantId, $userId, $assetId, $asset, $disk, $diskName, $finalContents, $checksum,
+                $library, $userId, $assetId, $asset, $disk, $diskName, $finalContents, $checksum,
                 $sourceChecksum, $contents, $sourceMime, $outputMime, $outputExtension, $width, $height, $isImage,
                 $imagePpi, $processedContents, $settings, &$createdPaths, &$removedDerivatives, $request,
             ): array {
-                $locked = $this->assets($library, $tenantId, $userId)->lockForUpdate()->find($assetId);
+                $locked = $this->assets($library, $userId)->lockForUpdate()->find($assetId);
 
                 if ($locked === null || $locked->original_path !== $asset->original_path) {
 
@@ -1154,7 +1153,7 @@ final class MediaLibraryController extends Controller
                 }
 
                 $lockedSettings = DB::table($this->settingsTable($library))
-                    ->where($this->settingsScope($library, $tenantId, $userId))
+                    ->where($this->settingsScope($library, $userId))
                     ->lockForUpdate()
                     ->first();
 
@@ -1282,7 +1281,7 @@ final class MediaLibraryController extends Controller
                 $locked->metadata = $metadata;
                 $locked->save();
 
-                $this->recordAudit($library, $tenantId, $userId, $assetId, $locked->folder_id, 'asset.version_created', $request, [
+                $this->recordAudit($library, $userId, $assetId, $locked->folder_id, 'asset.version_created', $request, [
                     'version_number' => $versionNumber,
                     'source_mime_type' => $sourceMime,
                     'mime_type' => $outputMime,
@@ -1345,9 +1344,9 @@ final class MediaLibraryController extends Controller
     {
         $assetId = (int) $assetId;
         $versionId = (int) $versionId;
-        [$tenantId, $userId] = $this->identity($request, $accounts);
+        $userId = $this->identity($request, $accounts);
         $library = $this->library($library);
-        $asset = $this->assets($library, $tenantId, $userId)->lockForUpdate()->find($assetId);
+        $asset = $this->assets($library, $userId)->lockForUpdate()->find($assetId);
 
         if ($asset === null || $asset->processing_status !== 'ready') {
 
@@ -1388,10 +1387,10 @@ final class MediaLibraryController extends Controller
 
         try {
             $result = DB::transaction(function () use (
-                $library, $tenantId, $userId, $assetId, $versionId, $asset, $version, $versionContents, $disk, $diskName,
+                $library, $userId, $assetId, $versionId, $asset, $version, $versionContents, $disk, $diskName,
                 $table, &$createdPaths, &$removedDerivatives, $request,
             ): array {
-                $locked = $this->assets($library, $tenantId, $userId)->lockForUpdate()->find($assetId);
+                $locked = $this->assets($library, $userId)->lockForUpdate()->find($assetId);
 
                 if ($locked === null || $locked->original_path !== $asset->original_path) {
 
@@ -1487,7 +1486,7 @@ final class MediaLibraryController extends Controller
                 $locked->metadata = $metadata;
                 $locked->save();
 
-                $this->recordAudit($library, $tenantId, $userId, $assetId, $locked->folder_id, 'asset.version_restored', $request, [
+                $this->recordAudit($library, $userId, $assetId, $locked->folder_id, 'asset.version_restored', $request, [
                     'restored_version_id' => $versionId,
                     'restored_version_number' => (int) $version->version_number,
                     'new_current_version' => $versionNumber + 1,
@@ -1578,9 +1577,9 @@ final class MediaLibraryController extends Controller
     public function download(Request $request, string $library, int|string $assetId, CurrentAccount $accounts): StreamedResponse|JsonResponse
     {
         $assetId = (int) $assetId;
-        [$tenantId, $userId] = $this->identity($request, $accounts);
+        $userId = $this->identity($request, $accounts);
         $library = $this->library($library);
-        $asset = $this->assets($library, $tenantId, $userId)->find($assetId);
+        $asset = $this->assets($library, $userId)->find($assetId);
 
         if ($asset === null || $asset->processing_status !== 'ready') {
 
@@ -1641,7 +1640,7 @@ final class MediaLibraryController extends Controller
             return $this->failure('ASSET_FILE_MISSING', 'فایل ذخیره‌شده در دسترس نیست.', 404);
         }
 
-        $this->recordAudit($library, $tenantId, $userId, $assetId, null, $requestedVariant === 'webp' ? 'asset.downloaded' : 'asset.previewed', $request, [
+        $this->recordAudit($library, $userId, $assetId, null, $requestedVariant === 'webp' ? 'asset.downloaded' : 'asset.previewed', $request, [
             'delivery_mime_type' => $downloadMime,
             'requested_variant' => $requestedVariant,
         ]);
@@ -1787,21 +1786,21 @@ final class MediaLibraryController extends Controller
 
     public function siteMediaOwners(Request $request, string $library, CurrentAccount $accounts): JsonResponse
     {
-        [$tenantId] = $this->identity($request, $accounts);
+        $this->identity($request, $accounts);
         abort_unless($this->library($library) === 'site', 404);
 
-        return $this->mediaOwners($request, $tenantId, 'site');
+        return $this->mediaOwners($request, 'site');
     }
 
     public function adminUserMediaOwners(Request $request, string $library, CurrentAccount $accounts): JsonResponse
     {
-        [$tenantId] = $this->identity($request, $accounts);
+        $this->identity($request, $accounts);
         abort_unless($this->library($library) === 'user', 404);
 
-        return $this->mediaOwners($request, $tenantId, 'user');
+        return $this->mediaOwners($request, 'user');
     }
 
-    private function mediaOwners(Request $request, string $tenantId, string $library): JsonResponse
+    private function mediaOwners(Request $request, string string $library): JsonResponse
     {
         $filters = $request->validate(['q' => ['sometimes', 'string', 'min:1', 'max:160']]);
         $ownersQuery = $library === 'site'
@@ -1847,7 +1846,7 @@ final class MediaLibraryController extends Controller
 
     public function adminUserMediaIndex(Request $request, string $library, CurrentAccount $accounts): JsonResponse
     {
-        [$tenantId, $userId] = $this->identity($request, $accounts);
+        $userId = $this->identity($request, $accounts);
         abort_unless($this->library($library) === 'user', 404);
 
         $filters = $request->validate([
@@ -1974,7 +1973,7 @@ final class MediaLibraryController extends Controller
         int|string $assetId,
         CurrentAccount $accounts,
     ): JsonResponse {
-        [$tenantId] = $this->identity($request, $accounts);
+        $this->identity($request, $accounts);
         abort_unless($this->library($library) === 'user', 404);
 
         $asset = UserMediaAsset::query()
@@ -2040,7 +2039,7 @@ final class MediaLibraryController extends Controller
         AuthorizationService $authorization,
         TransferSiteMediaAssetToUser $transfer,
     ): JsonResponse {
-        [$tenantId, $userId] = $this->identity($request, $accounts);
+        $userId = $this->identity($request, $accounts);
         abort_unless($this->library($library) === 'site', 404);
         $authorizationContext = $request->attributes->get('authorization_context', []);
 
@@ -2129,14 +2128,12 @@ final class MediaLibraryController extends Controller
 
         try {
             $result = $transfer->execute(
-                $tenantId,
                 $userId,
                 $destinationOwnerId,
                 (int) $assetId,
                 null,
                 (string) $data['operation'],
-                $request->attributes->get('request_id'),
-            );
+                $request->attributes->get('request_id'));
         } catch (DomainException $exception) {
 
             return $this->failure('MEDIA_TRANSFER_NOT_ALLOWED', $exception->getMessage(), 409);
@@ -2159,7 +2156,7 @@ final class MediaLibraryController extends Controller
         AuthorizationService $authorization,
         TransferUserMediaAssetToSite $transfer,
     ): JsonResponse {
-        [$tenantId, $userId] = $this->identity($request, $accounts);
+        $userId = $this->identity($request, $accounts);
         abort_unless($this->library($library) === 'user', 404);
         $authorizationContext = $request->attributes->get('authorization_context', []);
 
@@ -2195,14 +2192,12 @@ final class MediaLibraryController extends Controller
 
         try {
             $result = $transfer->execute(
-                $tenantId,
                 $userId,
                 $sourceOwnerId,
                 (int) $assetId,
                 isset($data['folder_id']) ? (int) $data['folder_id'] : null,
                 (string) $data['operation'],
-                $request->attributes->get('request_id'),
-            );
+                $request->attributes->get('request_id'));
         } catch (DomainException $exception) {
 
             return $this->failure('MEDIA_TRANSFER_NOT_ALLOWED', $exception->getMessage(), 409);
@@ -2224,7 +2219,7 @@ final class MediaLibraryController extends Controller
         AuthorizationService $authorization,
         TransferUserMediaAssetToSite $transfer,
     ): JsonResponse {
-        [$tenantId, $userId] = $this->identity($request, $accounts);
+        $userId = $this->identity($request, $accounts);
         abort_unless($this->library($library) === 'user', 404);
 
         $authorizationContext = $request->attributes->get('authorization_context', []);
@@ -2244,7 +2239,7 @@ final class MediaLibraryController extends Controller
         ]);
         $folderId = $data['folder_id'] === null ? null : (int) $data['folder_id'];
 
-        if ($folderId !== null && ! $this->folder('site', $tenantId, $userId, $folderId)) {
+        if ($folderId !== null && ! $this->folder('site', $userId, $folderId)) {
 
             return $this->failure('FOLDER_NOT_FOUND', 'پوشه مقصد پیدا نشد.', 404);
         }
@@ -2276,7 +2271,7 @@ final class MediaLibraryController extends Controller
                     'source_owner_user_id' => null,
                     'status' => 'failed',
                     'operation' => (string) $data['operation'],
-                    'code' => 'OWNER_NOT_IN_TENANT',
+                    'code' => 'OWNER_INACTIVE',
                 ];
                 $results[] = $item;
 
@@ -2346,7 +2341,7 @@ final class MediaLibraryController extends Controller
         foreach ($reportableByOwner as $ownerId => $ownerResults) {
             $succeeded = count(array_filter($ownerResults, static fn (array $item): bool => $item['status'] === 'success'));
             $failed = count($ownerResults) - $succeeded;
-            $this->recordUserMediaBulkReport($tenantId, (int) $ownerId, $userId, 'transfer_to_site_'.$data['operation'], $ownerResults, [
+            $this->recordUserMediaBulkReport( (int) $ownerId, $userId, 'transfer_to_site_'.$data['operation'], $ownerResults, [
                 'requested' => count($ownerResults),
                 'succeeded' => $succeeded,
                 'failed' => $failed,
@@ -2371,7 +2366,7 @@ final class MediaLibraryController extends Controller
         AuthorizationService $authorization,
         TransferSiteMediaAssetToUser $transfer,
     ): JsonResponse {
-        [$tenantId, $userId] = $this->identity($request, $accounts);
+        $userId = $this->identity($request, $accounts);
         abort_unless($this->library($library) === 'site', 404);
 
         $authorizationContext = $request->attributes->get('authorization_context', []);
@@ -2538,7 +2533,7 @@ final class MediaLibraryController extends Controller
         foreach ($reportableByOwner as $ownerId => $ownerResults) {
             $succeeded = count(array_filter($ownerResults, static fn (array $item): bool => $item['status'] === 'success'));
             $failed = count($ownerResults) - $succeeded;
-            $this->recordUserMediaBulkReport($tenantId, (int) $ownerId, $userId, 'transfer_from_site_'.$data['operation'], $ownerResults, [
+            $this->recordUserMediaBulkReport( (int) $ownerId, $userId, 'transfer_from_site_'.$data['operation'], $ownerResults, [
                 'requested' => count($ownerResults),
                 'succeeded' => $succeeded,
                 'failed' => $failed,
@@ -2563,10 +2558,10 @@ final class MediaLibraryController extends Controller
         CurrentAccount $accounts,
         MediaUsageAltService $altText,
     ): JsonResponse {
-        [$tenantId] = $this->identity($request, $accounts);
+        $this->identity($request, $accounts);
         abort_unless($this->library($library) === 'site', 404);
 
-        return response()->json($altText->history($tenantId, (int) $assetId));
+        return response()->json($altText->history( (int) $assetId));
     }
 
     public function saveUsageAlt(
@@ -2576,7 +2571,7 @@ final class MediaLibraryController extends Controller
         CurrentAccount $accounts,
         MediaUsageAltService $altText,
     ): JsonResponse {
-        [$tenantId, $userId] = $this->identity($request, $accounts);
+        $userId = $this->identity($request, $accounts);
         abort_unless($this->library($library) === 'site', 404);
         $validated = $request->validate([
             'content_type' => ['required', 'string', 'in:content_page'],
@@ -2588,7 +2583,6 @@ final class MediaLibraryController extends Controller
         ]);
 
         return response()->json(['usage' => $altText->save(
-            $tenantId,
             $userId,
             (int) $assetId,
             $validated['content_type'],
@@ -2597,21 +2591,20 @@ final class MediaLibraryController extends Controller
             $validated['alt_mode'],
             isset($validated['previous_usage_id']) ? (int) $validated['previous_usage_id'] : null,
             isset($validated['alt']) ? (string) $validated['alt'] : null,
-            $request->attributes->get('request_id'),
-        )]);
+            $request->attributes->get('request_id'))]);
     }
 
     public function update(Request $request, string $library, int|string $assetId, CurrentAccount $accounts): JsonResponse
     {
         $assetId = (int) $assetId;
-        [$tenantId, $userId] = $this->identity($request, $accounts);
+        $userId = $this->identity($request, $accounts);
         $library = $this->library($library);
         $validated = $request->validate([
             'alt' => ['sometimes', 'nullable', 'string', 'max:1000'],
             'folder_id' => ['sometimes', 'nullable', 'integer', 'min:1'],
             'original_name' => ['sometimes', 'string', 'max:255'],
         ]);
-        $asset = $this->assets($library, $tenantId, $userId)->find($assetId);
+        $asset = $this->assets($library, $userId)->find($assetId);
 
         if ($asset === null) {
 
@@ -2624,7 +2617,7 @@ final class MediaLibraryController extends Controller
         }
 
         if (array_key_exists('folder_id', $validated) && $validated['folder_id'] !== null
-            && ! $this->folder($library, $tenantId, $userId, (int) $validated['folder_id'])) {
+            && ! $this->folder($library, $userId, (int) $validated['folder_id'])) {
 
             return $this->failure('FOLDER_NOT_FOUND', 'پوشه موردنظر پیدا نشد.', 404);
         }
@@ -2644,7 +2637,7 @@ final class MediaLibraryController extends Controller
             $asset->original_name = basename($validated['original_name']);
         }
         $asset->save();
-        $this->recordAudit($library, $tenantId, $userId, $assetId, null, 'asset.updated', $request, [
+        $this->recordAudit($library, $userId, $assetId, null, 'asset.updated', $request, [
             'changed_fields' => array_keys($validated),
         ]);
 
@@ -2657,7 +2650,7 @@ final class MediaLibraryController extends Controller
         CurrentAccount $accounts,
         AuthorizationService $authorization,
     ): JsonResponse {
-        [$tenantId, $userId] = $this->identity($request, $accounts);
+        $userId = $this->identity($request, $accounts);
         $library = $this->library($library);
         $data = $request->validate([
             'asset_ids' => ['required', 'array', 'min:1', 'max:100'],
@@ -2672,7 +2665,7 @@ final class MediaLibraryController extends Controller
             $assetId = (int) $rawId;
 
             try {
-                $result = DB::transaction(function () use ($library, $tenantId, $userId, $assetId, $request, $authorization, $authorizationContext): array {
+                $result = DB::transaction(function () use ($library, $userId, $assetId, $request, $authorization, $authorizationContext): array {
 
                     if ($library === 'user') {
                         $asset = UserMediaAsset::query()
@@ -2689,7 +2682,7 @@ final class MediaLibraryController extends Controller
 
                         if (! DB::table('users')->where('id', $ownerId)->where('status', 'active')->whereNull('deleted_at')->exists()) {
 
-                            return ['asset_id' => $assetId, 'source_owner_user_id' => null, 'status' => 'failed', 'code' => 'OWNER_NOT_IN_TENANT'];
+                            return ['asset_id' => $assetId, 'source_owner_user_id' => null, 'status' => 'failed', 'code' => 'OWNER_INACTIVE'];
                         }
 
                         if ($ownerId !== $userId
@@ -2752,10 +2745,10 @@ final class MediaLibraryController extends Controller
                             'created_at' => now(),
                         ]);
                     } else {
-                        $this->recordAudit('site', $tenantId, $userId, $assetId, null, 'asset.purge_requested', $request, $metadata);
+                        $this->recordAudit('site', $userId, $assetId, null, 'asset.purge_requested', $request, $metadata);
                     }
 
-                    DB::afterCommit(static function () use ($library, $tenantId, $ownerId, $assetId, $request, $userId): void {
+                    DB::afterCommit(static function () use ($library, $ownerId, $assetId, $request, $userId): void {
                         PurgeMediaAsset::dispatch(
                             $library,
                             $ownerId,
@@ -2798,7 +2791,7 @@ final class MediaLibraryController extends Controller
 
         foreach ($reportableByOwner as $ownerId => $ownerResults) {
             $ownerQueued = count(array_filter($ownerResults, static fn (array $item): bool => $item['status'] === 'queued'));
-            $this->recordUserMediaBulkReport($tenantId, (int) $ownerId, $userId, 'hard_delete', $ownerResults, [
+            $this->recordUserMediaBulkReport( (int) $ownerId, $userId, 'hard_delete', $ownerResults, [
                 'requested' => count($ownerResults),
                 'queued' => $ownerQueued,
                 'failed' => count($ownerResults) - $ownerQueued,
@@ -2847,15 +2840,14 @@ final class MediaLibraryController extends Controller
      * @param array<string, int> $summary
      */
     private function recordUserMediaBulkReport(
-        string $tenantId,
-        int $ownerId,
+        string int $ownerId,
         int $actorId,
         string $operation,
         array $results,
         array $summary,
         Request $request,
     ): void {
-        DB::transaction(function () use ($tenantId, $ownerId, $actorId, $operation, $results, $summary, $request): void {
+        DB::transaction(function () use ($ownerId, $actorId, $operation, $results, $summary, $request): void {
             $requestId = $request->attributes->get('request_id');
             $metadata = [
                 'original_owner_user_id' => $ownerId,
@@ -2884,7 +2876,7 @@ final class MediaLibraryController extends Controller
                 results: $results,
                 requestId: is_string($requestId) ? $requestId : null,
                 occurredAt: now()->toDateTimeImmutable(),
-            ), $tenantId);
+            ));
         });
     }
 
@@ -2895,7 +2887,7 @@ final class MediaLibraryController extends Controller
         AuthorizationService $authorization,
         string $operation,
     ): JsonResponse {
-        [$tenantId, $userId] = $this->identity($request, $accounts);
+        $userId = $this->identity($request, $accounts);
         $library = $this->library($library);
 
         if ($library === 'user' && $operation === 'move') {
@@ -2914,7 +2906,7 @@ final class MediaLibraryController extends Controller
         $data = $request->validate($rules);
         $folderId = $data['folder_id'] ?? null;
 
-        if ($operation === 'move' && $folderId !== null && ! $this->folder('site', $tenantId, $userId, (int) $folderId)) {
+        if ($operation === 'move' && $folderId !== null && ! $this->folder('site', $userId, (int) $folderId)) {
 
             return $this->failure('FOLDER_NOT_FOUND', 'پوشه مقصد پیدا نشد.', 404);
         }
@@ -2928,7 +2920,6 @@ final class MediaLibraryController extends Controller
             try {
                 $result = DB::transaction(function () use (
                     $library,
-                    $tenantId,
                     $userId,
                     $assetId,
                     $operation,
@@ -2962,7 +2953,7 @@ final class MediaLibraryController extends Controller
 
                         if (! DB::table('users')->where('id', $ownerId)->where('status', 'active')->whereNull('deleted_at')->exists()) {
 
-                            return ['asset_id' => $assetId, 'source_owner_user_id' => null, 'status' => 'failed', 'code' => 'OWNER_NOT_IN_TENANT'];
+                            return ['asset_id' => $assetId, 'source_owner_user_id' => null, 'status' => 'failed', 'code' => 'OWNER_INACTIVE'];
                         }
                         DB::table('users')->where('id', $ownerId)->lockForUpdate()->first();
                     } else {
@@ -3012,10 +3003,10 @@ final class MediaLibraryController extends Controller
                         }
 
                         $asset->delete();
-                        $settings = $this->getOrCreateSettings($tenantId, $library, $ownerId);
+                        $settings = $this->getOrCreateSettings( $library, $ownerId);
                         $retentionDays = max(1, (int) ($settings->trash_retention_days ?? 30));
                         $purgeAt = $asset->deleted_at?->copy()->addDays($retentionDays) ?? now()->addDays($retentionDays);
-                        DB::afterCommit(static function () use ($library, $tenantId, $ownerId, $assetId, $request, $userId, $purgeAt): void {
+                        DB::afterCommit(static function () use ($library, $ownerId, $assetId, $request, $userId, $purgeAt): void {
                             PurgeMediaAsset::dispatch(
                                 $library,
                                 $ownerId,
@@ -3025,7 +3016,7 @@ final class MediaLibraryController extends Controller
                             )->delay($purgeAt);
                         });
 
-                        $this->recordAudit($library, $tenantId, $userId, $assetId, null, 'asset.deleted', $request, [
+                        $this->recordAudit($library, $userId, $assetId, null, 'asset.deleted', $request, [
                             'source' => 'bulk',
                             'retention_days' => $retentionDays,
                             'purge_scheduled_at' => $purgeAt->toISOString(),
@@ -3036,7 +3027,7 @@ final class MediaLibraryController extends Controller
                             return ['asset_id' => $assetId, 'source_owner_user_id' => $ownerResultId, 'status' => 'skipped', 'code' => 'ASSET_NOT_DELETED'];
                         }
 
-                        $restoreError = $this->restorableAssetError($library, $tenantId, $ownerId, $asset);
+                        $restoreError = $this->restorableAssetError($library, $ownerId, $asset);
 
                         if ($restoreError !== null) {
 
@@ -3048,7 +3039,7 @@ final class MediaLibraryController extends Controller
                             return ['asset_id' => $assetId, 'source_owner_user_id' => $ownerResultId, 'status' => 'failed', 'code' => 'ASSET_RESTORE_FAILED'];
                         }
 
-                        $this->recordAudit($library, $tenantId, $userId, $assetId, null, 'asset.restored', $request, ['source' => 'bulk'], $library === 'user' ? $ownerId : null);
+                        $this->recordAudit($library, $userId, $assetId, null, 'asset.restored', $request, ['source' => 'bulk'], $library === 'user' ? $ownerId : null);
                     } else {
                         if ($asset->trashed()) {
 
@@ -3056,7 +3047,7 @@ final class MediaLibraryController extends Controller
                         }
                         $asset->folder_id = $folderId;
                         $asset->save();
-                        $this->recordAudit('site', $tenantId, $userId, $assetId, $folderId === null ? null : (int) $folderId, 'asset.moved', $request, [
+                        $this->recordAudit('site', $userId, $assetId, $folderId === null ? null : (int) $folderId, 'asset.moved', $request, [
                             'source' => 'bulk',
                             'folder_id' => $folderId,
                         ]);
@@ -3088,7 +3079,7 @@ final class MediaLibraryController extends Controller
             foreach ($results as $item) {
                 $ownerId = $item['source_owner_user_id'] ?? null;
 
-                if (is_int($ownerId) && ! in_array($item['code'] ?? null, ['MEDIA_PERMISSION_DENIED', 'OWNER_NOT_IN_TENANT'], true)) {
+                if (is_int($ownerId) && ! in_array($item['code'] ?? null, ['MEDIA_PERMISSION_DENIED', 'OWNER_INACTIVE'], true)) {
                     $reportableByOwner[$ownerId][] = $item;
                 }
             }
@@ -3096,7 +3087,7 @@ final class MediaLibraryController extends Controller
             foreach ($reportableByOwner as $ownerId => $ownerResults) {
                 $succeeded = count(array_filter($ownerResults, static fn (array $item): bool => $item['status'] === 'success'));
                 $failed = count(array_filter($ownerResults, static fn (array $item): bool => $item['status'] === 'failed'));
-                $this->recordUserMediaBulkReport($tenantId, (int) $ownerId, $userId, $operation, $ownerResults, [
+                $this->recordUserMediaBulkReport( (int) $ownerId, $userId, $operation, $ownerResults, [
                     'requested' => count($ownerResults),
                     'succeeded' => $succeeded,
                     'failed' => $failed,
@@ -3123,13 +3114,13 @@ final class MediaLibraryController extends Controller
     public function destroy(Request $request, string $library, int|string $assetId, CurrentAccount $accounts): JsonResponse
     {
         $assetId = (int) $assetId;
-        [$tenantId, $userId] = $this->identity($request, $accounts);
+        $userId = $this->identity($request, $accounts);
         $library = $this->library($library);
 
         if ($library === 'user') {
-            $result = DB::transaction(function () use ($tenantId, $userId, $assetId, $request): ?string {
+            $result = DB::transaction(function () use ($userId, $assetId, $request): ?string {
                 DB::table('users')->where('id', $userId)->lockForUpdate()->first();
-                $asset = $this->assets('user', $tenantId, $userId)->lockForUpdate()->find($assetId);
+                $asset = $this->assets('user', $userId)->lockForUpdate()->find($assetId);
 
                 if ($asset === null) {
 
@@ -3147,7 +3138,7 @@ final class MediaLibraryController extends Controller
                 }
 
                 $asset->delete();
-                $this->recordAudit('user', $tenantId, $userId, $assetId, null, 'asset.deleted', $request);
+                $this->recordAudit('user', $userId, $assetId, null, 'asset.deleted', $request);
 
                 return null;
             });
@@ -3170,7 +3161,7 @@ final class MediaLibraryController extends Controller
             return response()->json(['message' => 'فایل با موفقیت حذف شد.']);
         }
 
-        $asset = $this->assets($library, $tenantId, $userId)->find($assetId);
+        $asset = $this->assets($library, $userId)->find($assetId);
 
         if ($asset === null) {
 
@@ -3183,7 +3174,7 @@ final class MediaLibraryController extends Controller
         }
 
         if (SiteMediaUsage::query()->where('asset_id', $assetId)->exists()) {
-            $history = app(MediaUsageAltService::class)->history($tenantId, $assetId);
+            $history = app(MediaUsageAltService::class)->history($assetId);
 
             return $this->failure(
                 'ASSET_IN_USE',
@@ -3196,7 +3187,7 @@ final class MediaLibraryController extends Controller
             );
         }
         $asset->delete();
-        $this->recordAudit($library, $tenantId, $userId, $assetId, null, 'asset.deleted', $request);
+        $this->recordAudit($library, $userId, $assetId, null, 'asset.deleted', $request);
 
         return response()->json(['message' => 'فایل با موفقیت حذف شد.']);
     }
@@ -3204,9 +3195,9 @@ final class MediaLibraryController extends Controller
     public function purge(Request $request, string $library, int|string $assetId, CurrentAccount $accounts): JsonResponse
     {
         $assetId = (int) $assetId;
-        [$tenantId, $userId] = $this->identity($request, $accounts);
+        $userId = $this->identity($request, $accounts);
         $library = $this->library($library);
-        $asset = $this->assets($library, $tenantId, $userId)->withTrashed()->find($assetId);
+        $asset = $this->assets($library, $userId)->withTrashed()->find($assetId);
 
         if ($asset === null || ! $asset->trashed()) {
 
@@ -3242,7 +3233,7 @@ final class MediaLibraryController extends Controller
             return $this->failure('ASSET_PURGE_BLOCKED', 'تا زمان تعیین تکلیف محل‌های استفاده و وابستگی‌های فایل، حذف دائمی مجاز نیست.', 409);
         }
 
-        $settings = $this->getOrCreateSettings($tenantId, $library, $userId);
+        $settings = $this->getOrCreateSettings( $library, $userId);
         $retentionDays = max(1, (int) ($settings->trash_retention_days ?? 30));
         $eligibleAt = $asset->deleted_at?->copy()->addDays($retentionDays) ?? now();
         $scheduledAt = $eligibleAt->isFuture() ? $eligibleAt : now();
@@ -3254,7 +3245,7 @@ final class MediaLibraryController extends Controller
             $request->attributes->get('request_id'),
         )->delay($scheduledAt);
 
-        $this->recordAudit($library, $tenantId, $userId, $assetId, null, 'asset.purge_scheduled', $request, [
+        $this->recordAudit($library, $userId, $assetId, null, 'asset.purge_scheduled', $request, [
             'retention_days' => $retentionDays,
             'scheduled_at' => $scheduledAt->toISOString(),
         ]);
@@ -3268,7 +3259,7 @@ final class MediaLibraryController extends Controller
     public function restore(Request $request, string $library, int|string $assetId, CurrentAccount $accounts): JsonResponse
     {
         $assetId = (int) $assetId;
-        [$tenantId, $userId] = $this->identity($request, $accounts);
+        $userId = $this->identity($request, $accounts);
         $library = $this->library($library);
 
         /**
@@ -3277,7 +3268,7 @@ final class MediaLibraryController extends Controller
          *     error: string|null
          * } $result
          */
-        $result = DB::transaction(function () use ($library, $tenantId, $userId, $assetId, $request): array {
+        $result = DB::transaction(function () use ($library, $userId, $assetId, $request): array {
 
             if ($library === 'user') {
                 $user = DB::table('users')
@@ -3291,7 +3282,7 @@ final class MediaLibraryController extends Controller
                 }
             }
 
-            $asset = $this->assets($library, $tenantId, $userId)
+            $asset = $this->assets($library, $userId)
                 ->withTrashed()
                 ->lockForUpdate()
                 ->find($assetId);
@@ -3301,7 +3292,7 @@ final class MediaLibraryController extends Controller
                 return ['asset' => null, 'error' => 'ASSET_NOT_FOUND'];
             }
 
-            $restoreError = $this->restorableAssetError($library, $tenantId, $userId, $asset);
+            $restoreError = $this->restorableAssetError($library, $userId, $asset);
 
             if ($restoreError !== null) {
 
@@ -3313,7 +3304,7 @@ final class MediaLibraryController extends Controller
                 return ['asset' => null, 'error' => 'ASSET_RESTORE_FAILED'];
             }
 
-            $this->recordAudit($library, $tenantId, $userId, $assetId, null, 'asset.restored', $request);
+            $this->recordAudit($library, $userId, $assetId, null, 'asset.restored', $request);
 
             return ['asset' => $asset, 'error' => null];
         });
@@ -3348,11 +3339,10 @@ final class MediaLibraryController extends Controller
      */
     private function restorableAssetError(
         string $library,
-        string $tenantId,
-        int $userId,
+        string int $userId,
         SiteMediaAsset|UserMediaAsset $asset,
     ): ?string {
-        $settings = $this->getOrCreateSettings($tenantId, $library, $userId);
+        $settings = $this->getOrCreateSettings( $library, $userId);
         $retentionDays = max(1, (int) ($settings->trash_retention_days ?? 30));
         $restoreDeadline = $asset->deleted_at?->copy()->addDays($retentionDays);
 
@@ -3401,7 +3391,7 @@ final class MediaLibraryController extends Controller
 
     public function folders(Request $request, CurrentAccount $accounts): JsonResponse
     {
-        [$tenantId] = $this->identity($request, $accounts);
+        $this->identity($request, $accounts);
         abort_unless($this->library($request) === 'site', 404);
         $folders = SiteMediaFolder::query()
             
@@ -3415,7 +3405,7 @@ final class MediaLibraryController extends Controller
 
     public function createFolder(Request $request, CurrentAccount $accounts): JsonResponse
     {
-        [$tenantId, $userId] = $this->identity($request, $accounts);
+        $userId = $this->identity($request, $accounts);
         $library = $this->library($request);
         abort_unless($library === 'site', 404);
         $validated = $request->validate([
@@ -3426,7 +3416,7 @@ final class MediaLibraryController extends Controller
         ]);
         $parentId = $validated['parent_id'] ?? null;
 
-        if ($parentId !== null && ! $this->folder($library, $tenantId, $userId, (int) $parentId)) {
+        if ($parentId !== null && ! $this->folder($library, $userId, (int) $parentId)) {
 
             return $this->failure('FOLDER_NOT_FOUND', 'پوشه والد پیدا نشد.', 404);
         }
@@ -3441,7 +3431,7 @@ final class MediaLibraryController extends Controller
         ];
 
         $folder = SiteMediaFolder::query()->create($attributes);
-        $this->recordAudit('site', $tenantId, $userId, null, (int) $folder->id, 'folder.created', $request, [
+        $this->recordAudit('site', $userId, null, (int) $folder->id, 'folder.created', $request, [
             'name' => $name,
         ]);
 
@@ -3451,10 +3441,10 @@ final class MediaLibraryController extends Controller
     public function deleteFolder(Request $request, string $library, int|string $folderId, CurrentAccount $accounts): JsonResponse
     {
         $folderId = (int) $folderId;
-        [$tenantId, $userId] = $this->identity($request, $accounts);
+        $userId = $this->identity($request, $accounts);
         $library = $this->library($library);
         abort_unless($library === 'site', 404);
-        $folder = $this->folder('site', $tenantId, $userId, $folderId);
+        $folder = $this->folder('site', $userId, $folderId);
 
         if ($folder === null) {
 
@@ -3465,7 +3455,7 @@ final class MediaLibraryController extends Controller
 
             return $this->failure('FOLDER_SYSTEM_PROTECTED', 'امکان حذف پوشه سیستمی وجود ندارد.', 409);
         }
-        $hasAssets = $this->assets('site', $tenantId, $userId)->where('folder_id', $folderId)->exists();
+        $hasAssets = $this->assets('site', $userId)->where('folder_id', $folderId)->exists();
         $hasChildren = SiteMediaFolder::query()->where('parent_id', $folderId)->exists();
 
         if ($hasAssets || $hasChildren) {
@@ -3473,7 +3463,7 @@ final class MediaLibraryController extends Controller
             return $this->failure('FOLDER_NOT_EMPTY', 'ابتدا فایل‌ها و زیرپوشه‌های این پوشه را تعیین تکلیف کنید.', 409);
         }
         $folder->delete();
-        $this->recordAudit('site', $tenantId, $userId, null, $folderId, 'folder.deleted', $request, [
+        $this->recordAudit('site', $userId, null, $folderId, 'folder.deleted', $request, [
             'name' => $folder->name,
         ]);
 
@@ -3482,16 +3472,16 @@ final class MediaLibraryController extends Controller
 
     public function settings(Request $request, CurrentAccount $accounts): JsonResponse
     {
-        [$tenantId, $userId] = $this->identity($request, $accounts);
+        $userId = $this->identity($request, $accounts);
         $library = $this->library($request);
-        $settings = $this->getOrCreateSettings($tenantId, $library, $userId);
+        $settings = $this->getOrCreateSettings( $library, $userId);
 
         return response()->json(['settings' => $this->settingsPayload($settings)]);
     }
 
     public function updateSettings(Request $request, CurrentAccount $accounts): JsonResponse
     {
-        [$tenantId, $userId] = $this->identity($request, $accounts);
+        $userId = $this->identity($request, $accounts);
         $validated = $request->validate([
             'max_file_bytes' => ['sometimes', 'integer', 'min:1024', 'max:104857600'],
             'max_avatar_bytes' => ['sometimes', 'integer', 'min:1024', 'max:10485760'],
@@ -3523,7 +3513,7 @@ final class MediaLibraryController extends Controller
             $validated['allowed_mimes'] = json_encode(array_values(array_unique($validated['allowed_mimes'])), JSON_THROW_ON_ERROR);
         }
         $library = $this->library($request);
-        $currentSettings = $this->getOrCreateSettings($tenantId, $library, $userId);
+        $currentSettings = $this->getOrCreateSettings( $library, $userId);
         $minPpi = (int) ($validated['min_image_ppi'] ?? $currentSettings->min_image_ppi);
         $maxPpi = (int) ($validated['max_image_ppi'] ?? $currentSettings->max_image_ppi);
 
@@ -3532,14 +3522,14 @@ final class MediaLibraryController extends Controller
             return $this->failure('IMAGE_PPI_POLICY_INVALID', 'حداقل PPI نمی‌تواند از حداکثر PPI بیشتر باشد.', 422);
         }
         DB::table($this->settingsTable($library))->updateOrInsert(
-            $this->settingsScope($library, $tenantId, $userId),
+            $this->settingsScope($library, $userId),
             [...$validated, 'updated_at' => now()],
         );
-        $this->recordAudit($library, $tenantId, $userId, null, null, 'media.settings.updated', $request, [
+        $this->recordAudit($library, $userId, null, null, 'media.settings.updated', $request, [
             'changed_fields' => array_keys($validated),
         ]);
 
-        return response()->json(['message' => 'تنظیمات گالری با موفقیت ذخیره شد.', 'settings' => $this->settingsPayload($this->getOrCreateSettings($tenantId, $library, $userId))]);
+        return response()->json(['message' => 'تنظیمات گالری با موفقیت ذخیره شد.', 'settings' => $this->settingsPayload($this->getOrCreateSettings( $library, $userId))]);
     }
 
     /** @return array<string, mixed> */
@@ -3827,14 +3817,14 @@ final class MediaLibraryController extends Controller
     }
 
     /** @return array{string, int} */
-    private function identity(Request $request, CurrentAccount $accounts): array
+    private function identity(Request $request, CurrentAccount $accounts): int
     {
         $user = $request->user();
         abort_if($user === null, 401);
         $account = $accounts->forUser((int) $user->getAuthIdentifier());
         abort_if($account === null, 403, 'Account access denied.');
 
-        return ['installation', (int) $user->getAuthIdentifier()];
+        return (int) $user->getAuthIdentifier();
     }
 
     private function library(Request|string $request): string
@@ -3848,14 +3838,14 @@ final class MediaLibraryController extends Controller
     }
 
     /** @return EloquentBuilder<SiteMediaAsset>|EloquentBuilder<UserMediaAsset> */
-    private function assets(string $library, string $tenantId, int $userId): EloquentBuilder
+    private function assets(string $library, string int $userId): EloquentBuilder
     {
         return $library === 'site'
             ? SiteMediaAsset::query()->where('processing_status', '<>', 'transfer_pending')
             : UserMediaAsset::query()->where('owner_user_id', $userId)->where('processing_status', '<>', 'transfer_pending');
     }
 
-    private function folder(string $library, string $tenantId, int $userId, int $folderId): SiteMediaFolder|UserMediaFolder|null
+    private function folder(string $library, string int $userId, int $folderId): SiteMediaFolder|UserMediaFolder|null
     {
         return $library === 'site'
             ? SiteMediaFolder::query()->find($folderId)
@@ -4110,10 +4100,10 @@ final class MediaLibraryController extends Controller
         return substr_count($contents, 'ANMF') > 1 && str_contains($contents, 'ANIM');
     }
 
-    private function getOrCreateSettings(string $tenantId, string $library, int $userId): \stdClass
+    private function getOrCreateSettings(string string $library, int $userId): \stdClass
     {
         $table = $this->settingsTable($library);
-        $scope = $this->settingsScope($library, $tenantId, $userId);
+        $scope = $this->settingsScope($library, $userId);
         DB::table($table)->insertOrIgnore([
             ...$scope,
             'allowed_mimes' => json_encode($this->defaultAllowedMimes(), JSON_THROW_ON_ERROR),
@@ -4131,7 +4121,7 @@ final class MediaLibraryController extends Controller
     }
 
     /** @return array{owner_user_id?: int} */
-    private function settingsScope(string $library, string $tenantId, int $userId): array
+    private function settingsScope(string $library, string int $userId): array
     {
         return $library === 'site'
             ? ['id' => 1]
@@ -4298,8 +4288,7 @@ final class MediaLibraryController extends Controller
     /** @param array<string, mixed> $metadata */
     private function recordAudit(
         string $library,
-        string $tenantId,
-        int $userId,
+        string int $userId,
         ?int $assetId,
         ?int $folderId,
         string $action,
