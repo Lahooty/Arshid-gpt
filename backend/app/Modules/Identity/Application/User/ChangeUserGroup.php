@@ -7,7 +7,6 @@ namespace Modules\Identity\Application\User;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
-use Modules\Identity\Application\Account\CurrentAccount;
 use Modules\Identity\Domain\Authorization\GroupCode;
 use Modules\Identity\Domain\Authorization\OwnerAuthorizationPolicy;
 use Modules\Identity\Domain\Authorization\SiteTypeGroupPolicy;
@@ -17,7 +16,6 @@ use RuntimeException;
 final class ChangeUserGroup
 {
     public function __construct(
-        private readonly CurrentAccount $accounts,
         private readonly OwnerAuthorizationPolicy $ownerPolicy,
         private readonly SidGenerator $sidGenerator,
         private readonly SiteProfileRepository $siteProfiles,
@@ -27,18 +25,15 @@ final class ChangeUserGroup
     public function execute(User $actor, int $targetUserId, GroupCode $newGroup): User
     {
         return DB::transaction(function () use ($actor, $targetUserId, $newGroup): User {
-            $account = $this->accounts->forUser((int) $actor->getAuthIdentifier());
-
             $actorIsOwner = DB::table('identity_site_owner')
                 ->where('user_id', (int) $actor->getAuthIdentifier())
                 ->exists();
 
-            if ($account === null || ! $actorIsOwner) {
+            if (! $actorIsOwner) {
                 abort(403, 'Only the site owner may change a member group.');
             }
 
-            $tenantId = (string) $account->tenant_id;
-            $siteProfile = $this->siteProfiles->get($tenantId);
+            $siteProfile = $this->siteProfiles->get('');
 
             if (
                 $siteProfile !== null

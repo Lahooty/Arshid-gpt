@@ -115,7 +115,6 @@ final class BootstrapOwner
             ]);
 
             $groupId = DB::table('identity_groups')->insertGetId([
-                'tenant_id' => $tenantId,
                 'name' => 'System Owners',
                 'created_at' => $createdAt,
                 'updated_at' => $createdAt,
