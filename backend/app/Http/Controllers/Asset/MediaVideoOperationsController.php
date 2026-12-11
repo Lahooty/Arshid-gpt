@@ -47,7 +47,7 @@ final class MediaVideoOperationsController extends Controller
         $auditTable = $library === 'site' ? 'site_media_audit_events' : 'user_media_audit_events';
 
         $assetQuery = DB::table($table)
-            ->where('tenant_id', $tenantId)
+            
             ->where('id', $assetId)
             ->whereNull('deleted_at');
         if ($library === 'user') {
@@ -63,7 +63,7 @@ final class MediaVideoOperationsController extends Controller
         }
 
         $settingsQuery = DB::table($library === 'site' ? 'site_media_library_settings' : 'user_media_library_settings')
-            ->where('tenant_id', $tenantId);
+            ;
         if ($library === 'user') {
             $settingsQuery->where('owner_user_id', $userId);
         }
@@ -139,7 +139,7 @@ final class MediaVideoOperationsController extends Controller
                 $height,
             ): int {
                 $locked = DB::table($table)
-                    ->where('tenant_id', $tenantId)
+                    
                     ->where('id', $assetId)
                     ->lockForUpdate()
                     ->first();
@@ -149,7 +149,7 @@ final class MediaVideoOperationsController extends Controller
 
                 if ($library === 'site') {
                     $usageCount = DB::table('site_media_usages')
-                        ->where('tenant_id', $tenantId)
+                        
                         ->where('asset_id', $assetId)
                         ->count();
                     if ($usageCount > 1) {
@@ -162,8 +162,7 @@ final class MediaVideoOperationsController extends Controller
 
                 if ($validated['operation'] === 'save_and_copy') {
                     $newAttributes = [
-                        'tenant_id' => $tenantId,
-                        'original_name' => $asset->original_name,
+'original_name' => $asset->original_name,
                         'mime_type' => $mime,
                         'extension' => $extension,
                         'byte_size' => strlen($bytes),
@@ -186,8 +185,7 @@ final class MediaVideoOperationsController extends Controller
 
                     $newId = (int) DB::table($table)->insertGetId($newAttributes);
                     $versionAttributes = [
-                        'tenant_id' => $tenantId,
-                        'asset_id' => $newId,
+'asset_id' => $newId,
                         'version_number' => 1,
                         'storage_disk' => $disk,
                         'original_path' => $storedPath,
@@ -205,12 +203,11 @@ final class MediaVideoOperationsController extends Controller
                     $action = 'asset.video_crop.copied';
                 } else {
                     $nextVersion = (int) DB::table($versionTable)
-                        ->where('tenant_id', $tenantId)
+                        
                         ->where('asset_id', $assetId)
                         ->max('version_number') + 1;
                     $versionAttributes = [
-                        'tenant_id' => $tenantId,
-                        'asset_id' => $assetId,
+'asset_id' => $assetId,
                         'version_number' => $nextVersion,
                         'storage_disk' => (string) $asset->storage_disk,
                         'original_path' => (string) $asset->original_path,
@@ -226,7 +223,7 @@ final class MediaVideoOperationsController extends Controller
                     DB::table($versionTable)->insert($versionAttributes);
                     DB::table($table)
                         ->where('id', $assetId)
-                        ->where('tenant_id', $tenantId)
+                        
                         ->update([
                             'original_path' => $storedPath,
                             'mime_type' => $mime,
@@ -240,8 +237,7 @@ final class MediaVideoOperationsController extends Controller
                 }
 
                 $derivativeAttributes = [
-                    'tenant_id' => $tenantId,
-                    'asset_id' => $targetId,
+'asset_id' => $targetId,
                     'version_id' => null,
                     'variant' => 'cropped_video',
                     'mime_type' => $mime,
@@ -260,8 +256,7 @@ final class MediaVideoOperationsController extends Controller
                 DB::table($derivativeTable)->insert($derivativeAttributes);
 
                 $audit = [
-                    'tenant_id' => $tenantId,
-                    'actor_user_id' => $userId,
+'actor_user_id' => $userId,
                     'asset_id' => $targetId,
                     'action' => $action,
                     'request_id' => $request->attributes->get('request_id'),
@@ -328,7 +323,7 @@ final class MediaVideoOperationsController extends Controller
         $tenantId = (string) $account->tenant_id;
         $userId = (int) $request->user()->getAuthIdentifier();
 
-        $asset = DB::table('site_media_assets')->where('tenant_id', $tenantId)->where('id', $assetId)->whereNull('deleted_at')->first();
+        $asset = DB::table('site_media_assets')->where('id', $assetId)->whereNull('deleted_at')->first();
         abort_if($asset === null, 404, 'رسانه پیدا نشد.');
         abort_unless(in_array((string) $asset->mime_type, ['video/mp4', 'video/webm'], true), 422, 'واترمارک فقط برای MP4 و WebM پشتیبانی می‌شود.');
 
@@ -340,7 +335,7 @@ final class MediaVideoOperationsController extends Controller
         $watermark = $video['processing']['watermark'] ?? [];
         abort_unless(($video['enabled'] ?? true) === true && ($video['processing']['enabled'] ?? true) === true && ($watermark['enabled'] ?? false) === true, 422, 'واترمارک ویدئو توسط سیاست پردازش رسانه غیرفعال است.');
 
-        $preset = DB::table('site_media_watermark_presets')->where('tenant_id', $tenantId)->where('id', $data['preset_id'])->first();
+        $preset = DB::table('site_media_watermark_presets')->where('id', $data['preset_id'])->first();
         abort_if($preset === null, 422, 'قالب واترمارک در دسترس نیست.');
         $config = json_decode((string) $preset->config, true);
         abort_unless(is_array($config), 422, 'تنظیمات قالب واترمارک معتبر نیست.');
@@ -348,7 +343,7 @@ final class MediaVideoOperationsController extends Controller
         $logoBytes = null;
 
         if ($preset->kind === 'image') {
-            $logo = DB::table('site_media_assets')->where('tenant_id', $tenantId)->where('id', $preset->logo_asset_id)->whereNull('deleted_at')->where('mime_type', 'like', 'image/%')->first();
+            $logo = DB::table('site_media_assets')->where('id', $preset->logo_asset_id)->whereNull('deleted_at')->where('mime_type', 'like', 'image/%')->first();
             abort_if($logo === null, 422, 'تصویر لوگوی واترمارک در دسترس نیست.');
             $logoBytes = Storage::disk((string) $logo->storage_disk)->get((string) $logo->original_path);
             abort_unless(is_string($logoBytes) && $logoBytes !== '', 422, 'فایل لوگوی واترمارک قابل خواندن نیست.');
@@ -377,14 +372,14 @@ final class MediaVideoOperationsController extends Controller
 
             DB::transaction(function () use ($request, $tenantId, $userId, $assetId, $disk, $storedPath, $result, $checksum): void {
                 DB::table('site_media_derivatives')->insert([
-                    'tenant_id' => $tenantId, 'asset_id' => $assetId, 'version_id' => null,
+'asset_id' => $assetId, 'version_id' => null,
                     'variant' => 'watermarked_video', 'mime_type' => $result['mime_type'],
                     'width' => $result['width'], 'height' => $result['height'], 'storage_disk' => $disk,
                     'storage_path' => $storedPath, 'checksum_sha256' => $checksum,
                     'watermark_preset_key' => (string) $result['preset_id'], 'status' => 'ready', 'created_at' => now(),
                 ]);
                 DB::table('site_media_audit_events')->insert([
-                    'tenant_id' => $tenantId, 'actor_user_id' => $userId, 'asset_id' => $assetId,
+'actor_user_id' => $userId, 'asset_id' => $assetId,
                     'action' => 'asset.video_watermark.applied', 'request_id' => $request->attributes->get('request_id'),
                     'metadata' => json_encode([
                         'preset_id' => $result['preset_id'], 'preset_name' => $result['preset_name'],
