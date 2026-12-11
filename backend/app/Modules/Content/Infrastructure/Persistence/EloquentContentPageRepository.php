@@ -13,13 +13,13 @@ final class EloquentContentPageRepository implements ContentPageRepository
 {
     public function listForTenant(string $tenantId): array
     {
-        return StoredContentPage::query()orderBy('id')->get()
+        return StoredContentPage::query()->orderBy('id')->get()
             ->map(fn (StoredContentPage $model): ContentPage => $this->toDomain($model))->all();
     }
 
     public function findForTenant(string $tenantId, int $pageId): ?ContentPage
     {
-        $model = StoredContentPage::query()whereKey($pageId)->first();
+        $model = StoredContentPage::query()->whereKey($pageId)->first();
 
         return $model === null ? null : $this->toDomain($model);
     }
@@ -28,7 +28,7 @@ final class EloquentContentPageRepository implements ContentPageRepository
     {
         $model = $page->id === null
             ? new StoredContentPage
-            : StoredContentPage::query()whereKey($page->id)->firstOrFail();
+            : StoredContentPage::query()->whereKey($page->id)->firstOrFail();
         $model->fill([
             'tenant_id' => $page->tenantId,
             'title' => $page->title,
@@ -49,7 +49,7 @@ final class EloquentContentPageRepository implements ContentPageRepository
 
     public function ownershipHistoryForPage(string $tenantId, int $pageId): ?array
     {
-        $exists = StoredContentPage::withTrashed()whereKey($pageId)->exists();
+        $exists = StoredContentPage::withTrashed()->whereKey($pageId)->exists();
         if (! $exists) {
             return null;
         }
@@ -164,7 +164,7 @@ final class EloquentContentPageRepository implements ContentPageRepository
 
     public function deleteForTenant(string $tenantId, int $pageId): bool
     {
-        return StoredContentPage::query()whereKey($pageId)->delete() > 0;
+        return StoredContentPage::query()->whereKey($pageId)->delete() > 0;
     }
 
     private function toDomain(StoredContentPage $model): ContentPage
