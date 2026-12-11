@@ -144,13 +144,11 @@ final class MediaImageOperationsTest extends TestCase
         self::assertSame(30, (int) $after->height);
         self::assertNotSame($before->original_path, $after->original_path);
         self::assertDatabaseHas('site_media_asset_versions', [
-            'tenant_id' => $tenantId,
             'asset_id' => $assetId,
             'original_path' => $before->original_path,
             'checksum_sha256' => $before->checksum_sha256,
         ]);
         self::assertDatabaseHas('site_media_audit_events', [
-            'tenant_id' => $tenantId,
             'asset_id' => $assetId,
             'action' => 'asset.crop.saved',
         ]);
@@ -186,7 +184,6 @@ final class MediaImageOperationsTest extends TestCase
 
         foreach (['hero', 'footer'] as $index => $key) {
             DB::table('site_media_usages')->insert([
-                'tenant_id' => $tenantId,
                 'asset_id' => $assetId,
                 'content_type' => 'content_page',
                 'content_id' => (string) (100 + $index),
@@ -216,7 +213,6 @@ final class MediaImageOperationsTest extends TestCase
         $before = DB::table('site_media_assets')->where('id', $assetId)->first();
 
         $presetId = DB::table('site_media_watermark_presets')->insertGetId([
-            'tenant_id' => $tenantId,
             'name' => 'Arshida Text',
             'kind' => 'text',
             'level' => 'light',
@@ -235,7 +231,6 @@ final class MediaImageOperationsTest extends TestCase
         self::assertSame($before->original_path, DB::table('site_media_assets')->where('id', $assetId)->value('original_path'));
         self::assertSame($before->checksum_sha256, DB::table('site_media_assets')->where('id', $assetId)->value('checksum_sha256'));
         self::assertDatabaseHas('site_media_derivatives', [
-            'tenant_id' => $tenantId,
             'asset_id' => $assetId,
             'variant' => 'watermarked',
             'mime_type' => 'image/webp',
@@ -243,7 +238,6 @@ final class MediaImageOperationsTest extends TestCase
             'status' => 'ready',
         ]);
         self::assertDatabaseHas('site_media_audit_events', [
-            'tenant_id' => $tenantId,
             'asset_id' => $assetId,
             'action' => 'asset.watermark.applied',
         ]);
@@ -264,7 +258,6 @@ final class MediaImageOperationsTest extends TestCase
         $logoId = (int) $logoUpload->json('asset.id');
 
         $presetId = DB::table('site_media_watermark_presets')->insertGetId([
-            'tenant_id' => $tenantId,
             'name' => 'Arshida Logo',
             'kind' => 'image',
             'level' => 'super_light',
@@ -283,7 +276,6 @@ final class MediaImageOperationsTest extends TestCase
 
         self::assertSame($baseBefore->original_path, DB::table('site_media_assets')->where('id', $baseId)->value('original_path'));
         self::assertDatabaseHas('site_media_derivatives', [
-            'tenant_id' => $tenantId,
             'asset_id' => $baseId,
             'variant' => 'watermarked',
             'watermark_preset_key' => (string) $presetId,
