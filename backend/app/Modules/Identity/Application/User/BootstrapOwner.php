@@ -57,9 +57,19 @@ final class BootstrapOwner
                 'updated_at' => $createdAt,
             ])->save();
 
-            DB::table('site_settings')->updateOrInsert(
-                ['id' => 1],
-                [
+            $siteSettingsId = DB::table('site_settings')->value('id');
+            $siteSettings = [
+                'country_code' => $countryCode->value,
+                'timezone' => 'UTC',
+                'calendar_system' => 'gregorian',
+                'locale' => 'en',
+                'week_starts_on' => 1,
+                'use_24_hour_clock' => true,
+                'updated_at' => $createdAt,
+            ];
+
+            if ($siteSettingsId === null) {
+                DB::table('site_settings')->insert([
                     'country_code' => $countryCode->value,
                     'timezone' => 'UTC',
                     'calendar_system' => 'gregorian',
@@ -68,8 +78,10 @@ final class BootstrapOwner
                     'use_24_hour_clock' => true,
                     'created_at' => $createdAt,
                     'updated_at' => $createdAt,
-                ],
-            );
+                ]);
+            } else {
+                DB::table('site_settings')->where('id', $siteSettingsId)->update($siteSettings);
+            }
 
             DB::table('identity_site_owner')->insert([
                 'site_key' => 'primary',
