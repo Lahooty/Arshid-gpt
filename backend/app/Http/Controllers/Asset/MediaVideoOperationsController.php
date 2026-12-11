@@ -72,7 +72,7 @@ final class MediaVideoOperationsController extends Controller
             return response()->json(['message' => 'تنظیمات کتابخانه رسانه در دسترس نیست.'], 422);
         }
 
-        $policy = app(MediaProcessingPolicyResolver::class)->forLibrary('primary', $library);
+        $policy = app(MediaProcessingPolicyResolver::class)->forLibrary('installation', $library);
         $videoPolicy = $policy['media_types']['videos'] ?? [];
         $cropPolicy = $videoPolicy['crop'] ?? [];
         if (($videoPolicy['enabled'] ?? true) !== true || ($cropPolicy['enabled'] ?? true) !== true) {
@@ -320,7 +320,7 @@ final class MediaVideoOperationsController extends Controller
         $data = $request->validate(['preset_id' => ['required', 'integer', 'min:1']]);
         $account = $accounts->forUser((int) $request->user()->getAuthIdentifier());
         abort_if($account === null, 403, 'حساب کاربری معتبر نیست.');
-        $tenantId = (string) $account->tenant_id;
+        $tenantId = 'installation';
         $userId = (int) $request->user()->getAuthIdentifier();
 
         $asset = DB::table('site_media_assets')->where('id', $assetId)->whereNull('deleted_at')->first();
