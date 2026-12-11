@@ -8,7 +8,7 @@ use Modules\Settings\Domain\Url\UrlSettings;
 
 interface TenantUrlSettingsRepository
 {
-    public function get(string $tenantId): UrlSettings;
+    public function get(string $installationContext): UrlSettings;
 
-    public function save(string $tenantId, UrlSettings $settings): void;
+    public function save(string $installationContext, UrlSettings $settings): void;
 }
