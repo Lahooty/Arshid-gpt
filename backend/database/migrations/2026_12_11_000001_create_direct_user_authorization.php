@@ -12,9 +12,23 @@ return new class extends Migration
     public function up(): void
     {
         // Validate the legacy boundary before creating or copying anything.
+        $accountCount = DB::table('accounts')->count();
+        if ($accountCount > 1) {
+            throw new RuntimeException(
+                "Cannot convert {$accountCount} legacy accounts into one installation. "
+                .'Select and reconcile the intended website before migrating; no authorization records were changed.',
+            );
+        }
+
+        if ($accountCount === 1 && DB::table('accounts')->where('status', 'active')->doesntExist()) {
+            throw new RuntimeException(
+                'The single legacy account is not active. Verify its lifecycle state before creating an installation Owner.',
+            );
+        }
+
         if (DB::table('accounts')->where('status', 'active')->whereNull('owner_user_id')->exists()) {
             throw new RuntimeException(
-                'Cannot create the installation Owner: an active legacy account has no owner_user_id. '
+                'Cannot create the installation Owner: the active legacy account has no owner_user_id. '
                 .'No authorization records were changed.',
             );
         }
