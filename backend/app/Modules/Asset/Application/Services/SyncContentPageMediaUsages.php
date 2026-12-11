@@ -65,7 +65,6 @@ final class SyncContentPageMediaUsages
             }
 
             DB::table('site_media_usages')->insert([
-                'tenant_id' => $tenantId,
                 'asset_id' => $assetId,
                 'content_type' => 'content_page',
                 'content_id' => (string) $pageId,
