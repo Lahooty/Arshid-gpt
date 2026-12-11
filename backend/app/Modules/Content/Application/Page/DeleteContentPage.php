@@ -44,7 +44,7 @@ final readonly class DeleteContentPage
                 new ContentPageDeleted($pageId, new DateTimeImmutable('now')),
                 $tenantId,
             );
-            $this->mediaUsages->removeContentPage($tenantId, $pageId);
+            $this->mediaUsages->removeContentPage($pageId;
 
             return $this->pages->deleteForTenant($tenantId, $pageId);
         });
