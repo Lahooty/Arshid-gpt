@@ -13,7 +13,7 @@ final class SiteMediaAssetVersion extends Model
 
     protected $table = 'site_media_asset_versions';
 
-    protected $fillable = ['tenant_id', 'asset_id', 'version_number', 'storage_disk', 'original_path', 'checksum_sha256', 'byte_size', 'created_by_user_id', 'created_at'];
+    protected $fillable = ['asset_id', 'version_number', 'storage_disk', 'original_path', 'checksum_sha256', 'byte_size', 'created_by_user_id', 'created_at'];
 
     protected function casts(): array
     {
