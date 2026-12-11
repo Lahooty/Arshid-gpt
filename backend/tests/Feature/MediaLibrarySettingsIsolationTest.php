@@ -89,13 +89,11 @@ final class MediaLibrarySettingsIsolationTest extends TestCase
             ->assertJsonPath('settings', $userSettings);
 
         self::assertDatabaseHas('site_media_library_settings', [
-            'tenant_id' => $tenantId,
             'webp_quality' => 70,
             'max_file_bytes' => 20971520,
             'storage_quota_bytes' => 2097152,
         ]);
         self::assertDatabaseHas('user_media_library_settings', [
-            'tenant_id' => $tenantId,
             'owner_user_id' => $owner->id,
             'webp_quality' => 91,
             'max_file_bytes' => 31457280,
@@ -108,7 +106,6 @@ final class MediaLibrarySettingsIsolationTest extends TestCase
         [$owner, $tenantId] = $this->owner('media-settings-owner@example.com');
         $member = User::factory()->create(['name' => 'Media Settings Member']);
         DB::table('identity_memberships')->insert([
-            'tenant_id' => $tenantId,
             'user_id' => $member->id,
             'status' => 'active',
             'created_at' => now(),
@@ -117,7 +114,6 @@ final class MediaLibrarySettingsIsolationTest extends TestCase
         $viewPermissionId = DB::table('identity_permissions')->where('key', 'user_media.assets.view')->value('id');
         self::assertNotNull($viewPermissionId);
         DB::table('identity_user_permission_overrides')->insert([
-            'tenant_id' => $tenantId,
             'user_id' => $member->id,
             'permission_id' => (int) $viewPermissionId,
             'effect' => 'allow',
@@ -142,12 +138,10 @@ final class MediaLibrarySettingsIsolationTest extends TestCase
         $this->getJson('/api/v1/media/site/processing-policy')->assertForbidden();
 
         self::assertDatabaseHas('user_media_library_settings', [
-            'tenant_id' => $tenantId,
             'owner_user_id' => $owner->id,
             'webp_quality' => 93,
         ]);
         self::assertDatabaseHas('user_media_library_settings', [
-            'tenant_id' => $tenantId,
             'owner_user_id' => $member->id,
             'webp_quality' => 82,
         ]);
@@ -161,7 +155,7 @@ final class MediaLibrarySettingsIsolationTest extends TestCase
             'file' => UploadedFile::fake()->image('quota-user.png', 64, 64)->mimeType('image/png'),
         ])->assertCreated();
         DB::table('user_media_assets')
-            ->where('tenant_id', $tenantId)
+            
             ->where('owner_user_id', $owner->id)
             ->where('id', (int) $userUpload->json('asset.id'))
             ->update(['byte_size' => 1048576]);
@@ -180,7 +174,7 @@ final class MediaLibrarySettingsIsolationTest extends TestCase
             'file' => UploadedFile::fake()->image('quota-site-source.png', 64, 64)->mimeType('image/png'),
         ])->assertCreated();
         DB::table('site_media_assets')
-            ->where('tenant_id', $secondTenantId)
+            
             ->where('id', (int) $siteUpload->json('asset.id'))
             ->update(['byte_size' => 1048576]);
 
@@ -202,7 +196,7 @@ final class MediaLibrarySettingsIsolationTest extends TestCase
         ])->assertCreated();
 
         DB::table('site_media_assets')
-            ->where('tenant_id', $tenantId)
+            
             ->where('id', (int) $second->json('asset.id'))
             ->update(['byte_size' => 1048576]);
 
@@ -277,7 +271,6 @@ final class MediaLibrarySettingsIsolationTest extends TestCase
         self::assertTrue(Schema::hasTable('user_media_library_settings'));
         self::assertFalse(Schema::hasTable('media_library_settings'));
         self::assertDatabaseHas('user_media_library_settings', [
-            'tenant_id' => $tenantId,
             'owner_user_id' => $owner->id,
             'webp_quality' => 91,
         ]);
