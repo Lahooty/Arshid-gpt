@@ -188,7 +188,7 @@ return new class extends Migration
             foreach ($rows->groupBy($key) as $duplicates) {
                 foreach ($duplicates->skip(1) as $duplicate) {
                     DB::table($table)->where('id', $duplicate->id)->update([
-                        'slug' => substr((string) $duplicate->slug, 0, 150).'-'.(int) $duplicate->id,
+                        'slug' => substr((string) $duplicate->slug, 0, 120).'-'.(int) $duplicate->id,
                     ]);
                 }
             }
