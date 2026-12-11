@@ -11,17 +11,17 @@ final readonly class SelectSiteType
 {
     public function __construct(private SiteProfileRepository $profiles) {}
 
-    public function execute(string $tenantId, SiteType $siteType): SiteCapabilityProfile
+    public function execute(string $installationContext, SiteType $siteType): SiteCapabilityProfile
     {
         $profile = SiteCapabilityProfile::for($siteType);
 
-        $this->profiles->save($tenantId, $profile);
+        $this->profiles->save($installationContext, $profile);
 
         return $profile;
     }
 
-    public function current(string $tenantId): ?SiteCapabilityProfile
+    public function current(string $installationContext): ?SiteCapabilityProfile
     {
-        return $this->profiles->get($tenantId);
+        return $this->profiles->get($installationContext);
     }
 }

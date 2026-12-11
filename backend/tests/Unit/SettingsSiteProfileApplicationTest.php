@@ -26,7 +26,7 @@ final class SettingsSiteProfileApplicationTest extends TestCase
         self::assertSame($profile, $repository->saved);
     }
 
-    public function test_current_reads_the_tenant_profile_through_the_contract(): void
+    public function test_current_reads_the_installation_profile_through_the_contract(): void
     {
         $profile = SiteCapabilityProfile::for(SiteType::EDUCATION);
         $repository = new InMemorySiteProfileRepository($profile);

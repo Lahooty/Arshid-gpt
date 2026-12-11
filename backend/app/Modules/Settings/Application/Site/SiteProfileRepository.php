@@ -8,7 +8,7 @@ use Modules\Settings\Domain\Site\SiteCapabilityProfile;
 
 interface SiteProfileRepository
 {
-    public function save(string $tenantId, SiteCapabilityProfile $profile): void;
+    public function save(string $installationContext, SiteCapabilityProfile $profile): void;
 
-    public function get(string $tenantId): ?SiteCapabilityProfile;
+    public function get(string $installationContext): ?SiteCapabilityProfile;
 }

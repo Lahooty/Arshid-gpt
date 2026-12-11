@@ -14,15 +14,15 @@ final readonly class SetSiteCountry
         private ConfigureMeasurementUnits $measurementUnits,
     ) {}
 
-    public function execute(string $tenantId, string $countryCode): SiteCountry
+    public function execute(string $installationContext, string $countryCode): SiteCountry
     {
         $country = new SiteCountry(strtoupper($countryCode));
-        $this->countries->save($tenantId, $country);
+        $this->countries->save($installationContext, $country);
 
         // Country supplies the initial recommendation only. Existing manual
         // measurement choices are never overwritten by a country change.
-        if ($this->measurementUnits->current($tenantId) === null) {
-            $this->measurementUnits->initializeForCountry($tenantId, $country->countryCode);
+        if ($this->measurementUnits->current($installationContext) === null) {
+            $this->measurementUnits->initializeForCountry($installationContext, $country->countryCode);
         }
 
         return $country;

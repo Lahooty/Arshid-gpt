@@ -60,4 +60,30 @@ final class AccountOwnershipInvariantTest extends TestCase
 
         DB::table('users')->where('id', $owner->id)->delete();
     }
+
+    public function test_a_second_owner_cannot_be_bootstrapped_for_the_same_installation(): void
+    {
+        app(BootstrapOwner::class)->execute(
+            'Primary Owner',
+            'primary-owner@example.test',
+            'password',
+            SiteCountryCode::AZ,
+        );
+
+        try {
+            app(BootstrapOwner::class)->execute(
+                'Second Owner',
+                'second-owner@example.test',
+                'password',
+                SiteCountryCode::AZ,
+            );
+            self::fail('A second Owner must not be created for the same installation.');
+        } catch (\\Symfony\\Component\\HttpKernel\\Exception\\HttpException $exception) {
+            self::assertSame(409, $exception->getStatusCode());
+        }
+
+        self::assertSame(1, DB::table('identity_site_owner')->count());
+        self::assertSame(1, DB::table('accounts')->count());
+    }
+
 }

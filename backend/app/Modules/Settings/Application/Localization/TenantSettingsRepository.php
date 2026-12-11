@@ -7,8 +7,8 @@ namespace Modules\Settings\Application\Localization;
 interface TenantSettingsRepository
 {
     /** @return array<string, mixed> */
-    public function get(string $tenantId): array;
+    public function get(string $installationContext): array;
 
     /** @param array<string, mixed> $attributes */
-    public function update(string $tenantId, array $attributes): void;
+    public function update(string $installationContext, array $attributes): void;
 }

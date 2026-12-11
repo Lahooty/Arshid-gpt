@@ -8,7 +8,7 @@ use Modules\Settings\Domain\Site\SiteCountry;
 
 interface SiteCountryRepository
 {
-    public function save(string $tenantId, SiteCountry $country): void;
+    public function save(string $installationContext, SiteCountry $country): void;
 
-    public function get(string $tenantId): ?SiteCountry;
+    public function get(string $installationContext): ?SiteCountry;
 }
