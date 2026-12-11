@@ -29,10 +29,11 @@ final class ChangeUserGroup
         return DB::transaction(function () use ($actor, $targetUserId, $newGroup): User {
             $account = $this->accounts->forUser((int) $actor->getAuthIdentifier());
 
-            if ($account === null || $this->ownerPolicy->isOwner(
-                (string) $actor->getAuthIdentifier(),
-                (string) $account->owner_user_id,
-            ) === false) {
+            $actorIsOwner = DB::table('identity_site_owner')
+                ->where('user_id', (int) $actor->getAuthIdentifier())
+                ->exists();
+
+            if ($account === null || ! $actorIsOwner) {
                 abort(403, 'Only the site owner may change a member group.');
             }
 
@@ -46,9 +47,8 @@ final class ChangeUserGroup
             ) {
                 abort(422, 'This group is not available for the selected site type.');
             }
-            $isActiveMember = DB::table('identity_memberships')
-                ->where('tenant_id', $tenantId)
-                ->where('user_id', $targetUserId)
+            $isActiveMember = DB::table('users')
+                ->where('id', $targetUserId)
                 ->where('status', 'active')
                 ->exists();
 
@@ -63,14 +63,13 @@ final class ChangeUserGroup
                 abort(404, 'User not found.');
             }
 
-            $isOwner = (int) $account->owner_user_id === $targetUserId;
+            $isOwner = DB::table('identity_site_owner')->where('user_id', $targetUserId)->exists();
 
             if ($isOwner !== ($newGroup === GroupCode::OWNER)) {
                 abort(422, 'The Owner group is immutable and cannot be assigned to another user.');
             }
 
             $hasSuperAdminAuthority = DB::table('identity_super_admins')
-                ->where('tenant_id', $tenantId)
                 ->where('user_id', $targetUserId)
                 ->where('status', 'active')
                 ->exists();

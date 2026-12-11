@@ -77,6 +77,12 @@ final class BootstrapOwner
                 'updated_at' => $createdAt,
             ]);
 
+            DB::table('identity_site_owner')->insert([
+                'user_id' => $user->id,
+                'created_at' => $createdAt,
+                'updated_at' => $createdAt,
+            ]);
+
             $membershipId = DB::table('identity_memberships')->insertGetId([
                 'tenant_id' => $tenantId,
                 'user_id' => $user->id,
@@ -97,6 +103,13 @@ final class BootstrapOwner
                 'updated_at' => $createdAt,
             ]);
 
+            DB::table('identity_user_roles')->insert([
+                'user_id' => $user->id,
+                'role_id' => $roleId,
+                'created_at' => $createdAt,
+                'updated_at' => $createdAt,
+            ]);
+
             $groupId = DB::table('identity_groups')->insertGetId([
                 'tenant_id' => $tenantId,
                 'name' => 'System Owners',
@@ -113,6 +126,7 @@ final class BootstrapOwner
 
             DB::table('identity_user_groups')->insert([
                 'membership_id' => $membershipId,
+                'user_id' => $user->id,
                 'group_id' => $groupId,
                 'created_at' => $createdAt,
                 'updated_at' => $createdAt,
