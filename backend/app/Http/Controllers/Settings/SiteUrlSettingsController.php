@@ -7,7 +7,6 @@ namespace App\Http\Controllers\Settings;
 use App\Http\Controllers\Controller;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use Modules\Identity\Application\Account\CurrentAccount;
 use Modules\Settings\Application\Site\SelectSiteType;
 use Modules\Settings\Application\Url\TenantUrlSettingsRepository;
 use Modules\Settings\Domain\Site\Capability;
@@ -16,19 +15,10 @@ use Modules\Settings\Domain\Url\UrlSettings;
 
 final class SiteUrlSettingsController extends Controller
 {
-    public function show(
-        Request $request,
-        CurrentAccount $accounts,
-        SelectSiteType $siteTypes,
-        TenantUrlSettingsRepository $urls,
-    ): JsonResponse {
-        $account = $accounts->forUser((int) $request->user()->getAuthIdentifier());
-        abort_if($account === null, 403, 'Account access denied.');
-
-        $tenantId = (string) $account->tenant_id;
-        $settings = $urls->get($tenantId);
-        $commerce = $siteTypes->current($tenantId)?->has(Capability::COMMERCE) ?? false;
-
+    public function show(Request $request, SelectSiteType $siteTypes, TenantUrlSettingsRepository $urls): JsonResponse
+    {
+        $settings = $urls->get('');
+        $commerce = $siteTypes->current('')?->has(Capability::COMMERCE) ?? false;
         $patterns = array_filter(
             $settings->patterns,
             static fn (string $pattern, string $key): bool => UrlPatternKey::from($key)->isCommerce() === false || $commerce,
@@ -50,15 +40,8 @@ final class SiteUrlSettingsController extends Controller
         ]);
     }
 
-    public function update(
-        Request $request,
-        CurrentAccount $accounts,
-        SelectSiteType $siteTypes,
-        TenantUrlSettingsRepository $urls,
-    ): JsonResponse {
-        $account = $accounts->forUser((int) $request->user()->getAuthIdentifier());
-        abort_if($account === null, 403, 'Account access denied.');
-
+    public function update(Request $request, SelectSiteType $siteTypes, TenantUrlSettingsRepository $urls): JsonResponse
+    {
         $validated = $request->validate([
             'homepage_path' => ['sometimes', 'string', 'max:512'],
             'patterns' => ['sometimes', 'array'],
@@ -68,13 +51,12 @@ final class SiteUrlSettingsController extends Controller
             'redirect_on_slug_change' => ['sometimes', 'boolean'],
         ]);
 
-        $tenantId = (string) $account->tenant_id;
-        $current = $urls->get($tenantId);
+        $current = $urls->get('');
         $attributes = array_replace($current->toArray(), array_intersect_key($validated, array_flip([
             'homepage_path', 'patterns', 'trailing_slash_policy', 'lowercase_slugs', 'redirect_on_slug_change',
         ])));
+        $commerce = $siteTypes->current('')?->has(Capability::COMMERCE) ?? false;
 
-        $commerce = $siteTypes->current($tenantId)?->has(Capability::COMMERCE) ?? false;
         foreach (array_keys($validated['patterns'] ?? []) as $key) {
             $patternKey = UrlPatternKey::tryFrom((string) $key);
             abort_if($patternKey === null, 422, 'Unknown URL pattern key.');
@@ -82,11 +64,11 @@ final class SiteUrlSettingsController extends Controller
         }
 
         try {
-            $urls->save($tenantId, UrlSettings::fromArray($attributes));
-        } catch (\InvalidArgumentException $e) {
-            abort(422, $e->getMessage());
+            $urls->save('', UrlSettings::fromArray($attributes));
+        } catch (\InvalidArgumentException $exception) {
+            abort(422, $exception->getMessage());
         }
 
-        return $this->show($request, $accounts, $siteTypes, $urls);
+        return $this->show($request, $siteTypes, $urls);
     }
 }
