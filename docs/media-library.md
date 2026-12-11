@@ -15,7 +15,7 @@ This feature is owned by `backend/app/Modules/Asset` and the Admin SPA. Arshida 
 Never create a single table containing both libraries with a `library_type` discriminator.
 
 ### Site library tables
-- `site_media_folders`: id, parent_id nullable, name, slug, sort_order, timestamps, soft-delete fields; unique/index constraints scoped to tenant and parent.
+- `site_media_folders`: id, parent_id nullable, name, slug, sort_order, timestamps, soft-delete fields; unique/index constraints scoped to parent within this installation.
 - `site_media_assets`: id, folder_id nullable, uploaded_by_user_id, original_name, mime_type, extension, byte_size, checksum_sha256, width/height/duration nullable, storage_disk, original_path, processing_status, metadata JSONB, timestamps, soft-delete fields.
 - `site_media_asset_versions`: id, asset_id, version_number, original_path, checksum_sha256, byte_size, created_by_user_id, created_at.
 - `site_media_derivatives`: id, asset_id, version_id, variant (thumbnail/medium/large/original/webp/custom), mime_type, width/height, storage_disk, storage_path, checksum_sha256, watermark_preset_id nullable, status, created_at.
@@ -167,7 +167,7 @@ Bulk operations:
 - `POST /api/v1/media/{library}/assets/bulk-restore` accepts 1–100 unique `asset_ids`.
 - `POST /api/v1/media/{library}/assets/bulk-move` accepts 1–100 unique `asset_ids` and a present nullable `folder_id`; null moves assets to the library root.
 - Each asset is processed in its own transaction and receives an individual result. HTTP 207 indicates one or more item failures; the response summary separates succeeded, failed, and skipped items.
-- All operations use tenant-scoped asset queries; User Media additionally scopes to the owner. System assets are protected. Site assets with usage references cannot be bulk-deleted. Restore verifies the original and required WebP derivative files. Move validates the destination folder and writes an `asset.moved` audit event.
+- All Site Media operations are installation-wide; User Media operations additionally scope to the authenticated owner. System assets are protected. Site assets with usage references cannot be bulk-deleted. Restore verifies the original and required WebP derivative files. Move validates the destination folder and writes an `asset.moved` audit event.
 
 Version history and restore:
 - `GET /api/v1/media/{library}/assets/{assetId}/versions` returns the current revision plus historical revisions; history is installation-wide and User Media is additionally owner scoped.
@@ -203,9 +203,9 @@ The command \`php artisan media:storage-migrate\` runs a read-only dry run unles
 
 Canonical layouts:
 
-- Site: \`site-media/{tenant}/{category}/{YYYY/MM}/\`
-- User: \`user-media/{tenant}/{owner}/{category}/{YYYY/MM}/\`
-- User avatars: \`user-media/{tenant}/{owner}/avatars/{YYYY/MM}/\`
+- Site: `site-media/{category}/{YYYY/MM}/`
+- User: `user-media/{owner}/{category}/{YYYY/MM}/`
+- User avatars: `user-media/{owner}/avatars/{YYYY/MM}/`
 - Historical versions and derivatives are stored below their respective \`versions/\` and \`derivatives/\` subdirectories.
 
 Example execution:
@@ -252,7 +252,7 @@ Permission assignments remain external to the migration: registering `user_media
 
 ## Public website image delivery
 
-- Site Media images are delivered to the public website through `GET /api/v1/public/media/{assetId}?variant=medium`. The endpoint resolves the tenant from the registered primary hostname supplied in `X-Site-Domain`; it never accepts a tenant ID or storage path from the browser.
+- Site Media images are delivered to the public website through `GET /api/v1/public/media/{assetId}?variant=medium`. The endpoint resolves the current installation from its registered primary hostname supplied in `X-Site-Domain`; it never accepts a tenant ID or storage path from the browser.
 - Public delivery is limited to ready, non-deleted image assets in Site Media that are referenced by at least one published `content_page` through `site_media_usages`. Draft-only, unreferenced, deleted, failed, cross-library, and User Media assets return 404.
 - Supported variants are `thumbnail`, `thumbnail_list`, `small`, `medium`, `full`, and `webp`. The endpoint serves the ready derivative and falls back to the canonical WebP output only when that canonical output is safe to serve.
 - Responses are streamed from the private storage disk. The storage path is never exposed. Responses include an ETag, a short public cache lifetime, `nosniff`, and inline content disposition.
