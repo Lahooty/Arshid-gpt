@@ -47,10 +47,16 @@ final class SetupController extends Controller
             'This installation has already been configured.',
         );
 
+        abort_if(
+            DB::table('users')->exists(),
+            409,
+            'User records already exist without an installation Owner. Resolve the existing identity data before running setup.',
+        );
+
         $validated = $request->validate([
             'owner_name' => ['required', 'string', 'min:2', 'max:160'],
-            'owner_email' => ['required', 'email', 'max:255'],
-            'owner_username' => ['nullable', 'string', 'min:3', 'max:64', 'regex:/^[A-Za-z0-9._-]+$/'],
+            'owner_email' => ['required', 'email', 'max:255', Rule::unique('users', 'email')],
+            'owner_username' => ['nullable', 'string', 'min:3', 'max:64', 'regex:/^[A-Za-z0-9._-]+$/', Rule::unique('users', 'username')],
             'password' => ['required', 'string', 'min:12', 'confirmed'],
             'country_code' => ['required', Rule::enum(SiteCountryCode::class)],
             'site_type' => ['required', Rule::enum(SiteType::class)],
