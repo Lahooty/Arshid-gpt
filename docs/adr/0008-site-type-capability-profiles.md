@@ -89,3 +89,9 @@ Notification delivery is not embedded in the Order aggregate.
 - Education avoids duplicate identities while allowing contextual roles.
 - Commerce pricing can support complex measurable goods/services without custom code per product.
 - The implementation must validate capability provisioning and dependency boundaries before scaling specialized contexts.
+
+## Architecture status update — 2027-01-01
+
+The current product target is a **single installation with one website and one application database**. Multi-tenancy and multi-site hosting are not supported product capabilities. A single installation still supports multiple users, roles, groups, permissions, content authors, and site administrators; these must not be removed as part of tenant-scope cleanup.
+
+Legacy tenant-scoped schemas are converted through forward-only, data-preserving migrations. Conversion must preflight uniqueness collisions and stop without deleting or arbitrarily selecting rows. The tenant discriminator columns and tenant-leading indexes may be removed only after equivalent installation-wide constraints and indexes are established. Historical content, audit records, media, and delivery history must be retained.

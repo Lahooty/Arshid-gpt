@@ -116,3 +116,10 @@ The product-level rules for responsibility design, immutable ownership, fundamen
 That document is a product/architecture specification, not a claim that all behaviors are implemented. Implementation must follow `AGENTS.md` and `IMPLEMENTATION_PROTOCOL.md`, including the central permission registry, server-side enforcement, reversible migrations, single-installation boundaries, and tests.
 
 The first code slice adds `OwnerAuthorizationPolicy` and account-aware permission reduction in `Modules\\Identity\\Domain\\Authorization`. This is a domain-level foundation only: application services must still source the owner ID from the trusted account record and use the account-aware authorization path for protected operations. The end-to-end owner lifecycle, persistence, workflows, notifications, and inventory/logistics behavior remain pending until implemented and tested.
+
+
+## Architecture status update — 2027-01-01
+
+The current product target is a **single installation with one website and one application database**. Multi-tenancy and multi-site hosting are not supported product capabilities. A single installation still supports multiple users, roles, groups, permissions, content authors, and site administrators; these must not be removed as part of tenant-scope cleanup.
+
+Legacy tenant-scoped schemas are converted through forward-only, data-preserving migrations. Conversion must preflight uniqueness collisions and stop without deleting or arbitrarily selecting rows. The tenant discriminator columns and tenant-leading indexes may be removed only after equivalent installation-wide constraints and indexes are established. Historical content, audit records, media, and delivery history must be retained.

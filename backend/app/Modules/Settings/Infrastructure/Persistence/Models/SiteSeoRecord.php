@@ -6,7 +6,7 @@ namespace Modules\Settings\Infrastructure\Persistence\Models;
 
 use Illuminate\Database\Eloquent\Model;
 
-final class TenantSiteSeo extends Model
+final class SiteSeoRecord extends Model
 {
     protected $table = 'site_seo';
 

@@ -6,7 +6,7 @@ namespace Modules\Settings\Infrastructure\Persistence\Models;
 
 use Illuminate\Database\Eloquent\Model;
 
-final class TenantSiteDomain extends Model
+final class SiteDomainRecord extends Model
 {
     protected $table = 'site_domains';
 

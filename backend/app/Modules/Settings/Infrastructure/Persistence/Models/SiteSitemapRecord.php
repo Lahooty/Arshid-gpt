@@ -6,7 +6,7 @@ namespace Modules\Settings\Infrastructure\Persistence\Models;
 
 use Illuminate\Database\Eloquent\Model;
 
-final class TenantSiteSitemap extends Model
+final class SiteSitemapRecord extends Model
 {
     protected $table = 'site_sitemaps';
 
