@@ -6,13 +6,13 @@ namespace Modules\Settings\Infrastructure\Persistence;
 
 use Modules\Settings\Application\Site\SiteSitemapRepository;
 use Modules\Settings\Domain\Site\SiteSitemap;
-use Modules\Settings\Infrastructure\Persistence\Models\TenantSiteSitemap;
+use Modules\Settings\Infrastructure\Persistence\Models\SiteSitemapRecord;
 
 final class EloquentSiteSitemapRepository implements SiteSitemapRepository
 {
     public function get(): SiteSitemap
     {
-        $sitemap = TenantSiteSitemap::query()->find(1);
+        $sitemap = SiteSitemapRecord::query()->find(1);
 
         if ($sitemap === null) {
             return new SiteSitemap;
@@ -32,7 +32,7 @@ final class EloquentSiteSitemapRepository implements SiteSitemapRepository
 
     public function save(SiteSitemap $sitemap): void
     {
-        TenantSiteSitemap::query()->updateOrCreate(
+        SiteSitemapRecord::query()->updateOrCreate(
             ['id' => 1],
             $sitemap->toArray(),
         );
