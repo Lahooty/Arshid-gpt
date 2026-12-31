@@ -218,7 +218,7 @@ final class ResponsibilityTemplates
                 'kind' => 'system_authority',
                 'assignable' => false,
                 'provisioning' => 'site_creation_only',
-                'authority_source' => 'accounts.owner_user_id',
+                'authority_source' => 'identity_site_owner.user_id',
             ],
             [
                 'code' => 'super-admin',

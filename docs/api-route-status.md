@@ -106,3 +106,10 @@ The following Identity API routes were added to the backend branch and are prote
 The member directory also supports q, status, group_code, role_id, joined_from, joined_to, sort, direction, and capped per_page filters. Role-based filtering includes the current account's role scope.
 
 **Known limits:** invitation creation currently returns a one-time token for manual copying; automated email delivery and public invitation acceptance/account activation are not yet wired. Registration/email/mobile verification settings are persisted, but enforcement in a registration lifecycle is not yet complete. These endpoints require feature tests for owner/member allow/deny and cross-account isolation plus a green CI run before release sign-off.
+
+
+## Architecture status update — 2027-01-01
+
+The current product target is a **single installation with one website and one application database**. Multi-tenancy and multi-site hosting are not supported product capabilities. A single installation still supports multiple users, roles, groups, permissions, content authors, and site administrators; these must not be removed as part of tenant-scope cleanup.
+
+Legacy tenant-scoped schemas are converted through forward-only, data-preserving migrations. Conversion must preflight uniqueness collisions and stop without deleting or arbitrarily selecting rows. The tenant discriminator columns and tenant-leading indexes may be removed only after equivalent installation-wide constraints and indexes are established. Historical content, audit records, media, and delivery history must be retained.

@@ -6,16 +6,14 @@ namespace Modules\Settings\Infrastructure\Persistence\Models;
 
 use Illuminate\Database\Eloquent\Model;
 
-final class TenantSiteProfile extends Model
+final class MeasurementUnitProfileRecord extends Model
 {
-    protected $table = 'site_profiles';
+    protected $table = 'site_measurement_unit_profiles';
 
     protected $guarded = [];
 
     protected function casts(): array
     {
-        return [
-            'capabilities' => 'array',
-        ];
+        return ['enabled_units' => 'array'];
     }
 }

@@ -46,3 +46,10 @@ Security model for Arshida: single-installation boundaries, authorization, AI co
 The first successfully created website records exactly one immutable Owner in its singleton installation/site record. Ownership is unique and cannot be transferred by ordinary product functionality. The site record—not role class, level, system flag, wildcard permission, group membership, or UI state—is the only Owner authority. The real Owner has full control; a non-owner cannot gain Owner-level control by receiving an Owner-class role.
 
 Each feature must register its permissions through a reversible migration in the shared identity_permissions registry, document its default/delegation rules, enforce authorization server-side on every protected operation, update the permission-matrix contract, and include allowed/denied/unauthorized-resource tests. UI state alone never secures an endpoint.
+
+
+## Architecture status update — 2027-01-01
+
+The current product target is a **single installation with one website and one application database**. Multi-tenancy and multi-site hosting are not supported product capabilities. A single installation still supports multiple users, roles, groups, permissions, content authors, and site administrators; these must not be removed as part of tenant-scope cleanup.
+
+Legacy tenant-scoped schemas are converted through forward-only, data-preserving migrations. Conversion must preflight uniqueness collisions and stop without deleting or arbitrarily selecting rows. The tenant discriminator columns and tenant-leading indexes may be removed only after equivalent installation-wide constraints and indexes are established. Historical content, audit records, media, and delivery history must be retained.

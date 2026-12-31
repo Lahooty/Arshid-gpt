@@ -68,3 +68,10 @@ Contexts refer to each other by identity only (foreign ids in events/contracts).
 ## 6. Validation sequence (rule 19)
 
 The first implemented slice (Identity + one adjacent context, per `roadmap.md`) must prove: aggregate design, repository mapping, contract publication, outbox publication, event consumption, and tenant isolation — end to end — before the pattern is replicated to remaining contexts.
+
+
+## Architecture status update — 2027-01-01
+
+The current product target is a **single installation with one website and one application database**. Multi-tenancy and multi-site hosting are not supported product capabilities. A single installation still supports multiple users, roles, groups, permissions, content authors, and site administrators; these must not be removed as part of tenant-scope cleanup.
+
+Legacy tenant-scoped schemas are converted through forward-only, data-preserving migrations. Conversion must preflight uniqueness collisions and stop without deleting or arbitrarily selecting rows. The tenant discriminator columns and tenant-leading indexes may be removed only after equivalent installation-wide constraints and indexes are established. Historical content, audit records, media, and delivery history must be retained.

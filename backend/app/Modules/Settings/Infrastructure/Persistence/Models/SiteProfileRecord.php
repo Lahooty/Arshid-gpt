@@ -6,14 +6,14 @@ namespace Modules\Settings\Infrastructure\Persistence\Models;
 
 use Illuminate\Database\Eloquent\Model;
 
-final class TenantBusinessProfile extends Model
+final class SiteProfileRecord extends Model
 {
-    protected $table = 'business_profiles';
+    protected $table = 'site_profiles';
 
     protected $guarded = [];
 
     protected function casts(): array
     {
-        return ['employee_count' => 'integer'];
+        return ['capabilities' => 'array'];
     }
 }
