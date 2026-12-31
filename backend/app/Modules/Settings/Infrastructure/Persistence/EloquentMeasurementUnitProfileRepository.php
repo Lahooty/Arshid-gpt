@@ -8,13 +8,13 @@ use Modules\Settings\Application\Measurement\MeasurementUnitProfileRepository;
 use Modules\Settings\Domain\Measurement\MeasurementSystem;
 use Modules\Settings\Domain\Measurement\MeasurementUnit;
 use Modules\Settings\Domain\Measurement\MeasurementUnitProfile;
-use Modules\Settings\Infrastructure\Persistence\Models\TenantMeasurementUnitProfile;
+use Modules\Settings\Infrastructure\Persistence\Models\MeasurementUnitProfileRecord;
 
 final class EloquentMeasurementUnitProfileRepository implements MeasurementUnitProfileRepository
 {
     public function save(string $installationContext, MeasurementUnitProfile $profile): void
     {
-        TenantMeasurementUnitProfile::query()->updateOrCreate(
+        MeasurementUnitProfileRecord::query()->updateOrCreate(
             ['id' => 1],
             [
                 'country_code' => $profile->countryCode,
@@ -26,7 +26,7 @@ final class EloquentMeasurementUnitProfileRepository implements MeasurementUnitP
 
     public function get(string $installationContext): ?MeasurementUnitProfile
     {
-        $record = TenantMeasurementUnitProfile::query()->find(1);
+        $record = MeasurementUnitProfileRecord::query()->find(1);
 
         if ($record === null) {
             return null;
