@@ -6,13 +6,13 @@ namespace Modules\Settings\Infrastructure\Persistence;
 
 use Modules\Settings\Application\Site\SiteDomainRepository;
 use Modules\Settings\Domain\Site\SiteDomain;
-use Modules\Settings\Infrastructure\Persistence\Models\TenantSiteDomain;
+use Modules\Settings\Infrastructure\Persistence\Models\SiteDomainRecord;
 
 final class EloquentSiteDomainRepository implements SiteDomainRepository
 {
     public function get(): SiteDomain
     {
-        $domain = TenantSiteDomain::query()->find(1);
+        $domain = SiteDomainRecord::query()->find(1);
 
         if ($domain === null) {
             return new SiteDomain('localhost');
@@ -29,7 +29,7 @@ final class EloquentSiteDomainRepository implements SiteDomainRepository
 
     public function save(SiteDomain $domain): void
     {
-        TenantSiteDomain::query()->updateOrCreate(
+        SiteDomainRecord::query()->updateOrCreate(
             ['id' => 1],
             $domain->toArray(),
         );
