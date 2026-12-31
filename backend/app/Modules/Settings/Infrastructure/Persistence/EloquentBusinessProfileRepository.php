@@ -6,13 +6,13 @@ namespace Modules\Settings\Infrastructure\Persistence;
 
 use Modules\Settings\Application\Business\BusinessProfileRepository;
 use Modules\Settings\Domain\Business\BusinessProfile;
-use Modules\Settings\Infrastructure\Persistence\Models\TenantBusinessProfile;
+use Modules\Settings\Infrastructure\Persistence\Models\BusinessProfileRecord;
 
 final class EloquentBusinessProfileRepository implements BusinessProfileRepository
 {
     public function get(string $installationContext): ?BusinessProfile
     {
-        $model = TenantBusinessProfile::query()->find(1);
+        $model = BusinessProfileRecord::query()->find(1);
         if ($model === null) {
             return null;
         }
@@ -33,6 +33,6 @@ final class EloquentBusinessProfileRepository implements BusinessProfileReposito
 
     public function save(string $installationContext, BusinessProfile $profile): void
     {
-        TenantBusinessProfile::query()->updateOrCreate(['id' => 1], $profile->toArray());
+        BusinessProfileRecord::query()->updateOrCreate(['id' => 1], $profile->toArray());
     }
 }
