@@ -6,13 +6,13 @@ namespace Modules\Settings\Infrastructure\Persistence;
 
 use Modules\Settings\Application\Site\SiteSeoRepository;
 use Modules\Settings\Domain\Site\SiteSeo;
-use Modules\Settings\Infrastructure\Persistence\Models\TenantSiteSeo;
+use Modules\Settings\Infrastructure\Persistence\Models\SiteSeoRecord;
 
 final class EloquentSiteSeoRepository implements SiteSeoRepository
 {
     public function get(): SiteSeo
     {
-        $seo = TenantSiteSeo::query()->find(1);
+        $seo = SiteSeoRecord::query()->find(1);
 
         if ($seo === null) {
             return new SiteSeo('Arshida');
@@ -32,7 +32,7 @@ final class EloquentSiteSeoRepository implements SiteSeoRepository
 
     public function save(SiteSeo $seo): void
     {
-        TenantSiteSeo::query()->updateOrCreate(
+        SiteSeoRecord::query()->updateOrCreate(
             ['id' => 1],
             $seo->toArray(),
         );
