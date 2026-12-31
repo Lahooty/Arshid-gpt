@@ -6,13 +6,13 @@ namespace Modules\Settings\Infrastructure\Persistence;
 
 use Modules\Settings\Application\Site\SiteIdentityRepository;
 use Modules\Settings\Domain\Site\SiteIdentity;
-use Modules\Settings\Infrastructure\Persistence\Models\TenantSiteIdentity;
+use Modules\Settings\Infrastructure\Persistence\Models\SiteIdentityRecord;
 
 final class EloquentSiteIdentityRepository implements SiteIdentityRepository
 {
     public function get(): SiteIdentity
     {
-        $identity = TenantSiteIdentity::query()->find(1);
+        $identity = SiteIdentityRecord::query()->find(1);
 
         if ($identity === null) {
             return new SiteIdentity(
@@ -38,7 +38,7 @@ final class EloquentSiteIdentityRepository implements SiteIdentityRepository
 
     public function save(SiteIdentity $identity): void
     {
-        TenantSiteIdentity::query()->updateOrCreate(
+        SiteIdentityRecord::query()->updateOrCreate(
             ['id' => 1],
             $identity->toArray(),
         );
