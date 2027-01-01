@@ -7,6 +7,7 @@ namespace App\Http\Controllers\Settings;
 use App\Http\Controllers\Controller;
 use App\Jobs\ReconcileSiteTypeDowngrade;
 use DateTimeZone;
+use Illuminate\Database\QueryException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -108,32 +109,54 @@ final class SiteSettingsController extends Controller
 
                 $localizationFields = ['country_code', 'timezone', 'calendar_system', 'locale', 'week_starts_on', 'use_24_hour_clock', 'region', 'city'];
                 abort_if(array_intersect_key($validated, array_flip($localizationFields)) !== [], 422, 'Submit site type migration separately from localization changes.');
-                abort_if(
-                    DB::table('identity_site_type_migrations')->whereIn('status', ['running', 'failed'])->exists(),
-                    409,
-                    'A site type migration is already active or requires recovery.',
-                );
 
-                $total = DB::table('users')->count();
-                $id = DB::table('identity_site_type_migrations')->insertGetId([
-                    'from_type' => $current->siteType->value,
-                    'target_type' => $siteType->value,
-                    'status' => 'running',
-                    'active_lock' => 'site-type-change',
-                    'requested_by_user_id' => $actorId,
-                    'approved_by_user_id' => $actorId,
-                    'last_user_id' => 0,
-                    'total_members' => $total,
-                    'processed_members' => 0,
-                    'started_at' => now(),
-                    'created_at' => now(),
-                    'updated_at' => now(),
-                ]);
+                try {
+                    [$id, $total] = DB::transaction(function () use ($siteTypes, $installationContext, $current, $siteType, $actorId): array {
+                        DB::table('site_profiles')->where('id', 1)->lockForUpdate()->first();
 
-                ReconcileSiteTypeDowngrade::dispatch((int) $id);
+                        $lockedCurrent = $siteTypes->current($installationContext);
+                        abort_if(
+                            $lockedCurrent?->siteType !== $current->siteType,
+                            409,
+                            'The site type changed while this request was being processed. Refresh and retry.',
+                        );
+
+                        abort_if(
+                            DB::table('identity_site_type_migrations')->whereIn('status', ['running', 'failed'])->exists(),
+                            409,
+                            'A site type migration is already active or requires recovery.',
+                        );
+
+                        $total = DB::table('users')->count();
+                        $id = DB::table('identity_site_type_migrations')->insertGetId([
+                            'from_type' => $lockedCurrent->siteType->value,
+                            'target_type' => $siteType->value,
+                            'status' => 'running',
+                            'active_lock' => 'site-type-change',
+                            'requested_by_user_id' => $actorId,
+                            'approved_by_user_id' => $actorId,
+                            'last_user_id' => 0,
+                            'total_members' => $total,
+                            'processed_members' => 0,
+                            'started_at' => now(),
+                            'created_at' => now(),
+                            'updated_at' => now(),
+                        ]);
+
+                        return [(int) $id, $total];
+                    });
+                } catch (QueryException $exception) {
+                    if (DB::table('identity_site_type_migrations')->where('active_lock', 'site-type-change')->exists()) {
+                        abort(409, 'A site type migration is already active or requires recovery.');
+                    }
+
+                    throw $exception;
+                }
+
+                ReconcileSiteTypeDowngrade::dispatch($id);
 
                 return response()->json([
-                    'migration_id' => (int) $id,
+                    'migration_id' => $id,
                     'status' => 'running',
                     'current_site_type' => $current->siteType->value,
                     'target_site_type' => $siteType->value,
