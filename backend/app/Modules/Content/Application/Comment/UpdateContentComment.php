@@ -5,11 +5,11 @@ declare(strict_types=1);
 namespace Modules\Content\Application\Comment;
 
 use Illuminate\Support\Facades\DB;
-use Modules\Asset\Application\Services\SyncContentCommentMediaUsages;
+use Modules\Asset\Integration\Contracts\ContentCommentMediaUsageManager;
 
 final readonly class UpdateContentComment
 {
-    public function __construct(private SyncContentCommentMediaUsages $mediaUsages) {}
+    public function __construct(private ContentCommentMediaUsageManager $mediaUsages) {}
 
     /**
      * @param list<int> $attachmentAssetIds
