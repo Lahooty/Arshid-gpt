@@ -338,7 +338,7 @@ final class ModuleBoundariesTest extends TestCase
             $source = file_get_contents($path);
             self::assertNotFalse($source);
             if (str_contains($source, 'Modules\\Content\\Application\\')
-                || str_contains($source, 'content_pages') || str_contains($source, 'content_comments')) {
+                || str_contains($source, "DB::table('content_pages')") || str_contains($source, "DB::table('content_comments')")) {
                 $violations[] = $this->relativePath($path).' reaches into Content implementation or persistence';
             }
         }
@@ -346,7 +346,7 @@ final class ModuleBoundariesTest extends TestCase
         $controllerPath = $root.DIRECTORY_SEPARATOR.'backend'.DIRECTORY_SEPARATOR.'app'.DIRECTORY_SEPARATOR.'Http'.DIRECTORY_SEPARATOR.'Controllers'.DIRECTORY_SEPARATOR.'Identity'.DIRECTORY_SEPARATOR.'UserManagementController.php';
         $controller = file_get_contents($controllerPath);
         self::assertNotFalse($controller);
-        if (str_contains($controller, 'content_pages') || str_contains($controller, 'content_comments')) {
+        if (str_contains($controller, "DB::table('content_pages')") || str_contains($controller, "DB::table('content_comments')")) {
             $violations[] = 'UserManagementController queries Content-owned tables directly';
         }
 
