@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use App\Http\Controllers\Asset\MediaImageOperationsController;
 use App\Http\Controllers\Asset\MediaLibraryController;
+use App\Http\Controllers\Asset\MediaVersionController;
 use App\Http\Controllers\Asset\MediaAdminController;
 use App\Http\Controllers\Asset\MediaVideoOperationsController;
 use App\Http\Controllers\Asset\MediaWatermarkPresetController;
@@ -234,13 +235,13 @@ Route::prefix('v1')->middleware('web')->group(function (): void {
                 Route::post('/assets/bulk-move', [MediaLibraryController::class, 'bulkMove'])->middleware('media_permission:assets.update')->name('media.assets.bulk-move');
                 Route::post('/assets/bulk-transfer-to-site', [MediaLibraryController::class, 'bulkTransferToSite'])->middleware('media_permission:assets.manage')->name('media.assets.bulk-transfer-to-site');
                 Route::post('/assets/bulk-transfer-to-user', [MediaLibraryController::class, 'bulkTransferToUser'])->middleware('media_permission:assets.manage')->name('media.assets.bulk-transfer-to-user');
-                Route::get('/assets/{assetId}/versions', [MediaLibraryController::class, 'versionHistory'])
+                Route::get('/assets/{assetId}/versions', [MediaVersionController::class, 'versionHistory'])
                     ->whereNumber('assetId')->middleware('media_permission:assets.view')->name('media.assets.versions.index');
-                Route::post('/assets/{assetId}/versions', [MediaLibraryController::class, 'replaceVersion'])
+                Route::post('/assets/{assetId}/versions', [MediaVersionController::class, 'replaceVersion'])
                     ->whereNumber('assetId')->middleware('media_permission:assets.update')->name('media.assets.versions.store');
-                Route::post('/assets/{assetId}/versions/{versionId}/restore', [MediaLibraryController::class, 'restoreVersion'])
+                Route::post('/assets/{assetId}/versions/{versionId}/restore', [MediaVersionController::class, 'restoreVersion'])
                     ->whereNumber('assetId')->whereNumber('versionId')->middleware('media_permission:assets.update')->name('media.assets.versions.restore');
-                Route::delete('/assets/{assetId}/versions/{versionId}', [MediaLibraryController::class, 'deleteVersion'])
+                Route::delete('/assets/{assetId}/versions/{versionId}', [MediaVersionController::class, 'deleteVersion'])
                     ->whereNumber('assetId')->whereNumber('versionId')->middleware('media_permission:assets.versions.delete')->name('media.assets.versions.destroy');
                 Route::post('/assets/{assetId}/crop', [MediaImageOperationsController::class, 'crop'])
                     ->whereNumber('assetId')->middleware('media_permission:assets.update')->name('media.assets.crop');
