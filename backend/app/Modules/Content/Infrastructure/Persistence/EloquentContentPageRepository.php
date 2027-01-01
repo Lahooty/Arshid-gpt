@@ -8,9 +8,12 @@ use Illuminate\Support\Facades\DB;
 use Modules\Content\Application\Page\ContentPageRepository;
 use Modules\Content\Domain\Page\ContentPage;
 use Modules\Content\Infrastructure\Persistence\Models\StoredContentPage;
+use Modules\Identity\Integration\Contracts\UserIdentityLookup;
 
 final class EloquentContentPageRepository implements ContentPageRepository
 {
+    public function __construct(private readonly UserIdentityLookup $users) {}
+
     public function listAll(): array
     {
         return StoredContentPage::query()->orderBy('id')->get()
@@ -103,42 +106,43 @@ final class EloquentContentPageRepository implements ContentPageRepository
             return null;
         }
 
-        return DB::table('content_page_ownership_history as h')
-            ->leftJoin('users as previous_owner', 'previous_owner.id', '=', 'h.previous_owner_user_id')
-            ->join('users as new_owner', 'new_owner.id', '=', 'h.new_owner_user_id')
-            ->join('users as actor', 'actor.id', '=', 'h.transferred_by_user_id')
+        $rows = DB::table('content_page_ownership_history as h')
             ->where('h.content_page_id', $pageId)
             ->orderBy('h.transferred_at')
             ->orderBy('h.id')
             ->get([
                 'h.id',
                 'h.previous_owner_user_id',
-                'previous_owner.name as previous_owner_name',
-                'previous_owner.username as previous_owner_username',
                 'h.new_owner_user_id',
-                'new_owner.name as new_owner_name',
-                'new_owner.username as new_owner_username',
                 'h.transferred_by_user_id',
-                'actor.name as transferred_by_name',
-                'actor.username as transferred_by_username',
                 'h.reason',
                 'h.transferred_at',
-            ])
-            ->map(static fn (object $row): array => [
-                'id' => (int) $row->id,
-                'previous_owner_user_id' => $row->previous_owner_user_id === null ? null : (int) $row->previous_owner_user_id,
-                'previous_owner_name' => $row->previous_owner_name,
-                'previous_owner_username' => $row->previous_owner_username,
-                'new_owner_user_id' => (int) $row->new_owner_user_id,
-                'new_owner_name' => (string) $row->new_owner_name,
-                'new_owner_username' => (string) $row->new_owner_username,
-                'transferred_by_user_id' => (int) $row->transferred_by_user_id,
-                'transferred_by_name' => (string) $row->transferred_by_name,
-                'transferred_by_username' => (string) $row->transferred_by_username,
-                'reason' => (string) $row->reason,
-                'transferred_at' => $row->transferred_at,
-            ])
-            ->all();
+            ]);
+
+        $userIds = [];
+        foreach ($rows as $row) {
+            foreach ([$row->previous_owner_user_id, $row->new_owner_user_id, $row->transferred_by_user_id] as $userId) {
+                if ($userId !== null) {
+                    $userIds[] = (int) $userId;
+                }
+            }
+        }
+        $users = $this->users->findMany(array_values(array_unique($userIds)));
+
+        return $rows->map(static fn (object $row): array => [
+            'id' => (int) $row->id,
+            'previous_owner_user_id' => $row->previous_owner_user_id === null ? null : (int) $row->previous_owner_user_id,
+            'previous_owner_name' => $row->previous_owner_user_id === null ? null : ($users[(int) $row->previous_owner_user_id]['name'] ?? null),
+            'previous_owner_username' => $row->previous_owner_user_id === null ? null : ($users[(int) $row->previous_owner_user_id]['username'] ?? null),
+            'new_owner_user_id' => (int) $row->new_owner_user_id,
+            'new_owner_name' => $users[(int) $row->new_owner_user_id]['name'] ?? null,
+            'new_owner_username' => $users[(int) $row->new_owner_user_id]['username'] ?? null,
+            'transferred_by_user_id' => (int) $row->transferred_by_user_id,
+            'transferred_by_name' => $users[(int) $row->transferred_by_user_id]['name'] ?? null,
+            'transferred_by_username' => $users[(int) $row->transferred_by_user_id]['username'] ?? null,
+            'reason' => (string) $row->reason,
+            'transferred_at' => $row->transferred_at,
+        ])->all();
     }
 
     public function transferPageOwnership(string $tenantId, int $pageId, int $newOwnerUserId, int $actorUserId, string $reason): ?array
