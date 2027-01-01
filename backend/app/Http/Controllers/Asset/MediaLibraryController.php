@@ -24,7 +24,6 @@ use Modules\Asset\Infrastructure\Persistence\Models\SiteMediaAsset;
 use Modules\Asset\Infrastructure\Persistence\Models\SiteMediaUsage;
 use Modules\Asset\Infrastructure\Persistence\Models\UserMediaAsset;
 use Modules\Identity\Application\Account\CurrentAccount;
-use Modules\Identity\Application\Authorization\AuthorizationService;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 use Throwable;
 
