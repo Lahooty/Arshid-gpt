@@ -169,7 +169,7 @@ final class UserManagementController extends Controller
             ]);
             return ['user_id' => $userId, 'status' => $validated['status']];
         });
-        return response()->json(['member' => $result]);
+        return response()->json(['user' => $result]);
     }
 
     public function deletionPreview(Request $request, int $userId, CurrentAccount $accounts): JsonResponse
@@ -238,7 +238,7 @@ final class UserManagementController extends Controller
             $installationKey, $actorUserId, $userId, (int) $challenge['content_count'], (int) $challenge['comment_count'],
             isset($validated['reason']) ? trim((string) $validated['reason']) : null, $request->ip(), $request->userAgent(),
         );
-        return response()->json(['user' => $result]);
+        return response()->json(['member' => $result]);
     }
 
     public function store(Request $request, SidGenerator $sidGenerator, PersistPerson $persistPerson, RegisterPersonEmailIdentity $registerEmailIdentity): JsonResponse

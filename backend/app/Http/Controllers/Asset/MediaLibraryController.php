@@ -658,10 +658,10 @@ final class MediaLibraryController extends Controller
                 }
 
                 $usedBytes = $library === 'site'
-                    ? (int) DB::table('site_media_assets')->sum('byte_size')
+                    ? (int) DB::table('site_media_assets')->whereNull('deleted_at')->sum('byte_size')
                     : (int) DB::table('user_media_assets')
-                        
                         ->where('owner_user_id', $userId)
+                        ->whereNull('deleted_at')
                         ->sum('byte_size');
 
                 if ($usedBytes + strlen($finalContents) > (int) $lockedSettings->storage_quota_bytes) {

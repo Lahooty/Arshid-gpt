@@ -11,14 +11,6 @@ use Symfony\Component\HttpFoundation\Response;
 
 final class EnsureMediaLibraryPermission
 {
-    private const OWNER_SCOPED_USER_ACTIONS = [
-        'assets.view',
-        'assets.update',
-        'assets.delete',
-        'assets.restore',
-        'assets.versions.delete',
-    ];
-
     private const ACTIONS = [
         'assets.view',
         'assets.create',
@@ -53,14 +45,10 @@ final class EnsureMediaLibraryPermission
             abort(401);
         }
 
-        // Personal Gallery operations are self-service. Their controllers scope
-        // every asset query to the authenticated owner; cross-owner IDs therefore
-        // resolve as not found. Administrative listing and transfer actions remain
-        // permission-gated through assets.view_all / assets.manage.
-        if ($library === 'user' && (
-            $action === 'assets.create'
-            || in_array($action, self::OWNER_SCOPED_USER_ACTIONS, true)
-        )) {
+        // Personal Gallery uploads belong to the authenticated user and do not require
+        // a separately delegated media permission. The controller always scopes the
+        // created asset to this user's own site database identity and owner_user_id.
+        if ($library === 'user' && $action === 'assets.create') {
             return $next($request);
         }
 

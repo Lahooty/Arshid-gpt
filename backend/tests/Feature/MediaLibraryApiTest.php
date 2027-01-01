@@ -78,6 +78,7 @@ final class MediaLibraryApiTest extends TestCase
     {
         [$owner] = $this->owner('media-user-thumbnail-owner@example.com');
         $other = User::factory()->create(['name' => 'Other Thumbnail User']);
+        $this->grantMediaPermission($other, 'user_media.assets.view');
 
         $upload = $this->actingAs($owner)->postJson('/api/v1/media/user/assets', [
             'file' => UploadedFile::fake()->image('private-thumbnail.png', 1200, 800)->mimeType('image/png'),
@@ -424,6 +425,7 @@ final class MediaLibraryApiTest extends TestCase
     {
         [$owner] = $this->owner('media-user-version-delete@example.com');
         $other = User::factory()->create(['name' => 'Other Version User']);
+        $this->grantMediaPermission($other, 'user_media.assets.versions.delete');
         $upload = $this->actingAs($owner)->postJson('/api/v1/media/user/assets', [
             'file' => UploadedFile::fake()->image('user-version.png', 64, 64)->mimeType('image/png'),
         ])->assertCreated();
@@ -563,6 +565,7 @@ final class MediaLibraryApiTest extends TestCase
     {
         [$owner] = $this->owner('media-version-owner@example.com');
         $other = User::factory()->create(['name' => 'Other Version Owner']);
+        $this->grantMediaPermission($other, 'user_media.assets.view');
         $upload = $this->actingAs($owner)->postJson('/api/v1/media/user/assets', [
             'file' => UploadedFile::fake()->image('profile.png', 64, 64)->mimeType('image/png'),
         ])->assertCreated();
@@ -679,6 +682,7 @@ final class MediaLibraryApiTest extends TestCase
     {
         [$first] = $this->owner('media-first@example.com');
         $second = User::factory()->create(['name' => 'Second User']);
+        $this->grantMediaPermission($second, 'user_media.assets.view');
         $this->actingAs($first)->postJson('/api/v1/media/user/assets', [
             'file' => UploadedFile::fake()->image('profile.png', 64, 48)->mimeType('image/png'),
         ])->assertCreated();
@@ -1295,6 +1299,7 @@ final class MediaLibraryApiTest extends TestCase
     {
         [$owner] = $this->owner('media-user-restore@example.com');
         $other = User::factory()->create(['name' => 'Other Media User']);
+        $this->grantMediaPermission($other, 'user_media.assets.restore');
 
         $upload = $this->actingAs($owner)->postJson('/api/v1/media/user/assets', [
             'file' => UploadedFile::fake()->image('restore-avatar.png', 96, 96)->mimeType('image/png'),
@@ -1329,6 +1334,7 @@ final class MediaLibraryApiTest extends TestCase
     {
         [$owner] = $this->owner('media-user-bulk-restore@example.com');
         $other = User::factory()->create(['name' => 'Other Bulk Restore User']);
+        $this->grantMediaPermission($other, 'user_media.assets.restore');
 
         $upload = $this->actingAs($owner)->postJson('/api/v1/media/user/assets', [
             'file' => UploadedFile::fake()->image('bulk-restore.png', 96, 96)->mimeType('image/png'),
@@ -1636,5 +1642,19 @@ final class MediaLibraryApiTest extends TestCase
             ->where('asset_id', $assetId)
             ->where('owner_user_id', (int) $other->id)
             ->value('version_number'));
+    }
+
+    private function grantMediaPermission(User $user, string $permissionKey): void
+    {
+        $permissionId = DB::table('identity_permissions')->where('key', $permissionKey)->value('id');
+        self::assertNotNull($permissionId);
+
+        DB::table('identity_user_permission_overrides')->insert([
+            'user_id' => (int) $user->id,
+            'permission_id' => (int) $permissionId,
+            'effect' => 'allow',
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
     }
 }
