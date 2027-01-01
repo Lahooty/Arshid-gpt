@@ -33,7 +33,6 @@ final class UrlPatternFoundationTest extends TestCase
         $tenantId = (string) Str::uuid();
 
         $identity = app(UrlIdentityService::class)->register(
-            $tenantId,
             'product',
             'product-900',
             'Blue Catheter',
@@ -61,7 +60,6 @@ final class UrlPatternFoundationTest extends TestCase
         $service = app(UrlIdentityService::class);
 
         $identity = $service->register(
-            $tenantId,
             'service',
             'service-1',
             'Repair Service',
@@ -72,7 +70,6 @@ final class UrlPatternFoundationTest extends TestCase
         $oldPath = $identity->canonicalPath();
 
         $updated = $service->changePattern(
-            $tenantId,
             $identity->id,
             '/{prefix}/{brand}/{slug}/{public_id}',
             ['prefix' => 'srv', 'brand' => 'brand-a'],
@@ -90,7 +87,6 @@ final class UrlPatternFoundationTest extends TestCase
     {
         $tenantId = (string) Str::uuid();
         $identity = app(UrlIdentityService::class)->register(
-            $tenantId,
             'service',
             'service-2',
             'Emergency Service',
@@ -136,7 +132,6 @@ final class UrlPatternFoundationTest extends TestCase
         $tenantId = (string) Str::uuid();
 
         $identity = app(UrlIdentityService::class)->register(
-            $tenantId,
             'product',
             'product-persian',
             'انژیوکت آبی پلیمد',

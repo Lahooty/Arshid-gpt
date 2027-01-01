@@ -55,7 +55,7 @@ final class ReplaceMemberRoleTest extends TestCase
     public function test_owner_and_super_admin_roles_are_protected_while_custom_roles_are_installation_wide(): void
     {
         $owner = app(BootstrapOwner::class)->execute('Protected Role Owner', 'protected-role-owner@example.test', 'password', SiteCountryCode::AZ);
-        $role = $this->role('', 'Safe Member Role');
+        $role = $this->role('Safe Member Role');
         $member = User::factory()->create();
         $super = User::factory()->create(['name' => 'Protected Super Admin']);
         DB::table('identity_super_admins')->insert([

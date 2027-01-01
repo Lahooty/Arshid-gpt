@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace Tests\Feature;
 
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Modules\Settings\Application\Url\TenantUrlSettingsRepository;
+use Modules\Settings\Application\Url\SiteUrlSettingsRepository;
 use Modules\Settings\Domain\Url\UrlSettings;
 use Modules\Url\Application\UrlIdentityService;
 use Tests\TestCase;

@@ -34,14 +34,12 @@ final class UrlFoundationTest extends TestCase
         $tenantId = (string) Str::uuid();
         $service = app(UrlIdentityService::class);
         $identity = $service->register(
-            $tenantId,
             'product',
             'product-123',
             'Blue Catheter',
         );
 
         $updated = $service->changeSlug(
-            $tenantId,
             $identity->id,
             'Blue Catheter Plus',
         );
@@ -62,7 +60,6 @@ final class UrlFoundationTest extends TestCase
     {
         $tenantId = (string) Str::uuid();
         $identity = app(UrlIdentityService::class)->register(
-            $tenantId,
             'page',
             'page-123',
             'About Us',
@@ -79,19 +76,16 @@ final class UrlFoundationTest extends TestCase
         $tenantId = (string) Str::uuid();
         $urls = app(UrlIdentityService::class);
         $identity = $urls->register(
-            $tenantId,
             'article',
             'article-123',
             'Original Title',
         );
 
         $short = app(ShortLinkService::class)->create(
-            $tenantId,
             $identity->id,
         );
 
         $urls->changeSlug(
-            $tenantId,
             $identity->id,
             'Updated Title',
         );
@@ -107,7 +101,6 @@ final class UrlFoundationTest extends TestCase
         $tenantId = (string) Str::uuid();
         $otherTenant = (string) Str::uuid();
         $identity = app(UrlIdentityService::class)->register(
-            $tenantId,
             'page',
             'page-123',
             'Current Site',
@@ -137,14 +130,12 @@ final class UrlFoundationTest extends TestCase
         $tenantId = (string) Str::uuid();
         $service = app(UrlIdentityService::class);
         $indexable = $service->register(
-            $tenantId,
             'product',
             'product-1',
             'Indexable Product',
             true,
         );
         $service->register(
-            $tenantId,
             'product',
             'product-2',
             'No Index Product',
@@ -163,8 +154,8 @@ final class UrlFoundationTest extends TestCase
     {
         $tenantId = (string) Str::uuid();
         $service = app(UrlIdentityService::class);
-        $service->register($tenantId, 'product', 'product-1', 'Product');
-        $service->register($tenantId, 'article', 'article-1', 'Article');
+        $service->register('product', 'product-1', 'Product');
+        $service->register('article', 'article-1', 'Article');
 
         $this->registerTenantHost($tenantId);
         $response = $this->get('http://site.test/sitemap.xml');
@@ -180,8 +171,8 @@ final class UrlFoundationTest extends TestCase
         $service = app(UrlIdentityService::class);
         $shortLinks = app(ShortLinkService::class);
 
-        $first = $service->register($tenantId, 'page', 'page-1', 'First');
-        $second = $service->register($tenantId, 'page', 'page-2', 'Second');
+        $first = $service->register('page', 'page-1', 'First');
+        $second = $service->register('page', 'page-2', 'Second');
 
         $a = $shortLinks->create($tenantId, $first->id);
         $b = $shortLinks->create($tenantId, $second->id);

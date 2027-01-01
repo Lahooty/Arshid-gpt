@@ -76,7 +76,7 @@ final readonly class SingleInstallationOutboxTestEvent implements IntegrationEve
         return $this->time;
     }
 
-    public function deduplicationKey(): ?string
+    public function deduplicationKey(): string
     {
         return 'tests.installation.outbox.single';
     }
