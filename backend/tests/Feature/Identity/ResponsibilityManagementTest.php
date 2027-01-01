@@ -9,6 +9,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Modules\Identity\Application\Authorization\AuthorizationService;
+use Modules\Identity\Application\Responsibility\ResponsibilityAuditLogger;
 use Modules\Identity\Application\User\BootstrapOwner;
 use Modules\Identity\Domain\Authorization\PermissionReducer;
 use Modules\Identity\Domain\Authorization\ResponsibilityPolicyEvaluator;
