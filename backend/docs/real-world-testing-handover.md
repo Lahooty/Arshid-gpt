@@ -1,0 +1,221 @@
+# Arshida Backend — Controlled Real-World Testing Handover
+
+**Baseline commit:** \`fb7c571499c70cca204781f2ce278784d49aafbb\`  
+**CI run:** [#2785](https://github.com/Lahooty/Arshid-gpt/actions/runs/53163263925)  
+**CI result:** Success on the exact baseline commit.
+
+## 1. What this handover certifies
+
+This handover closes the identified remaining work from architecture stages 1 and 2:
+
+### Stage 1 — Identity and site ownership
+
+- Site type migration creation is serialized against the single installation's site profile row.
+- A request that races with another site type change is rejected with HTTP 409 rather than creating a second migration from stale state.
+- The database's unique active migration lock remains the final integrity guard.
+- Site identity partial updates now merge against the latest locked database row inside a transaction. Concurrent updates to different fields no longer overwrite each other's changes.
+- Site identity requires non-empty name and title and accepts only the supported \`active\` and \`maintenance\` states.
+- Existing site type migration history, owner permissions, and user authorization data are retained.
+
+### Stage 2 — Domain layer
+
+- Content page lifecycle decisions are centralized in a framework-independent Domain policy.
+- Unknown current statuses, target statuses, and review decisions fail closed.
+- The policy is used by the save, submit, and review application use cases.
+- Crop policy rejects unknown or malformed modes instead of treating them as free crop.
+- Media transfer policy rejects negative usage counts and prevents moving assets that still have active references.
+- Existing Application-level policy facades remain as compatibility adapters. They are not duplicate business-rule implementations.
+
+No API routes or controllers were merged or removed. Content, identity, settings, and asset responsibilities remain separate. Historical records and business capabilities were not removed as a shortcut.
+
+## 2. Automated verification
+
+The successful CI run on the baseline commit completed:
+
+- Bootstrap preflight and bootstrap tooling tests.
+- PostgreSQL 16 migrations.
+- Redis connectivity and cache smoke test.
+- Laravel Pint formatting.
+- PHPStan static analysis.
+- Unit and feature tests against PostgreSQL.
+- Real media conversion integration tests.
+- Architecture boundary tests.
+
+CI runtime used Ubuntu 24.04, PHP 8.4, PostgreSQL 16, Redis 7, Imagick, FFmpeg/FFprobe, and LibreOffice.
+
+This is automated verification, not proof of production capacity, external provider credentials, real email/SMS delivery, backup recovery, or frontend acceptance.
+
+## 3. Staging infrastructure
+
+Use an isolated staging installation and a dedicated database. Do not point the first real-world test at production data.
+
+Required baseline:
+
+- PHP 8.4 with \`pdo_pgsql\`, \`pgsql\`, \`redis\`, \`gd\`, \`fileinfo\`, \`exif\`, and \`imagick\`.
+- PostgreSQL 16.
+- Redis 7.
+- FFmpeg and FFprobe.
+- LibreOffice Writer / \`soffice\` for document conversion.
+- A process supervisor for Laravel queue workers.
+- HTTPS termination and a persistent writable storage volume.
+
+The CI workflow is the source of truth for the currently verified PHP extensions and media binaries.
+
+## 4. Staging environment configuration
+
+Create the environment file from \`.env.example\`, then set values appropriate to the staging host. Never commit the real \`.env\` file or credentials.
+
+Recommended staging values:
+
+\`\`\`dotenv
+APP_ENV=staging
+APP_DEBUG=false
+APP_URL=https://<staging-host>
+APP_KEY=<generate-once-and-store-securely>
+
+DB_CONNECTION=pgsql
+DB_HOST=<postgres-host>
+DB_PORT=5432
+DB_DATABASE=<dedicated-staging-database>
+DB_USERNAME=<staging-database-user>
+DB_PASSWORD=<strong-secret>
+
+CACHE_STORE=redis
+SESSION_DRIVER=redis
+QUEUE_CONNECTION=redis
+REDIS_CLIENT=phpredis
+REDIS_HOST=<redis-host>
+REDIS_PORT=6379
+REDIS_PASSWORD=<redis-secret>
+
+REDIS_QUEUE_RETRY_AFTER=960
+SESSION_SECURE_COOKIE=true
+SESSION_HTTP_ONLY=true
+SESSION_SAME_SITE=lax
+
+LOG_CHANNEL=stack
+LOG_LEVEL=info
+FILESYSTEM_DISK=local
+\`\`\`
+
+Configure a real mail transport only after confirming the staging sender and recipient policy. Keep SMS, OTP, webhook, and external integration credentials separate from production credentials. If S3 is used, create a dedicated staging bucket and restrict its access.
+
+Generate the application key once for this installation. Do not regenerate it during ordinary deployments because encrypted application data and sessions may become unreadable.
+
+## 5. Deployment sequence
+
+Run from the backend directory:
+
+\`\`\`bash
+composer install --no-dev --prefer-dist --optimize-autoloader
+php artisan about
+php artisan migrate:status
+php artisan migrate --force
+php artisan config:cache
+php artisan storage:link
+\`\`\`
+
+Before migrations:
+
+1. Take a PostgreSQL backup and verify that the backup file is readable.
+2. Confirm that this is the intended staging database.
+3. Review migration output. Single-installation conversion migrations deliberately stop when conflicting legacy records exist; do not bypass those preflight errors or delete records to force a migration.
+4. Keep the backup until the test cycle and restore check are complete.
+
+Start a supervised queue worker:
+
+\`\`\`bash
+php artisan queue:work redis --sleep=1 --tries=3 --timeout=900
+\`\`\`
+
+The Redis queue configuration currently defaults to a 960-second retry window, which is longer than the 900-second site migration job timeout. Keep that ordering if either value is changed. The worker must be restarted after deployments that change code or configuration.
+
+After deployment, verify:
+
+\`\`\`bash
+php artisan about
+php artisan migrate:status
+php artisan queue:failed
+\`\`\`
+
+Also confirm that the worker is running, Redis is reachable, PostgreSQL accepts connections, storage is writable, and application logs are being collected.
+
+## 6. Controlled real-world test plan
+
+Use synthetic accounts and non-sensitive test data.
+
+### Identity and permissions
+
+- Bootstrap the installation Owner.
+- Sign in as Owner, Admin, Manager, Operator, and Viewer test users.
+- Verify role permissions, explicit user allow/deny overrides, and Owner-only operations.
+- Verify that non-owners cannot retry or inspect owner-only site type migration operations.
+- Verify member deletion preview, ownership transfer, and retained audit/history records before testing deletion itself.
+
+### Site settings
+
+- Read and patch site identity fields independently.
+- Patch name, then title, then a nullable field; verify earlier fields remain unchanged.
+- Verify invalid identity status and empty required fields are rejected.
+- Test each supported site type on a disposable staging database.
+- Verify warning and confirmation responses before starting a migration.
+- Verify that a second site type change is blocked while a migration is running or failed.
+- Verify completion, failure reporting, and retry from a failed checkpoint.
+
+Do not run the full site-type migration matrix against a database containing real user data.
+
+### Content lifecycle
+
+- Create a draft page and update it.
+- Submit a draft for review.
+- Approve a waiting page and verify publication.
+- Reject a waiting page with a reason and verify the reason is retained.
+- Reopen rejected content as draft and resubmit it.
+- Confirm waiting pages cannot be edited, invalid transitions are rejected, and moderation/author/ownership history remains available.
+- Verify published and unpublished events reach their intended consumers.
+
+### Media and documents
+
+- Upload supported image, video, and document formats.
+- Verify generated derivatives and document conversions.
+- Test free crop, fixed crop, invalid crop mode, and unsupported ratio behavior.
+- Verify an unused asset can be moved and an asset with active references is copied rather than moved.
+- Verify private media is not publicly accessible without authorization.
+- Test restore, version history, and deletion/purge only with disposable test assets.
+
+### Queue and event delivery
+
+- Verify queued site type migration completes and reports progress.
+- Verify event outbox records and delivery records are created atomically.
+- Test retry behavior with a deliberately failing staging consumer.
+- Verify failed jobs are visible and can be safely retried.
+- Confirm duplicate delivery does not duplicate business effects.
+
+### Recovery and operations
+
+- Take a staging database backup and restore it to a separate disposable database.
+- Verify storage/media backup and restore separately from the database.
+- Restart PHP workers and queue workers and confirm they recover cleanly.
+- Confirm logs, failed jobs, queue depth, disk capacity, and database capacity are observable.
+
+## 7. Stop conditions
+
+Stop the test and preserve logs if any of the following occurs:
+
+- A migration reports a data collision or an unexpected schema change.
+- A site type migration remains running without a live worker.
+- A queue job repeats business effects or advances progress incorrectly.
+- An authorization check grants access to a non-authorized user.
+- A media asset becomes publicly accessible unexpectedly.
+- A history, moderation, ownership, or delivery record disappears.
+- A restore test fails.
+
+Do not resolve these conditions by deleting history, disabling authorization, skipping migrations, or changing production data manually.
+
+## 8. Release boundary and remaining work
+
+This handover certifies the identified Stage 1 and Stage 2 findings against the stated backend commit and CI run. It does **not** certify the whole product as production-ready.
+
+The broader Application Layer audit (Stage 3) is still in progress. The frontend repository/branch and end-to-end browser journeys also require their own verification. External mail/SMS providers, production secrets, backup automation, capacity/load behavior, and production deployment topology have not been certified by this CI run.
+
+The recommended next step is a controlled staging/UAT cycle using this document, followed by completion of Stage 3 and frontend end-to-end verification before any production release.
