@@ -8,5 +8,6 @@ coverage
 .phpunit.cache
 bootstrap/cache/*.php
 storage/logs/*
+!storage/logs/.gitignore
 *.log
 .DS_Store
