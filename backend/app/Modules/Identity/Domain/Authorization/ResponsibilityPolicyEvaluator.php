@@ -28,8 +28,7 @@ final class ResponsibilityPolicyEvaluator
         int $actorUserId,
         array $context,
         ?DateTimeImmutable $now = null,
-    ): bool
-    {
+    ): bool {
         $scope ??= ['mode' => 'all'];
         $constraints ??= [];
 
