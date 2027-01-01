@@ -5,11 +5,11 @@ declare(strict_types=1);
 namespace Modules\Content\Application\Comment;
 
 use Illuminate\Support\Facades\DB;
-use Modules\Asset\Application\Services\SyncContentCommentMediaUsages;
+use Modules\Asset\Integration\Contracts\ContentCommentMediaUsageManager;
 
 final readonly class GetContentComments
 {
-    public function __construct(private SyncContentCommentMediaUsages $mediaUsages) {}
+    public function __construct(private ContentCommentMediaUsageManager $mediaUsages) {}
 
     /** @return array{items: list<array<string, mixed>>, pagination: array{page:int,per_page:int,total:int,last_page:int}} */
     public function forPage(string $tenantId, int $pageId, int $page = 1, int $perPage = 50): array
