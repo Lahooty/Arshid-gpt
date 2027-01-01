@@ -62,7 +62,7 @@ final class RegisterPersonEmailIdentity
             'provider' => null,
             'identity_key' => $identityKey->value,
             'identifier_ciphertext' => Crypt::encryptString($normalizedEmail),
-            'country_code' => $person->countryCode->value,
+            'country_code' => $person->countryCode,
             'status' => $status->value,
             'verified_at' => $verifiedAt,
             'revoked_at' => null,
