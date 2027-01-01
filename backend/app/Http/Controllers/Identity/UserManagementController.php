@@ -279,7 +279,7 @@ final class UserManagementController extends Controller
             abort_if($settings === null, 409, 'Installation settings are not configured.');
             $countryCode = SiteCountryCode::tryFrom((string) $settings->country_code);
             abort_if($countryCode === null, 409, 'Installation country configuration is invalid.');
-            $person = Person::create($countryCode);
+            $person = Person::create($countryCode->value);
             $persistPerson->execute($person);
             $email = mb_strtolower(trim($validated['email']));
             $base = mb_strtolower(preg_replace('/[^A-Za-z0-9]/', '', Str::ascii(strstr($email, '@', true) ?: $validated['name'])) ?? '');
