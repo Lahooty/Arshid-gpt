@@ -7,11 +7,11 @@ namespace Modules\Identity\Application\User;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
-use Modules\Content\Application\Ownership\TransferContentOwnershipForDepartingMember;
+use Modules\Content\Integration\Contracts\DepartingMemberContent;
 
 final readonly class DeleteMember
 {
-    public function __construct(private TransferContentOwnershipForDepartingMember $contentOwnership) {}
+    public function __construct(private DepartingMemberContent $content) {}
 
     /** @return array<string, mixed> */
     public function execute(string $installationKey, int $actorUserId, int $targetUserId, int $expectedTransferredContentCount, int $expectedAnonymizedCommentCount, ?string $reason, ?string $ipAddress, ?string $userAgent): array
@@ -28,16 +28,13 @@ final readonly class DeleteMember
             $isActiveSuperAdmin = DB::table('identity_super_admins')->where('user_id', $targetUserId)->where('status', 'active')->exists();
             abort_if($isActiveSuperAdmin && $ownerId !== $actorUserId, 403, 'Only the installation Owner can deactivate an active Super Admin.');
 
-            $contentCount = DB::table('content_pages')->where(static function ($query) use ($targetUserId): void {
-                $query->where('current_owner_user_id', $targetUserId)->orWhere(static function ($fallback) use ($targetUserId): void {
-                    $fallback->whereNull('current_owner_user_id')->where('author_user_id', $targetUserId);
-                });
-            })->count();
-            $commentCount = DB::table('content_comments')->where('author_user_id', $targetUserId)->whereNull('deleted_at')->count();
+            $impact = $this->content->deletionImpact($targetUserId);
+            $contentCount = $impact['content_pages'];
+            $commentCount = $impact['comments'];
             abort_unless($contentCount === $expectedTransferredContentCount && $commentCount === $expectedAnonymizedCommentCount, 409, 'User data changed after the deactivation preview. Generate a new preview before continuing.');
 
             $now = now();
-            $transferred = $this->contentOwnership->execute($installationKey, $targetUserId, $ownerId, $actorUserId);
+            $transferred = $this->content->transferOwnership($installationKey, $targetUserId, $ownerId, $actorUserId);
             abort_unless($transferred === $expectedTransferredContentCount, 409, 'Content ownership changed during deactivation. The operation was cancelled.');
             if ($isActiveSuperAdmin) {
                 DB::table('identity_super_admins')->where('user_id', $targetUserId)->where('status', 'active')->update([
