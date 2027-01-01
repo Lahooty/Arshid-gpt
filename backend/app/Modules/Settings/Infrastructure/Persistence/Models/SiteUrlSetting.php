@@ -6,6 +6,13 @@ namespace Modules\Settings\Infrastructure\Persistence\Models;
 
 use Illuminate\Database\Eloquent\Model;
 
+/**
+ * @property string $homepage_path
+ * @property array<string, string> $patterns_json
+ * @property string $trailing_slash_policy
+ * @property bool $lowercase_slugs
+ * @property bool $redirect_on_slug_change
+ */
 final class SiteUrlSetting extends Model
 {
     protected $table = 'url_settings';

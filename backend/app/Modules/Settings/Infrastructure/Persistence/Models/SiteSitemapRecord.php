@@ -6,6 +6,16 @@ namespace Modules\Settings\Infrastructure\Persistence\Models;
 
 use Illuminate\Database\Eloquent\Model;
 
+/**
+ * @property bool $enabled
+ * @property bool $include_pages
+ * @property bool $include_posts
+ * @property bool $include_products
+ * @property bool $include_taxonomies
+ * @property bool $include_media
+ * @property int $max_urls_per_file
+ * @property string $change_frequency
+ */
 final class SiteSitemapRecord extends Model
 {
     protected $table = 'site_sitemaps';
