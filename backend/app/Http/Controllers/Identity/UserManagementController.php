@@ -13,7 +13,7 @@ use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
-use Modules\Asset\Application\Services\ResolveUserAvatar;
+use Modules\Asset\Integration\Contracts\UserAvatarAssets;
 use Modules\Asset\Infrastructure\Persistence\Models\UserMediaAsset;
 use Modules\Content\Integration\Contracts\DepartingMemberContent;
 use Modules\Identity\Application\Account\CurrentAccount;
@@ -79,7 +79,7 @@ final class UserManagementController extends Controller
         ]);
     }
 
-    public function updateMemberProfile(Request $request, int $userId, CurrentAccount $accounts, ResolveUserAvatar $avatars): JsonResponse
+    public function updateMemberProfile(Request $request, int $userId, CurrentAccount $accounts, UserAvatarAssets $avatars): JsonResponse
     {
         $validated = $request->validate(['name' => ['required', 'string', 'max:160'], 'avatar_asset_id' => ['sometimes', 'nullable', 'integer', 'min:1']]);
         $this->installationKey($request, $accounts);
@@ -98,7 +98,7 @@ final class UserManagementController extends Controller
                 $nextAvatarAssetId = $validated['avatar_asset_id'] === null ? null : (int) $validated['avatar_asset_id'];
                 if ($nextAvatarAssetId !== null) {
                     $avatarAsset = $avatars->assertSelectableForTarget($nextAvatarAssetId, $actorId, $userId, true);
-                    $avatarAssetOwnerId = (int) $avatarAsset->owner_user_id;
+                    $avatarAssetOwnerId = (int) $avatarAsset['owner_user_id'];
                 }
             }
             $changedFields = [];
