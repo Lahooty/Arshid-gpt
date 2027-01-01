@@ -243,6 +243,39 @@ The Application Layer audit is complete for the backend scope covered by this re
 
 The full CI run [#2840](https://github.com/Lahooty/Arshid-gpt/actions/runs/53167262554) completed successfully on commit `9dcd4d0`: PostgreSQL 16 migrations, Redis checks, Pint, PHPStan, Unit and Feature tests, real media conversion integration tests, and architecture boundary tests. The only subsequent code commit, `57b2d18`, was produced by Pint and contains formatting changes only.
 
+## 10. Stage 4 — Infrastructure verification
+
+**Status:** Backend infrastructure baseline verified for controlled staging/UAT; not a production-readiness certification.  
+**Verified code commit:** `4b513884a17ba1fee0a4cf29076857ee60182a9b`  
+**CI run:** [#2921](https://github.com/Lahooty/Arshid-gpt/actions/runs/53176435986) — success on the exact commit.  
+**CI jobs:** `backend` and `bootstrap` both completed successfully.
+
+The infrastructure changes and checks covered by this run include:
+
+- Docker Compose configuration validation and PostgreSQL/Redis startup smoke checks using non-default database and user names, plus authenticated Redis connectivity.
+- Runtime image build; verification that local `.env` files are excluded, PHP-FPM passes container environment variables, and Laravel storage/cache paths are owned by the runtime user.
+- Verification of FFmpeg, FFprobe, and LibreOffice availability in the runtime image.
+- Verification of PHP upload/request limits and Nginx configuration syntax.
+- PostgreSQL migrations, Redis connectivity/cache smoke test, Pint, PHPStan, unit/feature tests, real media conversion integration tests, and architecture boundary tests.
+- PostgreSQL Compose healthcheck now reads the configured `POSTGRES_USER` and `POSTGRES_DB` rather than assuming the default `arshida` values.
+- Redis persistence and optional password authentication are configured; PostgreSQL and Redis host ports bind to loopback.
+- The queue worker consumes both `automation` and `default` queues; asynchronous queue connections defer dispatch until the database transaction commits.
+- The scheduler runs the outbox relay and media recovery/reconciliation commands. Outbox delivery state is aggregated back to the parent message, and correlation/causation IDs are carried in the published event envelope.
+- ClamAV is reached over the private Compose TCP network; the scanner supports both TCP and Unix socket endpoints and fails closed when the endpoint is unavailable or its verdict is indeterminate.
+- Media purge recovery uses a durable path manifest and blocks unsafe completion when a missing asset has no verifiable deletion manifest.
+
+### Stage 4 operational acceptance limits
+
+The CI run verifies the repository's automated build and test gates. It does not execute a live deployment on the user's staging host and does not certify:
+
+- Production or staging DNS, TLS certificates, firewall policy, host hardening, or secret rotation.
+- ClamAV signature freshness or real malware-detection acceptance using the staging daemon.
+- Real mail/SMS/provider delivery or external integration credentials.
+- Backup scheduling, off-host retention, or a successful database and media restore drill.
+- Production traffic capacity, load, soak, disaster recovery, or monitoring/alert routing.
+
+Before production use, deploy to an isolated staging host, set unique strong secrets, verify ClamAV readiness and scan behavior, exercise the queue/scheduler, and complete database plus media backup/restore drills. Keep this handover as the controlled staging/UAT checklist; do not interpret CI success as production approval.
+
 ## 9. Release boundary and remaining work
 
 Stages 1, 2, and 3 of the backend architecture audit are complete. This does **not** certify the whole product as production-ready.
