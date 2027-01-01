@@ -12,7 +12,7 @@ final class EloquentSiteUrlSettingsRepository implements SiteUrlSettingsReposito
 {
     public function get(): UrlSettings
     {
-        $settings = SiteUrlSetting::query()->orderBy('id')->first() ?? new SiteUrlSetting;
+        $settings = SiteUrlSetting::query()->find(1) ?? new SiteUrlSetting(['id' => 1]);
 
         return UrlSettings::fromArray([
             'homepage_path' => $settings->homepage_path ?? '/',
@@ -26,7 +26,7 @@ final class EloquentSiteUrlSettingsRepository implements SiteUrlSettingsReposito
     public function save(UrlSettings $settings): void
     {
         $data = $settings->toArray();
-        $record = SiteUrlSetting::query()->orderBy('id')->first() ?? new SiteUrlSetting;
+        $record = SiteUrlSetting::query()->find(1) ?? new SiteUrlSetting(['id' => 1]);
         $record->fill([
             'homepage_path' => $data['homepage_path'],
             'patterns_json' => $data['patterns'],
