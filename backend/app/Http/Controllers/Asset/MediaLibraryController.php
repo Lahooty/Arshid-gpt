@@ -2944,11 +2944,14 @@ final class MediaLibraryController extends Controller
 
                         $ownerId = (int) $asset->getAttribute('owner_user_id');
 
-                        if ($ownerId !== $userId
-                            && (! is_array($authorizationContext)
-                                || ! $authorization->allowsForContext($userId, 'user_media.assets.view_all', $authorizationContext))) {
+                        $canViewAll = is_array($authorizationContext)
+                            && $authorization->allowsForContext($userId, 'user_media.assets.view_all', $authorizationContext);
 
-                            return ['asset_id' => $assetId, 'source_owner_user_id' => null, 'status' => 'failed', 'code' => 'MEDIA_PERMISSION_DENIED'];
+                        if ($ownerId !== $userId && ! $canViewAll) {
+                            // Restore must not disclose whether another user's trashed asset exists.
+                            $code = $operation === 'restore' ? 'ASSET_NOT_FOUND' : 'MEDIA_PERMISSION_DENIED';
+
+                            return ['asset_id' => $assetId, 'source_owner_user_id' => null, 'status' => 'failed', 'code' => $code];
                         }
 
                         if (! DB::table('users')->where('id', $ownerId)->where('status', 'active')->whereNull('deleted_at')->exists()) {
