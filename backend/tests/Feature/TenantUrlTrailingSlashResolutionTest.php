@@ -19,7 +19,18 @@ final class TenantUrlTrailingSlashResolutionTest extends TestCase
         app(SiteUrlSettingsRepository::class)->save(UrlSettings::fromArray(['patterns' => ['page' => '/docs/{slug}'], 'trailing_slash_policy' => 'always']));
         $identity = app(UrlIdentityService::class)->synchronizePublishedContent('page-slash-1', 'slash-guide', 'Slash guide');
         $canonicalPath = $identity->canonicalPath();
-        $this->get($canonicalPath)->assertStatus(200)->assertJsonPath('canonical_url', $canonicalPath);
+        $response = $this->get($canonicalPath);
+        $this->assertSame(
+            200,
+            $response->getStatusCode(),
+            sprintf(
+                'canonical=%s; location=%s; body=%s',
+                $canonicalPath,
+                (string) $response->headers->get('Location'),
+                $response->getContent(),
+            ),
+        );
+        $response->assertJsonPath('canonical_url', $canonicalPath);
         $this->get(rtrim($canonicalPath, '/'))->assertStatus(301)->assertRedirect($canonicalPath);
     }
 }
