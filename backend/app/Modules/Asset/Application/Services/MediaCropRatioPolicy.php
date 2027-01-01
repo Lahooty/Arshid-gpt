@@ -11,7 +11,7 @@ final class MediaCropRatioPolicy
     public const SUPPORTED = DomainMediaCropRatioPolicy::SUPPORTED;
 
     /** @param array<string, mixed> $configuration
-     *  @return array<string, mixed>
+     * @return array<string, mixed>
      */
     public static function normalizeConfiguration(array $configuration): array
     {
