@@ -52,7 +52,7 @@ The following is the authoritative logical owner register for current business t
 | `person_identity_documents` | Identity | Identity verification documents |
 | `person_identity_audits` | Identity | Identity audit trail |
 | `user_localization_settings` | Identity | Per-user locale/time display preference |
-| `content_pages`, `content_page_author_history`, `content_page_ownership_history` | Content | `Modules/Content`; historical authorship is separate from current ownership and ownership-transfer history |
+| `content_pages`, `content_page_author_history`, `content_page_ownership_history`, `content_page_moderation_history` | Content | `Modules/Content`; editorial ownership, moderation and lifecycle history |
 | `content_comments`, `content_comment_moderation_history` | Content | Page comments and immutable moderation history |
 | `tenant_site_seo` | Content | Site-wide editorial/SEO defaults; page-level SEO remains Content data |
 | `tenant_site_profiles` | Experience | Site-type and enabled experience profile |
@@ -401,14 +401,14 @@ Each charter records purpose, owned data, invariants, commands/queries, events, 
 
 ## 5. API/controller ownership map
 
-The API route file contains 129 declared routes at the current audited revision. Ownership is assigned by handler responsibility, not URL prefix alone. Ownership is assigned by handler responsibility, not URL prefix alone.
+The API route file contains 136 declared routes at the current audited revision. Ownership is assigned by handler responsibility, not URL prefix alone. Ownership is assigned by handler responsibility, not URL prefix alone.
 
 | Controller | Owner | Route family |
 |---|---|---|
 | AuthenticationController, AccountController, UserController, UserManagementController, ResponsibilityController, SuperAdminController, OwnerPermissionController, PermissionCatalogController | Identity | `/auth/*`, `/user*`, `/account`, `/identity/*` |
 | OtpGatewayController | Identity | `/identity/otp-gateways*` |
 | AutomationCampaignController | Automation | `/automation/campaigns*` |
-| ContentPageController, ContentCommentController | Content | `/content/pages*`, `/content/comments*` |
+| ContentPageController, ContentCommentController | Content | `/content/pages*`, `/content/pages/*/comments`, `/content/comments*` |
 | MediaLibraryController, MediaImageOperationsController, MediaVideoOperationsController, MediaWatermarkPresetController | Asset | `/media/*`, `/public/media/*`, image/video crop, watermark, usage, version, folder and library settings |
 | SiteMediaProcessingSettingsController | Asset | `/settings/media` media upload, conversion and processing policies |
 | BusinessProfileController | CRM | `/business/profile` |
