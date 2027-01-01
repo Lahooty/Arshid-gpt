@@ -7,11 +7,11 @@ namespace Modules\Identity\Application\User;
 use App\Models\User;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Support\Facades\DB;
-use Modules\Asset\Application\Services\ResolveUserAvatar;
+use Modules\Asset\Integration\Contracts\UserAvatarAssets;
 
 final class UpdateUserProfile
 {
-    public function execute(User $user, string $name, ?int $avatarAssetId, bool $avatarWasProvided, ResolveUserAvatar $avatars): User
+    public function execute(User $user, string $name, ?int $avatarAssetId, bool $avatarWasProvided, UserAvatarAssets $avatars): User
     {
         $name = trim($name);
 
