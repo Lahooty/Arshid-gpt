@@ -25,7 +25,9 @@ final readonly class UrlResolutionController
 
         // Resolve canonical routes by their immutable public identity first. The stored
         // canonical_path is an index, not the authority for whether this identity exists.
-        $identity = $this->identities->findByPublicId($contentType, $publicId);
+        // The first URL segment can be a custom pattern prefix (for example, "docs"),
+        // not the identity's content type. Public IDs are immutable and globally unique.
+        $identity = $this->identities->findByPublicIdAnyType($publicId);
         if ($identity !== null && $path === $identity->canonicalPath()) {
             return $this->renderIdentity($identity);
         }
