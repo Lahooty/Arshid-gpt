@@ -10,8 +10,10 @@ use App\Infrastructure\EventBus\IntegrationEventPublished;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\ServiceProvider;
 use Modules\Asset\Application\Services\ResolveUserAvatar;
+use Modules\Asset\Application\Services\SyncContentCommentMediaUsages;
 use Modules\Asset\Application\Services\SyncContentPageMediaUsages;
 use Modules\Asset\Infrastructure\Consumers\NotifyUserMediaAssetTransferredToSite;
+use Modules\Asset\Integration\Contracts\ContentCommentMediaUsageManager;
 use Modules\Asset\Integration\Contracts\ContentPageMediaUsageManager;
 use Modules\Asset\Integration\Contracts\UserAvatarAssets;
 use Modules\Content\Application\Ownership\DepartingMemberContentService;
@@ -68,6 +70,7 @@ class AppServiceProvider extends ServiceProvider
     public function register(): void
     {
         $this->app->bind(EventBus::class, DatabaseEventBus::class);
+        $this->app->bind(ContentCommentMediaUsageManager::class, SyncContentCommentMediaUsages::class);
         $this->app->bind(ContentPageMediaUsageManager::class, SyncContentPageMediaUsages::class);
         $this->app->bind(UserAvatarAssets::class, ResolveUserAvatar::class);
         $this->app->bind(MalwareScanner::class, function ($app): MalwareScanner {
