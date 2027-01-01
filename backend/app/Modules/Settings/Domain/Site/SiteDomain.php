@@ -41,4 +41,16 @@ final readonly class SiteDomain
             'verification_token' => $this->verificationToken,
         ];
     }
+
+    /** @return array<string, mixed> */
+    public function toPublicArray(): array
+    {
+        return [
+            'hostname' => trim(strtolower($this->hostname)),
+            'is_primary' => $this->isPrimary,
+            'https_only' => $this->httpsOnly,
+            'verification_method' => $this->verificationMethod,
+            'verification_token_configured' => $this->verificationToken !== null && $this->verificationToken !== '',
+        ];
+    }
 }
