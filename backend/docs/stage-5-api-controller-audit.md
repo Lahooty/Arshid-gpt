@@ -1,0 +1,114 @@
+# Stage 5 — API and Controller Completion Audit
+
+**Branch:** `stage-5-api-controller-audit`  
+**Baseline:** `ff8c69a695922b43a20562e74a45a4b5dd40ce1a` (`backend`)  
+**Purpose:** complete the implemented API surface and improve controller boundaries without weakening data integrity, authorization, audit history, or compatibility.
+
+## 1. Non-negotiable acceptance rules
+
+1. No destructive data cleanup, history deletion, silent data rewriting, or schema change as part of a controller-only refactor.
+2. Preserve every existing route's method, URI, route name, middleware, status code, response envelope, validation semantics, and side effects unless a separately reviewed API change explicitly approves otherwise.
+3. Every protected operation must authorize on the server. Client-supplied IDs, group codes, roles, status, ownership, account scope, amounts, and permission claims are never authority.
+4. Resource-level operations must load the persisted resource and derive authorization context from it before mutation.
+5. State changes that write domain state and publish events must preserve the same transaction/outbox boundary.
+6. Preserve idempotency, optimistic/pessimistic concurrency guards, version history, audit events, media usage references, and immutable Owner invariants.
+7. Controller extraction is behavior-preserving first. Shared code is consolidated only when semantics are identical; similar-looking operations with different bounded-context ownership or authorization rules remain separate.
+8. No critical test is deleted, skipped, or weakened. Every extraction must add/retain route, authorization, validation, response-contract, and no-mutation-on-denial coverage.
+9. Do not claim unimplemented business APIs exist because permission keys or frontend placeholders exist.
+10. No production deployment or production database action.
+
+## 2. Baseline inventory
+
+Static inventory of the selected backend branch:
+
+- 30 HTTP controller classes (including the base controller).
+- `backend/routes/api.php` is approximately 29.5 KB.
+- 88 feature-test files are present under `backend/tests/Feature`.
+- `MediaLibraryController.php` is the clear outlier: approximately 185 KB / 4,374 lines / 50 methods.
+- `UserManagementController.php`: approximately 36.7 KB / 674 lines / 19 methods.
+- `UserController.php`: approximately 24.2 KB / 541 lines / 10 methods.
+- Media image and video operations already have separate controllers, which should remain separate because their media-processing contracts and safety constraints differ.
+
+This is a source inventory, not a runtime route count or security certification. The exact route list and middleware must be generated/verified by Laravel on CI after each route change.
+
+## 3. Controller boundary decisions
+
+### Keep separate
+
+- `MediaImageOperationsController` and `MediaVideoOperationsController`: separate media types and processing pipelines.
+- `SiteIdentityController`, `SiteDomainController`, `SiteSeoController`, `SiteSitemapController`, `SiteUrlSettingsController`, and `SiteTypeMigrationController`: distinct data ownership, lifecycle and/or privileged operations. Do not merge merely because they share the `/settings/site` prefix.
+- `ProcessingPolicyController` and `ManualReplicationController`: policy configuration is not the same capability as dispatch/retry of integration deliveries.
+- `ContentPageController` and `ContentCommentController`: separate aggregates and lifecycle rules.
+- `SuperAdminController` and `OwnerPermissionController`: distinct protected authority operations; preserve the persisted Owner source of truth.
+- `UserController` and `UserManagementController`: currently split between self/directory operations and privileged member/role/group management. Reassess method-level cohesion before moving methods, but do not merge them into a larger identity controller.
+
+### Refactor first
+
+1. **Asset / MediaLibraryController** — first extraction candidate. It combines library browsing/upload, versions, admin user-library inspection, transfers, bulk operations, usage/alt text, folders, and settings in one 4,374-line controller. Split by independently testable API responsibility while preserving Site/User library isolation and all audit/version/usage behavior. Keep a small route-facing controller per responsibility and move shared mechanics to explicit collaborators, not copied helper methods.
+2. **Identity / UserManagementController** — inspect cohesive groups (member lifecycle, roles/groups, settings/activity, avatar management). Extract only after tracing shared authorization and transaction behavior.
+3. **Identity / UserController** — keep self-profile/password, member directory/profile, avatar streaming, and group-change authorization boundaries distinct; consider focused controllers only where they reduce coupling.
+4. **Route registry** — audit every route for a matching handler, explicit permission middleware or a documented service-level Owner invariant, throttling where abuse-sensitive, parameter constraints, stable route names, and adversarial tests.
+
+## 4. Known API completeness boundary
+
+The current route registry includes implemented areas such as Identity, Content, Asset, Settings, Business Profile, Automation campaign definitions, and Integration policy/replication operations.
+
+The permission catalogue is not proof of implementation. The current project documentation explicitly states that complete business handlers for Commerce/orders, Product/catalog, Inventory/stock, Logistics/shipments, Payment, CRM, Learning, and other bounded contexts are not all implemented. Those APIs must be delivered as vertical slices with:
+- an owning bounded context and application contract;
+- request/response DTOs and validation;
+- registered permission keys and server-side authorization;
+- resource-level scope checks;
+- transaction and idempotency rules where state changes require them;
+- audit/outbox behavior where applicable;
+- positive, negative, concurrency, and data-preservation tests;
+- documented API contracts.
+
+Do not create generic placeholder CRUD endpoints for these domains.
+
+## 5. Execution sequence
+
+### Slice 0 — inventory and baseline
+- [x] Record current controller inventory and sizes.
+- [x] Record keep-separate decisions based on ownership/lifecycle boundaries.
+- [ ] Generate current Laravel route list and compare it to route declarations.
+- [ ] Capture baseline CI and focused test results on this branch.
+
+### Slice 1 — Asset MediaLibrary controller decomposition
+- [ ] Map every public method to its route(s), request validation, authorization, persistence writes, audit events, and tests.
+- [ ] Identify exact extraction groups and their shared collaborators.
+- [ ] Extract one cohesive group at a time with unchanged route contracts.
+- [ ] Run focused media security/feature tests, Pint, PHPStan, and full CI after each coherent extraction.
+- [ ] Verify Site/User library isolation, version history, active usage rules, malware scan, storage cleanup and audit preservation.
+
+### Slice 2 — Identity controller cohesion and authorization
+- [ ] Trace every Identity route to its handler and application service.
+- [ ] Reconcile route middleware with the central permission registry and Owner/Super Admin invariants.
+- [ ] Test unauthenticated, inactive, denied, forged input, unauthorized resource and no-mutation cases.
+- [ ] Extract cohesive handler groups only where the result reduces coupling.
+
+### Slice 3 — API gap closure by vertical slice
+- [ ] Prioritize missing API capabilities from the canonical roadmap and actual product scope.
+- [ ] Implement one bounded context slice at a time; do not scaffold all 22 contexts.
+- [ ] Add permissions, migrations (if needed), contracts, handlers, tests and docs together.
+- [ ] Keep public contracts backward-compatible unless explicitly approved.
+
+### Slice 4 — final acceptance
+- [ ] Route inventory reconciled with actual Laravel route output.
+- [ ] All changed endpoints have route/contract and authorization tests.
+- [ ] No route-name or response-shape regressions.
+- [ ] Pint, PHPStan, unit, feature, integration, architecture and relevant CI jobs pass on the exact final commit.
+- [ ] Report staging/UAT limitations separately from CI evidence.
+
+## 6. Explicit stop conditions
+
+Stop the extraction and do not merge it if:
+- any route loses or gains middleware unintentionally;
+- a denied request mutates data or writes an audit event incorrectly;
+- response keys/status codes change without approval;
+- any version, usage, moderation, ownership, or delivery history disappears;
+- a concurrency guard or idempotency invariant is weakened;
+- Site and User media cross-access becomes possible;
+- a migration is required but not reviewed for preservation and rollback;
+- CI/static analysis fails or required test evidence is unavailable.
+
+**Completion status:** Slice 0 inventory started. Stage 5 is not complete. No API/controller behavior has been changed by this audit document.
