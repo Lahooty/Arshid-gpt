@@ -8,6 +8,7 @@ use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
+use Modules\Content\Application\Comment\GetContentComments;
 use Modules\Identity\Application\User\BootstrapOwner;
 use Modules\Settings\Application\Site\SelectSiteType;
 use Modules\Settings\Domain\Site\SiteCountryCode;
@@ -195,7 +196,7 @@ final class MemberDeletionTest extends TestCase
             'body' => 'A preserved historical comment.',
             'deleted_at' => null,
         ]);
-        $commentView = app(\\Modules\\Content\\Application\\Comment\\GetContentComments::class)->forPage($tenantId, $pageIds[0]);
+        $commentView = app(GetContentComments::class)->forPage($tenantId, $pageIds[0]);
         $this->assertSame('Anonymous User', $commentView['items'][0]['author_display_name']);
         $this->assertFalse($commentView['items'][0]['author_identity_deleted']);
         $this->assertTrue($commentView['items'][0]['author_membership_revoked']);
