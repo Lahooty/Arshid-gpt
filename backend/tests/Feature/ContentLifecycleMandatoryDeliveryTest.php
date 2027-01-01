@@ -20,11 +20,9 @@ final class ContentLifecycleMandatoryDeliveryTest extends TestCase
 
     public function test_content_lifecycle_bypasses_never_only_for_replication(): void
     {
-        $tenantId = (string) Str::uuid();
 
         foreach (['replication_policies', 'notification_delivery_policies'] as $table) {
             DB::table($table)->insert([
-                'tenant_id' => $tenantId,
                 'event_type' => '*',
                 'mode' => 'never',
                 'created_at' => now(),
@@ -39,11 +37,10 @@ final class ContentLifecycleMandatoryDeliveryTest extends TestCase
         ];
 
         foreach ($events as $event) {
-            DB::transaction(fn () => app(OutboxMessageWriter::class)->record($event, $tenantId));
+            DB::transaction(fn () => app(OutboxMessageWriter::class)->record($event));
         }
 
         $deliveries = DB::table('outbox_deliveries')
-            ->where('tenant_id', $tenantId)
             ->orderBy('channel')
             ->get()
             ->groupBy('channel');
