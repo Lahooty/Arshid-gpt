@@ -80,6 +80,7 @@ Do not create generic placeholder CRUD endpoints for these domains.
 - [x] Run Pint, PHPStan, unit/feature tests, media conversion integration tests, and architecture boundary tests in CI run [#2924](https://github.com/Lahooty/Arshid-gpt/actions/runs/53204812185) — all successful on the PR head commit.
 - [x] Extract media-version endpoints into `MediaVersionController` and admin user-media reads into `MediaAdminController`.
 - [x] Extract folder endpoints into `MediaFolderController` and library settings endpoints into `MediaLibrarySettingsController`; preserve route names, paths, constraints and permission middleware.
+- [x] Extract single and bulk media transfer endpoints into `MediaTransferController`; preserve source/destination authorization, ownership lineage, audit reporting and route middleware.
 - [ ] Continue extracting the remaining independent media API responsibilities into focused controllers.
 - [x] Existing media security, library isolation, versioning, transfer, malware-scan, and purge recovery suites passed in the full CI run; review new focused tests after each subsequent extraction.
 
@@ -122,4 +123,4 @@ Stop the extraction and do not merge it if:
 - a migration is required but not reviewed for preservation and rollback;
 - CI/static analysis fails or required test evidence is unavailable.
 
-**Current status:** Slice 0 inventory is recorded. Slice 1 has progressed: admin user-media reads and media versions are already in the backend base; this PR separates folder and library-settings APIs into focused controllers while shared media authorization and library support remain centralized. Domain verification-token protection and atomic campaign/audit writes are also on the current `backend` base. The folder/settings extraction and campaign audit-failure regression test are awaiting full CI. Remaining MediaLibrary responsibilities, Identity controller cohesion, the full route audit, and missing business API vertical slices are still open. Stage 5 is not complete.
+**Current status:** Slice 0 inventory is recorded. Slice 1 has progressed: admin user-media reads and media versions are already in the backend base; this PR separates folder, library-settings and transfer APIs into focused controllers while shared media authorization and library support remain centralized. Domain verification-token protection and atomic campaign/audit writes are also on the current `backend` base. The folder/settings extraction and campaign audit-failure regression test are awaiting full CI. Remaining MediaLibrary responsibilities, Identity controller cohesion, the full route audit, and missing business API vertical slices are still open. Stage 5 is not complete.
