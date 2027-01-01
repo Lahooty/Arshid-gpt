@@ -9,6 +9,8 @@ interface ContentCommentMediaUsageManager
     /** @param list<int> $assetIds */
     public function syncComment(int $commentId, array $assetIds): void;
 
+    public function removeComment(int $commentId): void;
+
     /** @param list<int> $commentIds
      * @return array<int, list<int>>
      */
