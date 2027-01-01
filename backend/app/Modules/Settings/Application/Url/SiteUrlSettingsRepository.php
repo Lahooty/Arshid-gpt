@@ -5,10 +5,9 @@ declare(strict_types=1);
 namespace Modules\Settings\Application\Url;
 
 use Modules\Settings\Domain\Url\UrlSettings;
+use Modules\Settings\Integration\Contracts\SiteUrlSettingsLookup;
 
-interface SiteUrlSettingsRepository
+interface SiteUrlSettingsRepository extends SiteUrlSettingsLookup
 {
-    public function get(): UrlSettings;
-
     public function save(UrlSettings $settings): void;
 }
