@@ -54,6 +54,14 @@ final class SyncContentCommentMediaUsages implements ContentCommentMediaUsageMan
         }
     }
 
+    public function removeComment(int $commentId): void
+    {
+        DB::table('site_media_usages')
+            ->where('content_type', 'content_comment')
+            ->where('content_id', (string) $commentId)
+            ->delete();
+    }
+
     /** @param list<int> $commentIds
      * @return array<int, list<int>>
      */
