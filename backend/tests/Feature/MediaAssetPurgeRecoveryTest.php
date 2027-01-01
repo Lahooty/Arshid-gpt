@@ -38,7 +38,7 @@ final class MediaAssetPurgeRecoveryTest extends TestCase
     {
         [, $tenantId] = $this->owner('media-transfer-active-lease@example.com');
         $operationKey = (string) Str::uuid();
-        $path = 'site-media/'/active-transfer-object.txt';
+        $path = 'site-media/active-transfer-object.txt';
         $manifest = app(MediaTransferArtifactManifest::class);
         $manifest->begin($operationKey, [
             'source_library' => 'user',
@@ -58,7 +58,7 @@ final class MediaAssetPurgeRecoveryTest extends TestCase
     {
         [, $tenantId] = $this->owner('media-transfer-crash-journal@example.com');
         $operationKey = (string) Str::uuid();
-        $path = 'site-media/'/crash-leftover-object.txt';
+        $path = 'site-media/crash-leftover-object.txt';
         $manifest = app(MediaTransferArtifactManifest::class);
 
         $manifest->begin($operationKey, [
@@ -81,7 +81,7 @@ final class MediaAssetPurgeRecoveryTest extends TestCase
         [$owner, $tenantId] = $this->owner('media-transfer-committed-journal@example.com');
         $operationKey = (string) Str::uuid();
         $sourceAssetId = 900002;
-        $path = 'site-media/'/committed-transfer-object.txt';
+        $path = 'site-media/committed-transfer-object.txt';
         $manifest = app(MediaTransferArtifactManifest::class);
 
         $manifest->begin($operationKey, [
