@@ -1298,12 +1298,6 @@ public function index(Request $request, CurrentAccount $accounts): JsonResponse
         return $this->bulkOperation($request, $library, $accounts, $authorization, 'move');
     }
 
-    /**
-     * @param array<int, array<string, mixed>> $results
-     * @param array<string, int> $summary
-     */
-
-
 
     public function destroy(Request $request, string $library, int|string $assetId, CurrentAccount $accounts): JsonResponse
     {
