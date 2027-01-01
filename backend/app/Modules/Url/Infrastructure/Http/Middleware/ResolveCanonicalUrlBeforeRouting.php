@@ -45,6 +45,6 @@ final readonly class ResolveCanonicalUrlBeforeRouting
             return $next($request);
         }
 
-        return $this->resolver->path(trim($requestPath, '/'));
+        return $this->resolver->path($requestPath);
     }
 }

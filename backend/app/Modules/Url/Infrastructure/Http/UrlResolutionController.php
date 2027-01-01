@@ -44,12 +44,13 @@ final readonly class UrlResolutionController
 
     public function path(string $path): Response
     {
-        $requestUri = (string) request()->server->get('REQUEST_URI', '');
-        $requestPath = parse_url($requestUri, PHP_URL_PATH);
-        $sourcePath = is_string($requestPath) && $requestPath !== '' ? rawurldecode($requestPath) : request()->getPathInfo();
-        if ($sourcePath === '') $sourcePath = $path;
+        // The caller supplies the authoritative path. Middleware invokes this before
+        // Laravel's router can normalize a trailing slash, so re-reading the global
+        // request here would discard the very path shape being resolved.
+        $sourcePath = rawurldecode('/'.ltrim($path, '/'));
         $normalized = '/'.trim($sourcePath, '/');
         if (str_ends_with($sourcePath, '/') && $normalized !== '/') $normalized .= '/';
+
         return $this->resolvePath($normalized);
     }
 
