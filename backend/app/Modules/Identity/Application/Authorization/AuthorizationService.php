@@ -10,8 +10,9 @@ use Modules\Identity\Domain\Authorization\PermissionDecision;
 use Modules\Identity\Domain\Authorization\PermissionIdentifier;
 use Modules\Identity\Domain\Authorization\PermissionReducer;
 use Modules\Identity\Domain\Authorization\ResponsibilityPolicyEvaluator;
+use Modules\Identity\Integration\Contracts\PermissionAuthorizer;
 
-final class AuthorizationService
+final class AuthorizationService implements PermissionAuthorizer
 {
     public function __construct(
         private PermissionAssignmentRepository $assignments,
