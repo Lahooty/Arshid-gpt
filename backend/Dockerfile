@@ -14,7 +14,9 @@ COPY docker/php.ini /usr/local/etc/php/conf.d/zz-arshida.ini
 COPY . .
 
 RUN composer install --no-dev --optimize-autoloader --no-interaction --no-scripts \
-    && php artisan package:discover --ansi
+    && php artisan package:discover --ansi \
+    && mkdir -p storage/framework/cache/data storage/framework/sessions storage/framework/views storage/logs bootstrap/cache \
+    && chown -R www-data:www-data storage bootstrap/cache
 
 EXPOSE 9000
 CMD ["php-fpm"]
