@@ -55,7 +55,7 @@ final readonly class UrlIdentityService
             if ($settings->trailingSlashPolicy === 'always') {
                 $identityPattern = rtrim($identityPattern, '/').'/';
             }
-            $identity = $this->identities->findByContentIdentity('page', $contentId);
+            $identity = $this->identities->findByContentIdentityForUpdate('page', $contentId);
             if ($identity === null) {
                 return $this->register('page', $contentId, $slug, true, $seoTitle, urlPattern: $identityPattern, lowercaseSlug: $settings->lowercaseSlugs);
             }
@@ -79,7 +79,7 @@ final readonly class UrlIdentityService
     public function unpublishContent(string $contentId): void
     {
         DB::transaction(function () use ($contentId): void {
-            $identity = $this->identities->findByContentIdentity('page', $contentId);
+            $identity = $this->identities->findByContentIdentityForUpdate('page', $contentId);
             if ($identity === null) {
                 return;
             }
@@ -93,11 +93,8 @@ final readonly class UrlIdentityService
     public function deleteContent(string $contentId): void
     {
         DB::transaction(function () use ($contentId): void {
-            $identity = $this->identities->findByContentIdentity('page', $contentId);
-            DB::table('url_content_tombstones')->updateOrInsert(
-                ['content_type' => 'page', 'content_id' => $contentId],
-                ['deleted_at' => now(), 'updated_at' => now(), 'created_at' => now()],
-            );
+            $identity = $this->identities->findByContentIdentityForUpdate('page', $contentId);
+            $this->identities->recordContentTombstone('page', $contentId);
             if ($identity === null) {
                 return;
             }
@@ -111,7 +108,7 @@ final readonly class UrlIdentityService
     public function changeSlug(string $id, string $newSlug, bool $createRedirect = true, bool $lowercase = true): UrlIdentity
     {
         return DB::transaction(function () use ($id, $newSlug, $createRedirect, $lowercase): UrlIdentity {
-            $identity = $this->identities->findById($id);
+            $identity = $this->identities->findByIdForUpdate($id);
             if ($identity === null) {
                 throw new ResourceNotFoundException('URL identity not found.');
             }
@@ -130,7 +127,7 @@ final readonly class UrlIdentityService
     public function changePattern(string $id, string $newPattern, array $components = []): UrlIdentity
     {
         return DB::transaction(function () use ($id, $newPattern, $components): UrlIdentity {
-            $identity = $this->identities->findById($id);
+            $identity = $this->identities->findByIdForUpdate($id);
             if ($identity === null) {
                 throw new ResourceNotFoundException('URL identity not found.');
             }
