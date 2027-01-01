@@ -104,7 +104,10 @@ final class PurgeMediaAsset implements ShouldQueue
                     throw new RuntimeException('The transfer source disappeared before its staged destination could be finalized.');
                 }
 
-                $manifest = $this->decodePaths($operation->path_manifest);
+                $manifest = $this->decodePathsOrBlock($operation->path_manifest, $operationKey);
+                if ($manifest === null) {
+                    return ['status' => 'blocked', 'eligible_at' => null];
+                }
                 if ($manifest === []) {
                     DB::table('media_asset_purge_operations')->where('operation_key', $operationKey)->update([
                         'status' => 'blocked',
@@ -171,7 +174,10 @@ final class PurgeMediaAsset implements ShouldQueue
                 return ['status' => 'blocked', 'eligible_at' => null];
             }
 
-            $manifest = $this->decodePaths($operation->path_manifest);
+            $manifest = $this->decodePathsOrBlock($operation->path_manifest, $operationKey);
+            if ($manifest === null) {
+                return ['status' => 'blocked', 'eligible_at' => null];
+            }
             if ($manifest === []) {
                 $manifest = $this->buildPathManifest($asset);
             }
@@ -254,7 +260,10 @@ final class PurgeMediaAsset implements ShouldQueue
                     return;
                 }
 
-                $manifest = $this->decodePaths($operation->path_manifest);
+                $manifest = $this->decodePathsOrBlock($operation->path_manifest, $operationKey);
+                if ($manifest === null) {
+                    return;
+                }
                 foreach ($manifest as $file) {
                     $disk = Storage::disk($file['disk']);
                     if ($disk->exists($file['path'])) {
@@ -438,6 +447,18 @@ final class PurgeMediaAsset implements ShouldQueue
 
         $disk = $disk !== '' ? $disk : 'media_private';
         $paths[$disk.'|'.$path] = ['disk' => $disk, 'path' => $path];
+    }
+
+    /** @return array<int, array{disk: string, path: string}>|null */
+    private function decodePathsOrBlock(mixed $value, string $operationKey): ?array
+    {
+        try {
+            return $this->decodePaths($value);
+        } catch (RuntimeException $exception) {
+            $this->setOperationStatus($operationKey, 'blocked', $exception->getMessage());
+
+            return null;
+        }
     }
 
     /** @return array<int, array{disk: string, path: string}> */
