@@ -6,6 +6,8 @@ use App\Http\Controllers\Asset\MediaImageOperationsController;
 use App\Http\Controllers\Asset\MediaLibraryController;
 use App\Http\Controllers\Asset\MediaVersionController;
 use App\Http\Controllers\Asset\MediaAdminController;
+use App\Http\Controllers\Asset\MediaFolderController;
+use App\Http\Controllers\Asset\MediaLibrarySettingsController;
 use App\Http\Controllers\Asset\MediaVideoOperationsController;
 use App\Http\Controllers\Asset\MediaWatermarkPresetController;
 use App\Http\Controllers\Automation\AutomationCampaignController;
@@ -279,15 +281,15 @@ Route::prefix('v1')->middleware('web')->group(function (): void {
                     ->whereNumber('assetId')->middleware('media_permission:assets.restore')->name('media.assets.restore');
                 Route::delete('/assets/{assetId}/purge', [MediaLibraryController::class, 'purge'])
                     ->whereNumber('assetId')->middleware('media_permission:assets.purge')->name('media.assets.purge');
-                Route::get('/folders', [MediaLibraryController::class, 'folders'])
+                Route::get('/folders', [MediaFolderController::class, 'folders'])
                     ->middleware('media_permission:folders.view')->name('media.folders.index');
-                Route::post('/folders', [MediaLibraryController::class, 'createFolder'])
+                Route::post('/folders', [MediaFolderController::class, 'createFolder'])
                     ->middleware('media_permission:folders.manage')->name('media.folders.store');
-                Route::delete('/folders/{folderId}', [MediaLibraryController::class, 'deleteFolder'])
+                Route::delete('/folders/{folderId}', [MediaFolderController::class, 'deleteFolder'])
                     ->whereNumber('folderId')->middleware('media_permission:folders.manage')->name('media.folders.destroy');
-                Route::get('/settings', [MediaLibraryController::class, 'settings'])
+                Route::get('/settings', [MediaLibrarySettingsController::class, 'settings'])
                     ->middleware('media_permission:assets.view')->name('media.settings.show');
-                Route::patch('/settings', [MediaLibraryController::class, 'updateSettings'])
+                Route::patch('/settings', [MediaLibrarySettingsController::class, 'updateSettings'])
                     ->middleware('media_permission:assets.manage')->name('media.settings.update');
             });
     });
