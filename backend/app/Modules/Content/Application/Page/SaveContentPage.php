@@ -8,6 +8,7 @@ use App\Infrastructure\EventBus\EventBus;
 use Illuminate\Support\Facades\DB;
 use Modules\Asset\Application\Services\SyncContentPageMediaUsages;
 use Modules\Content\Domain\Page\ContentPage;
+use Modules\Content\Domain\Page\ContentPageLifecyclePolicy;
 use Modules\Content\Integration\Events\ContentPagePublished;
 use Modules\Content\Integration\Events\ContentPageUnpublished;
 use Modules\Identity\Application\Authorization\AuthorizationService;
@@ -19,6 +20,7 @@ final readonly class SaveContentPage
         private EventBus $events,
         private SyncContentPageMediaUsages $mediaUsages,
         private AuthorizationService $authorization,
+        private ContentPageLifecyclePolicy $lifecycle,
     ) {}
 
     /** @param array{title: string, slug: string, blocks: list<array{type: string, data: array<string, mixed>}>, status: string} $attributes */
@@ -34,10 +36,11 @@ final readonly class SaveContentPage
                 && ! $this->authorization->allows($actorUserId, 'content.pages.review')) {
                 abort(403, 'Only authorized content reviewers can publish pages.');
             }
-            if ($previous?->status === 'waiting') {
-                abort(409, 'Content cannot be edited while it is waiting for review.');
-            }
-            if ($previous?->status === 'rejected' && $attributes['status'] !== 'draft') {
+            if (! $this->lifecycle->canSave($previous?->status, $attributes['status'])) {
+                if ($previous?->status === 'waiting') {
+                    abort(409, 'Content cannot be edited while it is waiting for review.');
+                }
+
                 abort(409, 'Rejected content must return to draft before it can be resubmitted.');
             }
             $reopeningRejectedContent = $previous?->status === 'rejected' && $attributes['status'] === 'draft';
