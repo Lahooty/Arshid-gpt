@@ -107,13 +107,13 @@ final class PurgeMediaAsset implements ShouldQueue
                 $manifest = $this->decodePaths($operation->path_manifest);
                 if ($manifest === []) {
                     DB::table('media_asset_purge_operations')->where('operation_key', $operationKey)->update([
-                        'status' => 'completed',
-                        'completed_at' => now(),
+                        'status' => 'blocked',
+                        'last_error' => 'The asset is missing and its purge manifest is empty; physical deletion cannot be verified.',
                         'available_at' => null,
                         'updated_at' => now(),
                     ]);
 
-                    return ['status' => 'completed', 'eligible_at' => null];
+                    return ['status' => 'blocked', 'eligible_at' => null];
                 }
 
                 DB::table('media_asset_purge_operations')->where('operation_key', $operationKey)->update([
