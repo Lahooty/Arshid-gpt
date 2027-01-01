@@ -124,18 +124,52 @@ final class OwnerOnlyAuthorizationTest extends TestCase
         $endpoint = '/api/v1/identity/permissions/owner-only/'.$member->id;
         $this->actingAs($member)->putJson($endpoint, ['enabled' => true])->assertForbidden();
 
-        $this->actingAs($owner)->putJson($endpoint, ['enabled' => true])->assertOk();
+        $this->actingAs($owner)->putJson($endpoint, [
+            'enabled' => true,
+            'reason' => 'Delegated site-type migration approval',
+        ])->assertOk();
         $permissionId = DB::table('identity_permissions')->where('key', 'settings.site.type.change')->value('id');
         $this->assertDatabaseHas('identity_user_permission_overrides', [
             'user_id' => $member->id,
             'permission_id' => $permissionId,
             'effect' => 'allow',
         ]);
+        $this->assertDatabaseHas('identity_authority_audit_events', [
+            'actor_user_id' => $owner->id,
+            'subject_user_id' => $member->id,
+            'event_key' => 'owner_permission.delegated',
+        ]);
+        $grantAuditCount = DB::table('identity_authority_audit_events')
+            ->where('event_key', 'owner_permission.delegated')
+            ->count();
+        $grantDetails = json_decode((string) DB::table('identity_authority_audit_events')
+            ->where('event_key', 'owner_permission.delegated')
+            ->value('details'), true, flags: JSON_THROW_ON_ERROR);
+        self::assertSame('settings.site.type.change', $grantDetails['permission']);
+        self::assertSame('Delegated site-type migration approval', $grantDetails['reason']);
 
-        $this->actingAs($owner)->putJson($endpoint, ['enabled' => false])->assertOk();
+        // Repeating the same state is idempotent and must not create a false audit event.
+        $this->actingAs($owner)->putJson($endpoint, ['enabled' => true])->assertOk();
+        self::assertSame($grantAuditCount, DB::table('identity_authority_audit_events')
+            ->where('event_key', 'owner_permission.delegated')
+            ->count());
+
+        $this->actingAs($owner)->putJson($endpoint, [
+            'enabled' => false,
+            'reason' => 'Delegation ended',
+        ])->assertOk();
         $this->assertDatabaseMissing('identity_user_permission_overrides', [
             'user_id' => $member->id,
             'permission_id' => $permissionId,
         ]);
+        $this->assertDatabaseHas('identity_authority_audit_events', [
+            'actor_user_id' => $owner->id,
+            'subject_user_id' => $member->id,
+            'event_key' => 'owner_permission.revoked',
+        ]);
+        $revokeDetails = json_decode((string) DB::table('identity_authority_audit_events')
+            ->where('event_key', 'owner_permission.revoked')
+            ->value('details'), true, flags: JSON_THROW_ON_ERROR);
+        self::assertSame('Delegation ended', $revokeDetails['reason']);
     }
 }
