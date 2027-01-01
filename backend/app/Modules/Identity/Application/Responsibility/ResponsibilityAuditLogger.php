@@ -16,7 +16,7 @@ final class ResponsibilityAuditLogger
             'responsibility_id' => $responsibilityId, 'assignment_id' => $assignmentId,
             'event_key' => $eventKey,
             'details' => $details === [] ? null : json_encode($details, JSON_THROW_ON_ERROR),
-            'request_id' => app()->bound('request') ? request()->header('X-Request-Id') : null,
+            'request_id' => app()->bound('request') ? request()->attributes->get('request_id') : null,
             'occurred_at' => now(), 'created_at' => now(),
         ]);
     }
