@@ -19,7 +19,8 @@ final class TenantUrlTrailingSlashResolutionTest extends TestCase
         app(SiteUrlSettingsRepository::class)->save(UrlSettings::fromArray(['patterns' => ['page' => '/docs/{slug}'], 'trailing_slash_policy' => 'always']));
         $identity = app(UrlIdentityService::class)->synchronizePublishedContent('page-slash-1', 'slash-guide', 'Slash guide');
         $canonicalPath = $identity->canonicalPath();
-        $response = $this->get($canonicalPath);
+        // Keep the trailing slash before the query string: Laravel's test URL helper trims trailing slashes from bare URLs.
+        $response = $this->get($canonicalPath.'?__trailing_slash_test=1');
         $this->assertSame(
             200,
             $response->getStatusCode(),
