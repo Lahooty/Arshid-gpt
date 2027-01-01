@@ -64,6 +64,7 @@ class AppServiceProvider extends ServiceProvider
     public function register(): void
     {
         $this->app->bind(EventBus::class, DatabaseEventBus::class);
+        $this->app->bind(ContentPageMediaUsageManager::class, SyncContentPageMediaUsages::class);
         $this->app->bind(MalwareScanner::class, function ($app): MalwareScanner {
             return $app->environment('testing')
                 ? new CleanTestMalwareScanner
