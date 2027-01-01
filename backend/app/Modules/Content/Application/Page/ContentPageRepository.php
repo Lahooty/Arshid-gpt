@@ -25,6 +25,8 @@ interface ContentPageRepository
     /** @param array<string, mixed> $attributes */
     public function updateLifecycleState(int $pageId, array $attributes): void;
 
+    public function recordAuthorAssignment(int $pageId, int $authorUserId, int $actorUserId): void;
+
     public function recordModerationTransition(
         int $pageId,
         int $actorUserId,
