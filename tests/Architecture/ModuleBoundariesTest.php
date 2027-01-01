@@ -296,19 +296,19 @@ final class ModuleBoundariesTest extends TestCase
             self::assertNotFalse($source, 'Could not read '.$path);
 
             if (
-                str_contains($source, 'Illuminate\\\\')
-                || preg_match('/\\bnow\\s*\\(/', $source) === 1
-                || str_contains($source, 'App\\\\Models\\\\')
+                str_contains($source, 'Illuminate\\')
+                || preg_match('/\bnow\s*\(/', $source) === 1
+                || str_contains($source, 'App\\Models\\')
             ) {
                 $violations[] = $this->relativePath($path).' depends on framework/runtime code';
             }
 
-            if (! preg_match('/^namespace Modules\\\\([A-Za-z0-9_]+)\\\\Domain(?:\\\\|;)/m', $source, $ownerMatch)) {
+            if (! preg_match('/^namespace Modules\\([A-Za-z0-9_]+)\\Domain(?:\\|;)/m', $source, $ownerMatch)) {
                 continue;
             }
 
             $owner = $ownerMatch[1];
-            preg_match_all('/^use Modules\\\\([A-Za-z0-9_]+)\\\\Domain\\\\/m', $source, $imports);
+            preg_match_all('/^use Modules\\([A-Za-z0-9_]+)\\Domain\\/m', $source, $imports);
             foreach (array_unique($imports[1]) as $dependency) {
                 if ($dependency !== $owner) {
                     $violations[] = $this->relativePath($path).' imports '.$dependency.' domain internals';
