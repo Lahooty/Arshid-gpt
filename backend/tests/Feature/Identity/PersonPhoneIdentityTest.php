@@ -166,11 +166,11 @@ final class PersonPhoneIdentityTest extends TestCase
 
     private function createPerson(): Person
     {
-        $person = Person::create(SiteCountryCode::AZ);
+        $person = Person::create(SiteCountryCode::AZ->value);
 
         DB::table('persons')->insert([
             'id' => $person->id,
-            'country_code' => $person->countryCode->value,
+            'country_code' => $person->countryCode,
             'created_at' => now(),
             'updated_at' => now(),
         ]);
