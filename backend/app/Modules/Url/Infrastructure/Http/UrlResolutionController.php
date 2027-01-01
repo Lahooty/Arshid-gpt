@@ -16,7 +16,7 @@ final readonly class UrlResolutionController
     public function canonical(string $contentType, string $slug, string $publicId): Response
     {
         $requestPath = request()->getPathInfo();
-        $path = is_string($requestPath) && $requestPath !== ''
+        $path = $requestPath !== ''
             ? rawurldecode($requestPath)
             : sprintf('/%s/%s/%s', $contentType, $slug, $publicId);
 
