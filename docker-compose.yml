@@ -1,14 +1,15 @@
 services:
   app:
     build: ./backend
+    restart: unless-stopped
     volumes:
       - ./backend:/var/www/html
       - backend-vendor:/var/www/html/vendor
     depends_on:
       postgres:
-        condition: service_started
+        condition: service_healthy
       redis:
-        condition: service_started
+        condition: service_healthy
       clamav:
         condition: service_healthy
 
@@ -21,8 +22,10 @@ services:
       - ./backend:/var/www/html
       - backend-vendor:/var/www/html/vendor
     depends_on:
-      - postgres
-      - redis
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
 
   queue-worker:
     build: ./backend
@@ -43,9 +46,9 @@ services:
       - backend-vendor:/var/www/html/vendor
     depends_on:
       postgres:
-        condition: service_started
+        condition: service_healthy
       redis:
-        condition: service_started
+        condition: service_healthy
       clamav:
         condition: service_healthy
 
@@ -66,14 +69,27 @@ services:
       POSTGRES_USER: arshida
       POSTGRES_PASSWORD: secret
     ports:
-      - "5432:5432"
+      - "127.0.0.1:5432:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U arshida -d arshida"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
     volumes:
       - pgdata:/var/lib/postgresql/data
 
   redis:
     image: redis:7-alpine
+    command: ["redis-server", "--appendonly", "yes"]
     ports:
-      - "6379:6379"
+      - "127.0.0.1:6379:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    volumes:
+      - redis-data:/data
 
   clamav:
     image: clamav/clamav:1.5
@@ -90,4 +106,5 @@ services:
 volumes:
   pgdata:
   backend-vendor:
+  redis-data:
   clamav-db:
