@@ -47,10 +47,9 @@ final class OtpGatewaySettingsTest extends TestCase
         self::assertSame('draft', $stored->status);
     }
 
-    public function test_gateway_configuration_is_tenant_scoped(): void
+    public function test_gateway_configuration_is_installation_wide(): void
     {
         $owner = app(BootstrapOwner::class)->execute('First Owner', 'gateway-first@example.test', 'password', SiteCountryCode::AZ);
-        $otherOwner = app(BootstrapOwner::class)->execute('Second Owner', 'gateway-second@example.test', 'password', SiteCountryCode::AZ);
 
         $this->actingAs($owner)->postJson('/api/v1/identity/otp-gateways', [
             'name' => 'Tenant gateway',
@@ -61,7 +60,7 @@ final class OtpGatewaySettingsTest extends TestCase
             'voice_enabled' => false,
         ])->assertCreated();
 
-        $this->actingAs($otherOwner)->getJson('/api/v1/identity/otp-gateways')->assertOk()->assertJsonCount(0, 'gateways');
+        $this->actingAs($owner)->getJson('/api/v1/identity/otp-gateways')->assertOk()->assertJsonCount(1, 'gateways');
     }
 
     public function test_gateway_requires_at_least_one_enabled_delivery_channel(): void

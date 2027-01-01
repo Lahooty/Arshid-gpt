@@ -18,8 +18,7 @@ final class ProtectedSiteSettingsAuthorizationTest extends TestCase
     public function test_member_without_settings_permissions_cannot_read_or_update_protected_settings_routes(): void
     {
         $owner = app(BootstrapOwner::class)->execute('Owner', 'protected-settings-owner@example.test', 'password', SiteCountryCode::AZ);
-        $tenantId = (string) DB::table('accounts')->where('owner_user_id', $owner->id)->value('tenant_id');
-        $member = $this->createMember($tenantId);
+        $member = $this->createMember();
 
         foreach ([
             '/api/v1/settings/site',
@@ -37,14 +36,12 @@ final class ProtectedSiteSettingsAuthorizationTest extends TestCase
     public function test_view_permission_does_not_authorize_settings_mutation(): void
     {
         $owner = app(BootstrapOwner::class)->execute('Owner', 'view-only-settings-owner@example.test', 'password', SiteCountryCode::AZ);
-        $tenantId = (string) DB::table('accounts')->where('owner_user_id', $owner->id)->value('tenant_id');
-        $member = $this->createMember($tenantId);
+        $member = $this->createMember();
 
         $viewPermissionId = DB::table('identity_permissions')->where('key', 'settings.site.view')->value('id');
         self::assertNotNull($viewPermissionId);
 
         DB::table('identity_user_permission_overrides')->insert([
-            'tenant_id' => $tenantId,
             'user_id' => $member->id,
             'permission_id' => $viewPermissionId,
             'effect' => 'allow',
@@ -56,16 +53,9 @@ final class ProtectedSiteSettingsAuthorizationTest extends TestCase
         $this->actingAs($member)->patchJson('/api/v1/settings/site', [])->assertForbidden();
     }
 
-    private function createMember(string $tenantId): User
+    private function createMember(): User
     {
         $member = User::factory()->create(['name' => 'Settings Member']);
-        DB::table('identity_memberships')->insert([
-            'tenant_id' => $tenantId,
-            'user_id' => $member->id,
-            'status' => 'active',
-            'created_at' => now(),
-            'updated_at' => now(),
-        ]);
 
         return $member;
     }

@@ -36,8 +36,7 @@ final class SiteTypeMigrationMatrixTest extends TestCase
             'password',
             SiteCountryCode::AZ,
         );
-        $installationContext = '';
-        $legacyContext = 'installation';
+        $installationContext = 'primary';
 
         foreach ($paths as $index => $path) {
             $source = SiteType::from($path['from']);
@@ -50,12 +49,6 @@ final class SiteTypeMigrationMatrixTest extends TestCase
                 default => GroupCode::SITE_MEMBER->value,
             };
             $member = User::factory()->create(['group_code' => $sourceGroup]);
-            $membershipId = DB::table('identity_memberships')->insertGetId([
-                'user_id' => $member->id,
-                'status' => $index % 2 === 0 ? 'active' : 'inactive',
-                'created_at' => now(),
-                'updated_at' => now(),
-            ]);
 
             $permissionId = DB::table('identity_permissions')->where('key', 'settings.site.view')->value('id');
             self::assertNotNull($permissionId);
@@ -68,7 +61,6 @@ final class SiteTypeMigrationMatrixTest extends TestCase
             ]);
 
             $responsibilityId = DB::table('identity_responsibilities')->insertGetId([
-                'tenant_id' => $legacyContext,
                 'code' => 'migration-matrix-'.$index,
                 'name' => 'Migration Matrix Responsibility '.$index,
                 'origin' => 'custom',
@@ -90,7 +82,6 @@ final class SiteTypeMigrationMatrixTest extends TestCase
             ]);
 
             $roleId = DB::table('identity_roles')->insertGetId([
-                'tenant_id' => $legacyContext,
                 'name' => 'Migration Matrix Role '.$index,
                 'code' => 'migration_matrix_role_'.$index,
                 'role_class' => 'standard',

@@ -6,7 +6,7 @@ namespace Tests\Feature;
 
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 use Modules\Identity\Application\Account\CurrentAccount;
 use Modules\Identity\Application\User\BootstrapOwner;
 use Modules\Settings\Application\Site\SelectSiteType;
@@ -18,8 +18,12 @@ final class ContentSingleSiteScopeTest extends TestCase
 {
     use RefreshDatabase;
 
-    public function test_pages_comments_and_all_content_histories_ignore_legacy_tenant_values(): void
+    public function test_pages_comments_and_histories_use_installation_wide_schema(): void
     {
+        foreach (['content_pages', 'content_page_moderation_history', 'content_page_author_history', 'content_page_ownership_history', 'content_comments', 'content_comment_moderation_history'] as $table) {
+            self::assertFalse(Schema::hasColumn($table, 'tenant_id'), $table.' must not be tenant-scoped.');
+        }
+
         $owner = app(BootstrapOwner::class)->execute(
             'Single Site Owner',
             'single-site-content@example.test',
@@ -39,10 +43,6 @@ final class ContentSingleSiteScopeTest extends TestCase
         ])->assertCreated();
         $pageId = (int) $page->json('page.id');
 
-        DB::table('content_pages')->where('id', $pageId)->update(['tenant_id' => 'legacy-other-tenant']);
-        DB::table('content_page_moderation_history')
-            ->where('content_page_id', $pageId)
-            ->update(['tenant_id' => 'legacy-other-tenant']);
 
         $this->getJson('/api/v1/content/pages')->assertOk()->assertJsonFragment(['id' => $pageId]);
         $this->getJson('/api/v1/content/pages/'.$pageId)->assertOk();
@@ -59,9 +59,6 @@ final class ContentSingleSiteScopeTest extends TestCase
             'new_owner_user_id' => $target->id,
         ])->assertOk()->assertJsonPath('ownership.new_owner_user_id', (int) $target->id);
 
-        DB::table('content_page_ownership_history')
-            ->where('content_page_id', $pageId)
-            ->update(['tenant_id' => 'legacy-other-tenant']);
         $this->getJson('/api/v1/content/pages/'.$pageId.'/ownership-history')
             ->assertOk()
             ->assertJsonCount(1, 'history')
@@ -72,10 +69,6 @@ final class ContentSingleSiteScopeTest extends TestCase
         ])->assertCreated();
         $commentId = (int) $comment->json('comment.id');
 
-        DB::table('content_comments')->where('id', $commentId)->update(['tenant_id' => 'legacy-other-tenant']);
-        DB::table('content_comment_moderation_history')
-            ->where('comment_reference_id', $commentId)
-            ->update(['tenant_id' => 'legacy-other-tenant']);
 
         $this->getJson('/api/v1/content/pages/'.$pageId.'/comments')
             ->assertOk()

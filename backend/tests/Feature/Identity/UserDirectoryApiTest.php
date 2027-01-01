@@ -16,7 +16,7 @@ final class UserDirectoryApiTest extends TestCase
 {
     use RefreshDatabase;
 
-    public function test_owner_can_list_only_members_of_the_current_account_with_safe_fields(): void
+    public function test_owner_can_list_installation_users_with_safe_fields(): void
     {
         $owner = app(BootstrapOwner::class)->execute(
             'Directory Owner',
@@ -24,7 +24,6 @@ final class UserDirectoryApiTest extends TestCase
             'password',
             SiteCountryCode::AZ,
         );
-        $tenantId = (string) DB::table('accounts')->where('owner_user_id', $owner->id)->value('tenant_id');
 
         $member = User::factory()->create([
             'name' => 'Directory Member',
@@ -32,24 +31,11 @@ final class UserDirectoryApiTest extends TestCase
             'username' => 'directory-member',
             'group_code' => '1300',
         ]);
-        DB::table('identity_memberships')->insert([
-            'user_id' => $member->id,
-            'status' => 'active',
-            'created_at' => now(),
-            'updated_at' => now(),
-        ]);
-
-        app(BootstrapOwner::class)->execute(
-            'Other Account Owner',
-            'directory-other-owner@example.test',
-            'password',
-            SiteCountryCode::AZ,
-        );
+        $other = User::factory()->create(['name' => 'Other Installation User', 'email' => 'directory-other-user@example.test']);
 
         $uploadPermissionId = DB::table('identity_permissions')->where('key', 'user_media.assets.create')->value('id');
         self::assertNotNull($uploadPermissionId);
         DB::table('identity_user_permission_overrides')->insert([
-            'tenant_id' => $tenantId,
             'user_id' => $member->id,
             'permission_id' => $uploadPermissionId,
             'effect' => 'allow',
@@ -67,7 +53,7 @@ final class UserDirectoryApiTest extends TestCase
         $profile = $this->getJson('/api/v1/user')->assertOk();
         self::assertSame(route('user.avatar.show'), $profile->json('avatar.url'));
         $this->get((string) $profile->json('avatar.url'))->assertOk()->assertHeader('Content-Type', 'image/webp');
-        DB::table('identity_memberships')->where('tenant_id', $tenantId)->where('user_id', $member->id)->update(['status' => 'inactive', 'updated_at' => now()]);
+        DB::table('users')->where('id', $member->id)->update(['status' => 'suspended', 'updated_at' => now()]);
 
         $roleId = DB::table('identity_roles')->insertGetId([
             'name' => 'Content Editor',
@@ -106,7 +92,7 @@ final class UserDirectoryApiTest extends TestCase
             'email' => 'directory-member@example.test',
             'username' => 'directory-member',
             'group_code' => '1300',
-            'membership_status' => 'inactive',
+            'status' => 'suspended',
             'avatar' => [
                 'id' => $avatarId,
                 'mime_type' => 'image/webp',
@@ -120,7 +106,7 @@ final class UserDirectoryApiTest extends TestCase
         $response->assertJsonPath('data.0.roles.0.name', 'Content Editor');
         $response->assertJsonPath('data.0.groups.0.name', 'Editorial Team');
         $response->assertJsonPath('data.1.roles.0.name', 'System Owner');
-        $response->assertJsonMissing(['email' => 'directory-other-owner@example.test']);
+        $response->assertJsonFragment(['email' => 'directory-other-user@example.test']);
         $response->assertJsonMissingPath('data.0.password');
         $response->assertJsonMissingPath('data.0.avatar_asset_id');
         $response->assertJsonMissingPath('data.1.avatar.name');
@@ -136,16 +122,7 @@ final class UserDirectoryApiTest extends TestCase
             'password',
             SiteCountryCode::AZ,
         );
-        $tenantId = (string) DB::table('accounts')->where('owner_user_id', $owner->id)->value('tenant_id');
         $member = User::factory()->create(['name' => 'No Directory Permission']);
-
-        DB::table('identity_memberships')->insert([
-            'tenant_id' => $tenantId,
-            'user_id' => $member->id,
-            'status' => 'active',
-            'created_at' => now(),
-            'updated_at' => now(),
-        ]);
 
         $this->actingAs($member)->getJson('/api/v1/identity/users')->assertForbidden();
     }

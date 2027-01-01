@@ -77,7 +77,7 @@ final class MediaLibraryApiTest extends TestCase
     public function test_user_thumbnail_delivery_remains_owner_scoped(): void
     {
         [$owner] = $this->owner('media-user-thumbnail-owner@example.com');
-        [$other] = $this->owner('media-user-thumbnail-other@example.com');
+        $other = User::factory()->create(['name' => 'Other Thumbnail User']);
 
         $upload = $this->actingAs($owner)->postJson('/api/v1/media/user/assets', [
             'file' => UploadedFile::fake()->image('private-thumbnail.png', 1200, 800)->mimeType('image/png'),
@@ -95,7 +95,7 @@ final class MediaLibraryApiTest extends TestCase
             ->assertJsonPath('error.code', 'ASSET_NOT_FOUND');
     }
 
-    public function test_owner_can_list_and_filter_all_user_media_in_their_tenant(): void
+    public function test_owner_can_list_and_filter_installation_user_media(): void
     {
         [$owner, $tenantId] = $this->owner('media-central-admin@example.com');
 
@@ -423,7 +423,7 @@ final class MediaLibraryApiTest extends TestCase
     public function test_user_version_delete_is_owner_scoped_and_uses_its_own_permission(): void
     {
         [$owner] = $this->owner('media-user-version-delete@example.com');
-        [$other] = $this->owner('media-user-version-delete-other@example.com');
+        $other = User::factory()->create(['name' => 'Other Version User']);
         $upload = $this->actingAs($owner)->postJson('/api/v1/media/user/assets', [
             'file' => UploadedFile::fake()->image('user-version.png', 64, 64)->mimeType('image/png'),
         ])->assertCreated();
@@ -485,13 +485,6 @@ final class MediaLibraryApiTest extends TestCase
         self::assertSame(hash('sha256', $storedContents), $asset->checksum_sha256);
 
         $member = User::factory()->create(['name' => 'Version Permission Member']);
-        DB::table('identity_memberships')->insert([
-            'user_id' => $member->id,
-            'status' => 'active',
-            'created_at' => now(),
-            'updated_at' => now(),
-        ]);
-
         // Give this fixture to the member so the test exercises permission separation
         // without bypassing the User Media owner scope in the application.
         DB::table('user_media_assets')->where('id', $userAssetId)->update(['owner_user_id' => $member->id]);
@@ -569,7 +562,7 @@ final class MediaLibraryApiTest extends TestCase
     public function test_user_asset_version_history_is_owner_scoped_and_missing_version_cannot_be_restored(): void
     {
         [$owner] = $this->owner('media-version-owner@example.com');
-        [$other] = $this->owner('media-version-other@example.com');
+        $other = User::factory()->create(['name' => 'Other Version Owner']);
         $upload = $this->actingAs($owner)->postJson('/api/v1/media/user/assets', [
             'file' => UploadedFile::fake()->image('profile.png', 64, 64)->mimeType('image/png'),
         ])->assertCreated();
@@ -685,7 +678,7 @@ final class MediaLibraryApiTest extends TestCase
     public function test_user_media_is_private_to_the_owner(): void
     {
         [$first] = $this->owner('media-first@example.com');
-        [$second] = $this->owner('media-second@example.com');
+        $second = User::factory()->create(['name' => 'Second User']);
         $this->actingAs($first)->postJson('/api/v1/media/user/assets', [
             'file' => UploadedFile::fake()->image('profile.png', 64, 48)->mimeType('image/png'),
         ])->assertCreated();
@@ -758,13 +751,6 @@ final class MediaLibraryApiTest extends TestCase
     {
         [, $tenantId] = $this->owner('media-permissions@example.com');
         $member = User::factory()->create(['name' => 'Media Member']);
-        DB::table('identity_memberships')->insert([
-            'user_id' => $member->id,
-            'status' => 'active',
-            'created_at' => now(),
-            'updated_at' => now(),
-        ]);
-
         $this->actingAs($member)->getJson('/api/v1/media/site/assets')->assertForbidden();
         $this->getJson('/api/v1/media/user/assets')->assertForbidden();
         $this->postJson('/api/v1/media/site/assets', [
@@ -1300,13 +1286,6 @@ final class MediaLibraryApiTest extends TestCase
         $this->deleteJson('/api/v1/media/site/assets/'.$assetId)->assertOk();
 
         $member = User::factory()->create(['name' => 'Purge Member']);
-        DB::table('identity_memberships')->insert([
-            'user_id' => $member->id,
-            'status' => 'active',
-            'created_at' => now(),
-            'updated_at' => now(),
-        ]);
-
         $this->actingAs($member)
             ->deleteJson('/api/v1/media/site/assets/'.$assetId.'/purge')
             ->assertForbidden();
@@ -1315,7 +1294,7 @@ final class MediaLibraryApiTest extends TestCase
     public function test_user_media_restore_is_owner_scoped_atomic_and_audited(): void
     {
         [$owner] = $this->owner('media-user-restore@example.com');
-        [$other] = $this->owner('media-user-restore-other@example.com');
+        $other = User::factory()->create(['name' => 'Other Media User']);
 
         $upload = $this->actingAs($owner)->postJson('/api/v1/media/user/assets', [
             'file' => UploadedFile::fake()->image('restore-avatar.png', 96, 96)->mimeType('image/png'),
@@ -1349,7 +1328,7 @@ final class MediaLibraryApiTest extends TestCase
     public function test_user_media_bulk_restore_is_owner_scoped_and_audited(): void
     {
         [$owner] = $this->owner('media-user-bulk-restore@example.com');
-        [$other] = $this->owner('media-user-bulk-restore-other@example.com');
+        $other = User::factory()->create(['name' => 'Other Bulk Restore User']);
 
         $upload = $this->actingAs($owner)->postJson('/api/v1/media/user/assets', [
             'file' => UploadedFile::fake()->image('bulk-restore.png', 96, 96)->mimeType('image/png'),
@@ -1628,7 +1607,7 @@ final class MediaLibraryApiTest extends TestCase
     public function test_user_version_history_calculates_version_number_inside_owner_scope(): void
     {
         [$owner, $tenantId] = $this->owner('media-version-history-owner-scope@example.com');
-        [$other] = $this->owner('media-version-history-other-scope@example.com');
+        $other = User::factory()->create(['name' => 'Other Version History User']);
 
         $upload = $this->actingAs($owner)->postJson('/api/v1/media/user/assets', [
             'file' => UploadedFile::fake()->image('owner-scope.png', 64, 64)->mimeType('image/png'),

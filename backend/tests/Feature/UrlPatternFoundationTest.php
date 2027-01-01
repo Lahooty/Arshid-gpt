@@ -17,8 +17,7 @@ final class UrlPatternFoundationTest extends TestCase
 
     private function registerTenantHost(string $tenantId): void
     {
-        DB::table('tenant_site_domains')->insert([
-            'tenant_id' => $tenantId,
+        DB::table('site_domains')->insert([
             'hostname' => 'site.test',
             'is_primary' => true,
             'https_only' => true,

@@ -38,7 +38,7 @@ final class ContentPageMediaUsageSyncTest extends TestCase
         self::assertNotNull($account);
         $tenantId = (string) $account->tenant_id;
         app(SelectSiteType::class)->execute($tenantId, SiteType::PERSONAL);
-        DB::table('tenant_site_seo')->insert([
+        DB::table('site_seo')->insert([
             'default_title' => 'Site-wide SEO defaults',
             'default_description' => 'Editorial defaults must outlive an individual page.',
             'indexable' => true,
@@ -100,7 +100,7 @@ final class ContentPageMediaUsageSyncTest extends TestCase
             'content_type' => 'content_page',
             'content_id' => (string) $pageId,
         ]);
-        self::assertDatabaseHas('tenant_site_seo', [
+        self::assertDatabaseHas('site_seo', [
             'default_title' => 'Site-wide SEO defaults',
         ]);
     }

@@ -8,6 +8,7 @@ use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Schema;
 use Modules\Identity\Application\User\BootstrapOwner;
 use Modules\Settings\Domain\Site\SiteCountryCode;
 use Tests\TestCase;
@@ -70,20 +71,17 @@ final class AuthenticationSecurityTest extends TestCase
         $this->getJson('/api/v1/account')->assertUnauthorized();
     }
 
-    public function test_login_does_not_depend_on_account_membership_state(): void
+    public function test_login_is_independent_of_legacy_membership_state(): void
     {
         $owner = app(BootstrapOwner::class)->execute(
-            'Suspended Membership Owner',
-            'suspended-membership@example.test',
+            'Active Installation Owner',
+            'membership-independent@example.test',
             'correct-password',
             SiteCountryCode::AZ,
         );
-        $tenantId = (string) DB::table('accounts')->where('owner_user_id', $owner->id)->value('tenant_id');
-        DB::table('identity_memberships')->where('tenant_id', $tenantId)->where('user_id', $owner->id)
-            ->update(['status' => 'suspended']);
 
         $this->postJson('/api/v1/auth/login', [
-            'email' => 'suspended-membership@example.test',
+            'email' => 'membership-independent@example.test',
             'password' => 'correct-password',
         ])->assertOk()->assertJsonPath('user.id', $owner->id);
     }
@@ -120,7 +118,7 @@ final class AuthenticationSecurityTest extends TestCase
             ->first();
 
         $this->assertNotNull($login);
-        $this->assertNull($login->tenant_id);
+        self::assertFalse(Schema::hasColumn('identity_activity_logs', 'tenant_id'));
 
         $this->postJson('/api/v1/auth/logout')->assertOk();
 
@@ -130,7 +128,7 @@ final class AuthenticationSecurityTest extends TestCase
             ->first();
 
         $this->assertNotNull($logout);
-        $this->assertNull($logout->tenant_id);
+        self::assertFalse(Schema::hasColumn('identity_activity_logs', 'tenant_id'));
     }
 
 }

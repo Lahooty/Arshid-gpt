@@ -44,76 +44,19 @@ final class UserManagementApiTest extends TestCase
         ]);
     }
 
-    public function test_owner_can_create_list_and_revoke_tenant_scoped_invitations(): void
+    public function test_invitation_creation_route_is_not_exposed_after_single_installation_migration(): void
     {
         $owner = app(BootstrapOwner::class)->execute('Invite Owner', 'invite-owner@example.test', 'password', SiteCountryCode::AZ);
-        $response = $this->actingAs($owner)->postJson('/api/v1/identity/invitations', ['email' => 'new-member@example.test'])
-            ->assertCreated()->assertJsonPath('delivery', 'copy_link');
-
-        $invitationId = (int) $response->json('invitation.id');
-        $this->assertNotEmpty($response->json('token'));
-        $this->assertSame(hash('sha256', (string) $response->json('token')), DB::table('identity_invitations')->where('id', $invitationId)->value('token_hash'));
-
-        $this->actingAs($owner)->getJson('/api/v1/identity/invitations')->assertOk()
-            ->assertJsonFragment(['email' => 'new-member@example.test', 'status' => 'pending']);
-
-        $this->actingAs($owner)->deleteJson('/api/v1/identity/invitations/'.$invitationId)->assertOk()
-            ->assertJsonPath('status', 'revoked');
+        $this->actingAs($owner)->postJson('/api/v1/identity/invitations', ['email' => 'new-member@example.test'])->assertStatus(405);
     }
 
-    public function test_invitation_acceptance_registers_member_verifies_email_and_establishes_session(): void
+    public function test_invitation_acceptance_route_is_not_exposed_after_single_installation_migration(): void
     {
-        $owner = app(BootstrapOwner::class)->execute('Acceptance Owner', 'acceptance-owner@example.test', 'password', SiteCountryCode::AZ);
-        $invitation = $this->actingAs($owner)->postJson('/api/v1/identity/invitations', [
-            'email' => 'accepted-member@example.test',
-        ])->assertCreated();
-        $token = (string) $invitation->json('token');
-        $invitationId = (int) $invitation->json('invitation.id');
-
-        auth()->logout();
         $response = $this->postJson('/api/v1/identity/invitations/accept', [
-            'token' => $token,
-            'name' => 'Accepted Member',
-            'password' => 'MemberPass9!',
-            'password_confirmation' => 'MemberPass9!',
-        ])->assertOk()->assertJsonPath('status', 'accepted')
-            ->assertJsonPath('user.email', 'accepted-member@example.test');
-
-        $memberId = (int) $response->json('user.id');
-        $tenantId = (string) DB::table('accounts')->where('owner_user_id', $owner->id)->value('tenant_id');
-
-        $this->assertDatabaseHas('identity_invitations', [
-            'id' => $invitationId,
-            'status' => 'accepted',
+            'token' => 'legacy-token', 'name' => 'Legacy Member',
+            'password' => 'MemberPass9!', 'password_confirmation' => 'MemberPass9!',
         ]);
-        $this->assertDatabaseHas('identity_memberships', [
-            'tenant_id' => $tenantId,
-            'user_id' => $memberId,
-            'status' => 'active',
-        ]);
-        $personId = (string) DB::table('users')->where('id', $memberId)->value('person_id');
-        $this->assertDatabaseHas('persons', ['id' => $personId, 'country_code' => 'AZ']);
-        $emailIdentity = DB::table('person_login_identities')->where('person_id', $personId)->where('identity_type', 'email')->first();
-        self::assertNotNull($emailIdentity);
-        self::assertSame('verified', $emailIdentity->status);
-        self::assertSame('accepted-member@example.test', Crypt::decryptString((string) $emailIdentity->identifier_ciphertext));
-        $this->assertDatabaseHas('person_identity_audits', [
-            'person_id' => $personId,
-            'subject_id' => $emailIdentity->id,
-            'action' => 'identity_verified',
-        ]);
-        $this->assertDatabaseHas('users', [
-            'id' => $memberId,
-            'email_verified_at' => now()->toDateTimeString(),
-            'group_code' => '1300',
-        ]);
-        $this->assertDatabaseHas('identity_activity_logs', [
-            'tenant_id' => $tenantId,
-            'actor_user_id' => $memberId,
-            'target_user_id' => $memberId,
-            'event_key' => 'identity.invitation.accepted',
-        ]);
-        $this->getJson('/api/v1/account')->assertOk();
+        self::assertTrue(in_array($response->status(), [404, 405], true));
     }
 
     public function test_user_management_settings_are_persisted_for_the_installation(): void
@@ -131,27 +74,18 @@ final class UserManagementApiTest extends TestCase
         $this->assertSame('true', (string) DB::table('identity_settings')->where('key', 'require_email_verification')->value('value'));
     }
 
-    public function test_invitation_listing_is_limited_to_current_account(): void
+    public function test_invitation_listing_is_not_exposed_after_single_installation_migration(): void
     {
-        $ownerA = app(BootstrapOwner::class)->execute('Invite Owner A', 'invite-owner-a@example.test', 'password', SiteCountryCode::AZ);
-        $ownerB = app(BootstrapOwner::class)->execute('Invite Owner B', 'invite-owner-b@example.test', 'password', SiteCountryCode::AZ);
-
-        $this->actingAs($ownerA)->postJson('/api/v1/identity/invitations', ['email' => 'a-member@example.test'])->assertCreated();
-        $this->actingAs($ownerB)->getJson('/api/v1/identity/invitations')->assertOk()
-            ->assertJsonMissing(['email' => 'a-member@example.test']);
+        $owner = app(BootstrapOwner::class)->execute('Invite Listing Owner', 'invite-list-owner@example.test', 'password', SiteCountryCode::AZ);
+        $response = $this->actingAs($owner)->getJson('/api/v1/identity/invitations');
+        self::assertTrue(in_array($response->status(), [404, 405], true));
     }
 
     public function test_owner_can_create_roles_groups_and_assign_a_member(): void
     {
         $owner = app(BootstrapOwner::class)->execute('Group Owner', 'group-owner@example.test', 'password', SiteCountryCode::AZ);
         $member = User::factory()->create(['name' => 'Grouped Member', 'email' => 'grouped-member@example.test']);
-        $tenantId = (string) DB::table('accounts')->where('owner_user_id', $owner->id)->value('tenant_id');
-        DB::table('identity_memberships')->insert([
-            'tenant_id' => $tenantId, 'user_id' => $member->id, 'status' => 'active',
-            'created_at' => now(), 'updated_at' => now(),
-        ]);
-
-        $role = $this->actingAs($owner)->postJson('/api/v1/identity/roles', [
+                $role = $this->actingAs($owner)->postJson('/api/v1/identity/roles', [
             'name' => 'Content Editor',
             'permissions' => [['key' => 'identity.members.view', 'effect' => 'allow']],
         ])->assertCreated()->json();
@@ -184,7 +118,7 @@ final class UserManagementApiTest extends TestCase
         $this->assertStringNotContainsString('"sid"', $profile->getContent());
     }
 
-    public function test_member_profile_is_tenant_scoped_and_exposes_username_but_never_sid_or_credentials(): void
+    public function test_member_profile_is_installation_wide_and_exposes_username_but_never_sid_or_credentials(): void
     {
         $owner = app(BootstrapOwner::class)->execute('Profile Owner', 'profile-owner@example.test', 'StrongPass9!', SiteCountryCode::AZ);
         $member = User::factory()->create([
@@ -193,27 +127,18 @@ final class UserManagementApiTest extends TestCase
             'username' => 'profilemember',
             'sid' => 'PRIVATE-SID-DO-NOT-RETURN',
         ]);
-        $tenantId = (string) DB::table('accounts')->where('owner_user_id', $owner->id)->value('tenant_id');
-        $membershipId = DB::table('identity_memberships')->insertGetId([
-            'tenant_id' => $tenantId,
-            'user_id' => $member->id,
-            'status' => 'active',
-            'created_at' => now(),
-            'updated_at' => now(),
-        ]);
-
-        $response = $this->actingAs($owner)->getJson('/api/v1/identity/users/by-username/'.$member->username)->assertOk()
+                $response = $this->actingAs($owner)->getJson('/api/v1/identity/users/by-username/'.$member->username)->assertOk()
             ->assertJsonPath('user.username', 'profilemember')
             ->assertJsonPath('user.name', 'Profile Member')
             ->assertJsonPath('user.email', 'profile-member@example.test')
-            ->assertJsonPath('user.membership_status', 'active');
+            ->assertJsonPath('user.status', 'active');
 
         $this->assertStringNotContainsString('sid', strtolower($response->getContent()));
         $this->assertStringNotContainsString('password_hash', strtolower($response->getContent()));
         $this->assertStringNotContainsString('"password":', strtolower($response->getContent()));
         $this->assertStringNotContainsString('PRIVATE-SID-DO-NOT-RETURN', $response->getContent());
 
-        $this->assertDatabaseHas('identity_memberships', ['id' => $membershipId, 'tenant_id' => $tenantId]);
+        self::assertFalse(Schema::hasTable('identity_memberships'));
         $this->actingAs($owner)->getJson('/api/v1/identity/users/by-username/unknownmember')->assertNotFound();
     }
 
@@ -235,12 +160,7 @@ final class UserManagementApiTest extends TestCase
             'updated_at' => now(),
         ]);
         DB::table('users')->where('id', $member->id)->update(['person_id' => $personId]);
-        $tenantId = (string) DB::table('accounts')->where('owner_user_id', $owner->id)->value('tenant_id');
-        DB::table('identity_memberships')->insert([
-            'tenant_id' => $tenantId, 'user_id' => $member->id, 'status' => 'active',
-            'created_at' => now(), 'updated_at' => now(),
-        ]);
-        DB::table('person_login_identities')->insert([
+                DB::table('person_login_identities')->insert([
             'id' => (string) Str::uuid(),
             'person_id' => $personId,
             'identity_type' => 'phone',
@@ -303,17 +223,7 @@ final class UserManagementApiTest extends TestCase
             'gender' => 'female', 'created_at' => now(), 'updated_at' => now(),
         ]);
         DB::table('users')->where('id', $member->id)->update(['person_id' => $personId]);
-        $tenantId = (string) DB::table('accounts')->where('owner_user_id', $owner->id)->value('tenant_id');
-        DB::table('identity_memberships')->insert([
-            'tenant_id' => $tenantId, 'user_id' => $member->id, 'status' => 'active',
-            'created_at' => now(), 'updated_at' => now(),
-        ]);
-        DB::table('identity_memberships')->insert([
-            'tenant_id' => $tenantId, 'user_id' => $viewer->id, 'status' => 'active',
-            'created_at' => now(), 'updated_at' => now(),
-        ]);
-
-        $role = $this->actingAs($owner)->postJson('/api/v1/identity/roles', [
+                $role = $this->actingAs($owner)->postJson('/api/v1/identity/roles', [
             'name' => 'Profile Reader Role',
             'permissions' => [['key' => 'identity.members.view', 'effect' => 'allow']],
         ])->assertCreated()->json();
@@ -344,13 +254,7 @@ final class UserManagementApiTest extends TestCase
                 'email' => 'password-age-member@example.test',
                 'username' => 'passwordage',
             ]);
-            $tenantId = (string) DB::table('accounts')->where('owner_user_id', $owner->id)->value('tenant_id');
-            DB::table('identity_memberships')->insert([
-                'tenant_id' => $tenantId, 'user_id' => $member->id, 'status' => 'active',
-                'created_at' => now(), 'updated_at' => now(),
-            ]);
-
-            foreach ([45 => 'green', 46 => 'yellow', 95 => 'yellow', 96 => 'red'] as $days => $expected) {
+                        foreach ([45 => 'green', 46 => 'yellow', 95 => 'yellow', 96 => 'red'] as $days => $expected) {
                 DB::table('users')->where('id', $member->id)->update([
                     'password_changed_at' => now()->subDays($days),
                 ]);
@@ -403,27 +307,24 @@ final class UserManagementApiTest extends TestCase
         $owner = app(BootstrapOwner::class)->execute('Login Audit Owner', 'login-audit@example.test', 'password', SiteCountryCode::AZ);
 
         $this->postJson('/api/v1/auth/login', ['email' => 'login-audit@example.test', 'password' => 'password'])->assertOk();
-        $tenantId = (string) DB::table('accounts')->where('owner_user_id', $owner->id)->value('tenant_id');
-        $this->assertDatabaseHas('identity_activity_logs', [
-            'tenant_id' => $tenantId, 'actor_user_id' => $owner->id, 'event_key' => 'identity.auth.login.succeeded',
+                $this->assertDatabaseHas('identity_activity_logs', [
+            'actor_user_id' => $owner->id, 'event_key' => 'identity.auth.login.succeeded',
         ]);
 
         $this->postJson('/api/v1/auth/logout')->assertOk();
         $this->assertDatabaseHas('identity_activity_logs', [
-            'tenant_id' => $tenantId, 'actor_user_id' => $owner->id, 'event_key' => 'identity.auth.logout',
+            'actor_user_id' => $owner->id, 'event_key' => 'identity.auth.logout',
         ]);
     }
 
     public function test_activity_api_supports_date_range_and_ascending_or_descending_order(): void
     {
         $owner = app(BootstrapOwner::class)->execute('Activity Sort Owner', 'activity-sort-owner@example.test', 'password', SiteCountryCode::AZ);
-        $tenantId = (string) DB::table('accounts')->where('owner_user_id', $owner->id)->value('tenant_id');
-        $olderAt = now()->subDay()->startOfSecond();
+                $olderAt = now()->subDay()->startOfSecond();
         $newerAt = now()->startOfSecond();
 
         DB::table('identity_activity_logs')->insert([
             [
-                'tenant_id' => $tenantId,
                 'actor_user_id' => $owner->id,
                 'target_user_id' => $owner->id,
                 'event_key' => 'test.activity.older',
@@ -431,7 +332,6 @@ final class UserManagementApiTest extends TestCase
                 'created_at' => $olderAt,
             ],
             [
-                'tenant_id' => $tenantId,
                 'actor_user_id' => $owner->id,
                 'target_user_id' => $owner->id,
                 'event_key' => 'test.activity.newer',
@@ -454,26 +354,15 @@ final class UserManagementApiTest extends TestCase
             ->assertJsonPath('data.1.event_key', 'test.activity.older');
     }
 
-    public function test_non_owner_cannot_manage_roles_groups_or_invitations(): void
+    public function test_non_owner_cannot_manage_roles_or_groups(): void
     {
         $owner = app(BootstrapOwner::class)->execute('Management Owner', 'management-owner@example.test', 'password', SiteCountryCode::AZ);
         $member = User::factory()->create(['name' => 'Restricted Member', 'email' => 'restricted-member@example.test']);
-        $tenantId = (string) DB::table('accounts')->where('owner_user_id', $owner->id)->value('tenant_id');
-        DB::table('identity_memberships')->insert([
-            'tenant_id' => $tenantId,
-            'user_id' => $member->id,
-            'status' => 'active',
-            'created_at' => now(),
-            'updated_at' => now(),
-        ]);
-
-        $this->actingAs($member)->postJson('/api/v1/identity/roles', ['name' => 'Unauthorized Role'])->assertForbidden();
+                $this->actingAs($member)->postJson('/api/v1/identity/roles', ['name' => 'Unauthorized Role'])->assertForbidden();
         $this->actingAs($member)->postJson('/api/v1/identity/groups', ['name' => 'Unauthorized Group'])->assertForbidden();
-        $this->actingAs($member)->postJson('/api/v1/identity/invitations', ['email' => 'unauthorized@example.test'])->assertForbidden();
 
         $this->assertDatabaseMissing('identity_roles', ['name' => 'Unauthorized Role']);
         $this->assertDatabaseMissing('identity_groups', ['name' => 'Unauthorized Group']);
-        $this->assertDatabaseMissing('identity_invitations', ['tenant_id' => $tenantId, 'email' => 'unauthorized@example.test']);
     }
 
     public function test_role_management_rejects_owner_only_permission_grants(): void
@@ -531,7 +420,7 @@ final class UserManagementApiTest extends TestCase
         ])->assertOk()->assertJsonPath('status', 'assigned');
 
         $this->assertDatabaseHas('identity_user_groups', ['user_id' => $member->id, 'group_id' => $group['id']]);
-        $this->assertDatabaseMissing('identity_memberships', ['user_id' => $member->id]);
+        self::assertFalse(Schema::hasTable('identity_memberships'));
 
         $this->actingAs($owner)->deleteJson('/api/v1/identity/groups/'.$group['id'].'/members/'.$member->id)
             ->assertOk()->assertJsonPath('status', 'removed');
@@ -543,34 +432,26 @@ final class UserManagementApiTest extends TestCase
     {
         $owner = app(BootstrapOwner::class)->execute('Lifecycle Owner', 'lifecycle-owner@example.test', 'password', SiteCountryCode::AZ);
         $member = User::factory()->create(['name' => 'Lifecycle Member', 'email' => 'lifecycle-member@example.test']);
-        $tenantId = (string) DB::table('accounts')->where('owner_user_id', $owner->id)->value('tenant_id');
-        DB::table('identity_memberships')->insert([
-            'tenant_id' => $tenantId, 'user_id' => $member->id, 'status' => 'active',
-            'created_at' => now(), 'updated_at' => now(),
-        ]);
-
         $this->actingAs($owner)->patchJson('/api/v1/identity/users/'.$member->id.'/status', [
             'status' => 'suspended',
-        ])->assertOk()->assertJsonPath('member.identity_status', 'suspended')
-            ->assertJsonPath('member.membership_status', 'suspended');
+        ])->assertOk()->assertJsonPath('user.status', 'suspended');
 
         $this->assertDatabaseHas('users', ['id' => $member->id, 'status' => 'suspended']);
-        $this->assertDatabaseHas('identity_memberships', ['tenant_id' => $tenantId, 'user_id' => $member->id, 'status' => 'suspended']);
+        self::assertFalse(Schema::hasTable('identity_memberships'));
         $this->assertDatabaseHas('identity_activity_logs', [
-            'tenant_id' => $tenantId, 'actor_user_id' => $owner->id, 'target_user_id' => $member->id,
-            'event_key' => 'identity.member.suspended',
+            'actor_user_id' => $owner->id, 'target_user_id' => $member->id,
+            'event_key' => 'identity.user.suspended',
         ]);
 
         $this->actingAs($owner)->patchJson('/api/v1/identity/users/'.$member->id.'/status', [
             'status' => 'active',
-        ])->assertOk()->assertJsonPath('member.identity_status', 'active')
-            ->assertJsonPath('member.membership_status', 'active');
+        ])->assertOk()->assertJsonPath('user.status', 'active');
 
         $this->assertDatabaseHas('users', ['id' => $member->id, 'status' => 'active']);
-        $this->assertDatabaseHas('identity_memberships', ['tenant_id' => $tenantId, 'user_id' => $member->id, 'status' => 'active']);
+        self::assertFalse(Schema::hasTable('identity_memberships'));
         $this->assertDatabaseHas('identity_activity_logs', [
-            'tenant_id' => $tenantId, 'actor_user_id' => $owner->id, 'target_user_id' => $member->id,
-            'event_key' => 'identity.member.restored',
+            'actor_user_id' => $owner->id, 'target_user_id' => $member->id,
+            'event_key' => 'identity.user.restored',
         ]);
     }
 
@@ -589,16 +470,7 @@ final class UserManagementApiTest extends TestCase
     {
         $owner = app(BootstrapOwner::class)->execute('Profile Editor Owner', 'profile-editor-owner@example.test', 'password', SiteCountryCode::AZ);
         $member = User::factory()->create(['name' => 'Before Edit', 'email' => 'profile-edit-member@example.test']);
-        $tenantId = (string) DB::table('accounts')->where('owner_user_id', $owner->id)->value('tenant_id');
-        DB::table('identity_memberships')->insert([
-            'tenant_id' => $tenantId,
-            'user_id' => $member->id,
-            'status' => 'active',
-            'created_at' => now(),
-            'updated_at' => now(),
-        ]);
-
-        $this->actingAs($owner)->patchJson('/api/v1/identity/users/'.$member->id, [
+                $this->actingAs($owner)->patchJson('/api/v1/identity/users/'.$member->id, [
             'name' => 'After Edit',
         ])->assertOk()
             ->assertJsonPath('member.id', $member->id)
@@ -607,10 +479,9 @@ final class UserManagementApiTest extends TestCase
 
         $this->assertDatabaseHas('users', ['id' => $member->id, 'name' => 'After Edit']);
         $this->assertDatabaseHas('identity_activity_logs', [
-            'tenant_id' => $tenantId,
             'actor_user_id' => $owner->id,
             'target_user_id' => $member->id,
-            'event_key' => 'identity.member.profile_updated',
+            'event_key' => 'identity.user.profile_updated',
         ]);
 
         $this->actingAs($owner)->patchJson('/api/v1/identity/users/'.$owner->id, [
@@ -626,17 +497,9 @@ final class UserManagementApiTest extends TestCase
         $owner = app(BootstrapOwner::class)->execute('Avatar Manager', 'avatar-manager@example.test', 'password', SiteCountryCode::AZ);
         $member = User::factory()->create(['name' => 'Avatar Target', 'email' => 'avatar-target@example.test']);
         $other = User::factory()->create(['name' => 'Unrelated Member', 'email' => 'avatar-unrelated@example.test']);
-        $tenantId = (string) DB::table('accounts')->where('owner_user_id', $owner->id)->value('tenant_id');
-
+        
         foreach ([$member, $other] as $user) {
-            DB::table('identity_memberships')->insert([
-                'tenant_id' => $tenantId,
-                'user_id' => $user->id,
-                'status' => 'active',
-                'created_at' => now(),
-                'updated_at' => now(),
-            ]);
-        }
+            }
 
         $managerAsset = $this->actingAs($owner)->postJson('/api/v1/media/user/assets', [
             'file' => UploadedFile::fake()->image('manager-avatar.png', 128, 128)->mimeType('image/png'),
@@ -679,10 +542,9 @@ final class UserManagementApiTest extends TestCase
             'owner_user_id' => (int) $owner->id,
         ]);
         $this->assertDatabaseHas('identity_activity_logs', [
-            'tenant_id' => $tenantId,
             'actor_user_id' => (int) $owner->id,
             'target_user_id' => (int) $member->id,
-            'event_key' => 'identity.member.avatar_assigned',
+            'event_key' => 'identity.user.avatar_assigned',
         ]);
 
         foreach ([(int) $owner->id, (int) $member->id] as $recipientId) {
@@ -705,19 +567,13 @@ final class UserManagementApiTest extends TestCase
             ->assertHeader('Content-Type', 'image/webp');
     }
 
-    public function test_admin_member_profile_update_rejects_invalid_name_and_non_members(): void
+    public function test_admin_member_profile_update_rejects_invalid_name_and_unknown_users(): void
     {
         $owner = app(BootstrapOwner::class)->execute('Profile Validation Owner', 'profile-validation-owner@example.test', 'password', SiteCountryCode::AZ);
-        $foreign = User::factory()->create(['name' => 'Foreign Profile', 'email' => 'foreign-profile@example.test']);
-
-        $this->actingAs($owner)->patchJson('/api/v1/identity/users/'.$foreign->id, [
-            'name' => '',
-        ])->assertUnprocessable();
-
-        $this->patchJson('/api/v1/identity/users/'.$foreign->id, [
-            'name' => 'Should Not Update',
-        ])->assertNotFound();
-
-        $this->assertDatabaseHas('users', ['id' => $foreign->id, 'name' => 'Foreign Profile']);
+        $target = User::factory()->create(['name' => 'Profile Target', 'email' => 'profile-target@example.test']);
+        $this->actingAs($owner)->patchJson('/api/v1/identity/users/'.$target->id, ['name' => ''])->assertUnprocessable();
+        $this->patchJson('/api/v1/identity/users/999999', ['name' => 'Should Not Update'])->assertNotFound();
+        $this->assertDatabaseHas('users', ['id' => $target->id, 'name' => 'Profile Target']);
     }
+
 }

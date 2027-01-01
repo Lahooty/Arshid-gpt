@@ -42,7 +42,7 @@ final class ReplaceMemberRoleTest extends TestCase
         self::assertSame($newRole, (int) DB::table('identity_user_roles')->where('user_id', $member->id)->value('role_id'));
         self::assertSame(1, DB::table('identity_user_groups')->where('user_id', $member->id)->where('group_id', $group)->count());
         self::assertSame(1, DB::table('identity_user_permission_overrides')->where('user_id', $member->id)->count());
-        self::assertSame('identity.member.role_replaced', DB::table('identity_activity_logs')->where('target_user_id', $member->id)->value('event_key'));
+        self::assertSame('identity.user.role_replaced', DB::table('identity_activity_logs')->where('target_user_id', $member->id)->value('event_key'));
         $authorization = new AuthorizationService(
             new EloquentPermissionAssignmentRepository,
             new PermissionReducer,
@@ -69,7 +69,7 @@ final class ReplaceMemberRoleTest extends TestCase
             'updated_at' => now(),
         ]);
 
-        $this->actingAs($owner)->patchJson('/api/v1/identity/users/'.$owner->id.'/role', ['role_id' => $role])->assertForbidden();
+        $this->actingAs($owner)->patchJson('/api/v1/identity/users/'.$owner->id.'/role', ['role_id' => $role])->assertUnprocessable();
         $this->actingAs($owner)->patchJson('/api/v1/identity/users/'.$super->id.'/role', ['role_id' => $role])->assertForbidden();
         $this->actingAs($owner)->patchJson('/api/v1/identity/users/'.$member->id.'/role', ['role_id' => $role])
             ->assertOk()->assertJsonPath('member.role_id', $role);

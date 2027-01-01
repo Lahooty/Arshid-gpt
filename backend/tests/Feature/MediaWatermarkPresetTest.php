@@ -24,9 +24,9 @@ final class MediaWatermarkPresetTest extends TestCase
         Storage::fake('media_private');
     }
 
-    public function test_site_watermark_preset_crud_is_tenant_scoped_and_versioned(): void
+    public function test_site_watermark_preset_crud_is_installation_wide_and_versioned(): void
     {
-        [$owner, $tenantId] = $this->owner('watermark-preset-site@example.com');
+        [$owner] = $this->owner('watermark-preset-site@example.com');
 
         $created = $this->actingAs($owner)->postJson('/api/v1/media/site/watermark-presets', [
             'name' => 'Brand mark',
@@ -59,17 +59,18 @@ final class MediaWatermarkPresetTest extends TestCase
         ]);
     }
 
-    public function test_site_watermark_preset_cannot_reference_a_logo_from_another_tenant(): void
+    public function test_site_watermark_preset_cannot_reference_a_logo_from_user_media(): void
     {
-        [$first] = $this->owner('watermark-preset-logo-first@example.com');
-        [$second] = $this->owner('watermark-preset-logo-second@example.com');
-
-        $logo = $this->actingAs($first)->postJson('/api/v1/media/site/assets', [
-            'file' => UploadedFile::fake()->image('foreign-logo.png', 32, 32)->mimeType('image/png'),
+        [$owner] = $this->owner('watermark-preset-logo-owner@example.com');
+        $this->actingAs($owner)->postJson('/api/v1/media/user/assets', [
+            'file' => UploadedFile::fake()->image('personal-logo-one.png', 32, 32)->mimeType('image/png'),
+        ])->assertCreated();
+        $logo = $this->actingAs($owner)->postJson('/api/v1/media/user/assets', [
+            'file' => UploadedFile::fake()->image('personal-logo-two.png', 32, 32)->mimeType('image/png'),
         ])->assertCreated();
         $logoId = (int) $logo->json('asset.id');
 
-        $this->actingAs($second)->postJson('/api/v1/media/site/watermark-presets', [
+        $this->actingAs($owner)->postJson('/api/v1/media/site/watermark-presets', [
             'name' => 'Foreign logo',
             'kind' => 'image',
             'level' => 'light',
@@ -123,7 +124,7 @@ final class MediaWatermarkPresetTest extends TestCase
 
     public function test_watermark_preview_returns_webp_without_creating_derivatives_or_audit_events(): void
     {
-        [$owner, $tenantId] = $this->owner('watermark-preview@example.com');
+        [$owner] = $this->owner('watermark-preview@example.com');
         $asset = $this->actingAs($owner)->postJson('/api/v1/media/site/assets', [
             'file' => UploadedFile::fake()->image('preview-source.png', 80, 60)->mimeType('image/png'),
         ])->assertCreated();
@@ -169,7 +170,7 @@ final class MediaWatermarkPresetTest extends TestCase
 
     public function test_watermark_preset_cannot_be_deleted_while_derivatives_reference_it(): void
     {
-        [$owner, $tenantId] = $this->owner('watermark-preset-referenced@example.com');
+        [$owner] = $this->owner('watermark-preset-referenced@example.com');
 
         $created = $this->actingAs($owner)->postJson('/api/v1/media/site/watermark-presets', [
             'name' => 'Protected mark',
@@ -203,13 +204,13 @@ final class MediaWatermarkPresetTest extends TestCase
         self::assertDatabaseHas('site_media_watermark_presets', ['id' => $id]);
     }
 
-    /** @return array{0: User, 1: string} */
+    /** @return array{0: User} */
     private function owner(string $email): array
     {
         $owner = app(BootstrapOwner::class)->execute('Media Preset Owner', $email, 'password', SiteCountryCode::AZ);
         $account = app(CurrentAccount::class)->forUser((int) $owner->getAuthIdentifier());
         self::assertNotNull($account);
 
-        return [$owner, (string) $account->tenant_id];
+        return [$owner];
     }
 }

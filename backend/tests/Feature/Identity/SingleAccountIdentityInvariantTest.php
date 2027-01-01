@@ -7,6 +7,7 @@ namespace Tests\Feature\Identity;
 use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 use Modules\Identity\Application\Account\CurrentAccount;
 use Modules\Identity\Application\User\BootstrapOwner;
 use Modules\Settings\Domain\Site\SiteCountryCode;
@@ -29,7 +30,7 @@ final class SingleAccountIdentityInvariantTest extends TestCase
         self::assertSame(1, DB::table('identity_site_owner')->count());
         self::assertSame((int) $owner->id, (int) DB::table('identity_site_owner')->value('user_id'));
         self::assertSame(0, DB::table('accounts')->count());
-        self::assertSame(0, DB::table('identity_memberships')->count());
+        self::assertFalse(Schema::hasTable('identity_memberships'));
 
         $installation = app(CurrentAccount::class)->forUser((int) $owner->id);
         self::assertNotNull($installation);

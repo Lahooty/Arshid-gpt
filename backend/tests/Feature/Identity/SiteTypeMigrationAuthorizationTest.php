@@ -31,17 +31,10 @@ final class SiteTypeMigrationAuthorizationTest extends TestCase
             'password',
             SiteCountryCode::AZ,
         );
-        $installationContext = '';
+        $installationContext = 'primary';
         app(SelectSiteType::class)->execute($installationContext, SiteType::EDUCATION);
 
         $member = User::factory()->create(['group_code' => '1290']);
-        DB::table('identity_memberships')->insert([
-            'tenant_id' => 'installation',
-            'user_id' => $member->id,
-            'status' => 'inactive',
-            'created_at' => now(),
-            'updated_at' => now(),
-        ]);
 
         $migrationId = DB::table('identity_site_type_migrations')->insertGetId([
             'from_type' => 'education',

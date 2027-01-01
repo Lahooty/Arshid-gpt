@@ -71,14 +71,6 @@ final class BusinessProfileApiTest extends TestCase
         app(SelectSiteType::class)->execute((string) $account->tenant_id, SiteType::COMMERCE);
 
         $member = User::factory()->create();
-        DB::table('identity_memberships')->insert([
-            'tenant_id' => (string) $account->tenant_id,
-            'user_id' => (int) $member->getAuthIdentifier(),
-            'status' => 'active',
-            'created_at' => now(),
-            'updated_at' => now(),
-        ]);
-
         $this->actingAs($member)
             ->getJson('/api/v1/business/profile')
             ->assertForbidden();

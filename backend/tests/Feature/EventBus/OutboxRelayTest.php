@@ -412,8 +412,13 @@ final class OutboxRelayTest extends TestCase
             ->get();
 
         self::assertCount(2, $deliveries);
-        self::assertSame(['published', 'published'], $deliveries->pluck('status')->all());
-        self::assertTrue($deliveries->every(fn ($delivery): bool => $delivery->published_at !== null));
+        self::assertSame(['pending', 'pending'], $deliveries->pluck('status')->all());
+        self::assertTrue($deliveries->every(fn ($delivery): bool => $delivery->published_at === null));
+
+        self::assertSame(2, app(OutboxRelay::class)->relay());
+        $published = DB::table('outbox_deliveries')->orderBy('channel')->get();
+        self::assertSame(['published', 'published'], $published->pluck('status')->all());
+        self::assertTrue($published->every(fn ($delivery): bool => $delivery->published_at !== null));
     }
 
     private function throwSimulatedDomainFailure(): void

@@ -23,18 +23,7 @@ final class SensitiveRouteAuthorizationTest extends TestCase
             'password',
             SiteCountryCode::AZ,
         );
-        $tenantId = (string) DB::table('accounts')
-            ->where('owner_user_id', $owner->id)
-            ->value('tenant_id');
-
         $member = User::factory()->create(['name' => 'No Permission Member']);
-        DB::table('identity_memberships')->insert([
-            'tenant_id' => $tenantId,
-            'user_id' => $member->id,
-            'status' => 'active',
-            'created_at' => now(),
-            'updated_at' => now(),
-        ]);
 
         $routes = [
             ['GET', '/api/v1/identity/responsibilities'],

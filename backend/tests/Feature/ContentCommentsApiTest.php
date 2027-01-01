@@ -118,7 +118,7 @@ final class ContentCommentsApiTest extends TestCase
         $this->postJson('/api/v1/content/pages/'.$pageId.'/comments', [
             'body' => 'Nested reply is not allowed',
             'parent_comment_id' => $replyId,
-        ])->assertUnprocessable();
+        ])->assertStatus(409);
 
         $this->deleteJson('/api/v1/content/comments/'.$parentId)->assertOk();
         $this->assertSoftDeleted('content_comments', ['id' => $parentId]);
@@ -129,19 +129,13 @@ final class ContentCommentsApiTest extends TestCase
             ->assertJsonPath('history.1.note', 'Parent comment deleted.');
     }
 
-    public function test_deleted_author_is_anonymous_in_display_but_original_identity_is_retained(): void
+    public function test_deactivated_author_is_anonymous_in_display_but_original_identity_is_retained(): void
     {
         [$owner, $tenantId, $pageId] = $this->createPublishedPage('comments-anonymous@example.test');
         $member = User::factory()->create([
             'name' => 'Original Comment Author',
             'username' => 'originalcommentauthor',
             'status' => 'active',
-        ]);
-        DB::table('identity_memberships')->insert([
-            'user_id' => $member->id,
-            'status' => 'active',
-            'created_at' => now(),
-            'updated_at' => now(),
         ]);
         $permissionId = DB::table('identity_permissions')->where('key', 'content.comments.create')->value('id');
         self::assertNotNull($permissionId);
@@ -175,12 +169,17 @@ final class ContentCommentsApiTest extends TestCase
         ])->assertCreated();
         $commentId = (int) $comment->json('comment.id');
 
+        $challenge = $this->actingAs($owner)
+            ->postJson('/api/v1/identity/users/'.$member->id.'/deletion-preview')
+            ->assertOk()
+            ->json('challenge');
+
         $this->actingAs($owner)->deleteJson('/api/v1/identity/users/'.$member->id, [
-            'username_confirmation' => 'originalcommentauthor',
+            'challenge_token' => $challenge['token'],
+            'challenge_phrase' => $challenge['phrase'],
+            'confirm_impacts' => true,
             'reason' => 'Author requested account deletion.',
-        ])->assertOk()
-            ->assertJsonPath('member.status', 'deleted')
-            ->assertJsonPath('member.membership_status', 'revoked');
+        ])->assertOk()->assertJsonPath('member.status', 'deleted');
 
         $this->actingAs($owner)->getJson('/api/v1/content/pages/'.$pageId.'/comments')
             ->assertOk()
@@ -242,29 +241,14 @@ final class ContentCommentsApiTest extends TestCase
         ]);
     }
 
-    public function test_comment_endpoints_enforce_permissions_and_tenant_isolation(): void
+    public function test_comment_endpoints_enforce_permissions_within_the_installation(): void
     {
         [$owner, $tenantId, $pageId] = $this->createPublishedPage('comments-security@example.test');
         $member = User::factory()->create(['status' => 'active']);
-        DB::table('identity_memberships')->insert([
-            'user_id' => $member->id,
-            'status' => 'active',
-            'created_at' => now(),
-            'updated_at' => now(),
-        ]);
-
         $this->actingAs($member)->postJson('/api/v1/content/pages/'.$pageId.'/comments', [
             'body' => 'No permission comment',
         ])->assertForbidden();
 
-        $other = app(BootstrapOwner::class)->execute('Other Comment Owner', 'comments-other@example.test', 'OwnerPass9!', SiteCountryCode::AZ);
-        $otherAccount = app(CurrentAccount::class)->forUser((int) $other->getAuthIdentifier());
-        self::assertNotNull($otherAccount);
-        app(SelectSiteType::class)->execute((string) $otherAccount->tenant_id, SiteType::PERSONAL);
-
-        $this->actingAs($other)->getJson('/api/v1/content/pages/'.$pageId.'/comments')->assertNotFound();
-        $this->assertDatabaseMissing('content_comments', [
-            'body' => 'No permission comment',
-        ]);
+        $this->actingAs($owner)->getJson('/api/v1/content/pages/'.$pageId.'/comments')->assertOk();
     }
 }

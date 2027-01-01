@@ -24,20 +24,10 @@ final class UserProfileSecurityTest extends TestCase
             'password',
             SiteCountryCode::AZ,
         );
-        $tenantId = (string) DB::table('accounts')
-            ->where('owner_user_id', $owner->id)
-            ->value('tenant_id');
 
         $member = User::factory()->create([
             'name' => 'Before Name',
             'group_code' => '1280',
-        ]);
-        DB::table('identity_memberships')->insert([
-            'tenant_id' => $tenantId,
-            'user_id' => $member->id,
-            'status' => 'active',
-            'created_at' => now(),
-            'updated_at' => now(),
         ]);
 
         $this->actingAs($member)
@@ -53,22 +43,15 @@ final class UserProfileSecurityTest extends TestCase
             ->assertJsonPath('user.name', 'After Name')
             ->assertJsonPath('user.group_code', '1280');
 
-        $this->assertDatabaseHas('identity_memberships', [
-            'tenant_id' => $tenantId,
-            'user_id' => $member->id,
-            'status' => 'active',
-        ]);
         $this->assertDatabaseMissing('accounts', [
-            'tenant_id' => 'f4e5c7a2-31d9-4a7b-9f42-82f7a2a1c0de',
             'owner_user_id' => $member->id,
         ]);
-        self::assertSame($owner->id, DB::table('accounts')->where('tenant_id', $tenantId)->value('owner_user_id'));
+        self::assertSame($owner->id, DB::table('identity_site_owner')->value('user_id'));
     }
 
     public function test_profile_avatar_must_be_a_ready_image_owned_by_the_same_user_in_user_media_library(): void
     {
         $owner = app(BootstrapOwner::class)->execute('Avatar Owner', 'avatar-owner@example.test', 'password', SiteCountryCode::AZ);
-        $tenantId = (string) DB::table('accounts')->where('owner_user_id', $owner->id)->value('tenant_id');
 
         $upload = $this->actingAs($owner)->postJson('/api/v1/media/user/assets', [
             'file' => UploadedFile::fake()->image('avatar.png', 96, 96)->mimeType('image/png'),
@@ -84,7 +67,7 @@ final class UserProfileSecurityTest extends TestCase
         $this->getJson('/api/v1/user')->assertOk()->assertJsonPath('avatar.id', $assetId);
         self::assertSame($assetId, (int) DB::table('users')->where('id', $owner->id)->value('avatar_asset_id'));
         $avatarEvent = DB::table('identity_activity_logs')
-            ->where('tenant_id', $tenantId)
+            
             ->where('target_user_id', $owner->id)
             ->where('event_key', 'identity.profile.updated')
             ->orderByDesc('id')
@@ -102,10 +85,6 @@ final class UserProfileSecurityTest extends TestCase
         self::assertNull(DB::table('user_media_assets')->where('id', $assetId)->value('deleted_at'));
 
         $other = User::factory()->create(['name' => 'Other Member']);
-        DB::table('identity_memberships')->insert([
-            'tenant_id' => $tenantId, 'user_id' => $other->id, 'status' => 'active',
-            'created_at' => now(), 'updated_at' => now(),
-        ]);
         $this->actingAs($other)->patchJson('/api/v1/user', ['name' => 'Other Member', 'avatar_asset_id' => $assetId])
             ->assertUnprocessable();
 
@@ -113,7 +92,7 @@ final class UserProfileSecurityTest extends TestCase
             ->assertOk()->assertJsonPath('avatar', null);
         self::assertNull(DB::table('users')->where('id', $owner->id)->value('avatar_asset_id'));
         $clearEvent = DB::table('identity_activity_logs')
-            ->where('tenant_id', $tenantId)
+            
             ->where('target_user_id', $owner->id)
             ->where('event_key', 'identity.profile.updated')
             ->orderByDesc('id')

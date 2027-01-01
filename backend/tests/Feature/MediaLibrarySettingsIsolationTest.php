@@ -105,12 +105,6 @@ final class MediaLibrarySettingsIsolationTest extends TestCase
     {
         [$owner, $tenantId] = $this->owner('media-settings-owner@example.com');
         $member = User::factory()->create(['name' => 'Media Settings Member']);
-        DB::table('identity_memberships')->insert([
-            'user_id' => $member->id,
-            'status' => 'active',
-            'created_at' => now(),
-            'updated_at' => now(),
-        ]);
         $viewPermissionId = DB::table('identity_permissions')->where('key', 'user_media.assets.view')->value('id');
         self::assertNotNull($viewPermissionId);
         DB::table('identity_user_permission_overrides')->insert([
@@ -162,7 +156,7 @@ final class MediaLibrarySettingsIsolationTest extends TestCase
 
         $this->patchJson('/api/v1/media/site/settings', ['storage_quota_bytes' => 1048576])->assertOk();
         $this->postJson('/api/v1/media/site/assets', [
-            'file' => UploadedFile::fake()->image('quota-site.png', 64, 64)->mimeType('image/png'),
+            'file' => UploadedFile::fake()->image('quota-site.png', 80, 64)->mimeType('image/png'),
         ])->assertCreated();
 
         $siteUpload = $this->actingAs($owner)->postJson('/api/v1/media/site/assets', [

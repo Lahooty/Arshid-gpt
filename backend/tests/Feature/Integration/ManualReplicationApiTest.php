@@ -19,15 +19,13 @@ final class ManualReplicationApiTest extends TestCase
 {
     use RefreshDatabase;
 
-    public function test_owner_can_read_account_scoped_manual_replication_status(): void
+    public function test_owner_can_read_installation_wide_manual_replication_status(): void
     {
-        [$owner, $tenantId] = $this->owner('manual-status-owner@example.test');
-        $otherTenantId = $this->owner('manual-status-other@example.test')[1];
+        [$owner] = $this->owner('manual-status-owner@example.test');
 
-        $this->createDelivery($tenantId, 'replication', 'manual');
-        $this->createDelivery($tenantId, 'replication', 'failed');
-        $this->createDelivery($tenantId, 'notification', 'manual');
-        $this->createDelivery($otherTenantId, 'replication', 'manual');
+        $this->createDelivery('replication', 'manual');
+        $this->createDelivery('replication', 'failed');
+        $this->createDelivery('notification', 'manual');
 
         $this->actingAs($owner)->getJson('/api/v1/integrations/replication/status')
             ->assertOk()
@@ -37,16 +35,14 @@ final class ManualReplicationApiTest extends TestCase
             ->assertJsonPath('data.last_synced_at', null);
     }
 
-    public function test_sync_now_processes_only_current_account_manual_replication_and_audits_result(): void
+    public function test_sync_now_processes_installation_manual_replication_and_audits_result(): void
     {
         Event::fake([IntegrationEventPublished::class]);
 
-        [$owner, $tenantId] = $this->owner('manual-sync-owner@example.test');
-        $otherTenantId = $this->owner('manual-sync-other@example.test')[1];
+        [$owner] = $this->owner('manual-sync-owner@example.test');
 
-        $replicationId = $this->createDelivery($tenantId, 'replication', 'manual');
-        $notificationId = $this->createDelivery($tenantId, 'notification', 'manual');
-        $otherTenantDeliveryId = $this->createDelivery($otherTenantId, 'replication', 'manual');
+        $replicationId = $this->createDelivery('replication', 'manual');
+        $notificationId = $this->createDelivery('notification', 'manual');
 
         $this->actingAs($owner)->postJson('/api/v1/integrations/replication/sync-now', ['limit' => 10])
             ->assertOk()
@@ -55,11 +51,9 @@ final class ManualReplicationApiTest extends TestCase
 
         self::assertSame('published', DB::table('outbox_deliveries')->where('id', $replicationId)->value('status'));
         self::assertSame('manual', DB::table('outbox_deliveries')->where('id', $notificationId)->value('status'));
-        self::assertSame('manual', DB::table('outbox_deliveries')->where('id', $otherTenantDeliveryId)->value('status'));
 
         Event::assertDispatchedTimes(IntegrationEventPublished::class, 1);
         self::assertDatabaseHas('identity_activity_logs', [
-            'tenant_id' => $tenantId,
             'actor_user_id' => (int) $owner->getAuthIdentifier(),
             'event_key' => 'integrations.replication.manual_sync',
         ]);
@@ -69,8 +63,8 @@ final class ManualReplicationApiTest extends TestCase
     {
         Event::fake([IntegrationEventPublished::class]);
 
-        [$owner, $tenantId] = $this->owner('manual-retry-owner@example.test');
-        $deliveryId = $this->createDelivery($tenantId, 'replication', 'failed');
+        [$owner] = $this->owner('manual-retry-owner@example.test');
+        $deliveryId = $this->createDelivery('replication', 'failed');
         DB::table('outbox_deliveries')->where('id', $deliveryId)->update([
             'attempts' => 8,
             'last_error' => 'Adapter unavailable.',
@@ -87,48 +81,34 @@ final class ManualReplicationApiTest extends TestCase
         self::assertSame('published', DB::table('outbox_deliveries')->where('id', $deliveryId)->value('status'));
         self::assertSame(1, (int) DB::table('outbox_deliveries')->where('id', $deliveryId)->value('attempts'));
         self::assertDatabaseHas('identity_activity_logs', [
-            'tenant_id' => $tenantId,
             'actor_user_id' => (int) $owner->getAuthIdentifier(),
             'event_key' => 'integrations.replication.retry_failed',
         ]);
         Event::assertDispatchedTimes(IntegrationEventPublished::class, 1);
     }
 
-    public function test_failed_retry_cannot_target_notification_or_another_account(): void
+    public function test_failed_retry_cannot_target_notification_delivery(): void
     {
-        [$owner, $tenantId] = $this->owner('manual-retry-scope-owner@example.test');
-        $otherTenantId = $this->owner('manual-retry-scope-other@example.test')[1];
-        $notificationId = $this->createDelivery($tenantId, 'notification', 'failed');
-        $otherTenantDeliveryId = $this->createDelivery($otherTenantId, 'replication', 'failed');
+        [$owner] = $this->owner('manual-retry-scope-owner@example.test');
+        $notificationId = $this->createDelivery('notification', 'failed');
 
         $this->actingAs($owner)
             ->postJson("/api/v1/integrations/replication/failed/{$notificationId}/retry")
             ->assertNotFound();
-        $this->postJson("/api/v1/integrations/replication/failed/{$otherTenantDeliveryId}/retry")
-            ->assertNotFound();
 
         self::assertSame('failed', DB::table('outbox_deliveries')->where('id', $notificationId)->value('status'));
-        self::assertSame('failed', DB::table('outbox_deliveries')->where('id', $otherTenantDeliveryId)->value('status'));
     }
 
     public function test_member_without_manual_sync_permission_is_denied(): void
     {
-        [$owner, $tenantId] = $this->owner('manual-sync-permission-owner@example.test');
+        [$owner] = $this->owner('manual-sync-permission-owner@example.test');
         $member = User::factory()->create();
-        DB::table('identity_memberships')->insert([
-            'tenant_id' => $tenantId,
-            'user_id' => (int) $member->getAuthIdentifier(),
-            'status' => 'active',
-            'created_at' => now(),
-            'updated_at' => now(),
-        ]);
-        $deliveryId = $this->createDelivery($tenantId, 'replication', 'manual');
+        $deliveryId = $this->createDelivery('replication', 'manual');
 
         $this->actingAs($member)->postJson('/api/v1/integrations/replication/sync-now')->assertForbidden();
 
         self::assertSame('manual', DB::table('outbox_deliveries')->where('id', $deliveryId)->value('status'));
         self::assertDatabaseMissing('identity_activity_logs', [
-            'tenant_id' => $tenantId,
             'actor_user_id' => (int) $member->getAuthIdentifier(),
             'event_key' => 'integrations.replication.manual_sync',
         ]);
@@ -142,24 +122,23 @@ final class ManualReplicationApiTest extends TestCase
             ->assertUnprocessable();
     }
 
-    /** @return array{0: User, 1: string} */
+    /** @return array{0: User} */
     private function owner(string $email): array
     {
         $owner = app(BootstrapOwner::class)->execute('Manual Replication Owner', $email, 'password', SiteCountryCode::AZ);
         $account = app(CurrentAccount::class)->forUser((int) $owner->getAuthIdentifier());
         self::assertNotNull($account);
 
-        return [$owner, (string) $account->tenant_id];
+        return [$owner];
     }
 
-    private function createDelivery(string $tenantId, string $channel, string $status): string
+    private function createDelivery(string $channel, string $status): string
     {
         $messageId = (string) Str::uuid();
         $deliveryId = (string) Str::uuid();
 
         DB::table('outbox_messages')->insert([
             'id' => $messageId,
-            'tenant_id' => $tenantId,
             'event_type' => 'order.confirmed',
             'schema_version' => 1,
             'payload' => json_encode(['order_id' => 'manual-api-order'], JSON_THROW_ON_ERROR),
@@ -173,7 +152,6 @@ final class ManualReplicationApiTest extends TestCase
         DB::table('outbox_deliveries')->insert([
             'id' => $deliveryId,
             'outbox_message_id' => $messageId,
-            'tenant_id' => $tenantId,
             'channel' => $channel,
             'available_at' => now()->subSecond(),
             'status' => $status,

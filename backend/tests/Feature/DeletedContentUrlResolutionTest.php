@@ -23,8 +23,7 @@ final class DeletedContentUrlResolutionTest extends TestCase
             'Removed page',
         );
 
-        DB::table('tenant_site_domains')->insert([
-            'tenant_id' => $tenantId,
+        DB::table('site_domains')->insert([
             'hostname' => 'gone.test',
             'is_primary' => true,
             'https_only' => true,

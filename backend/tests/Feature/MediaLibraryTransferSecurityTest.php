@@ -30,10 +30,10 @@ final class MediaLibraryTransferSecurityTest extends TestCase
 
     public function test_bulk_transfer_uses_each_assets_real_owner_and_is_idempotent_by_lineage(): void
     {
-        [$owner, $tenantId] = $this->owner('media-lineage-owner@example.com');
-        $secondOwner = $this->member($tenantId, 'Second Media Owner');
-        $actor = $this->member($tenantId, 'Media Admin');
-        $this->grant($tenantId, (int) $actor->id, [
+        [$owner] = $this->owner('media-lineage-owner@example.com');
+        $secondOwner = $this->member('Second Media Owner');
+        $actor = $this->member('Media Admin');
+        $this->grant((int) $actor->id, [
             'user_media.assets.manage',
             'user_media.assets.view_all',
             'site_media.assets.manage',
@@ -77,9 +77,9 @@ final class MediaLibraryTransferSecurityTest extends TestCase
     public function test_site_to_user_transfer_cannot_return_another_users_asset_to_the_actor(): void
     {
 
-        [$owner, $tenantId] = $this->owner('media-reverse-owner@example.com');
-        $actor = $this->member($tenantId, 'Media Admin');
-        $this->grant($tenantId, (int) $actor->id, [
+        [$owner] = $this->owner('media-reverse-owner@example.com');
+        $actor = $this->member('Media Admin');
+        $this->grant((int) $actor->id, [
             'user_media.assets.manage',
             'user_media.assets.view_all',
             'user_media.assets.restore_original_owner',
@@ -142,9 +142,9 @@ final class MediaLibraryTransferSecurityTest extends TestCase
 
     public function test_bulk_site_to_user_transfer_returns_each_asset_to_its_persisted_original_owner(): void
     {
-        [$owner, $tenantId] = $this->owner('bulk-return-original-owner@example.com');
-        $actor = $this->member($tenantId, 'Bulk Return Admin');
-        $this->grant($tenantId, (int) $actor->id, [
+        [$owner] = $this->owner('bulk-return-original-owner@example.com');
+        $actor = $this->member('Bulk Return Admin');
+        $this->grant((int) $actor->id, [
             'site_media.assets.manage',
             'user_media.assets.manage',
             'user_media.assets.view_all',
@@ -176,7 +176,7 @@ final class MediaLibraryTransferSecurityTest extends TestCase
 
     public function test_move_lineage_supports_repeated_user_site_user_cycles(): void
     {
-        [$owner, $tenantId] = $this->owner('media-repeated-lineage@example.com');
+        [$owner] = $this->owner('media-repeated-lineage@example.com');
         $userAssetOne = $this->uploadUserAsset($owner, 'cycle-one.txt', 'cycle bytes');
 
         $userPathOne = (string) DB::table('user_media_assets')->where('id', $userAssetOne)->value('original_path');
@@ -231,7 +231,7 @@ final class MediaLibraryTransferSecurityTest extends TestCase
 
     public function test_lineage_reconciliation_uses_transfer_audit_when_original_user_asset_was_purged(): void
     {
-        [$owner, $tenantId] = $this->owner('media-lineage-reconcile-owner@example.com');
+        [$owner] = $this->owner('media-lineage-reconcile-owner@example.com');
         $ownerId = (int) $owner->id;
 
         $sourceUpload = $this->actingAs($owner)->postJson('/api/v1/media/user/assets', [
@@ -264,7 +264,7 @@ final class MediaLibraryTransferSecurityTest extends TestCase
 
         DB::table('user_media_assets')->where('id', $sourceUserAssetId)->delete();
 
-        $lineageId = hash('sha256', $tenantId.'|user|'.$sourceUserAssetId);
+        $lineageId = hash('sha256', 'primary|user|'.$sourceUserAssetId);
         DB::table('media_asset_transfer_lineages')->insert([
             [
                 'lineage_id' => $lineageId,
@@ -327,15 +327,15 @@ final class MediaLibraryTransferSecurityTest extends TestCase
 
     public function test_native_site_asset_import_requires_an_independent_permission_and_original_uploader(): void
     {
-        [$owner, $tenantId] = $this->owner('native-site-media-owner@example.com');
-        $actor = $this->member($tenantId, 'Native Site Uploader');
-        $otherActor = $this->member($tenantId, 'Other Media Admin');
-        $this->grant($tenantId, (int) $actor->id, [
+        [$owner] = $this->owner('native-site-media-owner@example.com');
+        $actor = $this->member('Native Site Uploader');
+        $otherActor = $this->member('Other Media Admin');
+        $this->grant((int) $actor->id, [
             'site_media.assets.create',
             'site_media.assets.manage',
             'user_media.assets.manage',
         ]);
-        $this->grant($tenantId, (int) $otherActor->id, [
+        $this->grant((int) $otherActor->id, [
             'site_media.assets.manage',
             'user_media.assets.manage',
             'user_media.assets.import_site_asset',
@@ -352,7 +352,7 @@ final class MediaLibraryTransferSecurityTest extends TestCase
         ])->assertStatus(403)
             ->assertJsonPath('error.code', 'MEDIA_PERMISSION_DENIED');
 
-        $this->grant($tenantId, (int) $actor->id, ['user_media.assets.import_site_asset']);
+        $this->grant((int) $actor->id, ['user_media.assets.import_site_asset']);
 
         $this->actingAs($otherActor)->postJson('/api/v1/media/site/assets/'.$siteAssetId.'/transfer-to-user', [
             'operation' => 'copy',
@@ -377,10 +377,10 @@ final class MediaLibraryTransferSecurityTest extends TestCase
 
     public function test_bulk_hard_delete_uses_each_assets_owner_and_records_separate_owner_reports(): void
     {
-        [$owner, $tenantId] = $this->owner('media-purge-owner-one@example.com');
-        $secondOwner = $this->member($tenantId, 'Second Purge Owner');
-        $actor = $this->member($tenantId, 'Purge Admin');
-        $this->grant($tenantId, (int) $actor->id, [
+        [$owner] = $this->owner('media-purge-owner-one@example.com');
+        $secondOwner = $this->member('Second Purge Owner');
+        $actor = $this->member('Purge Admin');
+        $this->grant((int) $actor->id, [
             'user_media.assets.purge',
             'user_media.assets.view_all',
         ]);
@@ -447,9 +447,9 @@ final class MediaLibraryTransferSecurityTest extends TestCase
 
     public function test_transfer_pending_user_asset_is_hidden_from_admin_detail_and_download(): void
     {
-        [$owner, $tenantId] = $this->owner('media-transfer-pending-admin@example.com');
-        $actor = $this->member($tenantId, 'Pending Asset Admin');
-        $this->grant($tenantId, (int) $actor->id, ['user_media.assets.view_all']);
+        [$owner] = $this->owner('media-transfer-pending-admin@example.com');
+        $actor = $this->member('Pending Asset Admin');
+        $this->grant((int) $actor->id, ['user_media.assets.view_all']);
         $assetId = $this->uploadUserAsset($owner, 'pending-admin.txt', 'pending admin bytes');
 
         DB::table('user_media_assets')->where('id', $assetId)->update([
@@ -469,31 +469,25 @@ final class MediaLibraryTransferSecurityTest extends TestCase
             ->assertJsonPath('error.code', 'ASSET_NOT_FOUND');
     }
 
-    /** @return array{0: User, 1: string} */
+    /** @return array{0: User} */
     private function owner(string $email): array
     {
         $owner = app(BootstrapOwner::class)->execute('Media Owner', $email, 'password', SiteCountryCode::AZ);
         $account = app(CurrentAccount::class)->forUser((int) $owner->id);
         self::assertNotNull($account);
 
-        return [$owner, (string) $account->tenant_id];
+        return [$owner];
     }
 
-    private function member(string $tenantId, string $name): User
+    private function member(string $name): User
     {
         $member = User::factory()->create(['name' => $name]);
-        DB::table('identity_memberships')->insert([
-            'user_id' => $member->id,
-            'status' => 'active',
-            'created_at' => now(),
-            'updated_at' => now(),
-        ]);
 
         return $member;
     }
 
     /** @param list<string> $keys */
-    private function grant(string $tenantId, int $userId, array $keys): void
+    private function grant(int $userId, array $keys): void
     {
         foreach ($keys as $key) {
             $permissionId = DB::table('identity_permissions')->where('key', $key)->value('id');
@@ -514,7 +508,7 @@ final class MediaLibraryTransferSecurityTest extends TestCase
         self::assertNotNull($account);
 
         if ((int) $account->owner_user_id !== (int) $owner->id) {
-            $this->grant((string) $account->tenant_id, (int) $owner->id, ['user_media.assets.create']);
+            $this->grant((int) $owner->id, ['user_media.assets.create']);
         }
 
         $response = $this->actingAs($owner)->postJson('/api/v1/media/user/assets', [
@@ -528,10 +522,10 @@ final class MediaLibraryTransferSecurityTest extends TestCase
     {
         Queue::fake([PurgeMediaAsset::class]);
 
-        [$owner, $tenantId] = $this->owner('media-bulk-delete-owner@example.com');
-        $secondOwner = $this->member($tenantId, 'Second Delete Owner');
-        $actor = $this->member($tenantId, 'Delete Admin');
-        $this->grant($tenantId, (int) $actor->id, [
+        [$owner] = $this->owner('media-bulk-delete-owner@example.com');
+        $secondOwner = $this->member('Second Delete Owner');
+        $actor = $this->member('Delete Admin');
+        $this->grant((int) $actor->id, [
             'user_media.assets.delete',
             'user_media.assets.restore',
             'user_media.assets.view_all',

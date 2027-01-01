@@ -43,14 +43,6 @@ final class ContentPageOwnershipTransferTest extends TestCase
         app(SelectSiteType::class)->execute($tenantId, SiteType::PERSONAL);
 
         $target = User::factory()->create(['name' => 'New Content Owner']);
-        DB::table('identity_memberships')->insert([
-            'tenant_id' => $tenantId,
-            'user_id' => $target->id,
-            'status' => 'active',
-            'created_at' => now(),
-            'updated_at' => now(),
-        ]);
-
         $page = $this->actingAs($owner)
             ->postJson('/api/v1/content/pages', $this->pagePayload())
             ->assertCreated();
@@ -67,12 +59,10 @@ final class ContentPageOwnershipTransferTest extends TestCase
 
         $this->assertDatabaseHas('content_pages', [
             'id' => $pageId,
-            'tenant_id' => $tenantId,
             'author_user_id' => $owner->id,
             'current_owner_user_id' => $target->id,
         ]);
         $this->assertDatabaseHas('content_page_ownership_history', [
-            'tenant_id' => $tenantId,
             'content_page_id' => $pageId,
             'previous_owner_user_id' => $owner->id,
             'new_owner_user_id' => $target->id,
@@ -80,7 +70,6 @@ final class ContentPageOwnershipTransferTest extends TestCase
             'reason' => 'manual_transfer',
         ]);
         $this->assertDatabaseHas('content_page_author_history', [
-            'tenant_id' => $tenantId,
             'content_page_id' => $pageId,
             'author_user_id' => $owner->id,
         ]);
@@ -101,7 +90,7 @@ final class ContentPageOwnershipTransferTest extends TestCase
         self::assertSame(1, DB::table('content_page_ownership_history')->where('content_page_id', $pageId)->count());
     }
 
-    public function test_transfer_requires_permission_and_rejects_targets_from_another_account(): void
+    public function test_transfer_requires_permission_and_rejects_inactive_targets(): void
     {
         $ownerA = app(BootstrapOwner::class)->execute(
             'Transfer Tenant A',
@@ -120,33 +109,11 @@ final class ContentPageOwnershipTransferTest extends TestCase
         $pageId = (int) $page->json('page.id');
 
         $unauthorized = User::factory()->create(['name' => 'No Transfer Permission']);
-        DB::table('identity_memberships')->insert([
-            'tenant_id' => $tenantA,
-            'user_id' => $unauthorized->id,
-            'status' => 'active',
-            'created_at' => now(),
-            'updated_at' => now(),
-        ]);
         $this->actingAs($unauthorized)
             ->postJson('/api/v1/content/pages/'.$pageId.'/ownership', ['new_owner_user_id' => $unauthorized->id])
             ->assertForbidden();
 
-        $ownerB = app(BootstrapOwner::class)->execute(
-            'Transfer Tenant B',
-            'transfer-tenant-b@example.test',
-            'OwnerPass9!',
-            SiteCountryCode::AZ,
-        );
-        $accountB = app(CurrentAccount::class)->forUser((int) $ownerB->id);
-        self::assertNotNull($accountB);
-        $targetB = User::factory()->create(['name' => 'Foreign Transfer Target']);
-        DB::table('identity_memberships')->insert([
-            'tenant_id' => (string) $accountB->tenant_id,
-            'user_id' => $targetB->id,
-            'status' => 'active',
-            'created_at' => now(),
-            'updated_at' => now(),
-        ]);
+        $targetB = User::factory()->create(['name' => 'Inactive Transfer Target', 'status' => 'suspended']);
 
         $this->actingAs($ownerA)
             ->postJson('/api/v1/content/pages/'.$pageId.'/ownership', ['new_owner_user_id' => $targetB->id])

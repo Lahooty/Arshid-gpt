@@ -32,7 +32,6 @@ final class ContentPageDeleteAfterUnpublishTest extends TestCase
         app(SelectSiteType::class)->execute($tenantId, SiteType::PERSONAL);
 
         DB::table('replication_policies')->insert([
-            'tenant_id' => $tenantId,
             'event_type' => '*',
             'mode' => 'never',
             'created_at' => now(),
@@ -57,14 +56,13 @@ final class ContentPageDeleteAfterUnpublishTest extends TestCase
         app(OutboxRelay::class)->relay();
 
         self::assertDatabaseHas('url_content_tombstones', [
-            'tenant_id' => $tenantId,
             'content_type' => 'page',
             'content_id' => (string) $pageId,
         ]);
         self::assertSame(3, DB::table('integration_consumer_receipts')
             ->where('consumer', 'url.sync-published-content.v1')
-            ->where('tenant_id', $tenantId)
+            
             ->count());
-        self::assertDatabaseMissing('content_pages', ['tenant_id' => $tenantId, 'id' => $pageId]);
+        self::assertDatabaseMissing('content_pages', ['id' => $pageId]);
     }
 }

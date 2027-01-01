@@ -15,7 +15,13 @@ final readonly class UrlResolutionController
 
     public function canonical(string $contentType, string $slug, string $publicId): Response
     {
-        return $this->resolvePath(sprintf('/%s/%s/%s', $contentType, $slug, $publicId));
+        $requestUri = (string) request()->server->get('REQUEST_URI', '');
+        $requestPath = parse_url($requestUri, PHP_URL_PATH);
+        $path = is_string($requestPath) && $requestPath !== ''
+            ? rawurldecode($requestPath)
+            : sprintf('/%s/%s/%s', $contentType, $slug, $publicId);
+
+        return $this->resolvePath($path);
     }
 
     public function fallback(string $contentType, string $publicId): Response

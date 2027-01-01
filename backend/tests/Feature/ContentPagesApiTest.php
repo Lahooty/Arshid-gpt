@@ -59,11 +59,9 @@ final class ContentPagesApiTest extends TestCase
 
         $this->assertDatabaseHas('content_pages', [
             'id' => $pageId,
-            'tenant_id' => $tenantId,
             'author_user_id' => $owner->id,
         ]);
         $this->assertDatabaseHas('content_page_author_history', [
-            'tenant_id' => $tenantId,
             'content_page_id' => $pageId,
             'author_user_id' => $owner->id,
             'assigned_by_user_id' => $owner->id,
@@ -81,35 +79,27 @@ final class ContentPagesApiTest extends TestCase
         self::assertNotNull($account);
         app(SelectSiteType::class)->execute((string) $account->tenant_id, SiteType::PERSONAL);
         $member = User::factory()->create();
-        DB::table('identity_memberships')->insert(['tenant_id' => (string) $account->tenant_id, 'user_id' => (int) $member->getAuthIdentifier(), 'status' => 'active', 'created_at' => now(), 'updated_at' => now()]);
-        $this->actingAs($member)->postJson('/api/v1/content/pages', $this->payload())->assertForbidden();
-        self::assertDatabaseMissing('content_pages', ['tenant_id' => (string) $account->tenant_id, 'slug' => 'about-us']);
+                $this->actingAs($member)->postJson('/api/v1/content/pages', $this->payload())->assertForbidden();
+        self::assertDatabaseMissing('content_pages', ['slug' => 'about-us']);
     }
 
-    public function test_explicit_member_permission_allows_create_and_other_accounts_cannot_read_page(): void
+    public function test_explicit_member_permission_allows_create_and_unreviewed_publish_is_denied(): void
     {
         $owner = app(BootstrapOwner::class)->execute('Site Owner', 'pages-allow@example.com', 'password', SiteCountryCode::AZ);
         $account = app(CurrentAccount::class)->forUser((int) $owner->getAuthIdentifier());
         self::assertNotNull($account);
         app(SelectSiteType::class)->execute((string) $account->tenant_id, SiteType::PERSONAL);
         $member = User::factory()->create();
-        DB::table('identity_memberships')->insert(['tenant_id' => (string) $account->tenant_id, 'user_id' => (int) $member->getAuthIdentifier(), 'status' => 'active', 'created_at' => now(), 'updated_at' => now()]);
-        $permissionId = DB::table('identity_permissions')->where('key', 'content.pages.create')->value('id');
+                $permissionId = DB::table('identity_permissions')->where('key', 'content.pages.create')->value('id');
         self::assertNotNull($permissionId);
-        DB::table('identity_user_permission_overrides')->insert(['tenant_id' => (string) $account->tenant_id, 'user_id' => (int) $member->getAuthIdentifier(), 'permission_id' => (int) $permissionId, 'effect' => 'allow', 'created_at' => now(), 'updated_at' => now()]);
+        DB::table('identity_user_permission_overrides')->insert(['user_id' => (int) $member->getAuthIdentifier(), 'permission_id' => (int) $permissionId, 'effect' => 'allow', 'created_at' => now(), 'updated_at' => now()]);
         $this->actingAs($member)->postJson('/api/v1/content/pages', $this->payload())->assertCreated();
         $publishedPayload = $this->payload('Unauthorized published page', 'unauthorized-published-page');
         $publishedPayload['status'] = 'published';
         $this->actingAs($member)->postJson('/api/v1/content/pages', $publishedPayload)->assertForbidden();
-        $id = (int) DB::table('content_pages')->where('tenant_id', (string) $account->tenant_id)->value('id');
+        $id = (int) DB::table('content_pages')->value('id');
 
-        $other = app(BootstrapOwner::class)->execute('Other Owner', 'pages-other@example.com', 'password', SiteCountryCode::AZ);
-        $otherAccount = app(CurrentAccount::class)->forUser((int) $other->getAuthIdentifier());
-        self::assertNotNull($otherAccount);
-        app(SelectSiteType::class)->execute((string) $otherAccount->tenant_id, SiteType::PERSONAL);
-        $this->actingAs($other)->getJson('/api/v1/content/pages/'.$id)->assertNotFound();
-        $this->actingAs($other)->patchJson('/api/v1/content/pages/'.$id, $this->payload('Hijack', 'hijack'))->assertNotFound();
-        $this->actingAs($other)->deleteJson('/api/v1/content/pages/'.$id)->assertNotFound();
+        
     }
 
     public function test_duplicate_slug_and_non_structured_blocks_are_rejected(): void
@@ -132,7 +122,6 @@ final class ContentPagesApiTest extends TestCase
         app(SelectSiteType::class)->execute($tenantId, SiteType::PERSONAL);
 
         DB::table('replication_policies')->insert([
-            'tenant_id' => $tenantId,
             'event_type' => '*',
             'mode' => 'realtime',
             'created_at' => now(),
@@ -144,13 +133,13 @@ final class ContentPagesApiTest extends TestCase
         $response = $this->actingAs($owner)->postJson('/api/v1/content/pages', $payload)->assertCreated();
         $pageId = (int) $response->json('page.id');
         $this->assertDatabaseHas('content_page_moderation_history', [
-            'tenant_id' => $tenantId, 'content_page_id' => $pageId, 'actor_user_id' => $owner->id,
+            'content_page_id' => $pageId, 'actor_user_id' => $owner->id,
             'from_status' => 'draft', 'to_status' => 'published',
         ]);
         app(OutboxRelay::class)->relay();
 
         $identity = DB::table('url_identities')
-            ->where('tenant_id', $tenantId)
+            
             ->where('content_type', 'page')
             ->where('content_id', (string) $pageId)
             ->first();
@@ -160,11 +149,11 @@ final class ContentPagesApiTest extends TestCase
         self::assertSame('Published page', $identity->seo_title);
         self::assertSame(1, DB::table('integration_consumer_receipts')
             ->where('consumer', 'url.sync-published-content.v1')
-            ->where('tenant_id', $tenantId)
+            
             ->count());
 
         $message = DB::table('outbox_messages')
-            ->where('tenant_id', $tenantId)
+            
             ->where('event_type', 'content.page.published')
             ->first();
         self::assertNotNull($message);
@@ -185,7 +174,7 @@ final class ContentPagesApiTest extends TestCase
         ));
 
         self::assertSame(1, DB::table('url_identities')
-            ->where('tenant_id', $tenantId)
+            
             ->where('content_type', 'page')
             ->where('content_id', (string) $pageId)
             ->count());
@@ -200,7 +189,7 @@ final class ContentPagesApiTest extends TestCase
         app(OutboxRelay::class)->relay();
 
         $updatedIdentity = DB::table('url_identities')
-            ->where('tenant_id', $tenantId)
+            
             ->where('content_type', 'page')
             ->where('content_id', (string) $pageId)
             ->first();
@@ -208,7 +197,6 @@ final class ContentPagesApiTest extends TestCase
         self::assertSame('our-team', $updatedIdentity->slug);
         self::assertSame('Published page revised', $updatedIdentity->seo_title);
         self::assertDatabaseHas('url_redirects', [
-            'tenant_id' => $tenantId,
             'source_path' => '/about-us/'.$identity->public_id,
             'destination_path' => '/our-team/'.$identity->public_id,
             'status_code' => 301,
@@ -223,7 +211,6 @@ final class ContentPagesApiTest extends TestCase
         $tenantId = (string) $account->tenant_id;
         app(SelectSiteType::class)->execute($tenantId, SiteType::PERSONAL);
         DB::table('replication_policies')->insert([
-            'tenant_id' => $tenantId,
             'event_type' => '*',
             'mode' => 'realtime',
             'created_at' => now(),
@@ -241,7 +228,7 @@ final class ContentPagesApiTest extends TestCase
         app(OutboxRelay::class)->relay();
 
         $identity = DB::table('url_identities')
-            ->where('tenant_id', $tenantId)
+            
             ->where('content_type', 'page')
             ->where('content_id', (string) $pageId)
             ->first();
@@ -251,7 +238,7 @@ final class ContentPagesApiTest extends TestCase
         self::assertSame('noindex, nofollow', $identity->robots);
         self::assertSame(2, DB::table('integration_consumer_receipts')
             ->where('consumer', 'url.sync-published-content.v1')
-            ->where('tenant_id', $tenantId)
+            
             ->count());
     }
 
@@ -283,9 +270,9 @@ final class ContentPagesApiTest extends TestCase
             ->assertJsonPath('history.1.note', 'Please revise the introduction.');
 
         $this->deleteJson('/api/v1/content/pages/'.$pageId)->assertOk();
-        $this->assertSoftDeleted('content_pages', ['tenant_id' => $tenantId, 'id' => $pageId]);
+        $this->assertSoftDeleted('content_pages', ['id' => $pageId]);
         $this->getJson('/api/v1/content/pages/'.$pageId.'/moderation-history')->assertOk()->assertJsonCount(6, 'history')->assertJsonPath('history.5.to_status', 'deleted');
-        self::assertSame(6, DB::table('content_page_moderation_history')->where('tenant_id', $tenantId)->where('content_page_id', $pageId)->count());
+        self::assertSame(6, DB::table('content_page_moderation_history')->where('content_page_id', $pageId)->count());
     }
 
     public function test_deleting_published_page_preserves_non_indexable_url_history(): void
@@ -296,7 +283,6 @@ final class ContentPagesApiTest extends TestCase
         $tenantId = (string) $account->tenant_id;
         app(SelectSiteType::class)->execute($tenantId, SiteType::PERSONAL);
         DB::table('replication_policies')->insert([
-            'tenant_id' => $tenantId,
             'event_type' => '*',
             'mode' => 'realtime',
             'created_at' => now(),
@@ -312,9 +298,9 @@ final class ContentPagesApiTest extends TestCase
         $this->actingAs($owner)->deleteJson('/api/v1/content/pages/'.$pageId)->assertOk();
         app(OutboxRelay::class)->relay();
 
-        $this->assertSoftDeleted('content_pages', ['tenant_id' => $tenantId, 'id' => $pageId]);
+        $this->assertSoftDeleted('content_pages', ['id' => $pageId]);
         $identity = DB::table('url_identities')
-            ->where('tenant_id', $tenantId)
+            
             ->where('content_type', 'page')
             ->where('content_id', (string) $pageId)
             ->first();
@@ -324,7 +310,7 @@ final class ContentPagesApiTest extends TestCase
         self::assertSame('noindex, nofollow', $identity->robots);
         self::assertSame(2, DB::table('integration_consumer_receipts')
             ->where('consumer', 'url.sync-published-content.v1')
-            ->where('tenant_id', $tenantId)
+            
             ->count());
     }
 }

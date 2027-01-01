@@ -16,6 +16,9 @@ final class SingleInstallationMediaMigrationSafetyTest extends TestCase
     public function test_media_conversion_aborts_without_rewriting_duplicate_upload_keys(): void
     {
         Schema::disableForeignKeyConstraints();
+        foreach (['site_media_audit_events', 'site_media_watermark_presets', 'site_media_usages', 'site_media_derivatives', 'site_media_asset_versions'] as $table) {
+            Schema::dropIfExists($table);
+        }
         Schema::dropIfExists('site_media_assets');
         Schema::create('site_media_assets', function ($table): void {
             $table->id();
