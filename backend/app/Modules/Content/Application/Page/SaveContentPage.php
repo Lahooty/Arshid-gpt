@@ -6,7 +6,7 @@ namespace Modules\Content\Application\Page;
 
 use App\Infrastructure\EventBus\EventBus;
 use Illuminate\Support\Facades\DB;
-use Modules\Asset\Application\Services\SyncContentPageMediaUsages;
+use Modules\Asset\Integration\Contracts\ContentPageMediaUsageManager;
 use Modules\Content\Domain\Page\ContentPage;
 use Modules\Content\Domain\Page\ContentPageLifecyclePolicy;
 use Modules\Content\Integration\Events\ContentPagePublished;
@@ -18,7 +18,7 @@ final readonly class SaveContentPage
     public function __construct(
         private ContentPageRepository $pages,
         private EventBus $events,
-        private SyncContentPageMediaUsages $mediaUsages,
+        private ContentPageMediaUsageManager $mediaUsages,
         private AuthorizationService $authorization,
         private ContentPageLifecyclePolicy $lifecycle,
     ) {}
@@ -27,7 +27,7 @@ final readonly class SaveContentPage
     public function execute(string $tenantId, array $attributes, int $actorUserId, ?int $pageId = null): ?ContentPage
     {
         return DB::transaction(function () use ($tenantId, $attributes, $actorUserId, $pageId): ?ContentPage {
-            $previous = $pageId === null ? null : $this->pages->findForTenant($tenantId, $pageId);
+            $previous = $pageId === null ? null : $this->pages->findForUpdateForTenant($tenantId, $pageId);
 
             if ($pageId !== null && $previous === null) {
                 return null;
@@ -51,8 +51,8 @@ final readonly class SaveContentPage
                 slug: $attributes['slug'],
                 blocks: $attributes['blocks'],
                 status: $attributes['status'],
-                authorUserId: $previous->authorUserId ?? $actorUserId,
-                currentOwnerUserId: $previous->currentOwnerUserId ?? $previous->authorUserId ?? $actorUserId,
+                authorUserId: $previous?->authorUserId ?? $actorUserId,
+                currentOwnerUserId: $previous?->currentOwnerUserId ?? $previous?->authorUserId ?? $actorUserId,
                 reviewNote: $reopeningRejectedContent ? null : $previous?->reviewNote,
                 reviewedByUserId: $reopeningRejectedContent ? null : $previous?->reviewedByUserId,
                 reviewedAt: $reopeningRejectedContent ? null : $previous?->reviewedAt,
@@ -60,25 +60,17 @@ final readonly class SaveContentPage
             ));
 
             if ($previous === null && $page->status === 'published' && $page->id !== null) {
-                DB::table('content_page_moderation_history')->insert([
-                    'content_page_id' => $page->id,
-                    'actor_user_id' => $actorUserId,
-                    'from_status' => 'draft',
-                    'to_status' => 'published',
-                    'note' => null,
-                    'created_at' => now(),
-                ]);
+                $this->pages->recordModerationTransition($page->id, $actorUserId, 'draft', 'published', null);
             }
 
             if ($previous !== null && $previous->status !== $page->status && $page->id !== null) {
-                DB::table('content_page_moderation_history')->insert([
-                    'content_page_id' => $page->id,
-                    'actor_user_id' => $actorUserId,
-                    'from_status' => $previous->status,
-                    'to_status' => $page->status,
-                    'note' => $reopeningRejectedContent ? $previous->reviewNote : null,
-                    'created_at' => now(),
-                ]);
+                $this->pages->recordModerationTransition(
+                    $page->id,
+                    $actorUserId,
+                    $previous->status,
+                    $page->status,
+                    $reopeningRejectedContent ? $previous->reviewNote : null,
+                );
             }
 
             if ($page->id !== null) {
