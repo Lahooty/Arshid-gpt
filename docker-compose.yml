@@ -4,8 +4,12 @@ services:
     volumes:
       - ./backend:/var/www/html
     depends_on:
-      - postgres
-      - redis
+      postgres:
+        condition: service_started
+      redis:
+        condition: service_started
+      clamav:
+        condition: service_healthy
 
   event-scheduler:
     build: ./backend
@@ -35,8 +39,12 @@ services:
     volumes:
       - ./backend:/var/www/html
     depends_on:
-      - postgres
-      - redis
+      postgres:
+        condition: service_started
+      redis:
+        condition: service_started
+      clamav:
+        condition: service_healthy
 
   nginx:
     image: nginx:1.27-alpine
@@ -64,5 +72,18 @@ services:
     ports:
       - "6379:6379"
 
+  clamav:
+    image: clamav/clamav:1.5
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD-SHELL", "clamdscan --ping=1 --host=127.0.0.1 || exit 1"]
+      interval: 30s
+      timeout: 10s
+      retries: 10
+      start_period: 5m
+    volumes:
+      - clamav-db:/var/lib/clamav
+
 volumes:
   pgdata:
+  clamav-db:
