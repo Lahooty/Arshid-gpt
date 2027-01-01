@@ -46,6 +46,8 @@ final class OutboxRelay
                     eventType: (string) $delivery->event_type,
                     schemaVersion: (int) $delivery->schema_version,
                     payload: $payload,
+                    correlationId: $delivery->correlation_id !== null ? (string) $delivery->correlation_id : null,
+                    causationId: $delivery->causation_id !== null ? (string) $delivery->causation_id : null,
                 ));
                 DB::table('outbox_deliveries')->where('id', $delivery->delivery_id)
                     ->where('status', 'processing')->update([
@@ -127,6 +129,8 @@ final class OutboxRelay
                     'message.event_type',
                     'message.schema_version',
                     'message.payload',
+                    'message.correlation_id',
+                    'message.causation_id',
                 ])->get();
             foreach ($deliveries as $delivery) {
                 DB::table('outbox_deliveries')->where('id', $delivery->delivery_id)->update([
