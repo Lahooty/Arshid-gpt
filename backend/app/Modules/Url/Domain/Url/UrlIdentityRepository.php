@@ -10,6 +10,8 @@ interface UrlIdentityRepository
 
     public function findById(string $id): ?UrlIdentity;
 
+    public function findByIdForUpdate(string $id): ?UrlIdentity;
+
     public function findByCanonicalPath(string $path): ?UrlIdentity;
 
     public function findByPublicId(string $contentType, string $publicId): ?UrlIdentity;
@@ -17,6 +19,10 @@ interface UrlIdentityRepository
     public function findByPublicIdAnyType(string $publicId): ?UrlIdentity;
 
     public function findByContentIdentity(string $contentType, string $contentId): ?UrlIdentity;
+
+    public function findByContentIdentityForUpdate(string $contentType, string $contentId): ?UrlIdentity;
+
+    public function recordContentTombstone(string $contentType, string $contentId): void;
 
     /** @return list<UrlIdentity> */
     public function indexable(?string $contentType = null): array;
