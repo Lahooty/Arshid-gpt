@@ -49,37 +49,7 @@ final class MediaLibraryController extends AbstractMediaLibraryController
         'thumbnail_list' => ['enabled' => true, 'width' => 96, 'height' => 96],
     ];
 
-    private const MIME_EXTENSIONS = [
-        'image/jpeg' => 'webp',
-        'image/png' => 'webp',
-        'image/webp' => 'webp',
-        'image/bmp' => 'webp',
-        'image/gif' => 'webp',
-        'application/pdf' => 'pdf',
-        'text/plain' => 'txt',
-        'text/csv' => 'csv',
-        'application/zip' => 'zip',
-        'application/msword' => 'doc',
-        'application/vnd.openxmlformats-officedocument.wordprocessingml.document' => 'docx',
-        'application/vnd.ms-excel' => 'xls',
-        'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' => 'xlsx',
-        'application/vnd.ms-powerpoint' => 'ppt',
-        'application/vnd.openxmlformats-officedocument.presentationml.presentation' => 'pptx',
-        'video/mp4' => 'mp4',
-        'video/webm' => 'webm',
-        'audio/mpeg' => 'mp3',
-        'audio/wav' => 'wav',
-        'audio/x-wav' => 'wav',
-        'audio/ogg' => 'ogg',
-        'font/woff' => 'woff',
-        'font/woff2' => 'woff2',
-        'application/font-woff' => 'woff',
-        'application/font-woff2' => 'woff2',
-        'font/ttf' => 'ttf',
-        'font/otf' => 'otf',
-        'application/x-font-ttf' => 'ttf',
-        'application/vnd.ms-opentype' => 'otf',
-    ];
+
 
     public function index(Request $request, CurrentAccount $accounts): JsonResponse
     {
