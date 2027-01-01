@@ -411,4 +411,36 @@ final class ModuleBoundariesTest extends TestCase
         );
     }
 
+    #[Test]
+    public function content_uses_identity_lookup_contract_instead_of_identity_table_queries(): void
+    {
+        $violations = [];
+
+        foreach ($this->modulePhpFiles() as $path) {
+            if (
+                ! str_contains($path, DIRECTORY_SEPARATOR.'Modules'.DIRECTORY_SEPARATOR.'Content'.DIRECTORY_SEPARATOR.'Application'.DIRECTORY_SEPARATOR)
+                && ! str_contains($path, DIRECTORY_SEPARATOR.'Modules'.DIRECTORY_SEPARATOR.'Content'.DIRECTORY_SEPARATOR.'Infrastructure'.DIRECTORY_SEPARATOR.'Persistence'.DIRECTORY_SEPARATOR)
+            ) {
+                continue;
+            }
+
+            $source = file_get_contents($path);
+            self::assertNotFalse($source, 'Could not read '.$path);
+
+            if (
+                str_contains($source, "DB::table('users')")
+                || str_contains($source, "join('users'")
+                || str_contains($source, 'leftJoin(\'users\'')
+            ) {
+                $violations[] = $this->relativePath($path).' queries Identity-owned users directly';
+            }
+        }
+
+        self::assertSame(
+            [],
+            $violations,
+            'Content must use the Identity user lookup integration contract: '.implode('; ', $violations),
+        );
+    }
+
 }
