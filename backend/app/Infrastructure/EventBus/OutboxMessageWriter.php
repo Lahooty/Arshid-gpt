@@ -87,6 +87,7 @@ final class OutboxMessageWriter
         $mandatoryReplication = $event instanceof MandatoryReplicationIntegrationEvent;
         $requiresImmediateRelay = $mandatory;
 
+        $allDeliveriesSuppressed = true;
         foreach ([
             'replication' => $policies->replicationMode($event->eventType()),
             'notification' => $policies->notificationMode($event->eventType()),
@@ -98,6 +99,7 @@ final class OutboxMessageWriter
                 $mode === ProcessingMode::NEVER => 'suppressed',
                 default => 'pending',
             };
+            $allDeliveriesSuppressed = $allDeliveriesSuppressed && $status === 'suppressed';
             $interval = $channelMandatory ? 0 : $mode->intervalInSeconds();
             $availableAt = $interval === null || $interval === 0
                 ? $occurredAt
@@ -116,7 +118,12 @@ final class OutboxMessageWriter
             ]);
         }
 
-        app(OutboxMessageState::class)->refresh($id);
+        if ($allDeliveriesSuppressed) {
+            DB::table('outbox_messages')->where('id', $id)->update([
+                'status' => 'suppressed',
+                'updated_at' => now(),
+            ]);
+        }
 
         if ($requiresImmediateRelay) {
             DB::afterCommit(static function (): void {
