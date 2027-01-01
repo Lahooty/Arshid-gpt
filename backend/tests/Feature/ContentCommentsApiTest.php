@@ -253,6 +253,7 @@ final class ContentCommentsApiTest extends TestCase
 
         $this->actingAs($owner)->getJson('/api/v1/content/pages/'.$pageId.'/comments')->assertOk();
     }
+
     public function test_deleting_comments_removes_live_media_usages_but_preserves_history_snapshots(): void
     {
         Storage::fake('media_private');
@@ -302,5 +303,4 @@ final class ContentCommentsApiTest extends TestCase
             );
         }
     }
-
 }
