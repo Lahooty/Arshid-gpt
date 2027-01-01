@@ -10,6 +10,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 COPY --from=composer:2 /usr/bin/composer /usr/bin/composer
 
 WORKDIR /var/www/html
+RUN if grep -Eq '^[;[:space:]]*clear_env[[:space:]]*=' /usr/local/etc/php-fpm.d/www.conf; then sed -i -E 's/^[;[:space:]]*clear_env[[:space:]]*=.*/clear_env = no/' /usr/local/etc/php-fpm.d/www.conf; else printf '\nclear_env = no\n' >> /usr/local/etc/php-fpm.d/www.conf; fi
 COPY docker/php.ini /usr/local/etc/php/conf.d/zz-arshida.ini
 COPY . .
 
