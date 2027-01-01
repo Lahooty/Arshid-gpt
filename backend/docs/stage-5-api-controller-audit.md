@@ -1,6 +1,6 @@
 # Stage 5 — API and Controller Completion Audit
 
-**Branch:** `stage-5-api-controller-audit`  
+**Branch:** `stage-5-api-controller-audit-next`  
 **Baseline:** `ff8c69a695922b43a20562e74a45a4b5dd40ce1a` (`backend`)  
 **Purpose:** complete the implemented API surface and improve controller boundaries without weakening data integrity, authorization, audit history, or compatibility.
 
@@ -81,6 +81,14 @@ Do not create generic placeholder CRUD endpoints for these domains.
 - [ ] Continue extracting the remaining independent media API responsibilities into focused controllers.
 - [x] Existing media security, library isolation, versioning, transfer, malware-scan, and purge recovery suites passed in the full CI run; review new focused tests after each subsequent extraction.
 
+### Slice 1b — API data safety and transaction integrity
+- [x] Keep domain verification tokens out of settings API responses; expose only a boolean indicating whether a token is configured.
+- [x] Prevent generic site-settings updates from replacing the server-managed verification token.
+- [x] Add feature regression tests for secret redaction and attempted client-side token replacement.
+- [x] Make automation campaign create/update/activate/pause/archive operations atomic with their audit records; lock rows during updates and state transitions.
+- [x] Add a failure-injection feature test proving campaign creation rolls back when audit persistence fails.
+- [ ] Verify these changes in the full CI run on the current PR head.
+
 ### Slice 2 — Identity controller cohesion and authorization
 - [ ] Trace every Identity route to its handler and application service.
 - [ ] Reconcile route middleware with the central permission registry and Owner/Super Admin invariants.
@@ -112,4 +120,4 @@ Stop the extraction and do not merge it if:
 - a migration is required but not reviewed for preservation and rollback;
 - CI/static analysis fails or required test evidence is unavailable.
 
-**Current status:** Slice 0 inventory is recorded. Slice 1 has started: the admin user-media read endpoints are now served by a dedicated controller, and the shared media-library support is isolated in an abstract base. All CI jobs passed on the exact code commit in PR #10. Remaining MediaLibrary responsibilities, Identity controller cohesion, the full route audit, and missing business API vertical slices are still open. Stage 5 is not complete.
+**Current status:** Slice 0 inventory is recorded. Slice 1 has started: admin user-media read endpoints and version handlers are served by dedicated controllers, with shared media-library support isolated in an abstract base. The first media extraction passed all CI jobs on its earlier PR head; the current PR adds further campaign transaction and domain-secret protections that are awaiting a fresh full CI result. Remaining MediaLibrary responsibilities, Identity controller cohesion, the full route audit, and missing business API vertical slices are still open. Stage 5 is not complete.
