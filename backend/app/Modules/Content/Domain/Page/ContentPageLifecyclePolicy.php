@@ -4,11 +4,25 @@ declare(strict_types=1);
 
 namespace Modules\Content\Domain\Page;
 
+use InvalidArgumentException;
+
 final class ContentPageLifecyclePolicy
 {
+    private const SAVE_TARGET_STATUSES = ['draft', 'published'];
+
+    private const KNOWN_STATUSES = ['draft', 'waiting', 'published', 'rejected'];
+
     public function canSave(?string $currentStatus, string $targetStatus): bool
     {
-        if ($currentStatus === 'waiting') {
+        if (! in_array($targetStatus, self::SAVE_TARGET_STATUSES, true)) {
+            return false;
+        }
+
+        if ($currentStatus === null) {
+            return true;
+        }
+
+        if (! in_array($currentStatus, self::KNOWN_STATUSES, true) || $currentStatus === 'waiting') {
             return false;
         }
 
@@ -37,6 +51,10 @@ final class ContentPageLifecyclePolicy
 
     public function statusForDecision(string $decision): string
     {
-        return $decision === 'approve' ? 'published' : 'rejected';
+        return match ($decision) {
+            'approve' => 'published',
+            'reject' => 'rejected',
+            default => throw new InvalidArgumentException('Invalid content review decision.'),
+        };
     }
 }
