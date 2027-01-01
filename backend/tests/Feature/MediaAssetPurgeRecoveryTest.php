@@ -127,7 +127,7 @@ final class MediaAssetPurgeRecoveryTest extends TestCase
         $asset = DB::table('site_media_assets')->where('id', $assetId)->first();
         self::assertNotNull($asset);
 
-        $versionPath = 'site-media/'/versions/recovery-version.txt';
+        $versionPath = 'site-media/versions/recovery-version.txt';
         Storage::disk('media_private')->put($versionPath, 'version bytes');
         DB::table('site_media_asset_versions')->insert([
             'asset_id' => $assetId,
@@ -528,7 +528,7 @@ final class MediaAssetPurgeRecoveryTest extends TestCase
     {
         [$owner, $tenantId] = $this->owner('media-transfer-cleanup-retry@example.com');
         $operationKey = (string) Str::uuid();
-        $path = 'site-media/'/rollback-snapshot-retry.txt';
+        $path = 'site-media/rollback-snapshot-retry.txt';
         Storage::disk('media_private')->put($path, 'snapshot bytes');
 
         DB::table('media_asset_purge_operations')->insert([
