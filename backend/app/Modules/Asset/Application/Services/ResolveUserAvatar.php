@@ -6,10 +6,11 @@ namespace Modules\Asset\Application\Services;
 
 use Illuminate\Validation\ValidationException;
 use Modules\Asset\Infrastructure\Persistence\Models\UserMediaAsset;
+use Modules\Asset\Integration\Contracts\UserAvatarAssets;
 
-final class ResolveUserAvatar
+final class ResolveUserAvatar implements UserAvatarAssets
 {
-    public function assertUsable(int $assetId, int $ownerUserId, bool $lockForUpdate = false): UserMediaAsset
+    public function assertUsable(int $assetId, int $ownerUserId, bool $lockForUpdate = false): void
     {
         $query = UserMediaAsset::query()
             ->where('owner_user_id', $ownerUserId)
@@ -23,8 +24,6 @@ final class ResolveUserAvatar
         if ($asset === null) {
             throw ValidationException::withMessages(['avatar_asset_id' => 'آواتار باید یک تصویر آماده و متعلق به کتابخانه رسانه شخصی همین کاربر باشد.']);
         }
-
-        return $asset;
     }
 
     public function assertSelectableForTarget(
@@ -32,7 +31,7 @@ final class ResolveUserAvatar
         int $actorUserId,
         int $targetUserId,
         bool $lockForUpdate = false,
-    ): UserMediaAsset {
+    ): array {
         $query = UserMediaAsset::query()
             ->whereIn('owner_user_id', array_values(array_unique([$actorUserId, $targetUserId])))
             ->where('mime_type', 'like', 'image/%')
@@ -46,7 +45,10 @@ final class ResolveUserAvatar
             throw ValidationException::withMessages(['avatar_asset_id' => 'آواتار باید تصویر آماده‌ای از گالری شخصی مدیر یا کاربر مقصد باشد.']);
         }
 
-        return $asset;
+        return [
+            'id' => (int) $asset->getKey(),
+            'owner_user_id' => (int) $asset->owner_user_id,
+        ];
     }
 
     public function assertReferenced(int $assetId): UserMediaAsset
