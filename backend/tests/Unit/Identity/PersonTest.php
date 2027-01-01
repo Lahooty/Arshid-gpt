@@ -6,6 +6,7 @@ namespace Tests\Unit\Identity;
 
 use InvalidArgumentException;
 use Modules\Identity\Domain\Person\Person;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
 final class PersonTest extends TestCase
@@ -18,16 +19,21 @@ final class PersonTest extends TestCase
         self::assertSame('AZ', $person->countryCode);
     }
 
-    public function test_rejects_malformed_country_codes(): void
+    #[DataProvider('invalidCountryCodes')]
+    public function test_rejects_malformed_country_codes(string $countryCode): void
     {
-        foreach (['', 'az', 'AZE', '1A', ' A'] as $countryCode) {
-            try {
-                Person::create($countryCode);
-                self::fail('Expected malformed country code to be rejected: '.$countryCode);
-            } catch (InvalidArgumentException) {
-                self::assertTrue(true);
-            }
-        }
+        $this->expectException(InvalidArgumentException::class);
+
+        Person::create($countryCode);
+    }
+
+    public static function invalidCountryCodes(): iterable
+    {
+        yield 'empty' => [''];
+        yield 'lowercase' => ['az'];
+        yield 'too long' => ['AZE'];
+        yield 'numeric' => ['1A'];
+        yield 'leading space' => [' A'];
     }
 
     public function test_rejects_invalid_person_identifiers(): void
