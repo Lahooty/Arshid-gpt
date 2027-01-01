@@ -18,7 +18,20 @@ interface ContentPageRepository
 
     public function findForTenant(string $tenantId, int $pageId): ?ContentPage;
 
+    public function findForUpdateForTenant(string $tenantId, int $pageId): ?ContentPage;
+
     public function save(ContentPage $page): ContentPage;
+
+    /** @param array<string, mixed> $attributes */
+    public function updateLifecycleState(int $pageId, array $attributes): void;
+
+    public function recordModerationTransition(
+        int $pageId,
+        int $actorUserId,
+        string $fromStatus,
+        string $toStatus,
+        ?string $note,
+    ): void;
 
     /** @return list<array<string, mixed>>|null */
     public function ownershipHistoryForPage(string $tenantId, int $pageId): ?array;
