@@ -29,7 +29,7 @@ The Compose stack defines three distinct application processes:
 
 - `app`: PHP-FPM request handling.
 - `event-scheduler`: `php artisan schedule:work`; drives the ten-second outbox relay schedule.
-- `queue-worker`: `php artisan queue:work redis --queue=default --sleep=1 --tries=3 --timeout=900 --max-time=3600`; handles queued Laravel jobs.
+- `queue-worker`: `php artisan queue:work redis --queue=automation,default --sleep=1 --tries=3 --timeout=900 --max-time=3600`; handles queued Laravel jobs.
 
 Start the stack:
 
