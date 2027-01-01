@@ -55,6 +55,15 @@ final class OutboxRelayTest extends TestCase
             $occurredAt->copy()->addSeconds(10)->timestamp,
             Carbon::parse($deliveries['notification']->available_at)->timestamp,
         );
+
+        self::assertSame(1, app(OutboxRelay::class)->relay());
+        self::assertSame('pending', DB::table('outbox_messages')->value('status'));
+
+        self::assertSame(1, app(OutboxRelay::class)->relayManualReplication());
+        $message = DB::table('outbox_messages')->first();
+        self::assertSame('published', $message->status);
+        self::assertSame(2, (int) $message->attempts);
+        self::assertNotNull($message->published_at);
     }
 
     public function test_writer_applies_five_minute_delay_to_both_independent_channels(): void
