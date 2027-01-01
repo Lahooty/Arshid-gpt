@@ -135,8 +135,8 @@ final class OutboxRelayTest extends TestCase
         self::assertInstanceOf(\RuntimeException::class, $caughtException);
         self::assertSame('Simulated domain write failure.', $caughtException->getMessage());
 
-        self::assertSame(0, DB::table('outbox_messages')->where('tenant_id', $tenantId)->count());
-        self::assertSame(0, DB::table('outbox_deliveries')->where('tenant_id', $tenantId)->count());
+        self::assertSame(0, DB::table('outbox_messages')->count());
+        self::assertSame(0, DB::table('outbox_deliveries')->count());
     }
 
     public function test_relay_dispatches_due_delivery_and_marks_it_published(): void

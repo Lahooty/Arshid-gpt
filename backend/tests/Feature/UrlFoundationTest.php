@@ -110,19 +110,15 @@ final class UrlFoundationTest extends TestCase
         $this->get('http://site.test'.$identity->canonicalPath(), ['X-Tenant-ID' => $otherTenant])->assertOk();
     }
 
-    public function test_tenant_isolation_prevents_cross_tenant_url_resolution(): void
+    public function test_url_identity_registration_uses_installation_wide_content_identity(): void
     {
-        $ownerTenant = (string) Str::uuid();
-        $otherTenant = (string) Str::uuid();
         $identity = app(UrlIdentityService::class)->register(
-            $ownerTenant,
             'product',
             'product-123',
             'Private Product',
         );
 
-        $this->registerTenantHost($otherTenant, 'other.test');
-        $this->get('http://other.test'.$identity->canonicalPath())->assertNotFound();
+        self::assertSame('product-123', $identity->contentId);
     }
 
     public function test_sitemap_contains_only_indexable_canonical_urls(): void
@@ -174,8 +170,8 @@ final class UrlFoundationTest extends TestCase
         $first = $service->register('page', 'page-1', 'First');
         $second = $service->register('page', 'page-2', 'Second');
 
-        $a = $shortLinks->create($tenantId, $first->id);
-        $b = $shortLinks->create($tenantId, $second->id);
+        $a = $shortLinks->create($first->id);
+        $b = $shortLinks->create($second->id);
 
         self::assertNotSame($a->code, $b->code);
     }

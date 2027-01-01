@@ -20,7 +20,7 @@ final class ContentUrlAggregateOrderingTest extends TestCase
         $consumer = app(SyncPublishedContentUrlIdentity::class);
 
         try {
-            $consumer->handle($this->event($tenantId, 'content.page.unpublished', 2, ['page_id' => 55]));
+            $consumer->handle($this->event('content.page.unpublished', 2, ['page_id' => 55]));
             self::fail('Out-of-order aggregate event must be retried.');
         } catch (\RuntimeException $exception) {
             self::assertSame('Content page lifecycle event arrived out of aggregate order.', $exception->getMessage());
@@ -28,7 +28,7 @@ final class ContentUrlAggregateOrderingTest extends TestCase
 
         self::assertSame(0, DB::table('integration_consumer_receipts')->count());
 
-        $consumer->handle($this->event($tenantId, 'content.page.published', 1, [
+        $consumer->handle($this->event('content.page.published', 1, [
             'page_id' => 55,
             'title' => 'Ordered page',
             'slug' => 'ordered-page',
