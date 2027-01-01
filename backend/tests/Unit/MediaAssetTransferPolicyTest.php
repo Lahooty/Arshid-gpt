@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace Tests\Unit;
 
 use DomainException;
-use Modules\Asset\Application\Services\MediaAssetTransferPolicy;
+use Modules\Asset\Domain\Media\MediaAssetTransferPolicy;
 use PHPUnit\Framework\TestCase;
 
 final class MediaAssetTransferPolicyTest extends TestCase
