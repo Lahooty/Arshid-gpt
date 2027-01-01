@@ -36,7 +36,6 @@ final class MediaLibraryNotificationTest extends TestCase
         $event = new IntegrationEventPublished(
             deliveryId: (string) Str::uuid(),
             messageId: $messageId,
-            tenantId: $tenantId,
             channel: 'notification',
             eventType: 'user_media.asset.transferred_to_site',
             schemaVersion: 1,
