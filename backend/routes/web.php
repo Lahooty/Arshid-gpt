@@ -26,14 +26,6 @@ Route::get('/s/{code}', [ShortLinkController::class, 'resolve'])
     ->where('code', '[A-Za-z0-9]+')
     ->name('url.short-link.resolve');
 
-Route::get('/{contentType}/{slug}/{publicId}', [UrlResolutionController::class, 'canonical'])
-    ->where([
-        'contentType' => '[a-z0-9-]+',
-        'slug' => '[^/]+',
-        'publicId' => '[0-9A-HJKMNP-TV-Z]{26}',
-    ])
-    ->name('url.canonical');
-
 Route::get('/{contentType}/{publicId}', [UrlResolutionController::class, 'fallback'])
     ->where([
         'contentType' => '[a-z0-9-]+',
