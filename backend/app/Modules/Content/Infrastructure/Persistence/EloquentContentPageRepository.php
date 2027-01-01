@@ -69,6 +69,16 @@ final class EloquentContentPageRepository implements ContentPageRepository
         $model->forceFill($attributes)->save();
     }
 
+    public function recordAuthorAssignment(int $pageId, int $authorUserId, int $actorUserId): void
+    {
+        DB::table('content_page_author_history')->insert([
+            'content_page_id' => $pageId,
+            'author_user_id' => $authorUserId,
+            'assigned_by_user_id' => $actorUserId,
+            'assigned_at' => now(),
+        ]);
+    }
+
     public function recordModerationTransition(
         int $pageId,
         int $actorUserId,
