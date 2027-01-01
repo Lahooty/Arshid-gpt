@@ -27,13 +27,15 @@ final class BootstrapOwner
         string $name,
         string $email,
         string $password,
-        SiteCountryCode $countryCode,
+        string|\\BackedEnum $countryCode,
         ?string $username = null,
     ): User {
-        return DB::transaction(function () use ($name, $email, $password, $countryCode, $username): User {
+        $countryCodeValue = $countryCode instanceof \\BackedEnum ? (string) $countryCode->value : $countryCode;
+
+        return DB::transaction(function () use ($name, $email, $password, $countryCodeValue, $username): User {
             abort_if(DB::table('identity_site_owner')->where('site_key', 'primary')->exists(), 409, 'This installation already has an Owner.');
 
-            $person = Person::create($countryCode);
+            $person = Person::create($countryCodeValue);
             $this->persistPerson->execute($person);
             $createdAt = now();
             $username = $this->uniqueUsername($username ?: $name);
@@ -59,7 +61,7 @@ final class BootstrapOwner
 
             $siteSettingsId = DB::table('site_settings')->value('id');
             $siteSettings = [
-                'country_code' => $countryCode->value,
+                'country_code' => $countryCodeValue,
                 'timezone' => 'UTC',
                 'calendar_system' => 'gregorian',
                 'locale' => 'en',
