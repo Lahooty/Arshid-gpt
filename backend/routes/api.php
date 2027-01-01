@@ -5,9 +5,11 @@ declare(strict_types=1);
 use App\Http\Controllers\Asset\MediaImageOperationsController;
 use App\Http\Controllers\Asset\MediaLibraryController;
 use App\Http\Controllers\Asset\MediaAdminController;
+use App\Http\Controllers\Asset\MediaBulkOperationsController;
 use App\Http\Controllers\Asset\MediaFolderController;
 use App\Http\Controllers\Asset\MediaLibrarySettingsController;
 use App\Http\Controllers\Asset\MediaTransferController;
+use App\Http\Controllers\Asset\MediaUsageController;
 use App\Http\Controllers\Asset\MediaVersionController;
 use App\Http\Controllers\Asset\MediaVideoOperationsController;
 use App\Http\Controllers\Asset\MediaWatermarkPresetController;
@@ -232,10 +234,10 @@ Route::prefix('v1')->middleware('web')->group(function (): void {
                     ->middleware('media_permission:assets.view')->name('media.assets.index');
                 Route::post('/assets', [MediaLibraryController::class, 'upload'])
                     ->middleware(['media_permission:assets.create', 'throttle:30,1'])->name('media.assets.store');
-                Route::post('/assets/bulk-delete', [MediaLibraryController::class, 'bulkDelete'])->middleware('media_permission:assets.delete')->name('media.assets.bulk-delete');
-                Route::post('/assets/bulk-restore', [MediaLibraryController::class, 'bulkRestore'])->middleware('media_permission:assets.restore')->name('media.assets.bulk-restore');
-                Route::post('/assets/bulk-purge', [MediaLibraryController::class, 'bulkPurge'])->middleware('media_permission:assets.purge')->name('media.assets.bulk-purge');
-                Route::post('/assets/bulk-move', [MediaLibraryController::class, 'bulkMove'])->middleware('media_permission:assets.update')->name('media.assets.bulk-move');
+                Route::post('/assets/bulk-delete', [MediaBulkOperationsController::class, 'bulkDelete'])->middleware('media_permission:assets.delete')->name('media.assets.bulk-delete');
+                Route::post('/assets/bulk-restore', [MediaBulkOperationsController::class, 'bulkRestore'])->middleware('media_permission:assets.restore')->name('media.assets.bulk-restore');
+                Route::post('/assets/bulk-purge', [MediaBulkOperationsController::class, 'bulkPurge'])->middleware('media_permission:assets.purge')->name('media.assets.bulk-purge');
+                Route::post('/assets/bulk-move', [MediaBulkOperationsController::class, 'bulkMove'])->middleware('media_permission:assets.update')->name('media.assets.bulk-move');
                 Route::post('/assets/bulk-transfer-to-site', [MediaTransferController::class, 'bulkTransferToSite'])->middleware('media_permission:assets.manage')->name('media.assets.bulk-transfer-to-site');
                 Route::post('/assets/bulk-transfer-to-user', [MediaTransferController::class, 'bulkTransferToUser'])->middleware('media_permission:assets.manage')->name('media.assets.bulk-transfer-to-user');
                 Route::get('/assets/{assetId}/versions', [MediaVersionController::class, 'versionHistory'])
@@ -268,9 +270,9 @@ Route::prefix('v1')->middleware('web')->group(function (): void {
                     ->whereNumber('assetId')->middleware('media_permission:assets.manage')->name('media.assets.transfer-to-user');
                 Route::post('/assets/{assetId}/transfer-to-site', [MediaTransferController::class, 'transferToSite'])
                     ->whereNumber('assetId')->middleware('media_permission:assets.manage')->name('media.assets.transfer-to-site');
-                Route::get('/assets/{assetId}/usages', [MediaLibraryController::class, 'usageHistory'])
+                Route::get('/assets/{assetId}/usages', [MediaUsageController::class, 'usageHistory'])
                     ->whereNumber('assetId')->middleware('media_permission:assets.view')->name('media.assets.usages.index');
-                Route::post('/assets/{assetId}/usages/alt', [MediaLibraryController::class, 'saveUsageAlt'])
+                Route::post('/assets/{assetId}/usages/alt', [MediaUsageController::class, 'saveUsageAlt'])
                     ->whereNumber('assetId')->middleware('media_permission:assets.update')->name('media.assets.usages.alt');
                 Route::get('/assets/{assetId}/download', [MediaLibraryController::class, 'download'])
                     ->whereNumber('assetId')->middleware('media_permission:assets.view')->name('media.assets.download');
