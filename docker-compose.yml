@@ -94,6 +94,11 @@ services:
   clamav:
     image: clamav/clamav:1.5
     restart: unless-stopped
+    environment:
+      CLAMD_CONF_StreamMaxLength: 512M
+      CLAMD_CONF_MaxFileSize: 512M
+      CLAMD_CONF_MaxScanSize: 512M
+      CLAMD_CONF_ReadTimeout: 300
     healthcheck:
       test: ["CMD-SHELL", "clamdscan --ping=1 --host=127.0.0.1 || exit 1"]
       interval: 30s
