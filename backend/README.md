@@ -9,7 +9,7 @@
 
 ## About Laravel
 
-Laravel is a web application framework used as the backend foundation for Arshida.
+Laravel is the web application framework used as the backend foundation for Arshida.
 
 ## Phase 3 — Identity, Users & Access
 
@@ -36,9 +36,12 @@ Changes must preserve the modular-monolith boundaries and pass CI.
 
 The project remains licensed under the MIT license.
 
-
 ## Architecture status update — 2027-01-01
 
 The current product target is a **single installation with one website and one application database**. Multi-tenancy and multi-site hosting are not supported product capabilities. A single installation still supports multiple users, roles, groups, permissions, content authors, and site administrators; these must not be removed as part of tenant-scope cleanup.
 
 Legacy tenant-scoped schemas are converted through forward-only, data-preserving migrations. Conversion must preflight uniqueness collisions and stop without deleting or arbitrarily selecting rows. The tenant discriminator columns and tenant-leading indexes may be removed only after equivalent installation-wide constraints and indexes are established. Historical content, audit records, media, and delivery history must be retained.
+
+## Controlled real-world testing
+
+See [the staging and real-world testing handover](docs/real-world-testing-handover.md) for the verified backend baseline, infrastructure requirements, deployment sequence, test matrix, stop conditions, and remaining release boundaries.
