@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Modules\Url\Infrastructure\Persistence;
 
 use DateTimeImmutable;
+use Illuminate\Support\Facades\DB;
 use Modules\Url\Domain\Url\Slug;
 use Modules\Url\Domain\Url\UrlIdentity;
 use Modules\Url\Domain\Url\UrlIdentityRepository;
@@ -40,6 +41,13 @@ final class EloquentUrlIdentityRepository implements UrlIdentityRepository
         return $model === null ? null : $this->map($model);
     }
 
+    public function findByIdForUpdate(string $id): ?UrlIdentity
+    {
+        $model = UrlIdentityModel::query()->whereKey($id)->lockForUpdate()->first();
+
+        return $model === null ? null : $this->map($model);
+    }
+
     public function findByCanonicalPath(string $path): ?UrlIdentity
     {
         $model = UrlIdentityModel::query()->where('canonical_path', $path)->first();
@@ -66,6 +74,36 @@ final class EloquentUrlIdentityRepository implements UrlIdentityRepository
         $model = UrlIdentityModel::query()->where('content_type', $contentType)->where('content_id', $contentId)->first();
 
         return $model === null ? null : $this->map($model);
+    }
+
+    public function findByContentIdentityForUpdate(string $contentType, string $contentId): ?UrlIdentity
+    {
+        $model = UrlIdentityModel::query()
+            ->where('content_type', $contentType)
+            ->where('content_id', $contentId)
+            ->lockForUpdate()
+            ->first();
+
+        return $model === null ? null : $this->map($model);
+    }
+
+    public function recordContentTombstone(string $contentType, string $contentId): void
+    {
+        $now = now();
+        DB::table('url_content_tombstones')->insertOrIgnore([
+            'content_type' => $contentType,
+            'content_id' => $contentId,
+            'deleted_at' => $now,
+            'created_at' => $now,
+            'updated_at' => $now,
+        ]);
+        DB::table('url_content_tombstones')
+            ->where('content_type', $contentType)
+            ->where('content_id', $contentId)
+            ->update([
+                'deleted_at' => $now,
+                'updated_at' => $now,
+            ]);
     }
 
     public function indexable(?string $contentType = null): array
