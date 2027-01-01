@@ -15,8 +15,10 @@ final readonly class CreateContentComment
         private SyncContentCommentMediaUsages $mediaUsages,
     ) {}
 
-    /** @param list<int> $attachmentAssetIds */
-    /** @return array<string, mixed> */
+    /**
+     * @param list<int> $attachmentAssetIds
+     * @return array<string, mixed>
+     */
     public function execute(
         string $tenantId,
         int $pageId,
