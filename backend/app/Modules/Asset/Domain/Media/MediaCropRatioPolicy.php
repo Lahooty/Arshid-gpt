@@ -37,8 +37,8 @@ final class MediaCropRatioPolicy
             return false;
         }
 
-        $mode = $cropPolicy['mode'] ?? 'free';
-        if (! in_array($mode, ['free', 'fixed'], true)) {
+        $mode = array_key_exists('mode', $cropPolicy) ? $cropPolicy['mode'] : 'free';
+        if (! is_string($mode) || ! in_array($mode, ['free', 'fixed'], true)) {
             return false;
         }
 
@@ -65,7 +65,7 @@ final class MediaCropRatioPolicy
             return false;
         }
 
-        $mode = $cropPolicy['mode'] ?? 'free';
+        $mode = array_key_exists('mode', $cropPolicy) ? $cropPolicy['mode'] : 'free';
         $configuredRatio = (string) ($cropPolicy['aspect_ratio'] ?? 'original');
         if ($mode === 'fixed' && $configuredRatio !== 'original' && $selectedRatio !== $configuredRatio) {
             return false;
