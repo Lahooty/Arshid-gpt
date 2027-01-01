@@ -1794,59 +1794,61 @@ final class MediaLibraryController extends AbstractMediaLibraryController
 
 
 
-    public function adminUserMediaIndex(Request $request, string $library, CurrentAccount $accounts): JsonResponse
-    {
-        $userId = $this->identity($request, $accounts);
-        abort_unless($this->library($library) === 'user', 404);
 
-        $filters = $request->validate([
-            'q' => ['sometimes', 'string', 'max:160'],
-            'owner' => ['sometimes', 'in:all,mine'],
-            'owner_user_id' => ['sometimes', 'integer', 'min:1'],
-            'type' => ['sometimes', 'in:image,video,audio,document,font,other'],
-            'from' => ['sometimes', 'date'],
-            'to' => ['sometimes', 'date', 'after_or_equal:from'],
-            'status' => ['sometimes', 'string', 'max:40'],
-            'min_size' => ['sometimes', 'integer', 'min:0'],
-            'max_size' => ['sometimes', 'integer', 'min:0', 'gte:min_size'],
-            'sort' => ['sometimes', 'in:created_at,name,size'],
-            'direction' => ['sometimes', 'in:asc,desc'],
-            'per_page' => ['sometimes', 'integer', 'min:1', 'max:100'],
-            'with_deleted' => ['sometimes', 'boolean'],
+
+    public function transferToUser(
+        Request $request,
+        string $library,
+        int|string $assetId,
+        CurrentAccount $accounts,
+        AuthorizationService $authorization,
+        TransferSiteMediaAssetToUser $transfer,
+    ): JsonResponse {
+        $userId = $this->identity($request, $accounts);
+        abort_unless($this->library($library) === 'site', 404);
+        $authorizationContext = $request->attributes->get('authorization_context', []);
+
+        if (! is_array($authorizationContext)
+            || ! $authorization->allowsForContext($userId, 'user_media.assets.manage', $authorizationContext)) {
+
+            return $this->failure('MEDIA_PERMISSION_DENIED', 'برای کتابخانه مقصد مجوز مدیریت رسانه ندارید.', 403);
+        }
+
+        $data = $request->validate([
+            'operation' => ['required', 'in:copy,move'],
+            'folder_id' => ['sometimes', 'nullable', 'integer', 'min:1'],
         ]);
 
-        $query = UserMediaAsset::query()
+        if (($data['folder_id'] ?? null) !== null) {
 
-            ->where('processing_status', '<>', 'transfer_pending');
-
-        if (($filters['with_deleted'] ?? false) === true) {
-            $query->withTrashed();
+            return $this->failure('USER_MEDIA_FOLDERS_DISABLED', 'کتابخانه شخصی پوشه‌بندی ندارد.', 422);
         }
 
-        $ownerId = ($filters['owner'] ?? null) === 'mine'
-            ? $userId
-            : (isset($filters['owner_user_id']) ? (int) $filters['owner_user_id'] : null);
-        if ($ownerId !== null) {
-            $query->where('owner_user_id', $ownerId);
+        $source = SiteMediaAsset::query()->find((int) $assetId);
+
+        if ($source === null) {
+
+            return $this->failure('ASSET_NOT_FOUND', 'فایل موردنظر پیدا نشد.', 404);
         }
 
-        if (isset($filters['status'])) {
-            $query->where('processing_status', $filters['status']);
-        }
+        // A persisted User -> Site lineage is the only authority for restoration ownership.
+        $sourceLineage = DB::table('media_asset_transfer_lineages')
 
-        if (isset($filters['min_size'])) {
-            $query->where('byte_size', '>=', (int) $filters['min_size']);
-        }
+            ->where('destination_library', 'site')
+            ->where('destination_asset_id', (int) $assetId)
+            ->first();
 
-        if (isset($filters['max_size'])) {
-            $query->where('byte_size', '<=', (int) $filters['max_size']);
-        }
+        if ($sourceLineage !== null) {
+            if ($sourceLineage->source_library !== 'user'
+                || $sourceLineage->original_owner_user_id === null
+                || (int) $sourceLineage->original_owner_user_id < 1) {
 
-        if (isset($filters['q']) && trim($filters['q']) !== '') {
-            $query->where('original_name', 'like', '%'.addcslashes(trim($filters['q']), '%_\\\\').'%');
-        }
+                return $this->failure('MEDIA_ORIGINAL_OWNER_UNKNOWN', 'سابقه مالکیت این فایل معتبر نیست؛ بازگردانی متوقف شد.', 409);
+            }
 
-  i        'user_media.assets.restore_original_owner',
+            $destinationOwnerId = (int) $sourceLineage->original_owner_user_id;
+            $canRestoreOriginal = $authorization->allowsForContext($userId,
+                'user_media.assets.restore_original_owner',
                 $authorizationContext,
             );
 
