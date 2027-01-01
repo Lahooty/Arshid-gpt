@@ -79,12 +79,7 @@ final readonly class SaveContentPage
 
             if ($page->id !== null && $page->authorUserId !== null
                 && ($previous === null || $previous->authorUserId !== $page->authorUserId)) {
-                DB::table('content_page_author_history')->insert([
-                    'content_page_id' => $page->id,
-                    'author_user_id' => $page->authorUserId,
-                    'assigned_by_user_id' => $actorUserId,
-                    'assigned_at' => now(),
-                ]);
+                $this->pages->recordAuthorAssignment($page->id, $page->authorUserId, $actorUserId);
             }
 
             if ($page->id !== null && $page->status === 'published'
