@@ -49,25 +49,31 @@ final class OutboxRelay
                     correlationId: $delivery->correlation_id !== null ? (string) $delivery->correlation_id : null,
                     causationId: $delivery->causation_id !== null ? (string) $delivery->causation_id : null,
                 ));
-                DB::table('outbox_deliveries')->where('id', $delivery->delivery_id)
-                    ->where('status', 'processing')->update([
-                        'status' => 'published',
-                        'published_at' => now(),
-                        'last_error' => null,
-                        'updated_at' => now(),
-                    ]);
+                DB::transaction(function () use ($delivery): void {
+                    DB::table('outbox_deliveries')->where('id', $delivery->delivery_id)
+                        ->where('status', 'processing')->update([
+                            'status' => 'published',
+                            'published_at' => now(),
+                            'last_error' => null,
+                            'updated_at' => now(),
+                        ]);
+                    app(OutboxMessageState::class)->refresh((string) $delivery->message_id);
+                });
                 $published++;
             } catch (Throwable $exception) {
                 $attempts = (int) $delivery->attempts;
                 $failed = $attempts >= self::MAX_ATTEMPTS;
                 $backoffSeconds = min(3600, 15 * (2 ** min($attempts, 8)));
-                DB::table('outbox_deliveries')->where('id', $delivery->delivery_id)
-                    ->where('status', 'processing')->update([
-                        'status' => $failed ? 'failed' : $failureStatus,
-                        'available_at' => now()->addSeconds($backoffSeconds),
-                        'last_error' => mb_substr($exception->getMessage(), 0, 4000),
-                        'updated_at' => now(),
-                    ]);
+                DB::transaction(function () use ($delivery, $failed, $failureStatus, $backoffSeconds, $exception): void {
+                    DB::table('outbox_deliveries')->where('id', $delivery->delivery_id)
+                        ->where('status', 'processing')->update([
+                            'status' => $failed ? 'failed' : $failureStatus,
+                            'available_at' => now()->addSeconds($backoffSeconds),
+                            'last_error' => mb_substr($exception->getMessage(), 0, 4000),
+                            'updated_at' => now(),
+                        ]);
+                    app(OutboxMessageState::class)->refresh((string) $delivery->message_id);
+                });
             }
         }
 
@@ -132,6 +138,7 @@ final class OutboxRelay
                     'message.correlation_id',
                     'message.causation_id',
                 ])->get();
+            $messageIds = [];
             foreach ($deliveries as $delivery) {
                 DB::table('outbox_deliveries')->where('id', $delivery->delivery_id)->update([
                     'status' => 'processing',
@@ -140,6 +147,10 @@ final class OutboxRelay
                     'updated_at' => now(),
                 ]);
                 $delivery->attempts = (int) $delivery->attempts + 1;
+                $messageIds[] = (string) $delivery->message_id;
+            }
+            foreach (array_unique($messageIds) as $messageId) {
+                app(OutboxMessageState::class)->refresh($messageId);
             }
 
             return $deliveries->all();
