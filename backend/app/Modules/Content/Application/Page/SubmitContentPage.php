@@ -5,10 +5,11 @@ declare(strict_types=1);
 namespace Modules\Content\Application\Page;
 
 use Illuminate\Support\Facades\DB;
+use Modules\Content\Domain\Page\ContentPageLifecyclePolicy;
 
 final readonly class SubmitContentPage
 {
-    public function __construct() {}
+    public function __construct(private ContentPageLifecyclePolicy $lifecycle) {}
 
     /** @return array<string, mixed> */
     public function execute(string $tenantId, int $pageId, int $actorUserId): array
@@ -18,7 +19,7 @@ final readonly class SubmitContentPage
             if ($page === null) {
                 abort(404, 'Page not found.');
             }
-            if ($page->status !== 'draft') {
+            if (! $this->lifecycle->canSubmit((string) $page->status)) {
                 abort(409, 'Only draft content can be submitted. Return rejected content to draft before resubmitting.');
             }
             $from = (string) $page->status;
