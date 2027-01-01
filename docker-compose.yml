@@ -1,6 +1,8 @@
 services:
   app:
     build: ./backend
+    env_file:
+      - ./backend/.env
     restart: unless-stopped
     environment:
       DB_HOST: postgres
@@ -23,6 +25,8 @@ services:
 
   event-scheduler:
     build: ./backend
+    env_file:
+      - ./backend/.env
     working_dir: /var/www/html
     command: ["php", "artisan", "schedule:work"]
     restart: unless-stopped
@@ -44,6 +48,8 @@ services:
 
   queue-worker:
     build: ./backend
+    env_file:
+      - ./backend/.env
     working_dir: /var/www/html
     command:
       - php
