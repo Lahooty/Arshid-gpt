@@ -143,14 +143,18 @@ final class OutboxRelayTest extends TestCase
     {
         Event::fake([IntegrationEventPublished::class]);
 
-        $deliveryId = $this->createDueDelivery();
+        $correlationId = (string) Str::uuid();
+        $causationId = (string) Str::uuid();
+        $deliveryId = $this->createDueDelivery($correlationId, $causationId);
         $published = app(OutboxRelay::class)->relay();
 
         self::assertSame(1, $published);
         self::assertSame('published', DB::table('outbox_deliveries')->where('id', $deliveryId)->value('status'));
         Event::assertDispatched(
             IntegrationEventPublished::class,
-            fn (IntegrationEventPublished $event): bool => $event->deliveryId === $deliveryId,
+            fn (IntegrationEventPublished $event): bool => $event->deliveryId === $deliveryId
+                && $event->correlationId === $correlationId
+                && $event->causationId === $causationId,
         );
     }
 
@@ -456,7 +460,7 @@ final class OutboxRelayTest extends TestCase
         return $deliveryId;
     }
 
-    private function createDueDelivery(): string
+    private function createDueDelivery(?string $correlationId = null, ?string $causationId = null): string
     {
         $messageId = (string) Str::uuid();
         $deliveryId = (string) Str::uuid();
@@ -466,6 +470,8 @@ final class OutboxRelayTest extends TestCase
             'event_type' => 'order.confirmed',
             'schema_version' => 1,
             'payload' => json_encode(['order_id' => 'order-2'], JSON_THROW_ON_ERROR),
+            'correlation_id' => $correlationId,
+            'causation_id' => $causationId,
             'occurred_at' => now()->subMinute(),
             'available_at' => now()->subMinute(),
             'status' => 'pending',
