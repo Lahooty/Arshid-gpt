@@ -6,7 +6,9 @@ namespace Tests\Feature;
 
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 use Modules\Identity\Application\Account\CurrentAccount;
 use Modules\Identity\Application\User\BootstrapOwner;
 use Modules\Settings\Application\Site\SelectSiteType;
@@ -251,4 +253,54 @@ final class ContentCommentsApiTest extends TestCase
 
         $this->actingAs($owner)->getJson('/api/v1/content/pages/'.$pageId.'/comments')->assertOk();
     }
+    public function test_deleting_comments_removes_live_media_usages_but_preserves_history_snapshots(): void
+    {
+        Storage::fake('media_private');
+        [$owner, , $pageId] = $this->createPublishedPage('comments-media-cleanup@example.test');
+
+        $upload = $this->actingAs($owner)->postJson('/api/v1/media/site/assets', [
+            'file' => UploadedFile::fake()->createWithContent('comment-attachment.txt', 'comment attachment'),
+        ])->assertCreated();
+        $assetId = (int) $upload->json('asset.id');
+
+        $parent = $this->actingAs($owner)->postJson('/api/v1/content/pages/'.$pageId.'/comments', [
+            'body' => 'Parent with media',
+            'attachment_asset_ids' => [$assetId],
+        ])->assertCreated();
+        $parentId = (int) $parent->json('comment.id');
+        $this->postJson('/api/v1/content/comments/'.$parentId.'/review', ['decision' => 'approve'])->assertOk();
+
+        $reply = $this->postJson('/api/v1/content/pages/'.$pageId.'/comments', [
+            'body' => 'Reply with media',
+            'parent_comment_id' => $parentId,
+            'attachment_asset_ids' => [$assetId],
+        ])->assertCreated();
+        $replyId = (int) $reply->json('comment.id');
+
+        self::assertSame(2, DB::table('site_media_usages')
+            ->where('content_type', 'content_comment')
+            ->where('asset_id', $assetId)
+            ->count());
+
+        $this->deleteJson('/api/v1/content/comments/'.$parentId)->assertOk();
+
+        self::assertSame(0, DB::table('site_media_usages')
+            ->where('content_type', 'content_comment')
+            ->where('asset_id', $assetId)
+            ->count());
+
+        foreach ([$parentId, $replyId] as $commentId) {
+            $history = DB::table('content_comment_moderation_history')
+                ->where('comment_reference_id', $commentId)
+                ->where('to_status', 'deleted')
+                ->first();
+
+            self::assertNotNull($history);
+            self::assertSame(
+                [$assetId],
+                json_decode((string) $history->attachment_asset_ids_snapshot, true, 512, JSON_THROW_ON_ERROR),
+            );
+        }
+    }
+
 }
