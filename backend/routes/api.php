@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use App\Http\Controllers\Asset\MediaImageOperationsController;
 use App\Http\Controllers\Asset\MediaLibraryController;
+use App\Http\Controllers\Asset\MediaAdminController;
 use App\Http\Controllers\Asset\MediaVideoOperationsController;
 use App\Http\Controllers\Asset\MediaWatermarkPresetController;
 use App\Http\Controllers\Automation\AutomationCampaignController;
@@ -217,11 +218,11 @@ Route::prefix('v1')->middleware('web')->group(function (): void {
                     ->middleware('media_permission:assets.view')->name('media.processing-policy.show');
                 Route::get('/owners', [MediaLibraryController::class, 'siteMediaOwners'])
                     ->middleware('media_permission:assets.view')->name('media.site.owners.index');
-                Route::get('/admin/owners', [MediaLibraryController::class, 'adminUserMediaOwners'])
+                Route::get('/admin/owners', [MediaAdminController::class, 'adminUserMediaOwners'])
                     ->middleware('media_permission:assets.view_all')->name('media.user-assets.admin.owners');
-                Route::get('/admin/assets/{assetId}', [MediaLibraryController::class, 'adminUserMediaShow'])
+                Route::get('/admin/assets/{assetId}', [MediaAdminController::class, 'adminUserMediaShow'])
                     ->whereNumber('assetId')->middleware('media_permission:assets.view_all')->name('media.user-assets.admin.show');
-                Route::get('/admin/assets', [MediaLibraryController::class, 'adminUserMediaIndex'])
+                Route::get('/admin/assets', [MediaAdminController::class, 'adminUserMediaIndex'])
                     ->middleware('media_permission:assets.view_all')->name('media.user-assets.admin.index');
                 Route::get('/assets', [MediaLibraryController::class, 'index'])
                     ->middleware('media_permission:assets.view')->name('media.assets.index');
