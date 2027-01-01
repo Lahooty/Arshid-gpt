@@ -29,12 +29,12 @@ jobs:
       - uses: actions/checkout@v5
       - name: Validate Docker Compose configuration
         run: |
-          printf 'APP_KEY=ci-secret-sentinel\\nDB_DATABASE=arshida\\nDB_USERNAME=arshida\\nDB_PASSWORD=ci-secret-sentinel\\n' > backend/.env
+          printf 'APP_KEY=ci-secret-sentinel\nDB_DATABASE=arshida\nDB_USERNAME=arshida\nDB_PASSWORD=ci-secret-sentinel\n' > backend/.env
           trap 'rm -f backend/.env' EXIT
           docker compose --env-file backend/.env config --quiet
       - name: Build backend runtime image
         run: |
-          printf 'APP_KEY=ci-secret-sentinel\\n' > backend/.env
+          printf 'APP_KEY=ci-secret-sentinel\n' > backend/.env
           trap 'rm -f backend/.env' EXIT
           docker build --tag arshida-backend-ci:latest ./backend
       - name: Verify runtime image excludes local environment secrets
