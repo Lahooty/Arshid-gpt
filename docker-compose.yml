@@ -98,9 +98,9 @@ services:
   postgres:
     image: postgres:16-alpine
     environment:
-      POSTGRES_DB: arshida
-      POSTGRES_USER: arshida
-      POSTGRES_PASSWORD: secret
+      POSTGRES_DB: ${DB_DATABASE:-arshida}
+      POSTGRES_USER: ${DB_USERNAME:-arshida}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD with --env-file backend/.env}
     ports:
       - "127.0.0.1:5432:5432"
     healthcheck:
