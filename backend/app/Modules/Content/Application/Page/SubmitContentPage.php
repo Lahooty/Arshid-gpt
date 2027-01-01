@@ -23,7 +23,7 @@ final readonly class SubmitContentPage
                 'reviewed_by_user_id' => null, 'reviewed_at' => null, 'updated_at' => now(),
             ]);
             DB::table('content_page_moderation_history')->insert([
-                'tenant_id' => $tenantId, 'content_page_id' => $pageId, 'actor_user_id' => $actorUserId,
+                'content_page_id' => $pageId, 'actor_user_id' => $actorUserId,
                 'from_status' => $from, 'to_status' => 'waiting', 'note' => null, 'created_at' => now(),
             ]);
             return ['page_id' => $pageId, 'status' => 'waiting'];

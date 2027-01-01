@@ -29,7 +29,7 @@ final readonly class ReviewContentPage
                 'reviewed_at' => $now, 'updated_at' => $now,
             ]);
             DB::table('content_page_moderation_history')->insert([
-                'tenant_id' => $tenantId, 'content_page_id' => $pageId, 'actor_user_id' => $actorUserId,
+                'content_page_id' => $pageId, 'actor_user_id' => $actorUserId,
                 'from_status' => 'waiting', 'to_status' => $status, 'note' => $normalizedNote, 'created_at' => $now,
             ]);
             if ($status === 'published') {

@@ -28,7 +28,6 @@ final readonly class DeleteContentPage
             }
 
             DB::table('content_page_moderation_history')->insert([
-                'tenant_id' => $tenantId,
                 'content_page_id' => $pageId,
                 'actor_user_id' => $actorUserId,
                 'from_status' => $page->status,

@@ -40,7 +40,6 @@ final readonly class ReviewContentComment
                 'updated_at' => $now,
             ]);
             DB::table('content_comment_moderation_history')->insert([
-                'tenant_id' => $tenantId,
                 'comment_id' => $commentId,
                 'comment_reference_id' => $commentId,
                 'actor_user_id' => $actorUserId,

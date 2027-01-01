@@ -40,7 +40,6 @@ final class EloquentContentPageRepository implements ContentPageRepository
             ? new StoredContentPage
             : StoredContentPage::query()->whereKey($page->id)->firstOrFail();
         $model->fill([
-            'tenant_id' => $page->tenantId,
             'title' => $page->title,
             'slug' => $page->slug,
             'blocks' => $page->blocks,
@@ -121,7 +120,6 @@ final class EloquentContentPageRepository implements ContentPageRepository
         }
 
         DB::table('content_page_ownership_history')->insert([
-            'tenant_id' => $tenantId,
             'content_page_id' => $pageId,
             'previous_owner_user_id' => $previousOwnerId,
             'new_owner_user_id' => $newOwnerUserId,
@@ -156,7 +154,6 @@ final class EloquentContentPageRepository implements ContentPageRepository
             }
 
             DB::table('content_page_ownership_history')->insert([
-                'tenant_id' => $tenantId,
                 'content_page_id' => (int) $page->getKey(),
                 'previous_owner_user_id' => $departingUserId,
                 'new_owner_user_id' => $ownerUserId,
@@ -185,7 +182,6 @@ final class EloquentContentPageRepository implements ContentPageRepository
 
         return new ContentPage(
             id: (int) $model->getKey(),
-            tenantId: (string) $model->tenant_id,
             title: (string) $model->title,
             slug: (string) $model->slug,
             blocks: $blocks,

@@ -61,7 +61,6 @@ final readonly class CreateContentComment
             }
 
             $commentId = (int) DB::table('content_comments')->insertGetId([
-                'tenant_id' => $tenantId,
                 'content_page_id' => $pageId,
                 'content_page_reference_id' => $pageId,
                 'page_title_snapshot' => (string) $page->title,
@@ -78,7 +77,6 @@ final readonly class CreateContentComment
 
             $this->mediaUsages->syncComment($commentId, $attachmentAssetIds);
             DB::table('content_comment_moderation_history')->insert([
-                'tenant_id' => $tenantId,
                 'comment_id' => $commentId,
                 'comment_reference_id' => $commentId,
                 'actor_user_id' => $actorUserId,

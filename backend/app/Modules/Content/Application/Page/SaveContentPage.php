@@ -44,7 +44,6 @@ final readonly class SaveContentPage
 
             $page = $this->pages->save(new ContentPage(
                 id: $pageId,
-                tenantId: $tenantId,
                 title: $attributes['title'],
                 slug: $attributes['slug'],
                 blocks: $attributes['blocks'],
@@ -59,7 +58,6 @@ final readonly class SaveContentPage
 
             if ($previous === null && $page->status === 'published' && $page->id !== null) {
                 DB::table('content_page_moderation_history')->insert([
-                    'tenant_id' => $tenantId,
                     'content_page_id' => $page->id,
                     'actor_user_id' => $actorUserId,
                     'from_status' => 'draft',
@@ -71,7 +69,6 @@ final readonly class SaveContentPage
 
             if ($previous !== null && $previous->status !== $page->status && $page->id !== null) {
                 DB::table('content_page_moderation_history')->insert([
-                    'tenant_id' => $tenantId,
                     'content_page_id' => $page->id,
                     'actor_user_id' => $actorUserId,
                     'from_status' => $previous->status,
@@ -88,7 +85,6 @@ final readonly class SaveContentPage
             if ($page->id !== null && $page->authorUserId !== null
                 && ($previous === null || $previous->authorUserId !== $page->authorUserId)) {
                 DB::table('content_page_author_history')->insert([
-                    'tenant_id' => $tenantId,
                     'content_page_id' => $page->id,
                     'author_user_id' => $page->authorUserId,
                     'assigned_by_user_id' => $actorUserId,

@@ -11,7 +11,6 @@ final readonly class ContentPage
     /** @param list<mixed> $blocks */
     public function __construct(
         public ?int $id,
-        public string $tenantId,
         public string $title,
         public string $slug,
         public array $blocks,
@@ -23,8 +22,8 @@ final readonly class ContentPage
         public ?string $reviewedAt = null,
         public ?string $submittedAt = null,
     ) {
-        if (trim($title) === '' || trim($tenantId) === '') {
-            throw new InvalidArgumentException('A page requires a tenant and a title.');
+        if (trim($title) === '') {
+            throw new InvalidArgumentException('A page requires a title.');
         }
         if (! preg_match('/^[a-z0-9]+(?:-[a-z0-9]+)*$/', $slug)) {
             throw new InvalidArgumentException('Page slugs must be lowercase URL-safe segments.');
