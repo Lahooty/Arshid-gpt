@@ -11,7 +11,7 @@ use Modules\Content\Domain\Page\ContentPage;
 use Modules\Content\Domain\Page\ContentPageLifecyclePolicy;
 use Modules\Content\Integration\Events\ContentPagePublished;
 use Modules\Content\Integration\Events\ContentPageUnpublished;
-use Modules\Identity\Application\Authorization\AuthorizationService;
+use Modules\Identity\Integration\Contracts\PermissionAuthorizer;
 
 final readonly class SaveContentPage
 {
@@ -19,7 +19,7 @@ final readonly class SaveContentPage
         private ContentPageRepository $pages,
         private EventBus $events,
         private ContentPageMediaUsageManager $mediaUsages,
-        private AuthorizationService $authorization,
+        private PermissionAuthorizer $authorization,
         private ContentPageLifecyclePolicy $lifecycle,
     ) {}
 
