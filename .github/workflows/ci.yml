@@ -100,22 +100,9 @@ jobs:
           DB_PASSWORD: secret
           REDIS_HOST: 127.0.0.1
         run: php artisan migrate --force
-      - name: Pint (format)
+      - name: Pint (lint)
         working-directory: backend
-        run: vendor/bin/pint
-      - name: Upload formatted backend source
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: pint-formatted-backend
-          path: |
-            backend/
-            !backend/vendor/
-            !backend/.env
-            !backend/storage/
-            !backend/bootstrap/cache/
-          if-no-files-found: error
-          retention-days: 1
+        run: vendor/bin/pint --test --format=checkstyle
       - name: PHPStan (static analysis)
         working-directory: backend
         run: vendor/bin/phpstan analyse --no-progress
