@@ -60,7 +60,7 @@ final readonly class DeleteMember
                 DB::table('personal_access_tokens')->where('tokenable_type', User::class)->where('tokenable_id', $targetUserId)->delete();
             }
             DB::table('identity_activity_logs')->insert([
-                'tenant_id' => $installationKey, 'actor_user_id' => $actorUserId, 'target_user_id' => $targetUserId,
+                'actor_user_id' => $actorUserId, 'target_user_id' => $targetUserId,
                 'event_key' => 'identity.user.deactivated',
                 'metadata' => json_encode([
                     'previous_status' => $user->status, 'new_status' => 'deleted',

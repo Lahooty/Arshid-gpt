@@ -61,7 +61,6 @@ final class ProcessingPolicyController extends Controller
                 'updated_at' => now(),
             ]], ['event_type'], ['mode', 'updated_at']);
             DB::table('identity_activity_logs')->insert([
-                'tenant_id' => 'primary',
                 'actor_user_id' => (int) $request->user()->getAuthIdentifier(),
                 'target_user_id' => null,
                 'event_key' => 'integrations.processing_policy.updated',

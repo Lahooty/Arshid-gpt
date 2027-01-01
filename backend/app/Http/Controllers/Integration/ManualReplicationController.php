@@ -92,8 +92,6 @@ final class ManualReplicationController extends Controller
     private function audit(Request $request, string $eventKey, array $metadata): void
     {
         DB::table('identity_activity_logs')->insert([
-            // Legacy audit-log compatibility field; outbox data is installation-wide.
-            'tenant_id' => 'primary',
             'actor_user_id' => (int) $request->user()->getAuthIdentifier(),
             'target_user_id' => null,
             'event_key' => $eventKey,
