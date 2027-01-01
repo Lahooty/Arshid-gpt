@@ -601,6 +601,49 @@ final class MediaAssetPurgeRecoveryTest extends TestCase
         self::assertDatabaseMissing('site_media_assets', ['id' => $assetId]);
     }
 
+    public function test_missing_asset_with_empty_manifest_is_blocked_not_marked_completed(): void
+    {
+        [$owner] = $this->owner('media-purge-empty-manifest@example.com');
+        $operationKey = (string) Str::uuid();
+        $assetId = 987654322;
+
+        DB::table('media_asset_purge_operations')->insert([
+            'id' => (string) Str::uuid(),
+            'operation_key' => $operationKey,
+            'library' => 'site',
+            'owner_user_id' => null,
+            'asset_id' => $assetId,
+            'request_id' => 'empty-manifest-test',
+            'actor_user_id' => (int) $owner->id,
+            'bypass_retention' => true,
+            'status' => 'retryable',
+            'path_manifest' => json_encode([], JSON_THROW_ON_ERROR),
+            'deleted_paths' => json_encode([], JSON_THROW_ON_ERROR),
+            'attempts' => 1,
+            'available_at' => now(),
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        (new PurgeMediaAsset(
+            'site',
+            (int) $owner->id,
+            $assetId,
+            'empty-manifest-test',
+            operationKey: $operationKey,
+        ))->handle();
+
+        self::assertDatabaseHas('media_asset_purge_operations', [
+            'operation_key' => $operationKey,
+            'status' => 'blocked',
+            'last_error' => 'The asset is missing and its purge manifest is empty; physical deletion cannot be verified.',
+        ]);
+        self::assertDatabaseMissing('media_asset_purge_operations', [
+            'operation_key' => $operationKey,
+            'status' => 'completed',
+        ]);
+    }
+
     public function test_malformed_manifest_does_not_mark_missing_asset_purge_as_completed(): void
     {
         [$owner] = $this->owner('media-purge-malformed-manifest@example.com');
