@@ -18,6 +18,7 @@ use Modules\Asset\Infrastructure\Persistence\Models\UserMediaAsset;
 use Modules\Identity\Application\Account\CurrentAccount;
 use Modules\Identity\Application\Person\PersistPerson;
 use Modules\Identity\Application\Person\RegisterPersonEmailIdentity;
+use Modules\Content\Integration\Contracts\DepartingMemberContent;
 use Modules\Identity\Application\User\DeleteMember;
 use Modules\Identity\Application\User\ReplaceUserRole;
 use Modules\Identity\Application\User\SidGenerator;
@@ -194,7 +195,7 @@ final class UserManagementController extends Controller
         return response()->json(['user' => $result]);
     }
 
-    public function deletionPreview(Request $request, int $userId, CurrentAccount $accounts): JsonResponse
+    public function deletionPreview(Request $request, int $userId, CurrentAccount $accounts, DepartingMemberContent $content): JsonResponse
     {
         $installation = $accounts->forUser((int) $request->user()->getAuthIdentifier());
         abort_if($installation === null, 403, 'Installation access denied.');
@@ -209,12 +210,9 @@ final class UserManagementController extends Controller
         abort_unless(in_array($user->status, ['active', 'suspended'], true), 409, 'This user is not eligible for deactivation.');
         $isActiveSuperAdmin = DB::table('identity_super_admins')->where('user_id', $userId)->where('status', 'active')->exists();
         abort_if($isActiveSuperAdmin && $ownerId !== $actorUserId, 403, 'Only the installation Owner can deactivate an active Super Admin.');
-        $contentCount = DB::table('content_pages')->where(static function ($query) use ($userId): void {
-            $query->where('current_owner_user_id', $userId)->orWhere(static function ($fallback) use ($userId): void {
-                $fallback->whereNull('current_owner_user_id')->where('author_user_id', $userId);
-            });
-        })->count();
-        $commentCount = DB::table('content_comments')->where('author_user_id', $userId)->whereNull('deleted_at')->count();
+        $impact = $content->deletionImpact($userId);
+        $contentCount = $impact['content_pages'];
+        $commentCount = $impact['comments'];
         $phrase = Str::upper(Str::random(10));
         $expiresAt = now()->addMinutes(10);
         $token = Crypt::encryptString(json_encode([
