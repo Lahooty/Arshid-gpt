@@ -6,13 +6,13 @@ namespace Modules\Content\Application\Comment;
 
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
-use Modules\Asset\Application\Services\SyncContentCommentMediaUsages;
+use Modules\Asset\Integration\Contracts\ContentCommentMediaUsageManager;
 
 final readonly class CreateContentComment
 {
     public function __construct(
         private GetContentComments $comments,
-        private SyncContentCommentMediaUsages $mediaUsages,
+        private ContentCommentMediaUsageManager $mediaUsages,
     ) {}
 
     /**
