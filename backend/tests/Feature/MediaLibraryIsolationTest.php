@@ -102,7 +102,7 @@ final class MediaLibraryIsolationTest extends TestCase
 
         $userAssetId = (int) $transfer->json('asset.id');
         $destination = DB::table('user_media_assets')
-            
+
             ->where('id', $userAssetId)
             ->first();
 
@@ -173,7 +173,7 @@ final class MediaLibraryIsolationTest extends TestCase
 
         self::assertSame((int) $owner->id, $backMetadata['transferred_from']['original_owner_user_id'] ?? null);
         self::assertSame((int) $owner->id, (int) DB::table('media_asset_transfer_lineages')
-            
+
             ->where('destination_library', 'site')
             ->where('destination_asset_id', $backToSiteAssetId)
             ->value('original_owner_user_id'));
@@ -296,7 +296,7 @@ final class MediaLibraryIsolationTest extends TestCase
 
         $siteAssetId = (int) $transfer->json('asset.id');
         $destination = DB::table('site_media_assets')
-            
+
             ->where('id', $siteAssetId)
             ->first();
 

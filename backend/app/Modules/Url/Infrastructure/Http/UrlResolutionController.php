@@ -38,7 +38,10 @@ final readonly class UrlResolutionController
     public function fallback(string $contentType, string $publicId): Response
     {
         $identity = $this->identities->findByPublicId($contentType, $publicId);
-        if ($identity !== null) return redirect($identity->canonicalPath(), 301);
+        if ($identity !== null) {
+            return redirect($identity->canonicalPath(), 301);
+        }
+
         return $this->resolvePath(sprintf('/%s/%s', $contentType, $publicId));
     }
 
@@ -49,7 +52,9 @@ final readonly class UrlResolutionController
         // request here would discard the very path shape being resolved.
         $sourcePath = rawurldecode('/'.ltrim($path, '/'));
         $normalized = '/'.trim($sourcePath, '/');
-        if (str_ends_with($sourcePath, '/') && $normalized !== '/') $normalized .= '/';
+        if (str_ends_with($sourcePath, '/') && $normalized !== '/') {
+            $normalized .= '/';
+        }
 
         return $this->resolvePath($normalized);
     }
@@ -60,17 +65,25 @@ final readonly class UrlResolutionController
         if ($identity === null) {
             $alternatePath = str_ends_with($path, '/') ? rtrim($path, '/') : $path.'/';
             $alternateIdentity = $this->identities->findByCanonicalPath($alternatePath);
-            if ($alternateIdentity !== null) return redirect($alternateIdentity->canonicalPath(), 301);
+            if ($alternateIdentity !== null) {
+                return redirect($alternateIdentity->canonicalPath(), 301);
+            }
         }
-        if ($identity !== null) return $this->renderIdentity($identity);
+        if ($identity !== null) {
+            return $this->renderIdentity($identity);
+        }
 
         $redirect = $this->redirects->findBySourcePath($path);
-        if ($redirect !== null) return redirect($redirect->destinationPath, $redirect->statusCode);
+        if ($redirect !== null) {
+            return redirect($redirect->destinationPath, $redirect->statusCode);
+        }
         $segments = array_values(array_filter(explode('/', trim($path, '/'))));
         $publicId = end($segments);
         if (is_string($publicId) && preg_match('/^[0-9A-HJKMNP-TV-Z]{26}$/', $publicId)) {
             $identity = $this->identities->findByPublicIdAnyType($publicId);
-            if ($identity !== null && $path !== $identity->canonicalPath()) return redirect($identity->canonicalPath(), 301);
+            if ($identity !== null && $path !== $identity->canonicalPath()) {
+                return redirect($identity->canonicalPath(), 301);
+            }
         }
         abort(404);
     }
@@ -81,7 +94,9 @@ final readonly class UrlResolutionController
             ->where('content_type', $identity->contentType)
             ->where('content_id', $identity->contentId)
             ->exists();
-        if ($deleted) return response()->json(['error' => 'content_gone'], 410);
+        if ($deleted) {
+            return response()->json(['error' => 'content_gone'], 410);
+        }
 
         return response()->json([
             'canonical_url' => $identity->canonicalPath(),

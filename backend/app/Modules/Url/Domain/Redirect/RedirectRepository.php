@@ -7,5 +7,6 @@ namespace Modules\Url\Domain\Redirect;
 interface RedirectRepository
 {
     public function save(Redirect $redirect): void;
+
     public function findBySourcePath(string $sourcePath): ?Redirect;
 }

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Feature\Identity;
 
+use App\Models\User;
 use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
@@ -70,7 +71,7 @@ final class SingleAccountIdentityInvariantTest extends TestCase
             'password',
             SiteCountryCode::AZ,
         );
-        $other = \App\Models\User::factory()->create();
+        $other = User::factory()->create();
 
         $this->expectException(QueryException::class);
 

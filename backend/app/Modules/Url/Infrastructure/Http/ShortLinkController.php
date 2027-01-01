@@ -15,9 +15,14 @@ final readonly class ShortLinkController
     public function resolve(string $code): RedirectResponse
     {
         $shortLink = $this->shortLinks->findByCode($code);
-        if ($shortLink === null) abort(404);
+        if ($shortLink === null) {
+            abort(404);
+        }
         $identity = $this->identities->findById($shortLink->urlIdentityId);
-        if ($identity === null) abort(404);
+        if ($identity === null) {
+            abort(404);
+        }
+
         return redirect($identity->canonicalPath(), 302);
     }
 }

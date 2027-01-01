@@ -13,6 +13,7 @@ final class EloquentSiteUrlSettingsRepository implements SiteUrlSettingsReposito
     public function get(): UrlSettings
     {
         $settings = SiteUrlSetting::query()->orderBy('id')->first() ?? new SiteUrlSetting;
+
         return UrlSettings::fromArray([
             'homepage_path' => $settings->homepage_path ?? '/',
             'patterns' => $settings->patterns_json,

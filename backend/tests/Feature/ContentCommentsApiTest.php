@@ -88,7 +88,7 @@ final class ContentCommentsApiTest extends TestCase
             'id' => $commentId,
         ]);
         self::assertSame(5, DB::table('content_comment_moderation_history')
-            
+
             ->where('comment_reference_id', $commentId)
             ->count());
     }

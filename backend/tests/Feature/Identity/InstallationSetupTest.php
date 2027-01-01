@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Feature\Identity;
 
+use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
@@ -82,7 +83,7 @@ final class InstallationSetupTest extends TestCase
 
     public function test_setup_refuses_to_claim_ownership_when_legacy_users_already_exist(): void
     {
-        \App\Models\User::factory()->create([
+        User::factory()->create([
             'email' => 'legacy-user@example.test',
         ]);
 

@@ -21,9 +21,12 @@ final readonly class SitemapService
     public function contentTypes(): array
     {
         $types = [];
-        foreach ($this->identities->indexable() as $identity) $types[$identity->contentType] = true;
+        foreach ($this->identities->indexable() as $identity) {
+            $types[$identity->contentType] = true;
+        }
         $types = array_keys($types);
         sort($types);
+
         return $types;
     }
 }

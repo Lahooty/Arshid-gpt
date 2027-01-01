@@ -77,6 +77,7 @@ final class OutboxMessageWriter
                 if ($existingId === null) {
                     throw new LogicException('Outbox message could not be persisted.');
                 }
+
                 return (string) $existingId;
             }
         }
@@ -124,6 +125,7 @@ final class OutboxMessageWriter
                 }
             });
         }
+
         return $id;
     }
 }

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Feature;
 
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Uri;
 use Modules\Settings\Application\Url\SiteUrlSettingsRepository;
 use Modules\Settings\Domain\Url\UrlSettings;
 use Modules\Url\Application\UrlIdentityService;
@@ -20,11 +21,11 @@ final class TenantUrlTrailingSlashResolutionTest extends TestCase
      * requests impossible to exercise through get() unless the raw path is
      * preserved before Symfony creates the request.
      *
-     * @param  string|\Illuminate\Support\Uri  $uri
+     * @param string|Uri $uri
      */
     protected function prepareUrlForRequest($uri)
     {
-        $uri = $uri instanceof \Illuminate\Support\Uri ? $uri->value() : $uri;
+        $uri = $uri instanceof Uri ? $uri->value() : $uri;
 
         if (str_starts_with($uri, '/')) {
             return rtrim(url('/'), '/').$uri;

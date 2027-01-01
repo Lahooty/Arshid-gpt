@@ -42,6 +42,7 @@ final readonly class UrlIdentityService
             schema: $schema, urlPattern: $pattern, components: $components,
         );
         $this->identities->save($identity);
+
         return $identity;
     }
 
@@ -51,13 +52,17 @@ final readonly class UrlIdentityService
             $settings = $this->urlSettings->get();
             $pagePattern = $settings->patterns['page'] ?? '/{slug}';
             $identityPattern = rtrim($pagePattern, '/').'/{public_id}';
-            if ($settings->trailingSlashPolicy === 'always') $identityPattern = rtrim($identityPattern, '/').'/';
+            if ($settings->trailingSlashPolicy === 'always') {
+                $identityPattern = rtrim($identityPattern, '/').'/';
+            }
             $identity = $this->identities->findByContentIdentity('page', $contentId);
             if ($identity === null) {
                 return $this->register('page', $contentId, $slug, true, $seoTitle, urlPattern: $identityPattern, lowercaseSlug: $settings->lowercaseSlugs);
             }
             $configuredPattern = UrlPattern::fromString($identityPattern);
-            if ($identity->urlPattern->template !== $configuredPattern->template) $identity = $this->changePattern($identity->id, $identityPattern);
+            if ($identity->urlPattern->template !== $configuredPattern->template) {
+                $identity = $this->changePattern($identity->id, $identityPattern);
+            }
             if ($identity->slug->value !== Slug::fromString($slug, $settings->lowercaseSlugs)->value) {
                 $identity = $this->changeSlug($identity->id, $slug, $settings->redirectOnSlugChange, $settings->lowercaseSlugs);
             }
@@ -66,6 +71,7 @@ final readonly class UrlIdentityService
             $identity->robots = null;
             $identity->lastModifiedAt = new DateTimeImmutable;
             $this->identities->save($identity);
+
             return $identity;
         });
     }
@@ -74,8 +80,12 @@ final readonly class UrlIdentityService
     {
         DB::transaction(function () use ($contentId): void {
             $identity = $this->identities->findByContentIdentity('page', $contentId);
-            if ($identity === null) return;
-            $identity->isIndexable = false; $identity->robots = 'noindex, nofollow'; $identity->lastModifiedAt = new DateTimeImmutable;
+            if ($identity === null) {
+                return;
+            }
+            $identity->isIndexable = false;
+            $identity->robots = 'noindex, nofollow';
+            $identity->lastModifiedAt = new DateTimeImmutable;
             $this->identities->save($identity);
         });
     }
@@ -88,8 +98,12 @@ final readonly class UrlIdentityService
                 ['content_type' => 'page', 'content_id' => $contentId],
                 ['deleted_at' => now(), 'updated_at' => now(), 'created_at' => now()],
             );
-            if ($identity === null) return;
-            $identity->isIndexable = false; $identity->robots = 'noindex, nofollow'; $identity->lastModifiedAt = new DateTimeImmutable;
+            if ($identity === null) {
+                return;
+            }
+            $identity->isIndexable = false;
+            $identity->robots = 'noindex, nofollow';
+            $identity->lastModifiedAt = new DateTimeImmutable;
             $this->identities->save($identity);
         });
     }
@@ -98,11 +112,16 @@ final readonly class UrlIdentityService
     {
         return DB::transaction(function () use ($id, $newSlug, $createRedirect, $lowercase): UrlIdentity {
             $identity = $this->identities->findById($id);
-            if ($identity === null) throw new ResourceNotFoundException('URL identity not found.');
+            if ($identity === null) {
+                throw new ResourceNotFoundException('URL identity not found.');
+            }
             $oldPath = $identity->changeSlug(Slug::fromString($newSlug, $lowercase));
             $newPath = $identity->canonicalPath();
-            if ($createRedirect) $this->recordRedirect($identity, $oldPath, $newPath);
+            if ($createRedirect) {
+                $this->recordRedirect($identity, $oldPath, $newPath);
+            }
             $this->identities->save($identity);
+
             return $identity;
         });
     }
@@ -112,25 +131,33 @@ final readonly class UrlIdentityService
     {
         return DB::transaction(function () use ($id, $newPattern, $components): UrlIdentity {
             $identity = $this->identities->findById($id);
-            if ($identity === null) throw new ResourceNotFoundException('URL identity not found.');
+            if ($identity === null) {
+                throw new ResourceNotFoundException('URL identity not found.');
+            }
             $oldPath = $identity->canonicalPath();
             $identity->changePattern(UrlPattern::fromString($newPattern), $components);
             $newPath = $identity->canonicalPath();
             $this->recordRedirect($identity, $oldPath, $newPath);
             $identity->lastModifiedAt = new DateTimeImmutable;
             $this->identities->save($identity);
+
             return $identity;
         });
     }
 
     private function recordRedirect(UrlIdentity $identity, string $oldPath, string $newPath): void
     {
-        if ($oldPath === $newPath) return;
+        if ($oldPath === $newPath) {
+            return;
+        }
         $existing = $this->redirects->findBySourcePath($oldPath);
         if ($existing === null) {
             $this->redirects->save(new Redirect((string) Str::uuid(), $oldPath, $newPath, 301, $identity->id));
+
             return;
         }
-        if ($existing->destinationPath !== $newPath) throw new ConflictException('Redirect conflict detected; existing redirect history was not overwritten.');
+        if ($existing->destinationPath !== $newPath) {
+            throw new ConflictException('Redirect conflict detected; existing redirect history was not overwritten.');
+        }
     }
 }

@@ -8,6 +8,7 @@ use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 use Tests\TestCase;
 
 final class ChangeUserGroupTest extends TestCase
@@ -71,15 +72,15 @@ final class ChangeUserGroupTest extends TestCase
         self::assertSame('2026-10-07', $member->created_at->toDateString());
         self::assertSame('2026-10-09 14:35:00', $member->updated_at->format('Y-m-d H:i:s'));
         self::assertDatabaseHas('identity_user_groups', ['user_id' => $member->id, 'group_id' => $groupId]);
-        self::assertFalse(\Illuminate\Support\Facades\Schema::hasColumn('identity_groups', 'tenant_id'));
-        self::assertFalse(\Illuminate\Support\Facades\Schema::hasColumn('identity_user_groups', 'tenant_id'));
-        self::assertFalse(\Illuminate\Support\Facades\Schema::hasColumn('identity_user_groups', 'membership_id'));
-        self::assertFalse(\Illuminate\Support\Facades\Schema::hasColumn('identity_group_roles', 'tenant_id'));
-        self::assertFalse(\Illuminate\Support\Facades\Schema::hasColumn('identity_roles', 'tenant_id'));
-        self::assertFalse(\Illuminate\Support\Facades\Schema::hasColumn('identity_user_roles', 'membership_id'));
-        self::assertFalse(\Illuminate\Support\Facades\Schema::hasColumn('identity_user_permission_overrides', 'tenant_id'));
-        self::assertFalse(\Illuminate\Support\Facades\Schema::hasColumn('identity_super_admins', 'tenant_id'));
-        self::assertFalse(\Illuminate\Support\Facades\Schema::hasColumn('identity_authority_audit_events', 'tenant_id'));
+        self::assertFalse(Schema::hasColumn('identity_groups', 'tenant_id'));
+        self::assertFalse(Schema::hasColumn('identity_user_groups', 'tenant_id'));
+        self::assertFalse(Schema::hasColumn('identity_user_groups', 'membership_id'));
+        self::assertFalse(Schema::hasColumn('identity_group_roles', 'tenant_id'));
+        self::assertFalse(Schema::hasColumn('identity_roles', 'tenant_id'));
+        self::assertFalse(Schema::hasColumn('identity_user_roles', 'membership_id'));
+        self::assertFalse(Schema::hasColumn('identity_user_permission_overrides', 'tenant_id'));
+        self::assertFalse(Schema::hasColumn('identity_super_admins', 'tenant_id'));
+        self::assertFalse(Schema::hasColumn('identity_authority_audit_events', 'tenant_id'));
 
         Carbon::setTestNow();
     }

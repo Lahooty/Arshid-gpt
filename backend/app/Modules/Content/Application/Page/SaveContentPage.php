@@ -7,10 +7,10 @@ namespace Modules\Content\Application\Page;
 use App\Infrastructure\EventBus\EventBus;
 use Illuminate\Support\Facades\DB;
 use Modules\Asset\Application\Services\SyncContentPageMediaUsages;
-use Modules\Identity\Application\Authorization\AuthorizationService;
 use Modules\Content\Domain\Page\ContentPage;
 use Modules\Content\Integration\Events\ContentPagePublished;
 use Modules\Content\Integration\Events\ContentPageUnpublished;
+use Modules\Identity\Application\Authorization\AuthorizationService;
 
 final readonly class SaveContentPage
 {

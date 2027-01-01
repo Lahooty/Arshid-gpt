@@ -10,8 +10,8 @@ use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Modules\Identity\Application\User\BootstrapOwner;
@@ -85,7 +85,7 @@ final class UserManagementApiTest extends TestCase
     {
         $owner = app(BootstrapOwner::class)->execute('Group Owner', 'group-owner@example.test', 'password', SiteCountryCode::AZ);
         $member = User::factory()->create(['name' => 'Grouped Member', 'email' => 'grouped-member@example.test']);
-                $role = $this->actingAs($owner)->postJson('/api/v1/identity/roles', [
+        $role = $this->actingAs($owner)->postJson('/api/v1/identity/roles', [
             'name' => 'Content Editor',
             'permissions' => [['key' => 'identity.members.view', 'effect' => 'allow']],
         ])->assertCreated()->json();
@@ -127,7 +127,7 @@ final class UserManagementApiTest extends TestCase
             'username' => 'profilemember',
             'sid' => 'PRIVATE-SID-DO-NOT-RETURN',
         ]);
-                $response = $this->actingAs($owner)->getJson('/api/v1/identity/users/by-username/'.$member->username)->assertOk()
+        $response = $this->actingAs($owner)->getJson('/api/v1/identity/users/by-username/'.$member->username)->assertOk()
             ->assertJsonPath('user.username', 'profilemember')
             ->assertJsonPath('user.name', 'Profile Member')
             ->assertJsonPath('user.email', 'profile-member@example.test')
@@ -160,7 +160,7 @@ final class UserManagementApiTest extends TestCase
             'updated_at' => now(),
         ]);
         DB::table('users')->where('id', $member->id)->update(['person_id' => $personId]);
-                DB::table('person_login_identities')->insert([
+        DB::table('person_login_identities')->insert([
             'id' => (string) Str::uuid(),
             'person_id' => $personId,
             'identity_type' => 'phone',
@@ -223,7 +223,7 @@ final class UserManagementApiTest extends TestCase
             'gender' => 'female', 'created_at' => now(), 'updated_at' => now(),
         ]);
         DB::table('users')->where('id', $member->id)->update(['person_id' => $personId]);
-                $role = $this->actingAs($owner)->postJson('/api/v1/identity/roles', [
+        $role = $this->actingAs($owner)->postJson('/api/v1/identity/roles', [
             'name' => 'Profile Reader Role',
             'permissions' => [['key' => 'identity.members.view', 'effect' => 'allow']],
         ])->assertCreated()->json();
@@ -254,7 +254,7 @@ final class UserManagementApiTest extends TestCase
                 'email' => 'password-age-member@example.test',
                 'username' => 'passwordage',
             ]);
-                        foreach ([45 => 'green', 46 => 'yellow', 95 => 'yellow', 96 => 'red'] as $days => $expected) {
+            foreach ([45 => 'green', 46 => 'yellow', 95 => 'yellow', 96 => 'red'] as $days => $expected) {
                 DB::table('users')->where('id', $member->id)->update([
                     'password_changed_at' => now()->subDays($days),
                 ]);
@@ -307,7 +307,7 @@ final class UserManagementApiTest extends TestCase
         $owner = app(BootstrapOwner::class)->execute('Login Audit Owner', 'login-audit@example.test', 'password', SiteCountryCode::AZ);
 
         $this->postJson('/api/v1/auth/login', ['email' => 'login-audit@example.test', 'password' => 'password'])->assertOk();
-                $this->assertDatabaseHas('identity_activity_logs', [
+        $this->assertDatabaseHas('identity_activity_logs', [
             'actor_user_id' => $owner->id, 'event_key' => 'identity.auth.login.succeeded',
         ]);
 
@@ -320,7 +320,7 @@ final class UserManagementApiTest extends TestCase
     public function test_activity_api_supports_date_range_and_ascending_or_descending_order(): void
     {
         $owner = app(BootstrapOwner::class)->execute('Activity Sort Owner', 'activity-sort-owner@example.test', 'password', SiteCountryCode::AZ);
-                $olderAt = now()->subDay()->startOfSecond();
+        $olderAt = now()->subDay()->startOfSecond();
         $newerAt = now()->startOfSecond();
 
         DB::table('identity_activity_logs')->insert([
@@ -358,7 +358,7 @@ final class UserManagementApiTest extends TestCase
     {
         $owner = app(BootstrapOwner::class)->execute('Management Owner', 'management-owner@example.test', 'password', SiteCountryCode::AZ);
         $member = User::factory()->create(['name' => 'Restricted Member', 'email' => 'restricted-member@example.test']);
-                $this->actingAs($member)->postJson('/api/v1/identity/roles', ['name' => 'Unauthorized Role'])->assertForbidden();
+        $this->actingAs($member)->postJson('/api/v1/identity/roles', ['name' => 'Unauthorized Role'])->assertForbidden();
         $this->actingAs($member)->postJson('/api/v1/identity/groups', ['name' => 'Unauthorized Group'])->assertForbidden();
 
         $this->assertDatabaseMissing('identity_roles', ['name' => 'Unauthorized Role']);
@@ -470,7 +470,7 @@ final class UserManagementApiTest extends TestCase
     {
         $owner = app(BootstrapOwner::class)->execute('Profile Editor Owner', 'profile-editor-owner@example.test', 'password', SiteCountryCode::AZ);
         $member = User::factory()->create(['name' => 'Before Edit', 'email' => 'profile-edit-member@example.test']);
-                $this->actingAs($owner)->patchJson('/api/v1/identity/users/'.$member->id, [
+        $this->actingAs($owner)->patchJson('/api/v1/identity/users/'.$member->id, [
             'name' => 'After Edit',
         ])->assertOk()
             ->assertJsonPath('member.id', $member->id)
@@ -497,9 +497,9 @@ final class UserManagementApiTest extends TestCase
         $owner = app(BootstrapOwner::class)->execute('Avatar Manager', 'avatar-manager@example.test', 'password', SiteCountryCode::AZ);
         $member = User::factory()->create(['name' => 'Avatar Target', 'email' => 'avatar-target@example.test']);
         $other = User::factory()->create(['name' => 'Unrelated Member', 'email' => 'avatar-unrelated@example.test']);
-        
+
         foreach ([$member, $other] as $user) {
-            }
+        }
 
         $managerAsset = $this->actingAs($owner)->postJson('/api/v1/media/user/assets', [
             'file' => UploadedFile::fake()->image('manager-avatar.png', 128, 128)->mimeType('image/png'),
@@ -575,5 +575,4 @@ final class UserManagementApiTest extends TestCase
         $this->patchJson('/api/v1/identity/users/999999', ['name' => 'Should Not Update'])->assertNotFound();
         $this->assertDatabaseHas('users', ['id' => $target->id, 'name' => 'Profile Target']);
     }
-
 }

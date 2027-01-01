@@ -45,7 +45,7 @@ final class MediaVideoOperationsController extends Controller
         $auditTable = $library === 'site' ? 'site_media_audit_events' : 'user_media_audit_events';
 
         $assetQuery = DB::table($table)
-            
+
             ->where('id', $assetId)
             ->whereNull('deleted_at');
         if ($library === 'user') {
@@ -61,7 +61,9 @@ final class MediaVideoOperationsController extends Controller
         }
 
         $settingsQuery = DB::table($library === 'site' ? 'site_media_library_settings' : 'user_media_library_settings');
-        if ($library === 'site') { $settingsQuery->where('id', 1); }
+        if ($library === 'site') {
+            $settingsQuery->where('id', 1);
+        }
         if ($library === 'user') {
             $settingsQuery->where('owner_user_id', $userId);
         }
@@ -136,7 +138,7 @@ final class MediaVideoOperationsController extends Controller
                 $height,
             ): int {
                 $locked = DB::table($table)
-                    
+
                     ->where('id', $assetId)
                     ->lockForUpdate()
                     ->first();
@@ -146,7 +148,7 @@ final class MediaVideoOperationsController extends Controller
 
                 if ($library === 'site') {
                     $usageCount = DB::table('site_media_usages')
-                        
+
                         ->where('asset_id', $assetId)
                         ->count();
                     if ($usageCount > 1) {
@@ -159,7 +161,7 @@ final class MediaVideoOperationsController extends Controller
 
                 if ($validated['operation'] === 'save_and_copy') {
                     $newAttributes = [
-'original_name' => $asset->original_name,
+                        'original_name' => $asset->original_name,
                         'mime_type' => $mime,
                         'extension' => $extension,
                         'byte_size' => strlen($bytes),
@@ -182,7 +184,7 @@ final class MediaVideoOperationsController extends Controller
 
                     $newId = (int) DB::table($table)->insertGetId($newAttributes);
                     $versionAttributes = [
-'asset_id' => $newId,
+                        'asset_id' => $newId,
                         'version_number' => 1,
                         'storage_disk' => $disk,
                         'original_path' => $storedPath,
@@ -200,11 +202,11 @@ final class MediaVideoOperationsController extends Controller
                     $action = 'asset.video_crop.copied';
                 } else {
                     $nextVersion = (int) DB::table($versionTable)
-                        
+
                         ->where('asset_id', $assetId)
                         ->max('version_number') + 1;
                     $versionAttributes = [
-'asset_id' => $assetId,
+                        'asset_id' => $assetId,
                         'version_number' => $nextVersion,
                         'storage_disk' => (string) $asset->storage_disk,
                         'original_path' => (string) $asset->original_path,
@@ -220,7 +222,7 @@ final class MediaVideoOperationsController extends Controller
                     DB::table($versionTable)->insert($versionAttributes);
                     DB::table($table)
                         ->where('id', $assetId)
-                        
+
                         ->update([
                             'original_path' => $storedPath,
                             'mime_type' => $mime,
@@ -234,7 +236,7 @@ final class MediaVideoOperationsController extends Controller
                 }
 
                 $derivativeAttributes = [
-'asset_id' => $targetId,
+                    'asset_id' => $targetId,
                     'version_id' => null,
                     'variant' => 'cropped_video',
                     'mime_type' => $mime,
@@ -253,7 +255,7 @@ final class MediaVideoOperationsController extends Controller
                 DB::table($derivativeTable)->insert($derivativeAttributes);
 
                 $audit = [
-'actor_user_id' => $userId,
+                    'actor_user_id' => $userId,
                     'asset_id' => $targetId,
                     'action' => $action,
                     'request_id' => $request->attributes->get('request_id'),
@@ -368,14 +370,14 @@ final class MediaVideoOperationsController extends Controller
 
             DB::transaction(function () use ($request, $userId, $assetId, $disk, $storedPath, $result, $checksum): void {
                 DB::table('site_media_derivatives')->insert([
-'asset_id' => $assetId, 'version_id' => null,
+                    'asset_id' => $assetId, 'version_id' => null,
                     'variant' => 'watermarked_video', 'mime_type' => $result['mime_type'],
                     'width' => $result['width'], 'height' => $result['height'], 'storage_disk' => $disk,
                     'storage_path' => $storedPath, 'checksum_sha256' => $checksum,
                     'watermark_preset_key' => (string) $result['preset_id'], 'status' => 'ready', 'created_at' => now(),
                 ]);
                 DB::table('site_media_audit_events')->insert([
-'actor_user_id' => $userId, 'asset_id' => $assetId,
+                    'actor_user_id' => $userId, 'asset_id' => $assetId,
                     'action' => 'asset.video_watermark.applied', 'request_id' => $request->attributes->get('request_id'),
                     'metadata' => json_encode([
                         'preset_id' => $result['preset_id'], 'preset_name' => $result['preset_name'],

@@ -223,7 +223,7 @@ final class MediaLibraryTransferSecurityTest extends TestCase
         self::assertSame(
             1,
             DB::table('media_asset_transfer_lineages')
-                
+
                 ->distinct()
                 ->count('lineage_id'),
         );
@@ -306,12 +306,12 @@ final class MediaLibraryTransferSecurityTest extends TestCase
         (new ReflectionMethod($migration, 'up'))->invoke($migration);
 
         $siteLineage = DB::table('media_asset_transfer_lineages')
-            
+
             ->where('destination_library', 'site')
             ->where('destination_asset_id', $siteAssetId)
             ->first();
         $userLineage = DB::table('media_asset_transfer_lineages')
-            
+
             ->where('destination_library', 'user')
             ->where('destination_asset_id', $destinationUserAssetId)
             ->first();

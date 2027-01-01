@@ -41,7 +41,7 @@ final class MediaLibraryApiTest extends TestCase
 
         $assetId = (int) $response->json('asset.id');
         $derivatives = DB::table('site_media_derivatives')
-            
+
             ->where('asset_id', $assetId)
             ->where('status', 'ready')
             ->orderBy('variant')
@@ -319,7 +319,7 @@ final class MediaLibraryApiTest extends TestCase
 
         self::assertDatabaseMissing('user_media_assets', ['id' => $moveId]);
         $moveAudit = DB::table('user_media_audit_events')
-            
+
             ->where('owner_user_id', $ownerId)
             ->where('action', 'asset.transferred_to_site_media')
             ->orderByDesc('id')
@@ -1373,7 +1373,7 @@ final class MediaLibraryApiTest extends TestCase
         ])->assertOk();
 
         $asset = DB::table('user_media_assets')
-            
+
             ->where('owner_user_id', $owner->id)
             ->where('id', $assetId)
             ->first();
@@ -1392,7 +1392,7 @@ final class MediaLibraryApiTest extends TestCase
             'created_at' => now(),
         ]);
         $versions = DB::table('user_media_asset_versions')
-            
+
             ->where('owner_user_id', $owner->id)
             ->where('asset_id', $assetId)
             ->get();
@@ -1412,7 +1412,7 @@ final class MediaLibraryApiTest extends TestCase
             'created_at' => now(),
         ]);
         $derivatives = DB::table('user_media_derivatives')
-            
+
             ->where('owner_user_id', $owner->id)
             ->where('asset_id', $assetId)
             ->get();
@@ -1438,7 +1438,7 @@ final class MediaLibraryApiTest extends TestCase
         }
 
         $audit = DB::table('user_media_audit_events')
-            
+
             ->where('owner_user_id', $owner->id)
             ->where('action', 'asset.purged')
             ->latest('id')
@@ -1485,7 +1485,7 @@ final class MediaLibraryApiTest extends TestCase
         ])->assertCreated();
         $assetId = (int) $upload->json('asset.id');
         $asset = DB::table('user_media_assets')
-            
+
             ->where('owner_user_id', $owner->id)
             ->where('id', $assetId)
             ->first();
@@ -1638,7 +1638,7 @@ final class MediaLibraryApiTest extends TestCase
         self::assertSame(1, $history->json('current_version.version_number'));
         self::assertCount(0, $history->json('versions'));
         self::assertSame(99, (int) DB::table('user_media_asset_versions')
-            
+
             ->where('asset_id', $assetId)
             ->where('owner_user_id', (int) $other->id)
             ->value('version_number'));

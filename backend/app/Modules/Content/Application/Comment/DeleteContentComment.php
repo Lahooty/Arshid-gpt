@@ -13,7 +13,7 @@ final readonly class DeleteContentComment
 
     public function execute(string $tenantId, int $commentId, int $actorUserId): bool
     {
-        return DB::transaction(function () use ($tenantId, $commentId, $actorUserId): bool {
+        return DB::transaction(function () use ($commentId, $actorUserId): bool {
             $comment = DB::table('content_comments')
                 ->where('id', $commentId)
                 ->whereNull('deleted_at')

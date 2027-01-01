@@ -61,7 +61,7 @@ final class ContentPageDeleteAfterUnpublishTest extends TestCase
         ]);
         self::assertSame(3, DB::table('integration_consumer_receipts')
             ->where('consumer', 'url.sync-published-content.v1')
-            
+
             ->count());
         $this->assertSoftDeleted('content_pages', ['id' => $pageId]);
     }

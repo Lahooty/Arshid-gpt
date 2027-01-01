@@ -36,37 +36,45 @@ final class EloquentUrlIdentityRepository implements UrlIdentityRepository
     public function findById(string $id): ?UrlIdentity
     {
         $model = UrlIdentityModel::query()->whereKey($id)->first();
+
         return $model === null ? null : $this->map($model);
     }
 
     public function findByCanonicalPath(string $path): ?UrlIdentity
     {
         $model = UrlIdentityModel::query()->where('canonical_path', $path)->first();
+
         return $model === null ? null : $this->map($model);
     }
 
     public function findByPublicId(string $contentType, string $publicId): ?UrlIdentity
     {
         $model = UrlIdentityModel::query()->where('content_type', $contentType)->where('public_id', $publicId)->first();
+
         return $model === null ? null : $this->map($model);
     }
 
     public function findByPublicIdAnyType(string $publicId): ?UrlIdentity
     {
         $model = UrlIdentityModel::query()->where('public_id', $publicId)->first();
+
         return $model === null ? null : $this->map($model);
     }
 
     public function findByContentIdentity(string $contentType, string $contentId): ?UrlIdentity
     {
         $model = UrlIdentityModel::query()->where('content_type', $contentType)->where('content_id', $contentId)->first();
+
         return $model === null ? null : $this->map($model);
     }
 
     public function indexable(?string $contentType = null): array
     {
         $query = UrlIdentityModel::query()->where('is_indexable', true);
-        if ($contentType !== null) $query->where('content_type', $contentType);
+        if ($contentType !== null) {
+            $query->where('content_type', $contentType);
+        }
+
         return $query->orderBy('canonical_path')->get()
             ->map(fn (UrlIdentityModel $model): UrlIdentity => $this->map($model))->all();
     }
@@ -75,10 +83,19 @@ final class EloquentUrlIdentityRepository implements UrlIdentityRepository
     {
         $lastModifiedAt = $model->last_modified_at === null ? new DateTimeImmutable : new DateTimeImmutable((string) $model->last_modified_at);
         $schema = $model->schema_json;
-        if (is_string($schema)) { $decoded = json_decode($schema, true); $schema = is_array($decoded) ? $decoded : null; }
+        if (is_string($schema)) {
+            $decoded = json_decode($schema, true);
+            $schema = is_array($decoded) ? $decoded : null;
+        }
         $components = $model->components_json;
-        if (is_string($components)) { $decoded = json_decode($components, true); $components = is_array($decoded) ? $decoded : []; }
-        if (! is_array($components)) $components = [];
+        if (is_string($components)) {
+            $decoded = json_decode($components, true);
+            $components = is_array($decoded) ? $decoded : [];
+        }
+        if (! is_array($components)) {
+            $components = [];
+        }
+
         return new UrlIdentity(
             id: (string) $model->id,
             publicId: (string) $model->public_id,

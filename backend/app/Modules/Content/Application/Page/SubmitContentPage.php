@@ -13,10 +13,14 @@ final readonly class SubmitContentPage
     /** @return array<string, mixed> */
     public function execute(string $tenantId, int $pageId, int $actorUserId): array
     {
-        return DB::transaction(function () use ($tenantId, $pageId, $actorUserId): array {
+        return DB::transaction(function () use ($pageId, $actorUserId): array {
             $page = DB::table('content_pages')->where('id', $pageId)->whereNull('deleted_at')->lockForUpdate()->first();
-            if ($page === null) abort(404, 'Page not found.');
-            if ($page->status !== 'draft') abort(409, 'Only draft content can be submitted. Return rejected content to draft before resubmitting.');
+            if ($page === null) {
+                abort(404, 'Page not found.');
+            }
+            if ($page->status !== 'draft') {
+                abort(409, 'Only draft content can be submitted. Return rejected content to draft before resubmitting.');
+            }
             $from = (string) $page->status;
             DB::table('content_pages')->where('id', $pageId)->update([
                 'status' => 'waiting', 'submitted_at' => now(), 'review_note' => null,
@@ -26,6 +30,7 @@ final readonly class SubmitContentPage
                 'content_page_id' => $pageId, 'actor_user_id' => $actorUserId,
                 'from_status' => $from, 'to_status' => 'waiting', 'note' => null, 'created_at' => now(),
             ]);
+
             return ['page_id' => $pageId, 'status' => 'waiting'];
         });
     }

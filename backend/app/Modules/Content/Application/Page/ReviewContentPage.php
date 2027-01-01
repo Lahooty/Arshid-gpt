@@ -15,12 +15,14 @@ final readonly class ReviewContentPage
     /** @return array{page_id:int,status:string,review_note:?string,reviewed_at:string} */
     public function execute(string $tenantId, int $pageId, int $actorUserId, string $decision, ?string $note): array
     {
-        return DB::transaction(function () use ($tenantId, $pageId, $actorUserId, $decision, $note): array {
+        return DB::transaction(function () use ($pageId, $actorUserId, $decision, $note): array {
             $page = DB::table('content_pages')->where('id', $pageId)->whereNull('deleted_at')->lockForUpdate()->first();
             abort_if($page === null, 404, 'Page not found.');
             abort_unless($page->status === 'waiting', 409, 'Only content waiting for review can be reviewed.');
             abort_unless(in_array($decision, ['approve', 'reject'], true), 422, 'Invalid review decision.');
-            if ($decision === 'reject') abort_if(trim((string) $note) === '', 422, 'A rejection reason is required.');
+            if ($decision === 'reject') {
+                abort_if(trim((string) $note) === '', 422, 'A rejection reason is required.');
+            }
             $normalizedNote = $note === null ? null : trim($note);
             $status = $decision === 'approve' ? 'published' : 'rejected';
             $now = now();
@@ -38,6 +40,7 @@ final readonly class ReviewContentPage
                     publishedAt: new \DateTimeImmutable,
                 ));
             }
+
             return ['page_id' => $pageId, 'status' => $status, 'review_note' => $normalizedNote, 'reviewed_at' => $now->toISOString()];
         });
     }

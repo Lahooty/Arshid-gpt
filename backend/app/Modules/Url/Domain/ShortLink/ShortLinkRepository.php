@@ -7,5 +7,6 @@ namespace Modules\Url\Domain\ShortLink;
 interface ShortLinkRepository
 {
     public function save(ShortLink $shortLink): void;
+
     public function findByCode(string $code): ?ShortLink;
 }

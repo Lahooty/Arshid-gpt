@@ -67,7 +67,7 @@ final class EloquentContentPageRepository implements ContentPageRepository
             ->leftJoin('users as previous_owner', 'previous_owner.id', '=', 'h.previous_owner_user_id')
             ->join('users as new_owner', 'new_owner.id', '=', 'h.new_owner_user_id')
             ->join('users as actor', 'actor.id', '=', 'h.transferred_by_user_id')
-            
+
             ->where('h.content_page_id', $pageId)
             ->orderBy('h.transferred_at')
             ->orderBy('h.id')
@@ -105,7 +105,7 @@ final class EloquentContentPageRepository implements ContentPageRepository
     public function transferPageOwnership(string $tenantId, int $pageId, int $newOwnerUserId, int $actorUserId, string $reason): ?array
     {
         $page = StoredContentPage::withTrashed()
-                        ->whereKey($pageId)
+            ->whereKey($pageId)
             ->lockForUpdate()
             ->first();
 
@@ -136,7 +136,7 @@ final class EloquentContentPageRepository implements ContentPageRepository
     public function transferOwnershipForUser(string $tenantId, int $departingUserId, int $ownerUserId, int $actorUserId, string $reason): int
     {
         $pages = StoredContentPage::withTrashed()
-                        ->where(static function ($query) use ($departingUserId): void {
+            ->where(static function ($query) use ($departingUserId): void {
                 $query->where('current_owner_user_id', $departingUserId)
                     ->orWhere(static function ($fallback) use ($departingUserId): void {
                         $fallback->whereNull('current_owner_user_id')

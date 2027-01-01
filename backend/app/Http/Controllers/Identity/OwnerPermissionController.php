@@ -79,6 +79,7 @@ final class OwnerPermissionController extends Controller
                     $key,
                     $key + ['effect' => 'allow', 'created_at' => now(), 'updated_at' => now()],
                 );
+
                 return;
             }
 

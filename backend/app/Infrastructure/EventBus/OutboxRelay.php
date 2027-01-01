@@ -13,6 +13,7 @@ use Throwable;
 final class OutboxRelay
 {
     private const MAX_ATTEMPTS = 8;
+
     private const STALE_AFTER_MINUTES = 5;
 
     public function __construct(private readonly Dispatcher $events) {}
@@ -67,6 +68,7 @@ final class OutboxRelay
                     ]);
             }
         }
+
         return $published;
     }
 
@@ -135,6 +137,7 @@ final class OutboxRelay
                 ]);
                 $delivery->attempts = (int) $delivery->attempts + 1;
             }
+
             return $deliveries->all();
         });
     }

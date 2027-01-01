@@ -9,12 +9,10 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Routing\Middleware\ThrottleRequests;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Storage;
 use Modules\Identity\Application\Account\CurrentAccount;
 use Modules\Identity\Application\User\BootstrapOwner;
 use Modules\Settings\Domain\Site\SiteCountryCode;
-use RuntimeException;
 use Tests\TestCase;
 
 final class MediaLibrarySettingsIsolationTest extends TestCase
@@ -149,7 +147,7 @@ final class MediaLibrarySettingsIsolationTest extends TestCase
             'file' => UploadedFile::fake()->image('quota-user.png', 64, 64)->mimeType('image/png'),
         ])->assertCreated();
         DB::table('user_media_assets')
-            
+
             ->where('owner_user_id', $owner->id)
             ->where('id', (int) $userUpload->json('asset.id'))
             ->update(['byte_size' => 1048576]);
@@ -163,7 +161,7 @@ final class MediaLibrarySettingsIsolationTest extends TestCase
             'file' => UploadedFile::fake()->image('quota-site-source.png', 64, 64)->mimeType('image/png'),
         ])->assertCreated();
         DB::table('site_media_assets')
-            
+
             ->where('id', (int) $siteUpload->json('asset.id'))
             ->update(['byte_size' => 1048576]);
         DB::table('user_media_assets')->where('id', (int) $userUpload->json('asset.id'))->update(['deleted_at' => now()]);
@@ -186,7 +184,7 @@ final class MediaLibrarySettingsIsolationTest extends TestCase
         ])->assertCreated();
 
         DB::table('site_media_assets')
-            
+
             ->where('id', (int) $second->json('asset.id'))
             ->update(['byte_size' => 1048576]);
 

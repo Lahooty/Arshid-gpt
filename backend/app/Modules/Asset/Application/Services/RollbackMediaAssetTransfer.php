@@ -92,7 +92,7 @@ final class RollbackMediaAssetTransfer
             $destinationAudit->update(['action' => 'asset.transfer_rolled_back']);
 
             DB::table('media_asset_transfer_lineages')
-                
+
                 ->where('source_library', $sourceLibrary)
                 ->where('source_asset_id', $sourceAssetId)
                 ->where('destination_library', $destinationLibrary)

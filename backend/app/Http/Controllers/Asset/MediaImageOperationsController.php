@@ -34,7 +34,9 @@ final class MediaImageOperationsController extends Controller
 
         return $this->operate($request, $library, $assetId, $accounts, function (object $asset, string $contents) use ($validated, $library): array {
             $settingsQuery = DB::table($library === 'site' ? 'site_media_library_settings' : 'user_media_library_settings');
-            if ($library === 'site') { $settingsQuery->where('id', 1); }
+            if ($library === 'site') {
+                $settingsQuery->where('id', 1);
+            }
             if ($library === 'user') {
                 $settingsQuery->where('owner_user_id', (int) $asset->owner_user_id);
             }
@@ -108,8 +110,7 @@ final class MediaImageOperationsController extends Controller
                 throw new DomainException('واترمارک تصاویر توسط سیاست پردازش رسانه غیرفعال شده است.');
             }
             $presetQuery = DB::table('site_media_watermark_presets')
-                ->where('id', $validated['preset_id'])
-                ;
+                ->where('id', $validated['preset_id']);
             $preset = $presetQuery->first();
             if ($preset === null) {
                 throw new DomainException('قالب واترمارک در دسترس نیست.');
@@ -154,7 +155,7 @@ final class MediaImageOperationsController extends Controller
             if ($preset->kind === 'image' && $preset->logo_asset_id !== null) {
                 $logoQuery = DB::table('site_media_assets')
                     ->where('id', $preset->logo_asset_id)
-                    
+
                     ->whereNull('deleted_at');
                 $logo = $logoQuery->first();
                 if ($logo === null) {
@@ -296,7 +297,7 @@ final class MediaImageOperationsController extends Controller
                     $action = 'asset.watermark.applied';
                 } elseif ($operation === 'save_and_copy') {
                     $newAttributes = [
-'original_name' => $asset->original_name,
+                        'original_name' => $asset->original_name,
                         'mime_type' => $mime,
                         'extension' => 'webp',
                         'byte_size' => strlen($bytes),
@@ -317,7 +318,7 @@ final class MediaImageOperationsController extends Controller
                     }
                     $newId = (int) DB::table($table)->insertGetId($newAttributes);
                     $versionAttributes = [
-'asset_id' => $newId,
+                        'asset_id' => $newId,
                         'version_number' => 1,
                         'storage_disk' => $disk,
                         'original_path' => $storedPath,
@@ -336,7 +337,7 @@ final class MediaImageOperationsController extends Controller
                 } elseif ($operation !== 'derivative') {
                     $nextVersion = (int) DB::table($versionTable)->where('asset_id', $assetId)->max('version_number') + 1;
                     $versionAttributes = [
-'asset_id' => $assetId,
+                        'asset_id' => $assetId,
                         'version_number' => $nextVersion,
                         'storage_disk' => (string) $asset->storage_disk,
                         'original_path' => (string) $asset->original_path,
@@ -365,7 +366,7 @@ final class MediaImageOperationsController extends Controller
                 }
 
                 $derivativeAttributes = [
-'asset_id' => $targetId,
+                    'asset_id' => $targetId,
                     'version_id' => null,
                     'variant' => $operation === 'derivative' ? 'watermarked' : 'cropped',
                     'mime_type' => $mime,
@@ -384,7 +385,7 @@ final class MediaImageOperationsController extends Controller
                 DB::table($derivativeTable)->insert($derivativeAttributes);
 
                 $audit = [
-'actor_user_id' => $userId,
+                    'actor_user_id' => $userId,
                     'asset_id' => $targetId,
                     'action' => $action,
                     'request_id' => $request->attributes->get('request_id'),

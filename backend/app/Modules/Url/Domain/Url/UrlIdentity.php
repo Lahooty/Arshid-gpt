@@ -42,14 +42,22 @@ final class UrlIdentity
         $this->ensureTimeComponents();
     }
 
-    public function canonicalPath(): string { return $this->urlPattern->render($this->urlValues()); }
-    public function fallbackPath(): string { return sprintf('/%s/%s', $this->contentType, $this->publicId); }
+    public function canonicalPath(): string
+    {
+        return $this->urlPattern->render($this->urlValues());
+    }
+
+    public function fallbackPath(): string
+    {
+        return sprintf('/%s/%s', $this->contentType, $this->publicId);
+    }
 
     public function changeSlug(Slug $slug): string
     {
         $oldPath = $this->canonicalPath();
         $this->slug = $slug;
         $this->lastModifiedAt = new DateTimeImmutable;
+
         return $oldPath;
     }
 

@@ -70,7 +70,7 @@ final class PurgeMediaAsset implements ShouldQueue
                 'id' => (string) Str::uuid(),
                 'operation_key' => $operationKey,
                 'library' => $this->library,
-'owner_user_id' => $this->library === 'user' ? $this->ownerUserId : null,
+                'owner_user_id' => $this->library === 'user' ? $this->ownerUserId : null,
                 'asset_id' => $this->assetId,
                 'request_id' => $this->requestId,
                 'actor_user_id' => $this->actorUserId ?? $this->ownerUserId,
@@ -206,7 +206,7 @@ final class PurgeMediaAsset implements ShouldQueue
             if ($prepared['status'] === 'blocked') {
                 Log::notice('Media asset permanent purge was blocked.', [
                     'library' => $this->library,
-'asset_id' => $this->assetId,
+                    'asset_id' => $this->assetId,
                 ]);
             }
 
@@ -273,7 +273,7 @@ final class PurgeMediaAsset implements ShouldQueue
                     ], JSON_THROW_ON_ERROR);
 
                     $event = [
-'actor_user_id' => $this->actorUserId ?? $this->ownerUserId,
+                        'actor_user_id' => $this->actorUserId ?? $this->ownerUserId,
                         'asset_id' => $this->assetId,
                         'action' => 'asset.purged',
                         'request_id' => $this->requestId,
@@ -328,7 +328,7 @@ final class PurgeMediaAsset implements ShouldQueue
     private function finalizeTransferDestination(): void
     {
         $lineageQuery = DB::table('media_asset_transfer_lineages')
-            
+
             ->where('source_library', $this->library)
             ->where('source_asset_id', $this->assetId)
             ->where('operation', 'move');
@@ -346,7 +346,7 @@ final class PurgeMediaAsset implements ShouldQueue
         $destination = $lineage->destination_library === 'site'
             ? SiteMediaAsset::query()->find((int) $lineage->destination_asset_id)
             : UserMediaAsset::query()
-                
+
                 ->where('owner_user_id', (int) $lineage->destination_owner_user_id)
                 ->find((int) $lineage->destination_asset_id);
 
@@ -375,13 +375,13 @@ final class PurgeMediaAsset implements ShouldQueue
         $destinationCompletedAction = $this->library === 'site' ? 'asset.received_from_site_media' : 'asset.received_from_user_media';
 
         DB::table($sourceAuditTable)
-            
+
             ->where('asset_id', $this->assetId)
             ->where('action', $sourceStagedAction)
             ->update(['action' => $sourceCompletedAction]);
 
         DB::table($destinationAuditTable)
-            
+
             ->where('asset_id', (int) $lineage->destination_asset_id)
             ->where('action', $destinationStagedAction)
             ->update(['action' => $destinationCompletedAction]);
@@ -406,7 +406,7 @@ final class PurgeMediaAsset implements ShouldQueue
 
         $versionTable = $this->library === 'site' ? 'site_media_asset_versions' : 'user_media_asset_versions';
         $versions = DB::table($versionTable)
-            
+
             ->where('asset_id', $this->assetId);
         if ($this->library === 'user') {
             $versions->where('owner_user_id', $this->ownerUserId);
@@ -417,7 +417,7 @@ final class PurgeMediaAsset implements ShouldQueue
 
         $derivativeTable = $this->library === 'site' ? 'site_media_derivatives' : 'user_media_derivatives';
         $derivatives = DB::table($derivativeTable)
-            
+
             ->where('asset_id', $this->assetId);
         if ($this->library === 'user') {
             $derivatives->where('owner_user_id', $this->ownerUserId);
@@ -477,18 +477,18 @@ final class PurgeMediaAsset implements ShouldQueue
     {
         $hasKnownReference = $this->library === 'site'
             ? DB::table('site_media_usages')
-                
+
                 ->where('asset_id', $this->assetId)
                 ->exists()
                 || DB::table('site_media_watermark_presets')
-                    
+
                     ->where('logo_asset_id', $this->assetId)
                     ->exists()
             : DB::table('users')
                 ->where('avatar_asset_id', $this->assetId)
                 ->exists()
                 || DB::table('user_media_watermark_presets')
-                    
+
                     ->where('owner_user_id', $this->ownerUserId)
                     ->where('logo_asset_id', $this->assetId)
                     ->exists();
@@ -520,7 +520,7 @@ final class PurgeMediaAsset implements ShouldQueue
         } catch (Throwable $exception) {
             Log::warning('Media purge could not inspect foreign-key references; deletion is blocked.', [
                 'library' => $this->library,
-'asset_id' => $this->assetId,
+                'asset_id' => $this->assetId,
                 'exception' => $exception::class,
             ]);
 
@@ -564,7 +564,7 @@ final class PurgeMediaAsset implements ShouldQueue
         } catch (Throwable $exception) {
             Log::warning('Media purge foreign-key inspection failed; deletion is blocked.', [
                 'library' => $this->library,
-'asset_id' => $this->assetId,
+                'asset_id' => $this->assetId,
                 'exception' => $exception::class,
             ]);
 
@@ -620,14 +620,14 @@ final class PurgeMediaAsset implements ShouldQueue
         } catch (Throwable $ledgerException) {
             Log::critical('Exhausted media purge retries could not be recorded.', [
                 'library' => $this->library,
-'asset_id' => $this->assetId,
+                'asset_id' => $this->assetId,
                 'exception' => $ledgerException::class,
             ]);
         }
 
         Log::error('Permanent media purge failed.', [
             'library' => $this->library,
-'asset_id' => $this->assetId,
+            'asset_id' => $this->assetId,
             'exception' => $exception::class,
             'message' => $exception->getMessage(),
         ]);

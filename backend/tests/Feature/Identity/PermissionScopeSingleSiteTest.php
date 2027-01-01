@@ -99,8 +99,8 @@ final class PermissionScopeSingleSiteTest extends TestCase
         $this->permission('identity.test.wildcard.access');
 
         $authorization = new AuthorizationService(
-            new EloquentPermissionAssignmentRepository(),
-            new PermissionReducer(),
+            new EloquentPermissionAssignmentRepository,
+            new PermissionReducer,
         );
 
         self::assertTrue($authorization->allows((int) $member->id, 'identity.test.direct.view'));
@@ -134,8 +134,8 @@ final class PermissionScopeSingleSiteTest extends TestCase
         $deleted = User::factory()->create(['status' => 'deleted', 'deleted_at' => now()]);
 
         $authorization = new AuthorizationService(
-            new EloquentPermissionAssignmentRepository(),
-            new PermissionReducer(),
+            new EloquentPermissionAssignmentRepository,
+            new PermissionReducer,
         );
 
         self::assertFalse($authorization->allows((int) $suspended->id, 'identity.test.active.only'));

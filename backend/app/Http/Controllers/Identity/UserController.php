@@ -52,7 +52,7 @@ final class UserController extends Controller
                 'u.deleted_at',
                 'u.deleted_by_user_id',
                 'u.avatar_asset_id',
-                                'u.created_at as joined_at',
+                'u.created_at as joined_at',
             ]);
 
         if (isset($validated['q']) && trim($validated['q']) !== '') {
@@ -126,7 +126,7 @@ final class UserController extends Controller
             ->get(['ur.user_id', 'r.id as role_id', 'r.name as role_name', 'r.role_class', 'r.is_system'])
             ->groupBy('user_id');
 
-        $results->through(function (object $member) use ($avatars, $account, $assignments, $directAssignments): array {
+        $results->through(function (object $member) use ($avatars, $assignments, $directAssignments): array {
             $groupRoleAssignments = $assignments->get((int) $member->id, collect());
             $direct = $directAssignments->get((int) $member->id, collect());
             $roleSource = $direct->isNotEmpty() ? $direct : $groupRoleAssignments;
@@ -183,7 +183,7 @@ final class UserController extends Controller
                 'u.password_changed_at',
                 'u.created_at',
                 'u.updated_at',
-                                'u.created_at as joined_at',
+                'u.created_at as joined_at',
                 'u.avatar_asset_id',
             ]);
 
@@ -288,7 +288,7 @@ final class UserController extends Controller
                 'name' => (string) $member->name,
                 'email' => (string) $member->email,
                 'status' => (string) $member->status,
-                                'deleted_at' => $member->deleted_at,
+                'deleted_at' => $member->deleted_at,
                 'deleted_by_user_id' => $member->deleted_by_user_id === null ? null : (int) $member->deleted_by_user_id,
                 'group_code' => $member->group_code,
                 'email_verified' => $member->email_verified_at !== null,

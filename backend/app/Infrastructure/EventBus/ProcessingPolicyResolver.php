@@ -28,6 +28,7 @@ final class ProcessingPolicyResolver
         if ($mode === null) {
             return ProcessingMode::REALTIME;
         }
+
         return ProcessingMode::tryFrom($mode)
             ?? throw new UnexpectedValueException('Unsupported processing mode stored in policy.');
     }

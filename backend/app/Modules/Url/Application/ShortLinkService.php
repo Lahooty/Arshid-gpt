@@ -20,10 +20,19 @@ final readonly class ShortLinkService
         }
         for ($attempt = 0; $attempt < 5; $attempt++) {
             $code = Str::random(8);
-            if ($this->shortLinks->findByCode($code) !== null) continue;
+            if ($this->shortLinks->findByCode($code) !== null) {
+                continue;
+            }
             $shortLink = new ShortLink((string) Str::uuid(), $code, $urlIdentityId);
-            try { $this->shortLinks->save($shortLink); return $shortLink; }
-            catch (\Throwable $e) { if ($attempt === 4) throw $e; }
+            try {
+                $this->shortLinks->save($shortLink);
+
+                return $shortLink;
+            } catch (\Throwable $e) {
+                if ($attempt === 4) {
+                    throw $e;
+                }
+            }
         }
         throw new \RuntimeException('Unable to allocate a unique short-link code.');
     }

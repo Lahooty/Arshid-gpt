@@ -44,8 +44,10 @@ final class EloquentPermissionAssignmentRepository implements PermissionAssignme
             $current = $decisions[$row->key] ?? null;
             $decisions[$row->key] = ($current === PermissionDecision::DENY || $decision === PermissionDecision::DENY) ? PermissionDecision::DENY : PermissionDecision::ALLOW;
         }
+
         return $decisions;
     }
+
     /** @return list<array{key: string, effect: string, scope: array<string, mixed>, constraints: array<string, mixed>}> */
     public function responsibilityAssignments(int $userId): array
     {
@@ -60,6 +62,7 @@ final class EloquentPermissionAssignmentRepository implements PermissionAssignme
                     'scope' => self::decodePolicy($row->scope), 'constraints' => self::decodePolicy($row->constraints)];
             })->all();
     }
+
     /** @return array<string, PermissionDecision> */
     public function userOverrides(int $userId): array
     {
@@ -107,14 +110,17 @@ final class EloquentPermissionAssignmentRepository implements PermissionAssignme
                 ->where('grants_all_permissions', true)
                 ->exists();
     }
+
     public function userExists(int $userId): bool
     {
         return DB::table('users')->where('id', $userId)->where('status', 'active')->whereNull('deleted_at')->exists();
     }
+
     public function isOwner(int $userId): bool
     {
         return DB::table('identity_site_owner')->where('user_id', $userId)->exists();
     }
+
     public function isSuperAdmin(int $userId): bool
     {
         return DB::table('identity_super_admins')->where('user_id', $userId)->where('status', 'active')->exists();

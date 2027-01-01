@@ -70,6 +70,7 @@ final readonly class DeleteMember
                 ], JSON_THROW_ON_ERROR),
                 'ip_address' => $ipAddress, 'user_agent' => mb_substr((string) $userAgent, 0, 512), 'created_at' => $now,
             ]);
+
             return ['user_id' => $targetUserId, 'status' => 'deleted', 'transferred_content_count' => $transferred, 'anonymized_comment_count' => $commentCount, 'deactivated_at' => $now->toISOString()];
         });
     }

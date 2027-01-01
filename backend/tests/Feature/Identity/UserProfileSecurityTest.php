@@ -67,7 +67,7 @@ final class UserProfileSecurityTest extends TestCase
         $this->getJson('/api/v1/user')->assertOk()->assertJsonPath('avatar.id', $assetId);
         self::assertSame($assetId, (int) DB::table('users')->where('id', $owner->id)->value('avatar_asset_id'));
         $avatarEvent = DB::table('identity_activity_logs')
-            
+
             ->where('target_user_id', $owner->id)
             ->where('event_key', 'identity.profile.updated')
             ->orderByDesc('id')
@@ -92,7 +92,7 @@ final class UserProfileSecurityTest extends TestCase
             ->assertOk()->assertJsonPath('avatar', null);
         self::assertNull(DB::table('users')->where('id', $owner->id)->value('avatar_asset_id'));
         $clearEvent = DB::table('identity_activity_logs')
-            
+
             ->where('target_user_id', $owner->id)
             ->where('event_key', 'identity.profile.updated')
             ->orderByDesc('id')

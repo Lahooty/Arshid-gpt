@@ -22,6 +22,7 @@ final class EloquentRedirectRepository implements RedirectRepository
     public function findBySourcePath(string $sourcePath): ?Redirect
     {
         $model = RedirectModel::query()->where('source_path', $sourcePath)->first();
+
         return $model === null ? null : new Redirect(
             id: (string) $model->id,
             sourcePath: (string) $model->source_path,

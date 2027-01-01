@@ -43,7 +43,6 @@ final class ContentSingleSiteScopeTest extends TestCase
         ])->assertCreated();
         $pageId = (int) $page->json('page.id');
 
-
         $this->getJson('/api/v1/content/pages')->assertOk()->assertJsonFragment(['id' => $pageId]);
         $this->getJson('/api/v1/content/pages/'.$pageId)->assertOk();
         $this->getJson('/api/v1/content/pages/'.$pageId.'/moderation-history')
@@ -68,7 +67,6 @@ final class ContentSingleSiteScopeTest extends TestCase
             'body' => 'A site-wide comment.',
         ])->assertCreated();
         $commentId = (int) $comment->json('comment.id');
-
 
         $this->getJson('/api/v1/content/pages/'.$pageId.'/comments')
             ->assertOk()

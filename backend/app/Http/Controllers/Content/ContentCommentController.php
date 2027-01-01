@@ -7,6 +7,7 @@ namespace App\Http\Controllers\Content;
 use App\Http\Controllers\Controller;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Modules\Content\Application\Comment\CreateContentComment;
 use Modules\Content\Application\Comment\DeleteContentComment;
 use Modules\Content\Application\Comment\GetContentCommentModerationHistory;
@@ -23,7 +24,7 @@ final class ContentCommentController extends Controller
     {
         $installationKey = $this->installationKey($request, $accounts);
         $this->ensurePagesEnabled($installationKey, $siteTypes);
-        $pageExists = \Illuminate\Support\Facades\DB::table('content_pages')
+        $pageExists = DB::table('content_pages')
             ->where('id', $pageId)->whereNull('deleted_at')->exists();
         abort_unless($pageExists, 404, 'Page not found.');
 

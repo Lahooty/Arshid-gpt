@@ -11,7 +11,7 @@ use Illuminate\Database\Eloquent\SoftDeletes;
 
 /**
  * @property int $id
- *  * @property int|null $folder_id
+ *                   * @property int|null $folder_id
  * @property int|null $uploaded_by_user_id
  * @property string $original_name
  * @property string $mime_type

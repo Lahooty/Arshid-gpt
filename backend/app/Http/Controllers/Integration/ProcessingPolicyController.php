@@ -16,6 +16,7 @@ final class ProcessingPolicyController extends Controller
     public function index(Request $request, CurrentAccount $accounts): JsonResponse
     {
         $this->authorizeInstallation($request, $accounts);
+
         return response()->json([
             'data' => [
                 'replication' => $this->policies('replication_policies'),
@@ -75,6 +76,7 @@ final class ProcessingPolicyController extends Controller
                 'created_at' => now(),
             ]);
         });
+
         return response()->json(['data' => [
             'category' => $category,
             'event_type' => $eventType,

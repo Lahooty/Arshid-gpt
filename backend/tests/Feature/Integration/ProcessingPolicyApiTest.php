@@ -94,7 +94,6 @@ final class ProcessingPolicyApiTest extends TestCase
         ])->assertForbidden();
     }
 
-
     /** @return array{0: User} */
     private function owner(string $email): array
     {

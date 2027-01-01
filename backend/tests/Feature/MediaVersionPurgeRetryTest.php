@@ -49,7 +49,7 @@ final class MediaVersionPurgeRetryTest extends TestCase
         ])->assertOk();
 
         $versions = DB::table('site_media_asset_versions')
-            
+
             ->where('asset_id', $assetId)
             ->orderBy('version_number')
             ->get();
@@ -81,7 +81,7 @@ final class MediaVersionPurgeRetryTest extends TestCase
         ]);
 
         $audit = DB::table('site_media_audit_events')
-            
+
             ->where('asset_id', $assetId)
             ->where('action', 'asset.version_deleted')
             ->latest('id')

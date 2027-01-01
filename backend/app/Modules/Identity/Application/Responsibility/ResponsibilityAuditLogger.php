@@ -29,6 +29,7 @@ final class ResponsibilityAuditLogger
             ->map(function (object $event): array {
                 $item = (array) $event;
                 $item['details'] = $item['details'] === null ? null : json_decode((string) $item['details'], true);
+
                 return $item;
             })->all();
     }

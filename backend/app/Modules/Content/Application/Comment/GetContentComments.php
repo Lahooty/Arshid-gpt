@@ -15,7 +15,7 @@ final readonly class GetContentComments
     public function forPage(string $tenantId, int $pageId, int $page = 1, int $perPage = 50): array
     {
         $base = DB::table('content_comments as comment')
-                        ->where('comment.content_page_reference_id', $pageId)
+            ->where('comment.content_page_reference_id', $pageId)
             ->whereNull('comment.deleted_at');
 
         $total = (clone $base)->count();
@@ -43,7 +43,7 @@ final readonly class GetContentComments
                 'comment.updated_at',
             ])
             ->all();
-        $assets = $this->mediaUsages->listCommentAssetIdsForComments( array_map(static fn (object $row): int => (int) $row->id, $rows));
+        $assets = $this->mediaUsages->listCommentAssetIdsForComments(array_map(static fn (object $row): int => (int) $row->id, $rows));
 
         return [
             'items' => array_map(fn (object $row): array => $this->serialize($row, $assets[(int) $row->id] ?? []), $rows),
@@ -61,7 +61,7 @@ final readonly class GetContentComments
     {
         $row = DB::table('content_comments as comment')
             ->leftJoin('users as author', 'author.id', '=', 'comment.author_user_id')
-                        ->where('comment.id', $commentId)
+            ->where('comment.id', $commentId)
             ->whereNull('comment.deleted_at')
             ->first([
                 'comment.id',

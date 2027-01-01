@@ -125,7 +125,9 @@ final class ManageResponsibilities
             $responsibility = DB::table('identity_responsibilities')->where('id', $responsibilityId)->where('status', 'active')->first();
             abort_if($responsibility === null, 404, 'Responsibility not found.');
             $existing = DB::table('identity_user_responsibilities')->where('user_id', $targetUserId)->where('responsibility_id', $responsibilityId)->lockForUpdate()->first();
-            if ($existing !== null && in_array($existing->status, ['pending', 'active'], true)) abort(409, 'This responsibility is already assigned or awaiting approval.');
+            if ($existing !== null && in_array($existing->status, ['pending', 'active'], true)) {
+                abort(409, 'This responsibility is already assigned or awaiting approval.');
+            }
             $now = now();
             $values = ['status' => 'pending', 'assigned_by_user_id' => $actorUserId, 'approved_by_user_id' => null,
                 'revoked_by_user_id' => null, 'rejected_by_user_id' => null, 'assigned_at' => $now, 'approved_at' => null, 'revoked_at' => null, 'rejected_at' => null, 'updated_at' => $now];
@@ -136,9 +138,11 @@ final class ManageResponsibilities
                 $id = DB::table('identity_user_responsibilities')->insertGetId($values + ['user_id' => $targetUserId, 'responsibility_id' => $responsibilityId, 'created_at' => $now]);
             }
             $this->audit->record($actorUserId, 'responsibility.assigned', $targetUserId, $responsibilityId, $id, ['status' => 'pending']);
+
             return (array) DB::table('identity_user_responsibilities')->where('id', $id)->first();
         });
     }
+
     /** @return array<string, mixed> */
     public function approve(int $approverUserId, int $assignmentId): array
     {
@@ -151,9 +155,11 @@ final class ManageResponsibilities
             abort_if((int) $assignment->assigned_by_user_id === $approverUserId, 403, 'The requester cannot approve their own assignment.');
             DB::table('identity_user_responsibilities')->where('id', $assignmentId)->update(['status' => 'active', 'approved_by_user_id' => $approverUserId, 'approved_at' => now(), 'updated_at' => now()]);
             $this->audit->record($approverUserId, 'responsibility.assignment_approved', (int) $assignment->user_id, (int) $assignment->responsibility_id, $assignmentId);
+
             return (array) DB::table('identity_user_responsibilities')->where('id', $assignmentId)->first();
         });
     }
+
     /** @return array<string, mixed> */
     public function reject(int $reviewerUserId, int $assignmentId, ?string $reason = null): array
     {
@@ -164,9 +170,11 @@ final class ManageResponsibilities
             abort_if((int) $assignment->assigned_by_user_id === $reviewerUserId, 403, 'The requester cannot reject their own assignment.');
             DB::table('identity_user_responsibilities')->where('id', $assignmentId)->update(['status' => 'rejected', 'rejected_by_user_id' => $reviewerUserId, 'rejected_at' => now(), 'updated_at' => now()]);
             $this->audit->record($reviewerUserId, 'responsibility.assignment_rejected', (int) $assignment->user_id, (int) $assignment->responsibility_id, $assignmentId, $reason === null ? [] : ['reason' => $reason]);
+
             return (array) DB::table('identity_user_responsibilities')->where('id', $assignmentId)->first();
         });
     }
+
     /** @return array<string, mixed> */
     public function revoke(int $actorUserId, int $assignmentId): array
     {
@@ -176,6 +184,7 @@ final class ManageResponsibilities
             abort_unless(in_array($assignment->status, ['pending', 'active'], true), 409, 'Only pending or active assignments can be revoked.');
             DB::table('identity_user_responsibilities')->where('id', $assignmentId)->update(['status' => 'revoked', 'revoked_by_user_id' => $actorUserId, 'revoked_at' => now(), 'updated_at' => now()]);
             $this->audit->record($actorUserId, 'responsibility.assignment_revoked', (int) $assignment->user_id, (int) $assignment->responsibility_id, $assignmentId);
+
             return (array) DB::table('identity_user_responsibilities')->where('id', $assignmentId)->first();
         });
     }

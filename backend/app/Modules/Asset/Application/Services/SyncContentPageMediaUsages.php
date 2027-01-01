@@ -22,7 +22,7 @@ final class SyncContentPageMediaUsages
         $assetIds = array_values(array_unique(array_values($references)));
         if ($assetIds !== []) {
             $availableIds = DB::table('site_media_assets')
-                
+
                 ->whereNull('deleted_at')
                 ->where('processing_status', '<>', 'transfer_pending')
                 ->whereIn('id', $assetIds)
@@ -39,7 +39,7 @@ final class SyncContentPageMediaUsages
         }
 
         $existing = DB::table('site_media_usages')
-            
+
             ->where('content_type', 'content_page')
             ->where('content_id', (string) $pageId)
             ->where('usage_key', 'like', 'content-block:%')
@@ -87,7 +87,7 @@ final class SyncContentPageMediaUsages
     public function removeContentPage(int $pageId): void
     {
         DB::table('site_media_usages')
-            
+
             ->where('content_type', 'content_page')
             ->where('content_id', (string) $pageId)
             ->delete();

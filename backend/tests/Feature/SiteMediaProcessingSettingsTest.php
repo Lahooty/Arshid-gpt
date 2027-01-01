@@ -158,7 +158,7 @@ final class SiteMediaProcessingSettingsTest extends TestCase
 
         $assetId = (int) $response->json('asset.id');
         $variants = DB::table('site_media_derivatives')
-            
+
             ->where('asset_id', $assetId)
             ->pluck('width', 'variant')
             ->all();
@@ -330,7 +330,7 @@ final class SiteMediaProcessingSettingsTest extends TestCase
             ->assertJsonPath('asset.extension', 'txt');
 
         $asset = DB::table('site_media_assets')
-            
+
             ->where('id', (int) $response->json('asset.id'))
             ->first();
         self::assertNotNull($asset);

@@ -58,13 +58,17 @@ return new class extends Migration
         });
         foreach (self::PERMISSIONS as $key) {
             $id = DB::table('identity_permissions')->where('key', $key)->value('id');
-            if ($id === null) continue;
+            if ($id === null) {
+                continue;
+            }
             $used = DB::table('identity_role_permissions')->where('permission_id', $id)->exists()
                 || DB::table('identity_user_permission_overrides')->where('permission_id', $id)->exists()
                 || (Schema::hasTable('identity_responsibility_permissions') && DB::table('identity_responsibility_permissions')->where('permission_id', $id)->exists());
             if (! $used) {
                 DB::table('identity_permissions')->where('id', $id)->delete();
-                if (Schema::hasTable('identity_operation_permission_keys')) DB::table('identity_operation_permission_keys')->where('key', $key)->delete();
+                if (Schema::hasTable('identity_operation_permission_keys')) {
+                    DB::table('identity_operation_permission_keys')->where('key', $key)->delete();
+                }
             }
         }
     }

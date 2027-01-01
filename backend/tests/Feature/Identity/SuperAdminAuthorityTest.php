@@ -6,7 +6,6 @@ namespace Tests\Feature\Identity;
 
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Illuminate\Support\Facades\DB;
 use Modules\Identity\Application\Authorization\AuthorizationService;
 use Modules\Identity\Application\User\BootstrapOwner;
 use Modules\Identity\Domain\Authorization\PermissionReducer;
@@ -108,6 +107,7 @@ final class SuperAdminAuthorityTest extends TestCase
         $ordinaryUser = User::factory()->create();
         $this->actingAs($ordinaryUser)->getJson('/api/v1/identity/super-admins')->assertForbidden();
     }
+
     public function test_super_admin_can_use_delegated_role_and_group_permissions_but_not_owner_only_controls(): void
     {
         $owner = app(BootstrapOwner::class)->execute(
@@ -145,5 +145,4 @@ final class SuperAdminAuthorityTest extends TestCase
             'group_id' => $group->json('id'),
         ]);
     }
-
 }

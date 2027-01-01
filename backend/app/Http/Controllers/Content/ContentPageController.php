@@ -7,15 +7,16 @@ namespace App\Http\Controllers\Content;
 use App\Http\Controllers\Controller;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 use Modules\Content\Application\Ownership\GetContentPageOwnershipHistory;
 use Modules\Content\Application\Ownership\TransferContentPageOwnership;
 use Modules\Content\Application\Page\ContentPageRepository;
-use Modules\Content\Application\Page\GetContentPageModerationHistory;
 use Modules\Content\Application\Page\DeleteContentPage;
+use Modules\Content\Application\Page\GetContentPageModerationHistory;
+use Modules\Content\Application\Page\ReviewContentPage;
 use Modules\Content\Application\Page\SaveContentPage;
 use Modules\Content\Application\Page\SubmitContentPage;
-use Modules\Content\Application\Page\ReviewContentPage;
 use Modules\Content\Domain\Page\ContentPage;
 use Modules\Identity\Application\Account\CurrentAccount;
 use Modules\Settings\Application\Site\SelectSiteType;
@@ -66,6 +67,7 @@ final class ContentPageController extends Controller
     {
         $installationKey = $this->installationKey($request, $accounts);
         $this->ensurePagesEnabled($installationKey, $siteTypes);
+
         return response()->json(['submission' => $submitPage->execute($installationKey, $pageId, (int) $request->user()->getAuthIdentifier())]);
     }
 
@@ -74,6 +76,7 @@ final class ContentPageController extends Controller
         $validated = $request->validate(['decision' => ['required', 'string', 'in:approve,reject'], 'note' => ['nullable', 'string', 'max:5000']]);
         $installationKey = $this->installationKey($request, $accounts);
         $this->ensurePagesEnabled($installationKey, $siteTypes);
+
         return response()->json(['review' => $reviewPage->execute($installationKey, $pageId, (int) $request->user()->getAuthIdentifier(), $validated['decision'], $validated['note'] ?? null)]);
     }
 
@@ -118,7 +121,7 @@ final class ContentPageController extends Controller
         $installationKey = $this->installationKey($request, $accounts);
         $this->ensurePagesEnabled($installationKey, $siteTypes);
 
-        $targetExists = \Illuminate\Support\Facades\DB::table('users')
+        $targetExists = DB::table('users')
             ->where('id', (int) $validated['new_owner_user_id'])
             ->where('status', 'active')
             ->whereNull('deleted_at')

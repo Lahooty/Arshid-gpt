@@ -39,6 +39,7 @@ final class ResponsibilityController extends Controller
             'constraints.allowed_statuses.*' => ['string', 'max:100'],
             'constraints.expires_at' => ['sometimes', 'date'],
         ]);
+
         return response()->json(['responsibility' => $service->create(
             (int) $request->user()->getAuthIdentifier(), $input,
         )], 201);
@@ -70,6 +71,7 @@ final class ResponsibilityController extends Controller
             'constraints.allowed_statuses.*' => ['string', 'max:100'],
             'constraints.expires_at' => ['sometimes', 'date'],
         ]);
+
         return response()->json(['responsibility' => $service->createFromTemplate(
             (int) $request->user()->getAuthIdentifier(),
             $templateCode,
@@ -81,12 +83,14 @@ final class ResponsibilityController extends Controller
     public function audit(Request $request, ResponsibilityAuditLogger $audit): JsonResponse
     {
         $input = $request->validate(['limit' => ['sometimes', 'integer', 'min:1', 'max:200']]);
+
         return response()->json(['events' => $audit->list((int) ($input['limit'] ?? 100))]);
     }
 
     public function assign(Request $request, int $userId, ManageResponsibilities $service): JsonResponse
     {
         $input = $request->validate(['responsibility_id' => ['required', 'integer', 'min:1']]);
+
         return response()->json(['assignment' => $service->assign(
             (int) $request->user()->getAuthIdentifier(),
             $userId, (int) $input['responsibility_id'],
@@ -103,6 +107,7 @@ final class ResponsibilityController extends Controller
     public function reject(Request $request, int $assignmentId, ManageResponsibilities $service): JsonResponse
     {
         $input = $request->validate(['reason' => ['sometimes', 'nullable', 'string', 'max:1000']]);
+
         return response()->json(['assignment' => $service->reject(
             (int) $request->user()->getAuthIdentifier(),
             $assignmentId,

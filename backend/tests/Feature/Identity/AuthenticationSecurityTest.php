@@ -99,6 +99,7 @@ final class AuthenticationSecurityTest extends TestCase
         $this->actingAs($user)->postJson('/api/v1/auth/logout')->assertOk();
         $this->getJson('/api/v1/account')->assertUnauthorized();
     }
+
     public function test_login_and_logout_work_without_an_account_or_tenant_membership(): void
     {
         $user = User::factory()->create([
@@ -130,5 +131,4 @@ final class AuthenticationSecurityTest extends TestCase
         $this->assertNotNull($logout);
         self::assertFalse(Schema::hasColumn('identity_activity_logs', 'tenant_id'));
     }
-
 }

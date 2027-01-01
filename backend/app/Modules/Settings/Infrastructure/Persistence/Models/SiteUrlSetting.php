@@ -16,6 +16,7 @@ use Illuminate\Database\Eloquent\Model;
 final class SiteUrlSetting extends Model
 {
     protected $table = 'url_settings';
+
     protected $guarded = [];
 
     protected function casts(): array

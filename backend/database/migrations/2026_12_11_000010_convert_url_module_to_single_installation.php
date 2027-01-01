@@ -53,7 +53,9 @@ return new class extends Migration
 
     private function assertUnique(string $table, array $columns): void
     {
-        if (! Schema::hasTable($table)) return;
+        if (! Schema::hasTable($table)) {
+            return;
+        }
         $duplicate = DB::table($table)->select($columns)->groupBy($columns)->havingRaw('COUNT(*) > 1')->first();
         if ($duplicate !== null) {
             throw new RuntimeException('Cannot convert '.$table.' to single-installation URL storage: duplicate global key on ['.implode(', ', $columns).']. No rows were changed or deleted.');
@@ -62,10 +64,16 @@ return new class extends Migration
 
     private function dropTenantPartition(string $tableName, array $indexes, Closure $addGlobalIndexes): void
     {
-        if (! Schema::hasTable($tableName) || ! Schema::hasColumn($tableName, 'tenant_id')) return;
+        if (! Schema::hasTable($tableName) || ! Schema::hasColumn($tableName, 'tenant_id')) {
+            return;
+        }
         Schema::table($tableName, function (Blueprint $table) use ($indexes): void {
-            foreach ($indexes['indexes'] as $index) $table->dropIndex($index);
-            foreach ($indexes['unique'] as $index) $table->dropUnique($index);
+            foreach ($indexes['indexes'] as $index) {
+                $table->dropIndex($index);
+            }
+            foreach ($indexes['unique'] as $index) {
+                $table->dropUnique($index);
+            }
             $table->dropColumn('tenant_id');
         });
         Schema::table($tableName, $addGlobalIndexes);
@@ -80,7 +88,9 @@ return new class extends Migration
             'url_content_tombstones' => ['unique' => [['tenant_id', 'content_type', 'content_id']], 'indexes' => []],
         ];
         foreach ($definitions as $tableName => $definition) {
-            if (! Schema::hasTable($tableName) || Schema::hasColumn($tableName, 'tenant_id')) continue;
+            if (! Schema::hasTable($tableName) || Schema::hasColumn($tableName, 'tenant_id')) {
+                continue;
+            }
             // Tombstones reuse the historical index name, so drop the global
             // unique key before restoring the legacy partitioned constraint.
             if ($tableName === 'url_content_tombstones') {
@@ -90,8 +100,12 @@ return new class extends Migration
             }
             Schema::table($tableName, function (Blueprint $table) use ($definition): void {
                 $table->string('tenant_id', 64)->default('legacy-site');
-                foreach ($definition['unique'] as $columns) $table->unique($columns);
-                foreach ($definition['indexes'] as $columns) $table->index($columns);
+                foreach ($definition['unique'] as $columns) {
+                    $table->unique($columns);
+                }
+                foreach ($definition['indexes'] as $columns) {
+                    $table->index($columns);
+                }
             });
         }
         foreach ([
@@ -99,10 +113,16 @@ return new class extends Migration
             'url_redirects' => ['unique' => ['url_redirects_source_path_unique'], 'indexes' => ['url_redirects_identity_index']],
             'short_links' => ['unique' => ['short_links_code_unique'], 'indexes' => ['short_links_identity_index']],
         ] as $tableName => $indexes) {
-            if (! Schema::hasTable($tableName)) continue;
+            if (! Schema::hasTable($tableName)) {
+                continue;
+            }
             Schema::table($tableName, function (Blueprint $table) use ($indexes): void {
-                foreach ($indexes['unique'] as $index) $table->dropUnique($index);
-                foreach ($indexes['indexes'] as $index) $table->dropIndex($index);
+                foreach ($indexes['unique'] as $index) {
+                    $table->dropUnique($index);
+                }
+                foreach ($indexes['indexes'] as $index) {
+                    $table->dropIndex($index);
+                }
             });
         }
     }

@@ -101,7 +101,7 @@ final class ReconcileSiteTypeDowngrade implements ShouldQueue
             $lastUserId = max($ids);
         }
 
-        DB::transaction(function () use ($migration, $target, $profiles, $allowed, $managers): void {
+        DB::transaction(function () use ($target, $profiles, $allowed, $managers): void {
             $row = DB::table('identity_site_type_migrations')->where('id', $this->migrationId)->lockForUpdate()->first();
             if ($row === null || $row->status !== 'running') {
                 return;

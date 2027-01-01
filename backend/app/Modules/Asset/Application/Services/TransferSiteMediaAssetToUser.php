@@ -60,7 +60,7 @@ final class TransferSiteMediaAssetToUser
                 &$storedPaths,
             ): array {
                 $source = SiteMediaAsset::query()
-                    
+
                     ->lockForUpdate()
                     ->find($assetId);
 
@@ -86,7 +86,7 @@ final class TransferSiteMediaAssetToUser
                 // Native Site imports are a separate operation and never inherit uploader
                 // identity as an Original Owner.
                 $sourceLineage = DB::table('media_asset_transfer_lineages')
-                    
+
                     ->where('destination_library', 'site')
                     ->where('destination_asset_id', $assetId)
                     ->lockForUpdate()
@@ -110,7 +110,7 @@ final class TransferSiteMediaAssetToUser
                     }
 
                     $originalUserAsset = UserMediaAsset::withTrashed()
-                        
+
                         ->where('owner_user_id', $originalOwnerId)
                         ->lockForUpdate()
                         ->find((int) $sourceLineage->source_asset_id);
@@ -134,21 +134,21 @@ final class TransferSiteMediaAssetToUser
                 }
 
                 $usageRows = SiteMediaUsage::query()
-                    
+
                     ->where('asset_id', $assetId)
                     ->lockForUpdate()
                     ->get(['id']);
                 $usageCount = $usageRows->count();
 
                 $watermarkRows = DB::table('site_media_watermark_presets')
-                    
+
                     ->where('logo_asset_id', $assetId)
                     ->lockForUpdate()
                     ->get(['id']);
                 $usageCount += $watermarkRows->count();
 
                 $existingLineage = DB::table('media_asset_transfer_lineages')
-                    
+
                     ->where('lineage_id', $lineageId)
                     ->where('destination_library', 'user')
                     ->where('source_library', 'site')
@@ -163,7 +163,7 @@ final class TransferSiteMediaAssetToUser
                         && $existingLineage->operation === $requestedOperation
                         && (int) ($existingLineage->destination_owner_user_id ?? $destinationOwnerId) === $destinationOwnerId) {
                         $existingDestination = UserMediaAsset::query()
-                            
+
                             ->where('owner_user_id', $destinationOwnerId)
                             ->find((int) $existingLineage->destination_asset_id);
                         if ($existingDestination !== null) {
@@ -371,7 +371,7 @@ final class TransferSiteMediaAssetToUser
             }
 
             if (SiteMediaAsset::withTrashed()
-                
+
                 ->whereKey($assetId)
                 ->exists()) {
                 app(RollbackMediaAssetTransfer::class)->execute(
@@ -455,7 +455,7 @@ final class TransferSiteMediaAssetToUser
         $versionMap = [];
 
         $versions = DB::table('site_media_asset_versions')
-            
+
             ->where('asset_id', $sourceAssetId)
             ->orderBy('version_number')
             ->get();
@@ -481,7 +481,7 @@ final class TransferSiteMediaAssetToUser
         }
 
         $derivatives = DB::table('site_media_derivatives')
-            
+
             ->where('asset_id', $sourceAssetId)
             ->orderBy('id')
             ->get();

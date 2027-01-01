@@ -41,7 +41,7 @@ final class MediaDerivativeRegenerationTest extends TestCase
             self::assertNotNull($asset);
 
             $medium = DB::table($derivativeTable)
-                
+
                 ->where('asset_id', $assetId)
                 ->where('variant', 'medium')
                 ->whereNull('version_id')
@@ -61,7 +61,7 @@ final class MediaDerivativeRegenerationTest extends TestCase
             Artisan::call('media:derivatives-regenerate', ['--library' => $library, '--batch' => 10, '--apply' => true]);
 
             $rebuilt = DB::table($derivativeTable)
-                
+
                 ->where('asset_id', $assetId)
                 ->where('variant', 'medium')
                 ->whereNull('version_id')

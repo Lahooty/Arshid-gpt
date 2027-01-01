@@ -14,7 +14,7 @@ final readonly class ReviewContentComment
     /** @return array<string, mixed> */
     public function execute(string $tenantId, int $commentId, int $actorUserId, string $decision, ?string $note): array
     {
-        return DB::transaction(function () use ($tenantId, $commentId, $actorUserId, $decision, $note): array {
+        return DB::transaction(function () use ($commentId, $actorUserId, $decision, $note): array {
             $comment = DB::table('content_comments')
                 ->where('id', $commentId)
                 ->whereNull('deleted_at')

@@ -8,7 +8,6 @@ use App\Infrastructure\EventBus\OutboxMessageWriter;
 use DateTimeImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Str;
 use Modules\Content\Integration\Events\ContentPageDeleted;
 use Modules\Content\Integration\Events\ContentPagePublished;
 use Modules\Content\Integration\Events\ContentPageUnpublished;

@@ -180,7 +180,6 @@ final class MemberDeletionTest extends TestCase
         $commentView = app(GetContentComments::class)->forPage($tenantId, $pageIds[0]);
         $this->assertSame('Anonymous User', $commentView['items'][0]['author_display_name']);
         $this->assertTrue($commentView['items'][0]['author_identity_deleted']);
-        
 
         $this->assertDatabaseHas('identity_activity_logs', [
             'actor_user_id' => $owner->id,
@@ -208,8 +207,7 @@ final class MemberDeletionTest extends TestCase
             ->getJson('/api/v1/identity/users/by-username/historicalauthor')
             ->assertOk()
             ->assertJsonPath('user.status', 'deleted')
-            ->assertJsonPath('user.deleted_by_user_id', (int) $owner->id)
-            ;
+            ->assertJsonPath('user.deleted_by_user_id', (int) $owner->id);
 
         $this->assertDatabaseHas('users', ['id' => $member->id, 'status' => 'deleted', 'deleted_by_user_id' => $owner->id]);
         $this->actingAs($owner)->patchJson('/api/v1/identity/users/'.$member->id, [
@@ -335,7 +333,6 @@ final class MemberDeletionTest extends TestCase
         $this->assertDatabaseHas('users', ['id' => $member->id, 'status' => 'active', 'deleted_at' => null]);
         $this->assertDatabaseHas('content_pages', ['id' => $pageId, 'current_owner_user_id' => $member->id]);
     }
-
 
     public function test_user_deactivation_challenge_expires_after_ten_minutes(): void
     {

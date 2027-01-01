@@ -20,6 +20,7 @@ final class SiteUrlSettingsController extends Controller
         $settings = $urls->get();
         $commerce = $siteTypes->current('')?->has(Capability::COMMERCE) ?? false;
         $patterns = array_filter($settings->patterns, static fn (string $pattern, string $key): bool => UrlPatternKey::from($key)->isCommerce() === false || $commerce, ARRAY_FILTER_USE_BOTH);
+
         return response()->json([
             'homepage_path' => $settings->homepagePath, 'patterns' => $patterns,
             'rules' => ['trailing_slash_policy' => $settings->trailingSlashPolicy, 'lowercase_slugs' => $settings->lowercaseSlugs, 'redirect_on_slug_change' => $settings->redirectOnSlugChange],
@@ -41,8 +42,12 @@ final class SiteUrlSettingsController extends Controller
             abort_if($patternKey === null, 422, 'Unknown URL pattern key.');
             abort_if($patternKey->isCommerce() && ! $commerce, 422, 'Commerce URL pattern is unavailable for this site type.');
         }
-        try { $urls->save(UrlSettings::fromArray($attributes)); }
-        catch (\InvalidArgumentException $exception) { abort(422, $exception->getMessage()); }
+        try {
+            $urls->save(UrlSettings::fromArray($attributes));
+        } catch (\InvalidArgumentException $exception) {
+            abort(422, $exception->getMessage());
+        }
+
         return $this->show($request, $siteTypes, $urls);
     }
 }

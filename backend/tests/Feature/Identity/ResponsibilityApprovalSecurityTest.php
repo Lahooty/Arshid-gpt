@@ -116,6 +116,7 @@ final class ResponsibilityApprovalSecurityTest extends TestCase
     private function assign(User $manager, User $subject, User $owner, string $code, array $permissions = []): int
     {
         $responsibilityId = $this->createResponsibility($owner, $code, $permissions);
+
         return (int) $this->actingAs($manager)->postJson('/api/v1/identity/users/'.$subject->id.'/responsibilities', ['responsibility_id' => $responsibilityId])->assertAccepted()->json('assignment.id');
     }
 }

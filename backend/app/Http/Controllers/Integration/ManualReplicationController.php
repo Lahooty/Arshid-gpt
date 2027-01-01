@@ -16,6 +16,7 @@ final class ManualReplicationController extends Controller
     public function status(Request $request, CurrentAccount $accounts): JsonResponse
     {
         $this->authorizeInstallation($request, $accounts);
+
         return response()->json(['data' => $this->snapshot()]);
     }
 
@@ -28,6 +29,7 @@ final class ManualReplicationController extends Controller
             'published' => $published,
             'remaining' => $this->snapshot()['pending'],
         ]);
+
         return response()->json(['data' => ['published' => $published, ...$this->snapshot()]]);
     }
 
@@ -55,9 +57,11 @@ final class ManualReplicationController extends Controller
                 'delivery_id' => $deliveryId,
                 'previous_attempts' => (int) $delivery->attempts,
             ]);
+
             return (int) $delivery->attempts;
         });
         $published = $relay->relayManualReplication(1);
+
         return response()->json(['data' => [
             'delivery_id' => $deliveryId,
             'previous_attempts' => $previousAttempts,
@@ -74,6 +78,7 @@ final class ManualReplicationController extends Controller
             ->selectRaw("SUM(CASE WHEN status = 'processing' THEN 1 ELSE 0 END) as processing")
             ->selectRaw("SUM(CASE WHEN status = 'failed' THEN 1 ELSE 0 END) as failed")
             ->first();
+
         return [
             'pending' => (int) ($counts->pending ?? 0),
             'processing' => (int) ($counts->processing ?? 0),

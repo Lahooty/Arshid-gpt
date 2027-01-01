@@ -155,7 +155,6 @@ return new class extends Migration
         });
     }
 
-
     private function consolidateSingleInstallationRows(): void
     {
         // Removing the tenant discriminator can make formerly distinct keys

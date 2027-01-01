@@ -37,7 +37,7 @@ final class PublicMediaDeliveryTest extends TestCase
         $this->publishImageUsage($owner, $assetId);
 
         $derivative = DB::table('site_media_derivatives')
-            
+
             ->where('asset_id', $assetId)
             ->where('variant', 'thumbnail')
             ->where('status', 'ready')

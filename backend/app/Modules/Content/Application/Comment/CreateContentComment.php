@@ -29,7 +29,7 @@ final readonly class CreateContentComment
     ): array {
         return DB::transaction(function () use ($tenantId, $pageId, $actorUserId, $body, $parentCommentId, $attachmentAssetIds): array {
             $page = DB::table('content_pages')
-                                ->where('id', $pageId)
+                ->where('id', $pageId)
                 ->whereNull('deleted_at')
                 ->lockForUpdate()
                 ->first();
@@ -45,7 +45,7 @@ final readonly class CreateContentComment
 
             if ($parentCommentId !== null) {
                 $parent = DB::table('content_comments')
-                                        ->where('content_page_reference_id', $pageId)
+                    ->where('content_page_reference_id', $pageId)
                     ->where('id', $parentCommentId)
                     ->whereNull('deleted_at')
                     ->lockForUpdate()

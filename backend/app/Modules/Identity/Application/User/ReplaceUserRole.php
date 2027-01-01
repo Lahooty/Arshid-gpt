@@ -27,6 +27,7 @@ final class ReplaceUserRole
                 'metadata' => json_encode(['previous_role_ids' => $previousRoleIds, 'new_role_id' => $newRoleId, 'new_role_name' => (string) $role->name, 'assignment_scope' => 'user'], JSON_THROW_ON_ERROR),
                 'ip_address' => $ipAddress, 'user_agent' => $userAgent === null ? null : mb_substr($userAgent, 0, 512), 'created_at' => now(),
             ]);
+
             return ['user_id' => $targetUserId, 'role_id' => (int) $role->id, 'role_name' => (string) $role->name, 'previous_role_ids' => $previousRoleIds];
         });
     }

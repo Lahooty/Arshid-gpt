@@ -6,11 +6,11 @@ namespace App\Http\Controllers\Identity;
 
 use App\Http\Controllers\Controller;
 use App\Models\User;
+use Illuminate\Contracts\Encryption\DecryptException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use Illuminate\Contracts\Encryption\DecryptException;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Crypt;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Modules\Asset\Application\Services\ResolveUserAvatar;
@@ -38,7 +38,9 @@ final class UserManagementController extends Controller
         $filters = $request->validate(['q' => ['sometimes', 'string', 'max:160'], 'per_page' => ['sometimes', 'integer', 'min:1', 'max:100']]);
         $query = UserMediaAsset::query()->whereIn('owner_user_id', array_values(array_unique([$actorId, $userId])))
             ->where('mime_type', 'like', 'image/%')->where('processing_status', 'ready');
-        if (isset($filters['q']) && trim($filters['q']) !== '') $query->where('original_name', 'like', '%'.addcslashes(trim($filters['q']), '%_\\').'%');
+        if (isset($filters['q']) && trim($filters['q']) !== '') {
+            $query->where('original_name', 'like', '%'.addcslashes(trim($filters['q']), '%_\\').'%');
+        }
         $assets = $query->orderByDesc('created_at')->orderByDesc('id')->paginate((int) ($filters['per_page'] ?? 30));
         $assets->through(static fn (UserMediaAsset $asset): array => [
             'id' => (int) $asset->id, 'owner_user_id' => (int) $asset->owner_user_id,
@@ -46,6 +48,7 @@ final class UserManagementController extends Controller
             'width' => $asset->width, 'height' => $asset->height, 'created_at' => $asset->created_at,
             'preview_url' => route('identity.users.avatar-options.preview', ['userId' => $userId, 'assetId' => $asset->id]),
         ]);
+
         return response()->json(['assets' => $assets]);
     }
 
@@ -62,9 +65,13 @@ final class UserManagementController extends Controller
         $path = $derivative === null ? (string) $asset->original_path : (string) $derivative->storage_path;
         $disk = Storage::disk('media_private');
         abort_unless($disk->exists($path), 404);
+
         return response()->stream(static function () use ($disk, $path): void {
             $stream = $disk->readStream($path);
-            if (is_resource($stream)) { fpassthru($stream); fclose($stream); }
+            if (is_resource($stream)) {
+                fpassthru($stream);
+                fclose($stream);
+            }
         }, 200, [
             'Content-Type' => $derivative === null ? (string) $asset->mime_type : 'image/webp',
             'X-Content-Type-Options' => 'nosniff', 'X-Robots-Tag' => 'noindex, nofollow, noarchive', 'Cache-Control' => 'private, max-age=60',
@@ -94,8 +101,12 @@ final class UserManagementController extends Controller
                 }
             }
             $changedFields = [];
-            if ($beforeName !== trim($validated['name'])) $changedFields[] = 'name';
-            if ($avatarProvided && $beforeAvatarAssetId !== $nextAvatarAssetId) $changedFields[] = 'avatar';
+            if ($beforeName !== trim($validated['name'])) {
+                $changedFields[] = 'name';
+            }
+            if ($avatarProvided && $beforeAvatarAssetId !== $nextAvatarAssetId) {
+                $changedFields[] = 'avatar';
+            }
             if ($changedFields !== []) {
                 $target->forceFill(['name' => trim($validated['name']), 'avatar_asset_id' => $nextAvatarAssetId])->save();
                 $metadata = ['changed_fields' => $changedFields, 'before' => ['name' => $beforeName], 'after' => ['name' => trim($validated['name'])]];
@@ -109,13 +120,19 @@ final class UserManagementController extends Controller
                         'asset_id_before' => $beforeAvatarAssetId, 'asset_id_after' => $nextAvatarAssetId,
                         'asset_owner_user_id' => $avatarAssetOwnerId, 'operation_actor_user_id' => $actorId, 'target_user_id' => $userId,
                     ]);
-                    if ($nextAvatarAssetId !== null && $avatarAssetOwnerId !== null) $this->notifyAvatarUsage($actorId, $userId, $avatarAssetOwnerId, $nextAvatarAssetId);
+                    if ($nextAvatarAssetId !== null && $avatarAssetOwnerId !== null) {
+                        $this->notifyAvatarUsage($actorId, $userId, $avatarAssetOwnerId, $nextAvatarAssetId);
+                    }
                 }
             }
+
             return ['id' => $userId, 'name' => (string) $target->fresh()->name, 'avatar_asset_id' => $nextAvatarAssetId, 'changed_fields' => $changedFields];
         });
         $avatarPayload = $avatars->payload($member['avatar_asset_id'], $userId);
-        if ($avatarPayload !== null) $avatarPayload['url'] = route('identity.users.avatar', ['userId' => $userId]);
+        if ($avatarPayload !== null) {
+            $avatarPayload['url'] = route('identity.users.avatar', ['userId' => $userId]);
+        }
+
         return response()->json(['member' => ['id' => $member['id'], 'name' => $member['name'], 'avatar' => $avatarPayload, 'changed_fields' => $member['changed_fields']]]);
     }
 
@@ -143,8 +160,11 @@ final class UserManagementController extends Controller
             abort_if($actorId === $userId, 422, 'You cannot change your own account status.');
             $user = DB::table('users')->where('id', $userId)->lockForUpdate()->first();
             abort_if($user === null || $user->deleted_at !== null || $user->status === 'deleted', 404, 'User not found.');
-            if ($validated['status'] === 'suspended') abort_if($user->status !== 'active', 409, 'Only an active user can be suspended.');
-            else abort_if($user->status !== 'suspended', 409, 'Only a suspended user can be restored.');
+            if ($validated['status'] === 'suspended') {
+                abort_if($user->status !== 'active', 409, 'Only an active user can be suspended.');
+            } else {
+                abort_if($user->status !== 'suspended', 409, 'Only a suspended user can be restored.');
+            }
 
             $now = now();
             DB::table('users')->where('id', $userId)->update([
@@ -167,8 +187,10 @@ final class UserManagementController extends Controller
                 'user_agent' => mb_substr((string) $request->userAgent(), 0, 512),
                 'created_at' => $now,
             ]);
+
             return ['user_id' => $userId, 'status' => $validated['status']];
         });
+
         return response()->json(['user' => $result]);
     }
 
@@ -200,6 +222,7 @@ final class UserManagementController extends Controller
             'phrase_hash' => hash('sha256', $phrase), 'content_count' => $contentCount, 'comment_count' => $commentCount,
             'expires_at' => $expiresAt->timestamp, 'nonce' => Str::random(32),
         ], JSON_THROW_ON_ERROR));
+
         return response()->json(['challenge' => [
             'token' => $token, 'phrase' => $phrase, 'expires_at' => $expiresAt->toISOString(),
             'impacts' => [
@@ -238,6 +261,7 @@ final class UserManagementController extends Controller
             $installationKey, $actorUserId, $userId, (int) $challenge['content_count'], (int) $challenge['comment_count'],
             isset($validated['reason']) ? trim((string) $validated['reason']) : null, $request->ip(), $request->userAgent(),
         );
+
         return response()->json(['member' => $result]);
     }
 
@@ -261,7 +285,9 @@ final class UserManagementController extends Controller
             $base = mb_strtolower(preg_replace('/[^A-Za-z0-9]/', '', Str::ascii(strstr($email, '@', true) ?: $validated['name'])) ?? '');
             $base = $base !== '' ? substr($base, 0, 56) : 'user';
             $username = $base;
-            while (User::query()->where('username', $username)->exists()) $username = substr($base, 0, 56).mb_strtolower(Str::random(6));
+            while (User::query()->where('username', $username)->exists()) {
+                $username = substr($base, 0, 56).mb_strtolower(Str::random(6));
+            }
             $user = User::query()->create([
                 'name' => trim($validated['name']), 'email' => $email, 'password' => $validated['password'],
                 'person_id' => $person->id, 'status' => 'active', 'username' => $username,
@@ -287,8 +313,10 @@ final class UserManagementController extends Controller
                 'metadata' => json_encode(['role_id' => $validated['role_id'] ?? null, 'group_id' => $validated['group_id'] ?? null, 'email_verified' => false], JSON_THROW_ON_ERROR),
                 'ip_address' => $request->ip(), 'user_agent' => mb_substr((string) $request->userAgent(), 0, 512), 'created_at' => now(),
             ]);
+
             return $user->refresh();
         });
+
         return response()->json(['user' => $created->makeHidden('sid', 'avatar_asset_id')], 201);
     }
 
@@ -470,6 +498,7 @@ final class UserManagementController extends Controller
                     'group_id' => $groupId, 'role_id' => $roleId, 'created_at' => $now, 'updated_at' => $now,
                 ]);
             }
+
             return $groupId;
         });
         $this->log($request, 'identity.group.created', null, ['group_id' => $groupId]);

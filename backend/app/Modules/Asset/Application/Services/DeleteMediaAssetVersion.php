@@ -40,7 +40,7 @@ final class DeleteMediaAssetVersion
             }
 
             $versionQuery = DB::table($versionTable)
-                
+
                 ->where('asset_id', $assetId)
                 ->where('id', $versionId)
                 ->whereNull('deleted_at');
@@ -63,7 +63,7 @@ final class DeleteMediaAssetVersion
             }
 
             $versionsQuery = DB::table($versionTable)
-                
+
                 ->where('asset_id', $assetId)
                 ->whereNull('deleted_at');
             if ($library === 'user') {

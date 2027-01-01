@@ -20,6 +20,7 @@ final class EloquentShortLinkRepository implements ShortLinkRepository
     public function findByCode(string $code): ?ShortLink
     {
         $model = ShortLinkModel::query()->where('code', $code)->first();
+
         return $model === null ? null : new ShortLink(
             id: (string) $model->id,
             code: (string) $model->code,

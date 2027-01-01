@@ -18,21 +18,36 @@ final readonly class SyncPublishedContentUrlIdentity
 
     public function handle(IntegrationEventPublished $event): void
     {
-        if ($event->channel !== 'replication' || ! in_array($event->eventType, ['content.page.published', 'content.page.unpublished', 'content.page.deleted'], true)) return;
-        if ($event->schemaVersion !== 1) throw new RuntimeException('Unsupported content page lifecycle event schema version.');
+        if ($event->channel !== 'replication' || ! in_array($event->eventType, ['content.page.published', 'content.page.unpublished', 'content.page.deleted'], true)) {
+            return;
+        }
+        if ($event->schemaVersion !== 1) {
+            throw new RuntimeException('Unsupported content page lifecycle event schema version.');
+        }
         $pageId = $event->payload['page_id'] ?? null;
-        if (! is_int($pageId) && (! is_string($pageId) || ! ctype_digit($pageId))) throw new InvalidArgumentException('Content page lifecycle event requires a numeric page_id.');
-        if ((int) $pageId < 1) throw new InvalidArgumentException('Content page lifecycle event page_id must be positive.');
+        if (! is_int($pageId) && (! is_string($pageId) || ! ctype_digit($pageId))) {
+            throw new InvalidArgumentException('Content page lifecycle event requires a numeric page_id.');
+        }
+        if ((int) $pageId < 1) {
+            throw new InvalidArgumentException('Content page lifecycle event page_id must be positive.');
+        }
         if ($event->eventType === 'content.page.published') {
-            $title = $event->payload['title'] ?? null; $slug = $event->payload['slug'] ?? null;
-            if (! is_string($title) || trim($title) === '' || ! is_string($slug) || trim($slug) === '') throw new InvalidArgumentException('Published content event payload is invalid.');
+            $title = $event->payload['title'] ?? null;
+            $slug = $event->payload['slug'] ?? null;
+            if (! is_string($title) || trim($title) === '' || ! is_string($slug) || trim($slug) === '') {
+                throw new InvalidArgumentException('Published content event payload is invalid.');
+            }
         }
         DB::transaction(function () use ($event, $pageId): void {
             $inserted = DB::table('integration_consumer_receipts')->insertOrIgnore([
                 'consumer' => self::CONSUMER, 'message_id' => $event->messageId, 'processed_at' => now(), 'created_at' => now(), 'updated_at' => now(),
             ]);
-            if ($inserted === 0) return;
-            $aggregate = $event->payload['_aggregate'] ?? null; $aggregateVersion = null; $aggregateOffsetId = null;
+            if ($inserted === 0) {
+                return;
+            }
+            $aggregate = $event->payload['_aggregate'] ?? null;
+            $aggregateVersion = null;
+            $aggregateOffsetId = null;
             if ($aggregate !== null) {
                 if (! is_array($aggregate) || ($aggregate['type'] ?? null) !== 'content.page' || ($aggregate['id'] ?? null) !== (string) $pageId || ! is_int($aggregate['version'] ?? null) || $aggregate['version'] < 1) {
                     throw new InvalidArgumentException('Content page aggregate sequence metadata is invalid.');
@@ -42,10 +57,17 @@ final readonly class SyncPublishedContentUrlIdentity
                     'consumer' => self::CONSUMER, 'aggregate_type' => 'content.page', 'aggregate_id' => (string) $pageId, 'last_version' => 0, 'created_at' => now(), 'updated_at' => now(),
                 ]);
                 $offset = DB::table('integration_consumer_aggregate_offsets')->where('consumer', self::CONSUMER)->where('aggregate_type', 'content.page')->where('aggregate_id', (string) $pageId)->lockForUpdate()->first();
-                if ($offset === null) throw new RuntimeException('Content page consumer sequence offset could not be loaded.');
-                $aggregateOffsetId = $offset->id; $lastVersion = (int) $offset->last_version;
-                if ($aggregateVersion <= $lastVersion) return;
-                if ($aggregateVersion !== $lastVersion + 1) throw new RuntimeException('Content page lifecycle event arrived out of aggregate order.');
+                if ($offset === null) {
+                    throw new RuntimeException('Content page consumer sequence offset could not be loaded.');
+                }
+                $aggregateOffsetId = $offset->id;
+                $lastVersion = (int) $offset->last_version;
+                if ($aggregateVersion <= $lastVersion) {
+                    return;
+                }
+                if ($aggregateVersion !== $lastVersion + 1) {
+                    throw new RuntimeException('Content page lifecycle event arrived out of aggregate order.');
+                }
             }
             if ($event->eventType === 'content.page.published') {
                 $this->identities->synchronizePublishedContent((string) $pageId, (string) $event->payload['slug'], (string) $event->payload['title']);

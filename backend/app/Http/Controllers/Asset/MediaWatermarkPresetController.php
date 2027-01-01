@@ -49,7 +49,7 @@ final class MediaWatermarkPresetController extends Controller
             }
 
             $attributes = [
-'name' => $data['name'],
+                'name' => $data['name'],
                 'kind' => $data['kind'],
                 'level' => $data['level'],
                 'text' => $data['text'] ?? null,
@@ -167,7 +167,9 @@ final class MediaWatermarkPresetController extends Controller
         abort_if($asset === null || ! str_starts_with((string) $asset->mime_type, 'image/'), 404, 'تصویر پیدا نشد.');
 
         $settingsQuery = DB::table($library === 'site' ? 'site_media_library_settings' : 'user_media_library_settings');
-        if ($library === 'site') { $settingsQuery->where('id', 1); }
+        if ($library === 'site') {
+            $settingsQuery->where('id', 1);
+        }
         if ($library === 'user') {
             $settingsQuery->where('owner_user_id', $userId);
         }
@@ -372,7 +374,7 @@ final class MediaWatermarkPresetController extends Controller
     private function audit(string $library, int $userId, string $action, int $presetId, Request $request): void
     {
         $attributes = [
-'actor_user_id' => $userId,
+            'actor_user_id' => $userId,
             'asset_id' => null,
             'action' => $action,
             'request_id' => $request->attributes->get('request_id'),
@@ -408,7 +410,7 @@ final class MediaWatermarkPresetController extends Controller
         }
 
         $query = DB::table($library === 'site' ? 'site_media_assets' : 'user_media_assets')
-            
+
             ->where('id', $assetId)
             ->whereNull('deleted_at');
 
