@@ -39,6 +39,7 @@ use Modules\Settings\Application\Site\SiteProfileRepository;
 use Modules\Settings\Application\Site\SiteSeoRepository;
 use Modules\Settings\Application\Site\SiteSitemapRepository;
 use Modules\Settings\Application\Url\SiteUrlSettingsRepository;
+use Modules\Settings\Integration\Contracts\SiteUrlSettingsLookup;
 use Modules\Settings\Infrastructure\Persistence\EloquentBusinessProfileRepository;
 use Modules\Settings\Infrastructure\Persistence\EloquentInstallationSettingsRepository;
 use Modules\Settings\Infrastructure\Persistence\EloquentMeasurementUnitProfileRepository;
@@ -97,5 +98,6 @@ class AppServiceProvider extends ServiceProvider
         $this->app->bind(RedirectRepository::class, EloquentRedirectRepository::class);
         $this->app->bind(ShortLinkRepository::class, EloquentShortLinkRepository::class);
         $this->app->bind(SiteUrlSettingsRepository::class, EloquentSiteUrlSettingsRepository::class);
+        $this->app->bind(SiteUrlSettingsLookup::class, EloquentSiteUrlSettingsRepository::class);
     }
 }
