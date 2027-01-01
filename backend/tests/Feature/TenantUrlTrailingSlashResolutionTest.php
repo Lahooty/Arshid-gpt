@@ -14,6 +14,25 @@ final class TenantUrlTrailingSlashResolutionTest extends TestCase
 {
     use RefreshDatabase;
 
+    /**
+     * Laravel's default test URL preparation uses UrlGenerator::to(), which
+     * deliberately trims trailing slashes. That makes slash-canonicalization
+     * requests impossible to exercise through get() unless the raw path is
+     * preserved before Symfony creates the request.
+     *
+     * @param  string|\\Illuminate\\Support\\Uri  $uri
+     */
+    protected function prepareUrlForRequest($uri)
+    {
+        $uri = $uri instanceof \\Illuminate\\Support\\Uri ? $uri->value() : $uri;
+
+        if (is_string($uri) && str_starts_with($uri, '/')) {
+            return rtrim(url('/'), '/').$uri;
+        }
+
+        return parent::prepareUrlForRequest($uri);
+    }
+
     public function test_url_resolution_redirects_to_installation_trailing_slash_canonical_path(): void
     {
         app(SiteUrlSettingsRepository::class)->save(UrlSettings::fromArray(['patterns' => ['page' => '/docs/{slug}'], 'trailing_slash_policy' => 'always']));
