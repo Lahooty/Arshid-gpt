@@ -66,6 +66,30 @@ final class AutomationCampaignApiTest extends TestCase
         $this->actingAs($member)->getJson('/api/v1/automation/campaigns')->assertForbidden();
     }
 
+    public function test_campaign_creation_rolls_back_when_audit_record_cannot_be_written(): void
+    {
+        $owner = app(BootstrapOwner::class)->execute('Atomicity Owner', 'automation-atomicity@example.test', 'password', SiteCountryCode::AZ);
+
+        DB::listen(static function (\Illuminate\Database\Events\QueryExecuted $query): void {
+            if (str_starts_with(strtolower(ltrim($query->sql)), 'insert into')
+                && str_contains(strtolower($query->sql), 'automation_campaign_audit_events')) {
+                throw new \RuntimeException('Simulated audit persistence failure.');
+            }
+        });
+
+        $this->withoutExceptionHandling();
+
+        try {
+            $this->actingAs($owner)->postJson('/api/v1/automation/campaigns', $this->campaignPayload());
+            self::fail('The simulated audit failure should escape the request.');
+        } catch (\RuntimeException $exception) {
+            self::assertSame('Simulated audit persistence failure.', $exception->getMessage());
+        }
+
+        $this->assertDatabaseCount('automation_campaigns', 0);
+        $this->assertDatabaseCount('automation_campaign_audit_events', 0);
+    }
+
     public function test_active_campaign_must_be_paused_before_versioned_edit(): void
     {
         $owner = app(BootstrapOwner::class)->execute('Version Owner', 'automation-version@example.test', 'password', SiteCountryCode::AZ);
