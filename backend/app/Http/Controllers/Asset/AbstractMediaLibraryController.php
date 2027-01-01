@@ -40,17 +40,7 @@ use Throwable;
 
 abstract class AbstractMediaLibraryController extends Controller
 {
-protected const IMAGE_MIMES = ['image/jpeg', 'image/png', 'image/webp', 'image/bmp', 'image/gif'];
-
-protected const DEFAULT_DERIVATIVE_VARIANTS = [
-        'full' => ['enabled' => true, 'width' => 2400, 'height' => 2400, 'quality' => 88],
-        'medium' => ['enabled' => true, 'width' => 960, 'height' => 960, 'quality' => 82],
-        'small' => ['enabled' => true, 'width' => 480, 'height' => 480, 'quality' => 78],
-        'thumbnail_grid' => ['enabled' => true, 'width' => 320, 'height' => 320],
-        'thumbnail_list' => ['enabled' => true, 'width' => 96, 'height' => 96],
-    ];
-
-protected const MIME_EXTENSIONS = [
+    protected const MIME_EXTENSIONS = [
         'image/jpeg' => 'webp',
         'image/png' => 'webp',
         'image/webp' => 'webp',
@@ -81,6 +71,15 @@ protected const MIME_EXTENSIONS = [
         'application/x-font-ttf' => 'ttf',
         'application/vnd.ms-opentype' => 'otf',
     ];
+
+
+
+
+
+
+
+
+
 
 
     protected function mediaOwners(Request $request, string $library): JsonResponse
@@ -127,6 +126,23 @@ protected const MIME_EXTENSIONS = [
         return response()->json(['owners' => $owners]);
     }
 
+
+
+
+
+
+
+
+
+
+
+
+
+
+    /**
+     * @param array<int, array<string, mixed>> $results
+     * @param array<string, int> $summary
+     */
     protected function recordUserMediaBulkReport(
         int $ownerId,
         int $actorId,
@@ -167,7 +183,6 @@ protected const MIME_EXTENSIONS = [
             ));
         });
     }
-
 
     protected function bulkOperation(
         Request $request,
@@ -403,6 +418,12 @@ protected const MIME_EXTENSIONS = [
         ], $failed > 0 ? 207 : 200);
     }
 
+
+
+
+    /**
+     * Verify every stored object required by an asset before restoring it.
+     */
     protected function restorableAssetError(
         string $library,
         int $userId,
@@ -455,6 +476,12 @@ protected const MIME_EXTENSIONS = [
             : 'ASSET_DERIVATIVE_MISSING';
     }
 
+
+
+
+
+
+    /** @return array<string, mixed> */
     protected function settingsPayload(\stdClass $settings): array
     {
         $allowedMimes = $settings->allowed_mimes === null
@@ -486,11 +513,11 @@ protected const MIME_EXTENSIONS = [
         ];
     }
 
+    /** @return list<string> */
     protected function defaultAllowedMimes(): array
     {
         return array_keys(self::MIME_EXTENSIONS);
     }
-
 
     protected function verifyStoredFile(string $path, string $expectedChecksum, int $expectedBytes): bool
     {
@@ -533,7 +560,6 @@ protected const MIME_EXTENSIONS = [
         return hash_equals($expectedChecksum, hash_final($hash));
     }
 
-
     protected function mediaCategory(string $mime): string
     {
         return match (true) {
@@ -547,6 +573,7 @@ protected const MIME_EXTENSIONS = [
         };
     }
 
+    /** @return array{0: float, 1: float} */
     protected function imagePpi(string $path, string $mime): array
     {
         if ($mime === 'image/jpeg' && function_exists('exif_read_data')) {
@@ -624,6 +651,7 @@ protected const MIME_EXTENSIONS = [
         return [72.0, 72.0];
     }
 
+    /** @return array{0: float, 1: float} */
     protected function jpegPpi(string $path): array
     {
         $stream = @fopen($path, 'rb');
@@ -718,7 +746,6 @@ protected const MIME_EXTENSIONS = [
         return [72.0, 72.0];
     }
 
-
     protected function parseRational(mixed $value): ?float
     {
         if (is_int($value) || is_float($value)) {
@@ -738,7 +765,6 @@ protected const MIME_EXTENSIONS = [
         return $denominator > 0 && $numerator > 0 ? $numerator / $denominator : null;
     }
 
-
     protected function identity(Request $request, CurrentAccount $accounts): int
     {
         $user = $request->user();
@@ -748,7 +774,6 @@ protected const MIME_EXTENSIONS = [
 
         return (int) $user->getAuthIdentifier();
     }
-
 
     protected function library(Request|string $request): string
     {
@@ -760,6 +785,7 @@ protected const MIME_EXTENSIONS = [
         return $library;
     }
 
+    /** @return EloquentBuilder<SiteMediaAsset>|EloquentBuilder<UserMediaAsset> */
     protected function assets(string $library, int $userId): EloquentBuilder
     {
         return $library === 'site'
@@ -767,14 +793,12 @@ protected const MIME_EXTENSIONS = [
             : UserMediaAsset::query()->where('owner_user_id', $userId)->where('processing_status', '<>', 'transfer_pending');
     }
 
-
     protected function folder(string $library, int $userId, int $folderId): SiteMediaFolder|UserMediaFolder|null
     {
         return $library === 'site'
             ? SiteMediaFolder::query()->find($folderId)
             : UserMediaFolder::query()->where('owner_user_id', $userId)->find($folderId);
     }
-
 
     protected function isAnimatedGif(string $path): bool
     {
@@ -795,6 +819,9 @@ protected const MIME_EXTENSIONS = [
         }
     }
 
+    /**
+     * @return array{0: string, 1: int, 2: int}
+     */
     protected function convertAnimatedGifToWebp(string $path, int $maxWidth, int $maxHeight, int $quality, int $maxFrames): array
     {
         if (! class_exists(\Imagick::class)) {
@@ -1016,12 +1043,10 @@ protected const MIME_EXTENSIONS = [
         }
     }
 
-
     protected function isAnimatedWebp(string $contents): bool
     {
         return substr_count($contents, 'ANMF') > 1 && str_contains($contents, 'ANIM');
     }
-
 
     protected function getOrCreateSettings(string $library, int $userId): \stdClass
     {
@@ -1038,12 +1063,12 @@ protected const MIME_EXTENSIONS = [
             ?? throw new \RuntimeException('Media library settings could not be initialized.');
     }
 
-
     protected function settingsTable(string $library): string
     {
         return $library === 'site' ? 'site_media_library_settings' : 'user_media_library_settings';
     }
 
+    /** @return array{owner_user_id?: int} */
     protected function settingsScope(string $library, int $userId): array
     {
         return $library === 'site'
@@ -1051,6 +1076,10 @@ protected const MIME_EXTENSIONS = [
             : ['owner_user_id' => $userId];
     }
 
+    /**
+     * @param array{owner_user_id?: int|null, owner_name?: string|null, usage_count?: int, usage_status?: string} $ownership
+     * @return array<string, mixed>
+     */
     protected function assetPayload(SiteMediaAsset|UserMediaAsset $asset, string $library, array $ownership = []): array
     {
         $metadata = is_array($asset->metadata) ? $asset->metadata : [];
@@ -1083,7 +1112,6 @@ protected const MIME_EXTENSIONS = [
         ];
     }
 
-
     protected function isAnimatedMediaAsset(SiteMediaAsset|UserMediaAsset $asset): bool
     {
         $metadata = is_array($asset->metadata) ? $asset->metadata : [];
@@ -1096,6 +1124,10 @@ protected const MIME_EXTENSIONS = [
         return $sourceMime === 'image/gif' && ! array_key_exists('is_animated', $metadata);
     }
 
+    /**
+     * @param array<int, SiteMediaAsset|UserMediaAsset> $assets
+     * @return array<int, array{owner_user_id: int|null, owner_name: string|null, usage_count: int, usage_status: string}>
+     */
     protected function assetOwnershipMetadata(array $assets, string $library): array
     {
         if ($assets === []) {
@@ -1201,6 +1233,7 @@ protected const MIME_EXTENSIONS = [
         return $result;
     }
 
+    /** @param array<string, mixed> $metadata */
     protected function recordAudit(
         string $library,
         int $userId,
@@ -1230,7 +1263,6 @@ protected const MIME_EXTENSIONS = [
         $event['owner_user_id'] = $ownerId ?? $userId;
         DB::table('user_media_audit_events')->insert($event);
     }
-
 
     protected function scanForMalware(
         string $sourcePath,
@@ -1272,6 +1304,7 @@ protected const MIME_EXTENSIONS = [
         return null;
     }
 
+    /** @param array<string, mixed> $details */
     protected function failure(string $code, string $message, int $status, array $details = []): JsonResponse
     {
         return response()->json([
