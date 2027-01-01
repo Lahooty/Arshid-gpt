@@ -30,6 +30,7 @@ final class OtpChallengeIdentityBindingTest extends TestCase
 
         DB::table('identity_otp_challenges')->insert([
             'id' => (string) Str::uuid(),
+            'tenant_id' => 'tenant-test',
             'identity_id' => $identityId,
             'channel' => 'sms',
             'purpose' => 'phone_verification',
@@ -44,6 +45,7 @@ final class OtpChallengeIdentityBindingTest extends TestCase
         ]);
 
         self::assertDatabaseHas('identity_otp_challenges', [
+            'tenant_id' => 'tenant-test',
             'identity_id' => $identityId,
             'purpose' => 'phone_verification',
         ]);
@@ -56,6 +58,7 @@ final class OtpChallengeIdentityBindingTest extends TestCase
 
         DB::table('identity_otp_challenges')->insert([
             'id' => (string) Str::uuid(),
+            'tenant_id' => 'tenant-test',
             'identity_id' => (string) Str::uuid(),
             'channel' => 'sms',
             'purpose' => 'phone_verification',

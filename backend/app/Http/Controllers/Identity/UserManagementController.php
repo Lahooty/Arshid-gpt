@@ -169,7 +169,7 @@ final class UserManagementController extends Controller
             ]);
             return ['user_id' => $userId, 'status' => $validated['status']];
         });
-        return response()->json(['user' => $result]);
+        return response()->json(['member' => $result]);
     }
 
     public function deletionPreview(Request $request, int $userId, CurrentAccount $accounts): JsonResponse

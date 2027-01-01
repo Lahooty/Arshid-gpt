@@ -30,8 +30,12 @@ final class ReplaceMemberRoleTest extends TestCase
             ['role_id' => $oldRole, 'permission_id' => $oldPermission, 'effect' => 'allow', 'created_at' => now(), 'updated_at' => now()],
             ['role_id' => $newRole, 'permission_id' => $newPermission, 'effect' => 'allow', 'created_at' => now(), 'updated_at' => now()],
         ]);
+        $groupRole = $this->role('Group Editorial Role');
+        DB::table('identity_user_roles')->insert([
+            'user_id' => $member->id, 'role_id' => $oldRole, 'created_at' => now(), 'updated_at' => now(),
+        ]);
         $group = DB::table('identity_groups')->insertGetId(['name' => 'Editorial', 'created_at' => now(), 'updated_at' => now()]);
-        DB::table('identity_group_roles')->insert(['group_id' => $group, 'role_id' => $oldRole, 'created_at' => now(), 'updated_at' => now()]);
+        DB::table('identity_group_roles')->insert(['group_id' => $group, 'role_id' => $groupRole, 'created_at' => now(), 'updated_at' => now()]);
         DB::table('identity_user_groups')->insert(['user_id' => $member->id, 'group_id' => $group, 'created_at' => now(), 'updated_at' => now()]);
         $permission = DB::table('identity_permissions')->insertGetId(['resource' => 'test', 'action' => 'override', 'key' => 'test.member.override', 'created_at' => now(), 'updated_at' => now()]);
         DB::table('identity_user_permission_overrides')->insert(['user_id' => $member->id, 'permission_id' => $permission, 'effect' => 'allow', 'created_at' => now(), 'updated_at' => now()]);

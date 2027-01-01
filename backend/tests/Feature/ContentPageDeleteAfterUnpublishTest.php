@@ -63,6 +63,6 @@ final class ContentPageDeleteAfterUnpublishTest extends TestCase
             ->where('consumer', 'url.sync-published-content.v1')
             
             ->count());
-        self::assertDatabaseMissing('content_pages', ['id' => $pageId]);
+        $this->assertSoftDeleted('content_pages', ['id' => $pageId]);
     }
 }

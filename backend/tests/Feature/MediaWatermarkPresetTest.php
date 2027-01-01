@@ -66,7 +66,7 @@ final class MediaWatermarkPresetTest extends TestCase
             'file' => UploadedFile::fake()->image('personal-logo-one.png', 32, 32)->mimeType('image/png'),
         ])->assertCreated();
         $logo = $this->actingAs($owner)->postJson('/api/v1/media/user/assets', [
-            'file' => UploadedFile::fake()->image('personal-logo-two.png', 32, 32)->mimeType('image/png'),
+            'file' => UploadedFile::fake()->image('personal-logo-two.png', 33, 32)->mimeType('image/png'),
         ])->assertCreated();
         $logoId = (int) $logo->json('asset.id');
 
