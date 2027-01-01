@@ -7,12 +7,14 @@ namespace Modules\Content\Application\Comment;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 use Modules\Asset\Integration\Contracts\ContentCommentMediaUsageManager;
+use Modules\Identity\Integration\Contracts\UserIdentityLookup;
 
 final readonly class CreateContentComment
 {
     public function __construct(
         private GetContentComments $comments,
         private ContentCommentMediaUsageManager $mediaUsages,
+        private UserIdentityLookup $users,
     ) {}
 
     /**
@@ -36,11 +38,7 @@ final readonly class CreateContentComment
             abort_if($page === null, 404, 'Page not found.');
             abort_unless($page->status === 'published', 409, 'Comments are only available on published pages.');
 
-            $author = DB::table('users')
-                ->where('id', $actorUserId)
-                ->where('status', 'active')
-                ->whereNull('deleted_at')
-                ->first(['id', 'name', 'username']);
+            $author = $this->users->findActiveAuthor($actorUserId);
             abort_if($author === null, 403, 'An active identity is required to comment.');
 
             if ($parentCommentId !== null) {
@@ -67,8 +65,8 @@ final readonly class CreateContentComment
                 'page_slug_snapshot' => (string) $page->slug,
                 'parent_comment_id' => $parentCommentId,
                 'author_user_id' => $actorUserId,
-                'author_name_snapshot' => (string) $author->name,
-                'author_username_snapshot' => (string) $author->username,
+                'author_name_snapshot' => $author['name'],
+                'author_username_snapshot' => $author['username'],
                 'body' => $normalizedBody,
                 'status' => 'waiting',
                 'created_at' => now(),
