@@ -6,10 +6,14 @@ namespace Modules\Content\Application\Comment;
 
 use Illuminate\Support\Facades\DB;
 use Modules\Asset\Integration\Contracts\ContentCommentMediaUsageManager;
+use Modules\Identity\Integration\Contracts\UserIdentityLookup;
 
 final readonly class DeleteContentComment
 {
-    public function __construct(private ContentCommentMediaUsageManager $mediaUsages) {}
+    public function __construct(
+        private ContentCommentMediaUsageManager $mediaUsages,
+        private UserIdentityLookup $users,
+    ) {}
 
     public function execute(string $tenantId, int $commentId, int $actorUserId): bool
     {
@@ -23,7 +27,7 @@ final readonly class DeleteContentComment
                 return false;
             }
 
-            $actorName = DB::table('users')->where('id', $actorUserId)->value('name');
+            $actorName = $this->users->findName($actorUserId);
             $children = DB::table('content_comments')
                 ->where('parent_comment_id', $commentId)
                 ->whereNull('deleted_at')
