@@ -33,7 +33,9 @@ jobs:
         run: docker build --tag arshida-backend-ci:latest ./backend
       - name: Verify PHP upload runtime limits
         run: |
-          docker run --rm arshida-backend-ci:latest php -r '$expected = ["upload_max_filesize" => "100M", "post_max_size" => "110M", "memory_limit" => "512M", "max_execution_time" => "600"]; foreach ($expected as $key => $value) { if (ini_get($key) !== $value) { fwrite(STDERR, "$key mismatch: ".ini_get($key)."\\n"); exit(1); } }'
+          docker run --rm arshida-backend-ci:latest php -r '$expected = ["upload_max_filesize" => "100M", "post_max_size" => "110M", "memory_limit" => "512M"]; foreach ($expected as $key => $value) { if (ini_get($key) !== $value) { fwrite(STDERR, "$key mismatch: ".ini_get($key)."\n"); exit(1); } }'
+          docker run --rm arshida-backend-ci:latest php-fpm -i | grep -F 'max_execution_time => 600 => 600'
+          docker run --rm arshida-backend-ci:latest php-fpm -i | grep -F 'max_input_time => 600 => 600'
       - name: Validate Nginx configuration
         run: docker run --rm -v "$GITHUB_WORKSPACE/infrastructure/nginx/default.conf:/etc/nginx/conf.d/default.conf:ro" nginx:stable-alpine nginx -t
       - uses: shivammathur/setup-php@v2
