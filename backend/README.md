@@ -42,6 +42,8 @@ The current product target is a **single installation with one website and one a
 
 Legacy tenant-scoped schemas are converted through forward-only, data-preserving migrations. Conversion must preflight uniqueness collisions and stop without deleting or arbitrarily selecting rows. The tenant discriminator columns and tenant-leading indexes may be removed only after equivalent installation-wide constraints and indexes are established. Historical content, audit records, media, and delivery history must be retained.
 
+Backend architecture audit stages 1, 2, and 3 are complete. The Stage 3 handover documents the integration contracts, transaction and repository boundaries, verification results, and remaining staging/release checks.
+
 ## Controlled real-world testing
 
 See [the staging and real-world testing handover](docs/real-world-testing-handover.md) for the verified backend baseline, infrastructure requirements, deployment sequence, test matrix, stop conditions, and remaining release boundaries.
