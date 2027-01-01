@@ -13,7 +13,6 @@ use Modules\Identity\Domain\Authorization\GroupCode;
 use Modules\Identity\Domain\Authorization\RoleClass;
 use Modules\Identity\Domain\Person\Person;
 use Modules\Identity\Domain\Person\PersonIdentityStatus;
-use Modules\Settings\Domain\Site\SiteCountryCode;
 
 final class BootstrapOwner
 {
@@ -27,10 +26,10 @@ final class BootstrapOwner
         string $name,
         string $email,
         string $password,
-        string|\\BackedEnum $countryCode,
+        string|\BackedEnum $countryCode,
         ?string $username = null,
     ): User {
-        $countryCodeValue = $countryCode instanceof \\BackedEnum ? (string) $countryCode->value : $countryCode;
+        $countryCodeValue = $countryCode instanceof \BackedEnum ? (string) $countryCode->value : $countryCode;
 
         return DB::transaction(function () use ($name, $email, $password, $countryCodeValue, $username): User {
             abort_if(DB::table('identity_site_owner')->where('site_key', 'primary')->exists(), 409, 'This installation already has an Owner.');
@@ -72,7 +71,7 @@ final class BootstrapOwner
 
             if ($siteSettingsId === null) {
                 DB::table('site_settings')->insert([
-                    'country_code' => $countryCode->value,
+                    'country_code' => $countryCodeValue,
                     'timezone' => 'UTC',
                     'calendar_system' => 'gregorian',
                     'locale' => 'en',
