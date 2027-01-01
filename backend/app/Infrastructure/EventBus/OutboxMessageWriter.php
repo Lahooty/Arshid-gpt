@@ -116,6 +116,8 @@ final class OutboxMessageWriter
             ]);
         }
 
+        app(OutboxMessageState::class)->refresh($id);
+
         if ($requiresImmediateRelay) {
             DB::afterCommit(static function (): void {
                 try {
