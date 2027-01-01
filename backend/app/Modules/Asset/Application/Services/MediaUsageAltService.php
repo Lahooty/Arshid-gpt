@@ -7,11 +7,11 @@ namespace Modules\Asset\Application\Services;
 use Illuminate\Support\Facades\DB;
 use Modules\Asset\Infrastructure\Persistence\Models\SiteMediaAsset;
 use Modules\Asset\Infrastructure\Persistence\Models\SiteMediaUsage;
-use Modules\Content\Application\Page\ContentPageRepository;
+use Modules\Content\Integration\Contracts\ContentPageSummaryLookup;
 
 final class MediaUsageAltService
 {
-    public function __construct(private readonly ContentPageRepository $pages) {}
+    public function __construct(private readonly ContentPageSummaryLookup $pages) {}
 
     /** @return array{asset_id: int, reused: bool, usages: list<array<string, mixed>>, previous_alt: string|null} */
     public function history(int $assetId): array
@@ -24,25 +24,20 @@ final class MediaUsageAltService
             ->orderByDesc('id')
             ->get();
 
-        $pagesById = [];
-        foreach ($this->pages->listAll() as $page) {
-            if ($page->id !== null) {
-                $pagesById[(string) $page->id] = $page;
-            }
-        }
+        $pagesById = $this->pages->allSummaries();
 
         $items = $usages->map(static function (SiteMediaUsage $usage) use ($pagesById): array {
             $page = $usage->content_type === 'content_page'
-                ? ($pagesById[(string) $usage->content_id] ?? null)
+                ? ($pagesById[(int) $usage->content_id] ?? null)
                 : null;
 
             return [
                 'id' => (int) $usage->id,
                 'content_type' => (string) $usage->content_type,
                 'content_id' => (string) $usage->content_id,
-                'content_title' => $page?->title,
-                'content_slug' => $page?->slug,
-                'content_path' => $page === null ? null : '/'.$page->slug,
+                'content_title' => $page['title'] ?? null,
+                'content_slug' => $page['slug'] ?? null,
+                'content_path' => $page === null ? null : '/'.$page['slug'],
                 'usage_key' => (string) $usage->usage_key,
                 'alt' => (bool) $usage->alt_override_set && trim((string) $usage->alt_override) !== ''
                     ? trim((string) $usage->alt_override)
@@ -82,11 +77,11 @@ final class MediaUsageAltService
         abort_unless($contentType === 'content_page', 422, 'Unsupported media usage content type.');
         abort_unless(SiteMediaAsset::query()->whereKey($assetId)->exists(), 404, 'Site media asset not found.');
 
-        $page = $this->pages->findById($contentId);
+        $page = $this->pages->findSummary($contentId);
         abort_if($page === null, 404, 'Content page not found.');
 
         $alt = match ($altMode) {
-            'h1' => trim($page->title),
+            'h1' => trim($page['title']),
             'manual' => trim((string) $manualAlt),
             'previous' => $this->previousAlt($assetId, $contentType, (string) $contentId, $usageKey, $previousUsageId),
             default => '',
