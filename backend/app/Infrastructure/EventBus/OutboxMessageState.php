@@ -12,7 +12,8 @@ final class OutboxMessageState
     {
         $deliveries = DB::table('outbox_deliveries')
             ->where('outbox_message_id', $messageId)
-            ->get(['status', 'attempts', 'published_at', 'last_error']);
+            ->orderByDesc('updated_at')
+            ->get(['status', 'attempts', 'published_at', 'last_error', 'updated_at']);
 
         if ($deliveries->isEmpty()) {
             return;
@@ -20,7 +21,7 @@ final class OutboxMessageState
 
         $statuses = $deliveries->pluck('status')->map(static fn (mixed $status): string => (string) $status);
         $hasOpenDelivery = $statuses->contains(
-            static fn (string $status): bool => in_array($status, ['pending', 'manual', 'processing'], true),
+            static fn (string $status): bool => ! in_array($status, ['published', 'suppressed', 'failed'], true),
         );
         $hasFailedDelivery = $statuses->contains('failed');
         $allSuppressed = $statuses->every(static fn (string $status): bool => $status === 'suppressed');
