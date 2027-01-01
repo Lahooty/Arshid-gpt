@@ -6,10 +6,14 @@ namespace Modules\Content\Application\Comment;
 
 use Illuminate\Support\Facades\DB;
 use Modules\Asset\Integration\Contracts\ContentCommentMediaUsageManager;
+use Modules\Identity\Integration\Contracts\UserIdentityLookup;
 
 final readonly class UpdateContentComment
 {
-    public function __construct(private ContentCommentMediaUsageManager $mediaUsages) {}
+    public function __construct(
+        private ContentCommentMediaUsageManager $mediaUsages,
+        private UserIdentityLookup $users,
+    ) {}
 
     /**
      * @param list<int> $attachmentAssetIds
@@ -30,7 +34,7 @@ final readonly class UpdateContentComment
             $normalizedBody = trim($body);
             abort_if($normalizedBody === '', 422, 'Comment body cannot be empty.');
 
-            $actorName = DB::table('users')->where('id', $actorUserId)->value('name');
+            $actorName = $this->users->findName($actorUserId);
             $fromStatus = (string) $comment->status;
             $previousAttachmentIds = $this->mediaUsages->listCommentAssetIds($commentId);
             DB::table('content_comments')->where('id', $commentId)->update([
