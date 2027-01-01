@@ -40,16 +40,6 @@ use Throwable;
 
 abstract class AbstractMediaLibraryController extends Controller
 {
-    private const IMAGE_MIMES = ['image/jpeg', 'image/png', 'image/webp', 'image/bmp', 'image/gif'];
-
-    private const DEFAULT_DERIVATIVE_VARIANTS = [
-        'full' => ['enabled' => true, 'width' => 2400, 'height' => 2400, 'quality' => 88],
-        'medium' => ['enabled' => true, 'width' => 960, 'height' => 960, 'quality' => 82],
-        'small' => ['enabled' => true, 'width' => 480, 'height' => 480, 'quality' => 78],
-        'thumbnail_grid' => ['enabled' => true, 'width' => 320, 'height' => 320],
-        'thumbnail_list' => ['enabled' => true, 'width' => 96, 'height' => 96],
-    ];
-
     private const MIME_EXTENSIONS = [
         'image/jpeg' => 'webp',
         'image/png' => 'webp',
