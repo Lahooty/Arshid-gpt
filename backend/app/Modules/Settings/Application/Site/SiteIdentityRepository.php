@@ -10,5 +10,8 @@ interface SiteIdentityRepository
 {
     public function get(): SiteIdentity;
 
+    /** @param array<string, mixed> $attributes */
+    public function update(array $attributes): SiteIdentity;
+
     public function save(SiteIdentity $identity): void;
 }
