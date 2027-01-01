@@ -13,7 +13,9 @@ final class ClamAvProtocolTest extends TestCase
     public function test_reads_nul_terminated_response_without_waiting_for_a_newline(): void
     {
         $pair = stream_socket_pair(STREAM_PF_UNIX, STREAM_SOCK_STREAM, STREAM_IPPROTO_IP);
-        self::assertIsArray($pair);
+        if ($pair === false) {
+            self::fail('Unable to create a local socket pair for the ClamAV protocol test.');
+        }
 
         try {
             fwrite($pair[0], "stream: OK\0");
