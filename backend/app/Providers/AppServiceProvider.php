@@ -13,7 +13,9 @@ use Modules\Asset\Infrastructure\Consumers\NotifyUserMediaAssetTransferredToSite
 use Modules\Content\Application\Page\ContentPageRepository;
 use Modules\Content\Infrastructure\Persistence\EloquentContentPageRepository;
 use Modules\Content\Application\Ownership\DepartingMemberContentService;
+use Modules\Content\Application\Page\ContentPageSummaryLookupService;
 use Modules\Content\Integration\Contracts\DepartingMemberContent;
+use Modules\Content\Integration\Contracts\ContentPageSummaryLookup;
 use Modules\Identity\Application\Authorization\PermissionAssignmentRepository;
 use Modules\Identity\Domain\Authorization\PermissionReducer;
 use Modules\Identity\Infrastructure\Persistence\EloquentPermissionAssignmentRepository;
@@ -70,6 +72,7 @@ class AppServiceProvider extends ServiceProvider
         $this->app->bind(SiteRegionRepository::class, JsonSiteRegionRepository::class);
         $this->app->bind(ContentPageRepository::class, EloquentContentPageRepository::class);
         $this->app->bind(DepartingMemberContent::class, DepartingMemberContentService::class);
+        $this->app->bind(ContentPageSummaryLookup::class, ContentPageSummaryLookupService::class);
         $this->app->bind(SiteProfileRepository::class, EloquentSiteProfileRepository::class);
         $this->app->bind(SiteCountryRepository::class, EloquentSiteCountryRepository::class);
         $this->app->bind(SiteDomainRepository::class, EloquentSiteDomainRepository::class);
