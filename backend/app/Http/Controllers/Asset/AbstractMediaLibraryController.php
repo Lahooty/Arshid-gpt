@@ -40,7 +40,7 @@ use Throwable;
 
 abstract class AbstractMediaLibraryController extends Controller
 {
-    private const MIME_EXTENSIONS = [
+    protected const MIME_EXTENSIONS = [
         'image/jpeg' => 'webp',
         'image/png' => 'webp',
         'image/webp' => 'webp',
