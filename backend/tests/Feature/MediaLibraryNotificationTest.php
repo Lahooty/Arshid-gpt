@@ -80,9 +80,6 @@ final class MediaLibraryNotificationTest extends TestCase
             'password',
             SiteCountryCode::AZ,
         );
-        $account = app(CurrentAccount::class)->forUser((int) $owner->id);
-        self::assertNotNull($account);
-        $tenantId = (string) $account->tenant_id;
         $ownerId = (int) $owner->id;
         $messageId = (string) Str::uuid();
         $occurredAt = '2026-12-03T19:30:00+00:00';
@@ -90,7 +87,6 @@ final class MediaLibraryNotificationTest extends TestCase
         $event = new IntegrationEventPublished(
             deliveryId: (string) Str::uuid(),
             messageId: $messageId,
-            tenantId: $tenantId,
             channel: 'notification',
             eventType: 'user_media.bulk_operation.completed',
             schemaVersion: 1,

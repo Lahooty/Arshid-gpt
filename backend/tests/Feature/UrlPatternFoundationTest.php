@@ -105,7 +105,6 @@ final class UrlPatternFoundationTest extends TestCase
         $this->expectException(\InvalidArgumentException::class);
 
         app(UrlIdentityService::class)->register(
-            (string) Str::uuid(),
             'product',
             'product-3',
             'Invalid',

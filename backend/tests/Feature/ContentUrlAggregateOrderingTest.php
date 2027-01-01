@@ -33,7 +33,7 @@ final class ContentUrlAggregateOrderingTest extends TestCase
             'title' => 'Ordered page',
             'slug' => 'ordered-page',
         ]));
-        $consumer->handle($this->event($tenantId, 'content.page.unpublished', 2, ['page_id' => 55]));
+        $consumer->handle($this->event('content.page.unpublished', 2, ['page_id' => 55]));
 
         self::assertDatabaseHas('url_identities', [
             'content_type' => 'page',

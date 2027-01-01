@@ -253,8 +253,8 @@ final class OutboxRelayTest extends TestCase
         );
 
         self::assertSame($firstId, $secondId);
-        self::assertSame(1, DB::table('outbox_messages')->where('tenant_id', $tenantId)->count());
-        self::assertSame(2, DB::table('outbox_deliveries')->where('tenant_id', $tenantId)->count());
+        self::assertSame(1, DB::table('outbox_messages')->count());
+        self::assertSame(2, DB::table('outbox_deliveries')->count());
     }
 
     public function test_parallel_worker_skips_a_delivery_locked_by_another_worker(): void
