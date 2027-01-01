@@ -18,6 +18,7 @@ use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
 use Illuminate\Http\Request;
 use Illuminate\Validation\ValidationException;
+use Modules\Url\Infrastructure\Http\Middleware\ResolveCanonicalUrlBeforeRouting;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
 use Symfony\Component\HttpKernel\Exception\MethodNotAllowedHttpException;
@@ -35,6 +36,7 @@ return Application::configure(basePath: dirname(__DIR__))
     ->withMiddleware(function (Middleware $middleware): void {
         $middleware->append(AssignRequestId::class);
         $middleware->append(NormalizeGlobalInput::class);
+        $middleware->append(ResolveCanonicalUrlBeforeRouting::class);
         $middleware->append(BlockSiteDuringTypeMigration::class);
         $middleware->alias([
             'permission' => EnsurePermission::class,
