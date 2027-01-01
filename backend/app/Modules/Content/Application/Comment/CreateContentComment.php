@@ -78,7 +78,7 @@ final readonly class CreateContentComment
                 'comment_id' => $commentId,
                 'comment_reference_id' => $commentId,
                 'actor_user_id' => $actorUserId,
-                'actor_name_snapshot' => (string) $author->name,
+                'actor_name_snapshot' => $author['name'],
                 'from_status' => null,
                 'to_status' => 'waiting',
                 'note' => null,
