@@ -64,7 +64,7 @@ final class OwnerPermissionController extends Controller
         $actorUserId = (int) $request->user()->getAuthIdentifier();
         $enabled = (bool) $validated['enabled'];
 
-        DB::transaction(function () use ($request, $userId, $actorUserId, $enabled, $validated): void {
+        DB::transaction(function () use ($userId, $actorUserId, $enabled, $validated): void {
             $owner = DB::table('identity_site_owner')
                 ->where('site_key', 'primary')
                 ->lockForUpdate()
