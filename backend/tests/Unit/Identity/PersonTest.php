@@ -2,11 +2,11 @@
 
 declare(strict_types=1);
 
-namespace Tests\\Unit\\Identity;
+namespace Tests\Unit\Identity;
 
 use InvalidArgumentException;
-use Modules\\Identity\\Domain\\Person\\Person;
-use PHPUnit\\Framework\\TestCase;
+use Modules\Identity\Domain\Person\Person;
+use PHPUnit\Framework\TestCase;
 
 final class PersonTest extends TestCase
 {
