@@ -20,7 +20,6 @@ final class ContentLifecycleAggregateSequenceTest extends TestCase
 
     public function test_writer_assigns_monotonic_versions_to_one_page_lifecycle(): void
     {
-        $tenantId = (string) Str::uuid();
         $writer = app(OutboxMessageWriter::class);
         $events = [
             new ContentPagePublished(200, 'Page', 'page', new DateTimeImmutable('now')),
@@ -29,11 +28,10 @@ final class ContentLifecycleAggregateSequenceTest extends TestCase
         ];
 
         foreach ($events as $event) {
-            DB::transaction(fn () => $writer->record($event, $tenantId));
+            DB::transaction(fn () => $writer->record($event));
         }
 
         $messages = DB::table('outbox_messages')
-            ->where('tenant_id', $tenantId)
             ->orderBy('created_at')
             ->get();
 
