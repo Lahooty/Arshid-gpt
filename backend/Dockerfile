@@ -1,8 +1,9 @@
 FROM php:8.4-fpm
 
 RUN apt-get update && apt-get install -y --no-install-recommends \
-        libpq-dev libmagickwand-dev unzip git \
-    && docker-php-ext-install pdo_pgsql pgsql \
+        libpq-dev libmagickwand-dev libfreetype6-dev libjpeg62-turbo-dev libpng-dev libwebp-dev unzip git \
+    && docker-php-ext-configure gd --with-freetype --with-jpeg --with-webp \
+    && docker-php-ext-install pdo_pgsql pgsql gd \
     && pecl install redis imagick && docker-php-ext-enable redis imagick \
     && rm -rf /var/lib/apt/lists/*
 
@@ -11,7 +12,8 @@ COPY --from=composer:2 /usr/bin/composer /usr/bin/composer
 WORKDIR /var/www/html
 COPY . .
 
-RUN composer install --no-dev --optimize-autoloader --no-scripts || true
+RUN composer install --no-dev --optimize-autoloader --no-interaction --no-scripts \
+    && php artisan package:discover --ansi
 
 EXPOSE 9000
 CMD ["php-fpm"]
