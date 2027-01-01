@@ -50,6 +50,7 @@ final class OutboxRelayTest extends TestCase
 
         self::assertSame('manual', $deliveries['replication']->status);
         self::assertSame('pending', $deliveries['notification']->status);
+        self::assertSame('pending', DB::table('outbox_messages')->value('status'));
         self::assertSame(
             $occurredAt->copy()->addSeconds(10)->timestamp,
             Carbon::parse($deliveries['notification']->available_at)->timestamp,
@@ -150,6 +151,13 @@ final class OutboxRelayTest extends TestCase
 
         self::assertSame(1, $published);
         self::assertSame('published', DB::table('outbox_deliveries')->where('id', $deliveryId)->value('status'));
+        $message = DB::table('outbox_messages')
+            ->where('id', DB::table('outbox_deliveries')->where('id', $deliveryId)->value('outbox_message_id'))
+            ->first();
+        self::assertSame('published', $message->status);
+        self::assertSame(1, (int) $message->attempts);
+        self::assertNotNull($message->published_at);
+        self::assertNull($message->last_error);
         Event::assertDispatched(
             IntegrationEventPublished::class,
             fn (IntegrationEventPublished $event): bool => $event->deliveryId === $deliveryId
@@ -173,6 +181,12 @@ final class OutboxRelayTest extends TestCase
         self::assertSame('pending', $delivery->status);
         self::assertSame(1, (int) $delivery->attempts);
         self::assertSame('Temporary adapter failure.', $delivery->last_error);
+        $message = DB::table('outbox_messages')
+            ->where('id', DB::table('outbox_deliveries')->where('id', $deliveryId)->value('outbox_message_id'))
+            ->first();
+        self::assertSame('pending', $message->status);
+        self::assertSame(1, (int) $message->attempts);
+        self::assertSame('Temporary adapter failure.', $message->last_error);
         self::assertGreaterThanOrEqual(
             now()->addSeconds(29)->timestamp,
             Carbon::parse($delivery->available_at)->timestamp,
@@ -195,6 +209,12 @@ final class OutboxRelayTest extends TestCase
         self::assertSame('failed', $delivery->status);
         self::assertSame(8, (int) $delivery->attempts);
         self::assertSame('Permanent adapter failure.', $delivery->last_error);
+        $message = DB::table('outbox_messages')
+            ->where('id', DB::table('outbox_deliveries')->where('id', $deliveryId)->value('outbox_message_id'))
+            ->first();
+        self::assertSame('failed', $message->status);
+        self::assertSame(8, (int) $message->attempts);
+        self::assertSame('Permanent adapter failure.', $message->last_error);
     }
 
     public function test_relay_recovers_stale_automatic_processing_deliveries(): void
@@ -363,6 +383,8 @@ final class OutboxRelayTest extends TestCase
 
         self::assertCount(2, $deliveries);
         self::assertSame(['suppressed', 'suppressed'], $deliveries->pluck('status')->all());
+        self::assertSame('suppressed', DB::table('outbox_messages')->value('status'));
+        self::assertSame(0, (int) DB::table('outbox_messages')->value('attempts'));
     }
 
     public function test_immediate_relay_outage_does_not_unwind_committed_domain_transaction(): void
