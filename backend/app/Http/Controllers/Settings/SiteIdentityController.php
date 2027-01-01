@@ -9,7 +9,6 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Modules\Identity\Application\Account\CurrentAccount;
 use Modules\Settings\Application\Site\SiteIdentityRepository;
-use Modules\Settings\Domain\Site\SiteIdentity;
 
 final class SiteIdentityController extends Controller
 {
@@ -44,24 +43,7 @@ final class SiteIdentityController extends Controller
             'maintenance_message' => ['sometimes', 'nullable', 'string', 'max:2000'],
         ]);
 
-        $current = $identities->get()->toArray();
-        $attributes = array_merge($current, $validated);
-
-        $identity = new SiteIdentity(
-            name: $attributes['name'],
-            title: $attributes['title'],
-            tagline: $attributes['tagline'] ?? null,
-            description: $attributes['description'] ?? null,
-            logoUrl: $attributes['logo_url'] ?? null,
-            faviconUrl: $attributes['favicon_url'] ?? null,
-            contactEmail: $attributes['contact_email'] ?? null,
-            contactPhone: $attributes['contact_phone'] ?? null,
-            address: $attributes['address'] ?? null,
-            status: $attributes['status'] ?? 'active',
-            maintenanceMessage: $attributes['maintenance_message'] ?? null,
-        );
-
-        $identities->save($identity);
+        $identity = $identities->update($validated);
 
         return response()->json($identity->toArray());
     }
