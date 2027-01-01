@@ -841,9 +841,9 @@ final class MediaLibraryApiTest extends TestCase
         $assetId = (int) $upload->json('asset.id');
 
         $pages = app(ContentPageRepository::class);
-        $firstPage = $pages->save(new ContentPage(null, $tenantId, 'عنوان صفحه اول', 'alt-page-one', [['type' => 'text', 'data' => []]], 'draft'));
-        $secondPage = $pages->save(new ContentPage(null, $tenantId, 'عنوان صفحه دوم', 'alt-page-two', [['type' => 'text', 'data' => []]], 'draft'));
-        $thirdPage = $pages->save(new ContentPage(null, $tenantId, 'عنوان صفحه سوم', 'alt-page-three', [['type' => 'text', 'data' => []]], 'draft'));
+        $firstPage = $pages->save(new ContentPage(null, 'عنوان صفحه اول', 'alt-page-one', [['type' => 'text', 'data' => []]], 'draft'));
+        $secondPage = $pages->save(new ContentPage(null, 'عنوان صفحه دوم', 'alt-page-two', [['type' => 'text', 'data' => []]], 'draft'));
+        $thirdPage = $pages->save(new ContentPage(null, 'عنوان صفحه سوم', 'alt-page-three', [['type' => 'text', 'data' => []]], 'draft'));
 
         $first = $this->postJson('/api/v1/media/site/assets/'.$assetId.'/usages/alt', [
             'content_type' => 'content_page',
@@ -886,8 +886,8 @@ final class MediaLibraryApiTest extends TestCase
         $assetId = (int) $upload->json('asset.id');
 
         $pages = app(ContentPageRepository::class);
-        $firstPage = $pages->save(new ContentPage(null, $tenantId, 'صفحه اول', 'shared-image-first', [['type' => 'text', 'data' => []]], 'draft'));
-        $secondPage = $pages->save(new ContentPage(null, $tenantId, 'صفحه دوم', 'shared-image-second', [['type' => 'text', 'data' => []]], 'draft'));
+        $firstPage = $pages->save(new ContentPage(null, 'صفحه اول', 'shared-image-first', [['type' => 'text', 'data' => []]], 'draft'));
+        $secondPage = $pages->save(new ContentPage(null, 'صفحه دوم', 'shared-image-second', [['type' => 'text', 'data' => []]], 'draft'));
 
         foreach ([$firstPage, $secondPage] as $page) {
             $this->postJson('/api/v1/media/site/assets/'.$assetId.'/usages/alt', [
@@ -923,7 +923,7 @@ final class MediaLibraryApiTest extends TestCase
         $assetId = (int) $upload->json('asset.id');
 
         $page = app(ContentPageRepository::class)->save(
-            new ContentPage(null, $tenantId, 'صفحه مستقل', 'single-image-page', [['type' => 'text', 'data' => []]], 'draft'),
+            new ContentPage(null, 'صفحه مستقل', 'single-image-page', [['type' => 'text', 'data' => []]], 'draft'),
         );
         $this->postJson('/api/v1/media/site/assets/'.$assetId.'/usages/alt', [
             'content_type' => 'content_page',
@@ -942,7 +942,7 @@ final class MediaLibraryApiTest extends TestCase
     {
         [$owner, $installationKey] = $this->owner('media-alt-installation@example.com');
         $page = app(ContentPageRepository::class)->save(
-            new ContentPage(null, $installationKey, 'عنوان صفحه نصب', 'installation-alt-page', [['type' => 'text', 'data' => []]], 'draft'),
+            new ContentPage(null, 'عنوان صفحه نصب', 'installation-alt-page', [['type' => 'text', 'data' => []]], 'draft'),
         );
         $upload = $this->actingAs($owner)->postJson('/api/v1/media/site/assets', [
             'file' => UploadedFile::fake()->image('installation-alt.jpg', 64, 48)->mimeType('image/jpeg'),
