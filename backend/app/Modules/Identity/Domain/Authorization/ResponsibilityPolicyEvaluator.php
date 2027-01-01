@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace Modules\Identity\Domain\Authorization;
 
+use DateTimeImmutable;
+use DateTimeZone;
+
 final class ResponsibilityPolicyEvaluator
 {
     /**
@@ -19,7 +22,13 @@ final class ResponsibilityPolicyEvaluator
      * @param array<string, mixed>|null $constraints
      * @param array<string, mixed> $context
      */
-    public function allows(?array $scope, ?array $constraints, int $actorUserId, array $context): bool
+    public function allows(
+        ?array $scope,
+        ?array $constraints,
+        int $actorUserId,
+        array $context,
+        ?DateTimeImmutable $now = null,
+    ): bool
     {
         $scope ??= ['mode' => 'all'];
         $constraints ??= [];
@@ -63,7 +72,9 @@ final class ResponsibilityPolicyEvaluator
             }
 
             try {
-                if (now()->greaterThanOrEqualTo($constraints['expires_at'])) {
+                $currentTime = $now ?? new DateTimeImmutable('now', new DateTimeZone('UTC'));
+                $expiresAt = new DateTimeImmutable($constraints['expires_at']);
+                if ($currentTime >= $expiresAt) {
                     return false;
                 }
             } catch (\Throwable) {
