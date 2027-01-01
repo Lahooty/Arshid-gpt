@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\Console\Commands\DispatchDueAutomationCampaignRuns;
+use App\Console\Commands\RegenerateMediaDerivativesCommand;
 use App\Http\Middleware\AssignRequestId;
 use App\Http\Middleware\BlockSiteDuringTypeMigration;
 use App\Http\Middleware\EnsureMediaLibraryPermission;
