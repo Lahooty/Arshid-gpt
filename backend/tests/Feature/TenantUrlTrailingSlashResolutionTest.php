@@ -26,7 +26,7 @@ final class TenantUrlTrailingSlashResolutionTest extends TestCase
     {
         $uri = $uri instanceof \Illuminate\Support\Uri ? $uri->value() : $uri;
 
-        if (is_string($uri) && str_starts_with($uri, '/')) {
+        if (str_starts_with($uri, '/')) {
             return rtrim(url('/'), '/').$uri;
         }
 
