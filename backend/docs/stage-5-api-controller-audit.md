@@ -78,6 +78,8 @@ Do not create generic placeholder CRUD endpoints for these domains.
 - [x] Identify the shared support surface; move the 27 shared private helpers to an abstract support base and expose them as protected without changing their bodies.
 - [x] Extract the three admin user-media read handlers to MediaAdminController; preserve their method bodies and existing route names, paths, constraints, and middleware.
 - [x] Run Pint, PHPStan, unit/feature tests, media conversion integration tests, and architecture boundary tests in CI run [#2924](https://github.com/Lahooty/Arshid-gpt/actions/runs/53204812185) — all successful on the PR head commit.
+- [x] Extract media-version endpoints into `MediaVersionController` and admin user-media reads into `MediaAdminController`.
+- [x] Extract folder endpoints into `MediaFolderController` and library settings endpoints into `MediaLibrarySettingsController`; preserve route names, paths, constraints and permission middleware.
 - [ ] Continue extracting the remaining independent media API responsibilities into focused controllers.
 - [x] Existing media security, library isolation, versioning, transfer, malware-scan, and purge recovery suites passed in the full CI run; review new focused tests after each subsequent extraction.
 
@@ -87,7 +89,7 @@ Do not create generic placeholder CRUD endpoints for these domains.
 - [x] Add feature regression tests for secret redaction and attempted client-side token replacement.
 - [x] Make automation campaign create/update/activate/pause/archive operations atomic with their audit records; lock rows during updates and state transitions.
 - [x] Add a failure-injection feature test proving campaign creation rolls back when audit persistence fails.
-- [ ] Verify these changes in the full CI run on the current PR head.
+- [ ] Verify the campaign audit-failure regression test in the full CI run on the current PR head. The domain-secret and campaign transaction code are already present in the rebased `backend` base commit.
 
 ### Slice 2 — Identity controller cohesion and authorization
 - [ ] Trace every Identity route to its handler and application service.
@@ -120,4 +122,4 @@ Stop the extraction and do not merge it if:
 - a migration is required but not reviewed for preservation and rollback;
 - CI/static analysis fails or required test evidence is unavailable.
 
-**Current status:** Slice 0 inventory is recorded. Slice 1 has started: admin user-media read endpoints and version handlers are served by dedicated controllers, with shared media-library support isolated in an abstract base. The first media extraction passed all CI jobs on its earlier PR head; the current PR adds further campaign transaction and domain-secret protections that are awaiting a fresh full CI result. Remaining MediaLibrary responsibilities, Identity controller cohesion, the full route audit, and missing business API vertical slices are still open. Stage 5 is not complete.
+**Current status:** Slice 0 inventory is recorded. Slice 1 has progressed: admin user-media reads, media versions, folders and library settings now have focused controllers, while shared media authorization and library support remain centralized. Domain verification-token protection and atomic campaign/audit writes are already on the current `backend` base. The current PR's new folder/settings extraction and campaign audit-failure regression test are awaiting full CI. Remaining MediaLibrary responsibilities, Identity controller cohesion, the full route audit, and missing business API vertical slices are still open. Stage 5 is not complete.
