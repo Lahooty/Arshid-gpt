@@ -6,10 +6,14 @@ namespace Modules\Content\Application\Comment;
 
 use Illuminate\Support\Facades\DB;
 use Modules\Asset\Integration\Contracts\ContentCommentMediaUsageManager;
+use Modules\Identity\Integration\Contracts\UserIdentityLookup;
 
 final readonly class GetContentComments
 {
-    public function __construct(private ContentCommentMediaUsageManager $mediaUsages) {}
+    public function __construct(
+        private ContentCommentMediaUsageManager $mediaUsages,
+        private UserIdentityLookup $users,
+    ) {}
 
     /** @return array{items: list<array<string, mixed>>, pagination: array{page:int,per_page:int,total:int,last_page:int}} */
     public function forPage(string $tenantId, int $pageId, int $page = 1, int $perPage = 50): array
@@ -20,7 +24,6 @@ final readonly class GetContentComments
 
         $total = (clone $base)->count();
         $rows = (clone $base)
-            ->leftJoin('users as author', 'author.id', '=', 'comment.author_user_id')
             ->orderBy('comment.created_at')
             ->orderBy('comment.id')
             ->offset(($page - 1) * $perPage)
@@ -32,8 +35,6 @@ final readonly class GetContentComments
                 'comment.author_user_id',
                 'comment.author_name_snapshot',
                 'comment.author_username_snapshot',
-                'author.status as live_author_status',
-                'author.deleted_at as live_author_deleted_at',
                 'comment.body',
                 'comment.status',
                 'comment.review_note',
@@ -43,10 +44,23 @@ final readonly class GetContentComments
                 'comment.updated_at',
             ])
             ->all();
+
+        $authorIds = array_values(array_unique(array_filter(array_map(
+            static fn (object $row): ?int => $row->author_user_id === null ? null : (int) $row->author_user_id,
+            $rows,
+        ))));
+        $authors = $this->users->findMany($authorIds);
         $assets = $this->mediaUsages->listCommentAssetIdsForComments(array_map(static fn (object $row): int => (int) $row->id, $rows));
 
         return [
-            'items' => array_map(fn (object $row): array => $this->serialize($row, $assets[(int) $row->id] ?? []), $rows),
+            'items' => array_map(
+                fn (object $row): array => $this->serialize(
+                    $row,
+                    $assets[(int) $row->id] ?? [],
+                    $row->author_user_id === null ? null : ($authors[(int) $row->author_user_id] ?? null),
+                ),
+                $rows,
+            ),
             'pagination' => [
                 'page' => $page,
                 'per_page' => $perPage,
@@ -60,7 +74,6 @@ final readonly class GetContentComments
     public function find(string $tenantId, int $commentId): ?array
     {
         $row = DB::table('content_comments as comment')
-            ->leftJoin('users as author', 'author.id', '=', 'comment.author_user_id')
             ->where('comment.id', $commentId)
             ->whereNull('comment.deleted_at')
             ->first([
@@ -70,8 +83,6 @@ final readonly class GetContentComments
                 'comment.author_user_id',
                 'comment.author_name_snapshot',
                 'comment.author_username_snapshot',
-                'author.status as live_author_status',
-                'author.deleted_at as live_author_deleted_at',
                 'comment.body',
                 'comment.status',
                 'comment.review_note',
@@ -81,17 +92,28 @@ final readonly class GetContentComments
                 'comment.updated_at',
             ]);
 
-        return $row === null ? null : $this->serialize($row, $this->mediaUsages->listCommentAssetIds($commentId));
+        if ($row === null) {
+            return null;
+        }
+
+        $author = $row->author_user_id === null
+            ? null
+            : ($this->users->findMany([(int) $row->author_user_id])[(int) $row->author_user_id] ?? null);
+
+        return $this->serialize($row, $this->mediaUsages->listCommentAssetIds($commentId), $author);
     }
 
     /**
      * @param list<int> $attachmentAssetIds
+     * @param array{id:int,name:string,username:string,status:string,deleted_at:string|null}|null $author
      * @return array<string, mixed>
      */
-    private function serialize(object $row, array $attachmentAssetIds): array
+    private function serialize(object $row, array $attachmentAssetIds, ?array $author): array
     {
-        $isDeletedAuthor = $row->author_user_id === null || $row->live_author_status === 'deleted' || $row->live_author_deleted_at !== null;
-        $isAnonymous = $isDeletedAuthor;
+        $isDeletedAuthor = $row->author_user_id === null
+            || $author === null
+            || $author['status'] === 'deleted'
+            || $author['deleted_at'] !== null;
         $authorName = (string) $row->author_name_snapshot;
 
         return [
@@ -101,7 +123,7 @@ final readonly class GetContentComments
             'author_user_id' => $row->author_user_id === null ? null : (int) $row->author_user_id,
             'author_name' => $authorName,
             'author_username' => $row->author_username_snapshot,
-            'author_display_name' => $isAnonymous ? 'Anonymous User' : $authorName,
+            'author_display_name' => $isDeletedAuthor ? 'Anonymous User' : $authorName,
             'author_identity_deleted' => $isDeletedAuthor,
             'body' => (string) $row->body,
             'status' => (string) $row->status,
