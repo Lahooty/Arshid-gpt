@@ -26,11 +26,9 @@ final class OutboxRelayTest extends TestCase
 
     public function test_writer_creates_independent_replication_and_notification_deliveries(): void
     {
-        $tenantId = '44444444-4444-4444-8444-444444444444';
         $occurredAt = Carbon::parse('2026-11-05 10:00:00');
 
         DB::table('replication_policies')->insert([
-            'tenant_id' => $tenantId,
             'event_type' => '*',
             'mode' => ProcessingMode::MANUAL->value,
             'created_at' => now(),
@@ -38,7 +36,6 @@ final class OutboxRelayTest extends TestCase
         ]);
 
         DB::table('notification_delivery_policies')->insert([
-            'tenant_id' => $tenantId,
             'event_type' => '*',
             'mode' => ProcessingMode::EVERY_10_SECONDS->value,
             'created_at' => now(),
@@ -47,7 +44,7 @@ final class OutboxRelayTest extends TestCase
 
         $event = new OutboxRelayTestIntegrationEvent($occurredAt);
 
-        DB::transaction(fn () => app(OutboxMessageWriter::class)->record($event, $tenantId));
+        DB::transaction(fn () => app(OutboxMessageWriter::class)->record($event));
 
         $deliveries = DB::table('outbox_deliveries')->orderBy('channel')->get()->keyBy('channel');
 
@@ -61,12 +58,10 @@ final class OutboxRelayTest extends TestCase
 
     public function test_writer_applies_five_minute_delay_to_both_independent_channels(): void
     {
-        $tenantId = '45454545-4545-4545-8545-454545454545';
         $occurredAt = Carbon::now();
 
         foreach (['replication_policies', 'notification_delivery_policies'] as $table) {
             DB::table($table)->insert([
-                'tenant_id' => $tenantId,
                 'event_type' => '*',
                 'mode' => ProcessingMode::EVERY_5_MINUTES->value,
                 'created_at' => now(),
@@ -76,10 +71,9 @@ final class OutboxRelayTest extends TestCase
 
         $event = new OutboxRelayTestIntegrationEvent($occurredAt);
 
-        DB::transaction(fn () => app(OutboxMessageWriter::class)->record($event, $tenantId));
+        DB::transaction(fn () => app(OutboxMessageWriter::class)->record($event));
 
         $deliveries = DB::table('outbox_deliveries')
-            ->where('tenant_id', $tenantId)
             ->orderBy('channel')
             ->get();
 
@@ -105,10 +99,7 @@ final class OutboxRelayTest extends TestCase
 
         try {
             try {
-                app(OutboxMessageWriter::class)->record(
-                    $event,
-                    '88888888-8888-4888-8888-888888888888',
-                );
+                app(OutboxMessageWriter::class)->record($event);
 
                 self::fail('Outbox persistence must require the domain transaction.');
             } catch (\LogicException $exception) {
@@ -128,13 +119,12 @@ final class OutboxRelayTest extends TestCase
     public function test_outbox_message_and_deliveries_roll_back_with_domain_transaction(): void
     {
         $event = new OutboxRelayTestIntegrationEvent(Carbon::now());
-        $tenantId = '99999999-9999-4999-8999-999999999999';
 
         $caughtException = null;
 
         try {
-            DB::transaction(function () use ($event, $tenantId): void {
-                app(OutboxMessageWriter::class)->record($event, $tenantId);
+            DB::transaction(function () use ($event): void {
+                app(OutboxMessageWriter::class)->record($event);
 
                 $this->throwSimulatedDomainFailure();
             });
@@ -235,35 +225,31 @@ final class OutboxRelayTest extends TestCase
         );
     }
 
-    public function test_manual_sync_only_processes_the_current_tenant_replication_queue(): void
+    public function test_manual_sync_only_processes_manual_replication_deliveries(): void
     {
         Event::fake([IntegrationEventPublished::class]);
+        $manualReplicationId = $this->createDelivery('replication', 'manual');
+        $manualNotificationId = $this->createDelivery('notification', 'manual');
+        $secondReplicationId = $this->createDelivery('replication', 'manual');
 
-        $tenantId = '66666666-6666-4666-8666-666666666666';
-        $otherTenantId = '77777777-7777-4777-8777-777777777777';
-        $manualReplicationId = $this->createDeliveryForTenant($tenantId, 'replication', 'manual');
-        $manualNotificationId = $this->createDeliveryForTenant($tenantId, 'notification', 'manual');
-        $otherTenantDeliveryId = $this->createDeliveryForTenant($otherTenantId, 'replication', 'manual');
+        $published = app(OutboxRelay::class)->relayManualReplication();
 
-        $published = app(OutboxRelay::class)->relayManualForTenant($tenantId);
-
-        self::assertSame(1, $published);
+        self::assertSame(2, $published);
         self::assertSame('published', DB::table('outbox_deliveries')->where('id', $manualReplicationId)->value('status'));
         self::assertSame('manual', DB::table('outbox_deliveries')->where('id', $manualNotificationId)->value('status'));
-        self::assertSame('manual', DB::table('outbox_deliveries')->where('id', $otherTenantDeliveryId)->value('status'));
-        Event::assertDispatchedTimes(IntegrationEventPublished::class, 1);
+        self::assertSame('published', DB::table('outbox_deliveries')->where('id', $secondReplicationId)->value('status'));
+        Event::assertDispatchedTimes(IntegrationEventPublished::class, 2);
     }
 
-    public function test_writer_is_idempotent_for_a_repeated_tenant_deduplication_key(): void
+    public function test_writer_is_idempotent_for_a_repeated_deduplication_key(): void
     {
-        $tenantId = '46464646-4646-4646-8464-464646464646';
         $event = new OutboxRelayTestIntegrationEvent(Carbon::now());
 
         $firstId = DB::transaction(
-            fn (): string => app(OutboxMessageWriter::class)->record($event, $tenantId),
+            fn (): string => app(OutboxMessageWriter::class)->record($event),
         );
         $secondId = DB::transaction(
-            fn (): string => app(OutboxMessageWriter::class)->record($event, $tenantId),
+            fn (): string => app(OutboxMessageWriter::class)->record($event),
         );
 
         self::assertSame($firstId, $secondId);
@@ -285,13 +271,11 @@ final class OutboxRelayTest extends TestCase
         DB::purge($workerConnection);
 
         $worker = DB::connection($workerConnection);
-        $tenantId = '50505050-5050-4050-8050-505050505050';
         $messageId = (string) Str::uuid();
         $deliveryId = (string) Str::uuid();
 
         $worker->table('outbox_messages')->insert([
             'id' => $messageId,
-            'tenant_id' => $tenantId,
             'event_type' => 'order.confirmed',
             'schema_version' => 1,
             'payload' => json_encode(['order_id' => 'parallel-order'], JSON_THROW_ON_ERROR),
@@ -304,7 +288,6 @@ final class OutboxRelayTest extends TestCase
         $worker->table('outbox_deliveries')->insert([
             'id' => $deliveryId,
             'outbox_message_id' => $messageId,
-            'tenant_id' => $tenantId,
             'channel' => 'replication',
             'available_at' => now()->subSecond(),
             'status' => 'pending',
@@ -356,11 +339,9 @@ final class OutboxRelayTest extends TestCase
 
     public function test_never_policy_suppresses_optional_deliveries_on_both_channels(): void
     {
-        $tenantId = '48484848-4848-4848-8484-484848484848';
 
         foreach (['replication_policies', 'notification_delivery_policies'] as $table) {
             DB::table($table)->insert([
-                'tenant_id' => $tenantId,
                 'event_type' => '*',
                 'mode' => ProcessingMode::NEVER->value,
                 'created_at' => now(),
@@ -370,10 +351,9 @@ final class OutboxRelayTest extends TestCase
 
         $event = new OutboxRelayTestIntegrationEvent(Carbon::now());
 
-        DB::transaction(fn () => app(OutboxMessageWriter::class)->record($event, $tenantId));
+        DB::transaction(fn () => app(OutboxMessageWriter::class)->record($event));
 
         $deliveries = DB::table('outbox_deliveries')
-            ->where('tenant_id', $tenantId)
             ->orderBy('channel')
             ->get();
 
@@ -383,7 +363,6 @@ final class OutboxRelayTest extends TestCase
 
     public function test_immediate_relay_outage_does_not_unwind_committed_domain_transaction(): void
     {
-        $tenantId = '51515151-5151-4151-8151-515151515151';
         $connection = DB::connection();
         $connection->rollBack();
         $failRelay = true;
@@ -397,16 +376,12 @@ final class OutboxRelayTest extends TestCase
         });
 
         try {
-            DB::transaction(fn () => app(OutboxMessageWriter::class)->record(
-                new OutboxRelayTestMandatoryIntegrationEvent(Carbon::now()),
-                $tenantId,
-            ));
+            DB::transaction(fn () => app(OutboxMessageWriter::class)->record(new OutboxRelayTestMandatoryIntegrationEvent(Carbon::now())));
 
             self::assertDatabaseCount('outbox_messages', 1);
             self::assertSame(
                 ['pending', 'pending'],
                 DB::table('outbox_deliveries')
-                    ->where('tenant_id', $tenantId)
                     ->orderBy('channel')
                     ->pluck('status')
                     ->all(),
@@ -418,11 +393,9 @@ final class OutboxRelayTest extends TestCase
 
     public function test_mandatory_events_bypass_never_policy_for_both_channels(): void
     {
-        $tenantId = '49494949-4949-4949-8494-494949494949';
 
         foreach (['replication_policies', 'notification_delivery_policies'] as $table) {
             DB::table($table)->insert([
-                'tenant_id' => $tenantId,
                 'event_type' => '*',
                 'mode' => ProcessingMode::NEVER->value,
                 'created_at' => now(),
@@ -432,10 +405,9 @@ final class OutboxRelayTest extends TestCase
 
         $event = new OutboxRelayTestMandatoryIntegrationEvent(Carbon::now());
 
-        DB::transaction(fn () => app(OutboxMessageWriter::class)->record($event, $tenantId));
+        DB::transaction(fn () => app(OutboxMessageWriter::class)->record($event));
 
         $deliveries = DB::table('outbox_deliveries')
-            ->where('tenant_id', $tenantId)
             ->orderBy('channel')
             ->get();
 
@@ -449,14 +421,13 @@ final class OutboxRelayTest extends TestCase
         throw new \RuntimeException('Simulated domain write failure.');
     }
 
-    private function createDeliveryForTenant(string $tenantId, string $channel, string $status): string
+    private function createDelivery(string $channel, string $status): string
     {
         $messageId = (string) Str::uuid();
         $deliveryId = (string) Str::uuid();
 
         DB::table('outbox_messages')->insert([
             'id' => $messageId,
-            'tenant_id' => $tenantId,
             'event_type' => 'order.confirmed',
             'schema_version' => 1,
             'payload' => json_encode(['order_id' => 'manual-order'], JSON_THROW_ON_ERROR),
@@ -470,7 +441,6 @@ final class OutboxRelayTest extends TestCase
         DB::table('outbox_deliveries')->insert([
             'id' => $deliveryId,
             'outbox_message_id' => $messageId,
-            'tenant_id' => $tenantId,
             'channel' => $channel,
             'available_at' => now()->subSecond(),
             'status' => $status,
@@ -483,13 +453,11 @@ final class OutboxRelayTest extends TestCase
 
     private function createDueDelivery(): string
     {
-        $tenantId = '55555555-5555-4555-8555-555555555555';
         $messageId = (string) Str::uuid();
         $deliveryId = (string) Str::uuid();
 
         DB::table('outbox_messages')->insert([
             'id' => $messageId,
-            'tenant_id' => $tenantId,
             'event_type' => 'order.confirmed',
             'schema_version' => 1,
             'payload' => json_encode(['order_id' => 'order-2'], JSON_THROW_ON_ERROR),
@@ -503,7 +471,6 @@ final class OutboxRelayTest extends TestCase
         DB::table('outbox_deliveries')->insert([
             'id' => $deliveryId,
             'outbox_message_id' => $messageId,
-            'tenant_id' => $tenantId,
             'channel' => 'replication',
             'available_at' => now()->subSecond(),
             'status' => 'pending',

@@ -17,23 +17,21 @@ final class ContentUrlRepublishTest extends TestCase
 
     public function test_republishing_clears_unpublish_noindex_directive(): void
     {
-        $tenantId = (string) Str::uuid();
         $consumer = app(SyncPublishedContentUrlIdentity::class);
 
-        $consumer->handle($this->event($tenantId, 'content.page.published', 1, [
+        $consumer->handle($this->event('content.page.published', 1, [
             'page_id' => 90,
             'title' => 'Public page',
             'slug' => 'public-page',
         ]));
-        $consumer->handle($this->event($tenantId, 'content.page.unpublished', 2, ['page_id' => 90]));
-        $consumer->handle($this->event($tenantId, 'content.page.published', 3, [
+        $consumer->handle($this->event('content.page.unpublished', 2, ['page_id' => 90]));
+        $consumer->handle($this->event('content.page.published', 3, [
             'page_id' => 90,
             'title' => 'Public page again',
             'slug' => 'public-page-again',
         ]));
 
         $identity = DB::table('url_identities')
-            ->where('tenant_id', $tenantId)
             ->where('content_type', 'page')
             ->where('content_id', '90')
             ->first();
@@ -46,7 +44,6 @@ final class ContentUrlRepublishTest extends TestCase
 
     /** @param array<string, mixed> $payload */
     private function event(
-        string $tenantId,
         string $eventType,
         int $version,
         array $payload,
@@ -60,7 +57,6 @@ final class ContentUrlRepublishTest extends TestCase
         return new IntegrationEventPublished(
             deliveryId: (string) Str::uuid(),
             messageId: (string) Str::uuid(),
-            tenantId: $tenantId,
             channel: 'replication',
             eventType: $eventType,
             schemaVersion: 1,

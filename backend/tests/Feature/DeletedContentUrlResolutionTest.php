@@ -18,7 +18,6 @@ final class DeletedContentUrlResolutionTest extends TestCase
     {
         $tenantId = (string) Str::uuid();
         $identity = app(UrlIdentityService::class)->synchronizePublishedContent(
-            $tenantId,
             'page-410',
             'removed-page',
             'Removed page',
@@ -32,7 +31,7 @@ final class DeletedContentUrlResolutionTest extends TestCase
             'created_at' => now(),
             'updated_at' => now(),
         ]);
-        app(UrlIdentityService::class)->deleteContent($tenantId, 'page-410');
+        app(UrlIdentityService::class)->deleteContent('page-410');
 
         $this->get('http://gone.test'.$identity->canonicalPath())->assertStatus(410);
     }

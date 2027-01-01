@@ -17,7 +17,6 @@ final class ContentUrlAggregateOrderingTest extends TestCase
 
     public function test_consumer_rejects_later_page_event_until_previous_version_is_applied(): void
     {
-        $tenantId = (string) Str::uuid();
         $consumer = app(SyncPublishedContentUrlIdentity::class);
 
         try {
@@ -37,50 +36,45 @@ final class ContentUrlAggregateOrderingTest extends TestCase
         $consumer->handle($this->event($tenantId, 'content.page.unpublished', 2, ['page_id' => 55]));
 
         self::assertDatabaseHas('url_identities', [
-            'tenant_id' => $tenantId,
             'content_type' => 'page',
             'content_id' => '55',
             'is_indexable' => false,
         ]);
         self::assertSame(2, DB::table('integration_consumer_aggregate_offsets')
-            ->where('tenant_id', $tenantId)
             ->where('aggregate_type', 'content.page')
             ->where('aggregate_id', '55')
             ->value('last_version'));
         self::assertSame(2, DB::table('integration_consumer_receipts')->count());
     }
 
-    public function test_aggregate_offsets_are_isolated_between_tenants(): void
+    public function test_aggregate_offsets_are_isolated_between_page_aggregates(): void
     {
-        $firstTenant = (string) Str::uuid();
-        $secondTenant = (string) Str::uuid();
         $consumer = app(SyncPublishedContentUrlIdentity::class);
 
-        $consumer->handle($this->event($firstTenant, 'content.page.published', 1, [
+        $consumer->handle($this->event('content.page.published', 1, [
             'page_id' => 77,
             'title' => 'First tenant page',
             'slug' => 'first-tenant',
         ]));
-        $consumer->handle($this->event($secondTenant, 'content.page.published', 1, [
-            'page_id' => 77,
-            'title' => 'Second tenant page',
-            'slug' => 'second-tenant',
+        $consumer->handle($this->event('content.page.published', 1, [
+            'page_id' => 78,
+            'title' => 'Second page',
+            'slug' => 'second-page',
         ]));
 
         self::assertSame(2, DB::table('url_identities')
             ->where('content_type', 'page')
-            ->where('content_id', '77')
             ->count());
         self::assertSame(1, DB::table('integration_consumer_aggregate_offsets')
-            ->where('tenant_id', $firstTenant)
+            ->where('aggregate_id', '77')
             ->value('last_version'));
         self::assertSame(1, DB::table('integration_consumer_aggregate_offsets')
-            ->where('tenant_id', $secondTenant)
+            ->where('aggregate_id', '78')
             ->value('last_version'));
     }
 
     /** @param array<string, mixed> $payload */
-    private function event(string $tenantId, string $eventType, int $version, array $payload): IntegrationEventPublished
+    private function event(string $eventType, int $version, array $payload): IntegrationEventPublished
     {
         $payload['_aggregate'] = [
             'type' => 'content.page',
@@ -91,7 +85,6 @@ final class ContentUrlAggregateOrderingTest extends TestCase
         return new IntegrationEventPublished(
             deliveryId: (string) Str::uuid(),
             messageId: (string) Str::uuid(),
-            tenantId: $tenantId,
             channel: 'replication',
             eventType: $eventType,
             schemaVersion: 1,
