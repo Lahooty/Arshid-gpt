@@ -6,8 +6,9 @@ namespace Modules\Asset\Application\Services;
 
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
+use Modules\Asset\Integration\Contracts\ContentCommentMediaUsageManager;
 
-final class SyncContentCommentMediaUsages
+final class SyncContentCommentMediaUsages implements ContentCommentMediaUsageManager
 {
     /** @param list<int> $assetIds */
     public function syncComment(int $commentId, array $assetIds): void
@@ -19,7 +20,6 @@ final class SyncContentCommentMediaUsages
 
         if ($assetIds !== []) {
             $available = DB::table('site_media_assets')
-
                 ->whereNull('deleted_at')
                 ->where('processing_status', '<>', 'transfer_pending')
                 ->whereIn('id', $assetIds)
@@ -36,7 +36,6 @@ final class SyncContentCommentMediaUsages
         }
 
         DB::table('site_media_usages')
-
             ->where('content_type', 'content_comment')
             ->where('content_id', (string) $commentId)
             ->delete();
@@ -66,7 +65,6 @@ final class SyncContentCommentMediaUsages
 
         $result = [];
         foreach (DB::table('site_media_usages')
-
             ->where('content_type', 'content_comment')
             ->whereIn('content_id', array_map('strval', $commentIds))
             ->orderBy('usage_key')
@@ -81,7 +79,6 @@ final class SyncContentCommentMediaUsages
     public function listCommentAssetIds(int $commentId): array
     {
         return DB::table('site_media_usages')
-
             ->where('content_type', 'content_comment')
             ->where('content_id', (string) $commentId)
             ->orderBy('usage_key')
