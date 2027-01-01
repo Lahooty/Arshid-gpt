@@ -30,7 +30,12 @@ jobs:
       - name: Validate Docker Compose configuration
         run: docker compose config --quiet
       - name: Build backend runtime image
-        run: docker build --tag arshida-backend-ci:latest ./backend
+        run: |
+          printf 'APP_KEY=ci-secret-sentinel\\n' > backend/.env
+          trap 'rm -f backend/.env' EXIT
+          docker build --tag arshida-backend-ci:latest ./backend
+      - name: Verify runtime image excludes local environment secrets
+        run: docker run --rm arshida-backend-ci:latest sh -c 'test ! -e /var/www/html/.env'
       - name: Verify PHP upload runtime limits
         run: |
           docker run --rm arshida-backend-ci:latest php -r '$expected = ["upload_max_filesize" => "100M", "post_max_size" => "110M", "memory_limit" => "512M"]; foreach ($expected as $key => $value) { if (ini_get($key) !== $value) { fwrite(STDERR, "$key mismatch: ".ini_get($key)."\n"); exit(1); } }'
