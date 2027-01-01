@@ -62,6 +62,19 @@ Required baseline:
 
 The CI workflow is the source of truth for the currently verified PHP extensions and media binaries.
 
+For the repository's Docker Compose stack, run from the repository root:
+
+~~~bash
+cp backend/.env.example backend/.env
+# Set APP_KEY, DB_PASSWORD, REDIS_PASSWORD, and APP_URL in backend/.env.
+docker compose --env-file backend/.env config --quiet
+docker compose --env-file backend/.env up --build -d
+~~~
+
+Compose injects the same database and optional Redis credentials into the backing services and PHP runtime. It overrides the in-container database and Redis hosts with the Compose service names. PHP-FPM is configured to retain container environment variables. Do not run Compose without `--env-file backend/.env`.
+
+The runtime image excludes local `.env` files. PHP accepts uploads up to 100 MB with a 110 MB request body limit; Nginx uses the same request ceiling and a 600-second upstream timeout. Laravel storage is on a persistent shared volume, the bootstrap cache is ephemeral, and Redis persistence is enabled. PostgreSQL and Redis host ports are bound to loopback; ClamAV is internal to the Compose network. Set a strong `REDIS_PASSWORD` for staging rather than leaving the example value `null`.
+
 ## 4. Staging environment configuration
 
 Create the environment file from .env.example, then set values appropriate to the staging host. Never commit the real .env file or credentials.
