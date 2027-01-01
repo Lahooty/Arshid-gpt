@@ -25,8 +25,8 @@ return new class extends Migration
             }
         }
 
+        $this->dropLegacyUnique('content_pages', 'content_pages_tenant_id_slug_unique');
         $this->convert('content_pages', [
-            'content_pages_tenant_id_slug_unique',
             'content_pages_tenant_id_status_index',
             'content_pages_tenant_current_owner_idx',
         ], function (Blueprint $table): void {
@@ -77,6 +77,17 @@ return new class extends Migration
         throw new RuntimeException(
             'Content tenant-scope removal is not automatically reversible. Restore from a verified backup and run a deliberate data migration.',
         );
+    }
+
+    private function dropLegacyUnique(string $table, string $constraint): void
+    {
+        if (! Schema::hasTable($table) || ! Schema::hasColumn($table, 'tenant_id')) {
+            return;
+        }
+
+        Schema::table($table, function (Blueprint $schema) use ($constraint): void {
+            $schema->dropUnique($constraint);
+        });
     }
 
     /**
