@@ -76,9 +76,9 @@ final class ResponsibilityPolicyEvaluatorTest extends TestCase
         try {
             $evaluator = new ResponsibilityPolicyEvaluator;
 
-            self::assertTrue($evaluator->allows(null, ['expires_at' => '2026-10-09T12:00:01Z'], 42, []));
-            self::assertFalse($evaluator->allows(null, ['expires_at' => '2026-10-09T12:00:00Z'], 42, []));
-            self::assertFalse($evaluator->allows(null, ['expires_at' => 'not-a-date'], 42, []));
+            self::assertTrue($evaluator->allows(null, ['expires_at' => '2026-10-09T12:00:01Z'], 42, [], Carbon::now()->toDateTimeImmutable()));
+            self::assertFalse($evaluator->allows(null, ['expires_at' => '2026-10-09T12:00:00Z'], 42, [], Carbon::now()->toDateTimeImmutable()));
+            self::assertFalse($evaluator->allows(null, ['expires_at' => 'not-a-date'], 42, [], Carbon::now()->toDateTimeImmutable()));
         } finally {
             Carbon::setTestNow();
         }
