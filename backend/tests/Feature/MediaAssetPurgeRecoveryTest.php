@@ -644,7 +644,7 @@ final class MediaAssetPurgeRecoveryTest extends TestCase
         ]);
     }
 
-    public function test_malformed_manifest_does_not_mark_missing_asset_purge_as_completed(): void
+    public function test_malformed_manifest_blocks_missing_asset_purge_without_retrying(): void
     {
         [$owner] = $this->owner('media-purge-malformed-manifest@example.com');
         $assetId = 987654321;
@@ -668,24 +668,18 @@ final class MediaAssetPurgeRecoveryTest extends TestCase
             'updated_at' => now(),
         ]);
 
-        $job = new PurgeMediaAsset(
+        (new PurgeMediaAsset(
             'site',
             (int) $owner->id,
             $assetId,
             'malformed-manifest-test',
             operationKey: $operationKey,
-        );
-
-        try {
-            $job->handle();
-            self::fail('A malformed durable manifest must block purge completion.');
-        } catch (RuntimeException $exception) {
-            self::assertSame('The media purge path manifest contains an invalid entry.', $exception->getMessage());
-        }
+        ))->handle();
 
         self::assertDatabaseHas('media_asset_purge_operations', [
             'operation_key' => $operationKey,
-            'status' => 'retryable',
+            'status' => 'blocked',
+            'last_error' => 'The media purge path manifest contains an invalid entry.',
         ]);
         self::assertDatabaseMissing('media_asset_purge_operations', [
             'operation_key' => $operationKey,
