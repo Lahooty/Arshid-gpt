@@ -23,7 +23,8 @@ The following is the authoritative logical owner register for current business t
 |---|---|---|
 | `users`, `password_reset_tokens` | Identity | Laravel user model, authentication, credential recovery and retained deletion metadata |
 | `accounts` | Identity | `Modules/Identity` |
-| `identity_memberships` | Identity | `Modules/Identity` |
+| `identity_memberships`, `identity_membership_history` | Identity | Legacy membership identity and retained membership history |
+| `identity_responsibility_assignment_history`, `identity_invitation_history` | Identity | Retained responsibility-assignment and invitation lifecycle history |
 | `identity_permissions` | Identity | Central permission registry |
 | `identity_roles` | Identity | `Modules/Identity` |
 | `identity_role_permissions` | Identity | `Modules/Identity` |
@@ -43,6 +44,7 @@ The following is the authoritative logical owner register for current business t
 | `identity_activity_logs` | Identity | Member/account activity |
 | `identity_otp_gateways`, `identity_otp_challenges` | Identity | OTP provider configuration, encrypted credentials and challenge lifecycle |
 | `identity_settings` | Identity | Identity-specific settings only |
+| `identity_site_owner`, `identity_user_roles`, `identity_user_responsibilities` | Identity | Direct installation Owner, direct user-role and direct responsibility assignments |
 | `automation_campaigns`, `automation_campaign_runs`, `automation_campaign_audit_events` | Automation | Campaign definitions, trigger/audience/channel configuration, versioned message snapshots, idempotent scheduled-run records, queue/preparation timestamps and campaign audit |
 | `identity_site_type_migrations` | Experience | Site-type capability migration/reconciliation state |
 | `persons` | Identity | Identity person record |
@@ -51,6 +53,7 @@ The following is the authoritative logical owner register for current business t
 | `person_identity_audits` | Identity | Identity audit trail |
 | `user_localization_settings` | Identity | Per-user locale/time display preference |
 | `content_pages`, `content_page_author_history`, `content_page_ownership_history` | Content | `Modules/Content`; historical authorship is separate from current ownership and ownership-transfer history |
+| `content_comments`, `content_comment_moderation_history` | Content | Page comments and immutable moderation history |
 | `tenant_site_seo` | Content | Site-wide editorial/SEO defaults; page-level SEO remains Content data |
 | `tenant_site_profiles` | Experience | Site-type and enabled experience profile |
 | `tenant_site_countries` | Experience | Site's country selection |
@@ -398,14 +401,14 @@ Each charter records purpose, owned data, invariants, commands/queries, events, 
 
 ## 5. API/controller ownership map
 
-The API route file contains 126 declared routes at the audited revision, including the Identity member-role replacement endpoint. Ownership is assigned by handler responsibility, not URL prefix alone.
+The API route file contains 129 declared routes at the current audited revision. Ownership is assigned by handler responsibility, not URL prefix alone. Ownership is assigned by handler responsibility, not URL prefix alone.
 
 | Controller | Owner | Route family |
 |---|---|---|
 | AuthenticationController, AccountController, UserController, UserManagementController, ResponsibilityController, SuperAdminController, OwnerPermissionController, PermissionCatalogController | Identity | `/auth/*`, `/user*`, `/account`, `/identity/*` |
 | OtpGatewayController | Identity | `/identity/otp-gateways*` |
 | AutomationCampaignController | Automation | `/automation/campaigns*` |
-| ContentPageController | Content | `/content/pages*` |
+| ContentPageController, ContentCommentController | Content | `/content/pages*`, `/content/comments*` |
 | MediaLibraryController, MediaImageOperationsController, MediaVideoOperationsController, MediaWatermarkPresetController | Asset | `/media/*`, `/public/media/*`, image/video crop, watermark, usage, version, folder and library settings |
 | SiteMediaProcessingSettingsController | Asset | `/settings/media` media upload, conversion and processing policies |
 | BusinessProfileController | CRM | `/business/profile` |
