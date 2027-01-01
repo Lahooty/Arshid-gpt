@@ -4,21 +4,22 @@ declare(strict_types=1);
 
 namespace Modules\Asset\Application\Services;
 
-/**
- * Resolves alt text per placement, because the same asset can appear on
- * multiple pages whose H1/title values differ.
- */
+use Modules\Asset\Domain\Media\EffectiveAltTextPolicy;
+
 final class EffectiveAltTextResolver
 {
+    private EffectiveAltTextPolicy $policy;
+
+    public function __construct()
+    {
+        $this->policy = new EffectiveAltTextPolicy;
+    }
+
     public function resolve(
         ?string $override,
         bool $overrideSet,
         ?string $contentHeading,
     ): string {
-        if ($overrideSet) {
-            return trim((string) $override);
-        }
-
-        return trim((string) $contentHeading);
+        return $this->policy->resolve($override, $overrideSet, $contentHeading);
     }
 }
