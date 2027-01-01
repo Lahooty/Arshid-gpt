@@ -6,11 +6,15 @@ namespace Modules\Content\Application\Page;
 
 use App\Infrastructure\EventBus\EventBus;
 use Illuminate\Support\Facades\DB;
+use Modules\Content\Domain\Page\ContentPageLifecyclePolicy;
 use Modules\Content\Integration\Events\ContentPagePublished;
 
 final readonly class ReviewContentPage
 {
-    public function __construct(private EventBus $events) {}
+    public function __construct(
+        private EventBus $events,
+        private ContentPageLifecyclePolicy $lifecycle,
+    ) {}
 
     /** @return array{page_id:int,status:string,review_note:?string,reviewed_at:string} */
     public function execute(string $tenantId, int $pageId, int $actorUserId, string $decision, ?string $note): array
@@ -18,13 +22,13 @@ final readonly class ReviewContentPage
         return DB::transaction(function () use ($pageId, $actorUserId, $decision, $note): array {
             $page = DB::table('content_pages')->where('id', $pageId)->whereNull('deleted_at')->lockForUpdate()->first();
             abort_if($page === null, 404, 'Page not found.');
-            abort_unless($page->status === 'waiting', 409, 'Only content waiting for review can be reviewed.');
-            abort_unless(in_array($decision, ['approve', 'reject'], true), 422, 'Invalid review decision.');
+            abort_unless($this->lifecycle->canReview((string) $page->status), 409, 'Only content waiting for review can be reviewed.');
+            abort_unless($this->lifecycle->isValidReviewDecision($decision), 422, 'Invalid review decision.');
             if ($decision === 'reject') {
-                abort_if(trim((string) $note) === '', 422, 'A rejection reason is required.');
+                abort_unless($this->lifecycle->hasRejectionReason($note), 422, 'A rejection reason is required.');
             }
             $normalizedNote = $note === null ? null : trim($note);
-            $status = $decision === 'approve' ? 'published' : 'rejected';
+            $status = $this->lifecycle->statusForDecision($decision);
             $now = now();
             DB::table('content_pages')->where('id', $pageId)->update([
                 'status' => $status, 'review_note' => $normalizedNote, 'reviewed_by_user_id' => $actorUserId,
