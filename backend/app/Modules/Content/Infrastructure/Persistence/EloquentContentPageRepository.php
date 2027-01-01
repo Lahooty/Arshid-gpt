@@ -129,7 +129,8 @@ final class EloquentContentPageRepository implements ContentPageRepository
         }
         $users = $this->users->findMany(array_values(array_unique($userIds)));
 
-        return $rows->map(static fn (object $row): array => [
+        return $rows->map(static function (object $row) use ($users): array { 
+            return [
             'id' => (int) $row->id,
             'previous_owner_user_id' => $row->previous_owner_user_id === null ? null : (int) $row->previous_owner_user_id,
             'previous_owner_name' => $row->previous_owner_user_id === null ? null : ($users[(int) $row->previous_owner_user_id]['name'] ?? null),
@@ -142,7 +143,8 @@ final class EloquentContentPageRepository implements ContentPageRepository
             'transferred_by_username' => $users[(int) $row->transferred_by_user_id]['username'] ?? null,
             'reason' => (string) $row->reason,
             'transferred_at' => $row->transferred_at,
-        ])->all();
+            ];
+        })->all();
     }
 
     public function transferPageOwnership(string $tenantId, int $pageId, int $newOwnerUserId, int $actorUserId, string $reason): ?array
