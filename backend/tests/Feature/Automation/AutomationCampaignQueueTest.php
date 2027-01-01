@@ -32,7 +32,8 @@ final class AutomationCampaignQueueTest extends TestCase
         self::assertSame(0, Artisan::call('automation:dispatch-due-runs'));
         $this->assertDatabaseHas('automation_campaign_runs', ['id' => $dueRunId, 'status' => 'queued']);
         $this->assertDatabaseHas('automation_campaign_runs', ['idempotency_key' => 'future-run', 'status' => 'pending']);
-        Queue::assertPushed(PrepareAutomationCampaignRun::class, 1);\n        Queue::assertPushedOn('automation', PrepareAutomationCampaignRun::class);
+        Queue::assertPushed(PrepareAutomationCampaignRun::class, 1);
+        Queue::assertPushedOn('automation', PrepareAutomationCampaignRun::class);
     }
 
     public function test_prepare_job_freezes_campaign_configuration_and_is_idempotent(): void
