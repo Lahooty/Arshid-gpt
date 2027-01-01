@@ -1,7 +1,7 @@
 FROM php:8.4-fpm
 
 RUN apt-get update && apt-get install -y --no-install-recommends \
-        libpq-dev libmagickwand-dev libfreetype6-dev libjpeg62-turbo-dev libpng-dev libwebp-dev unzip git \
+        libpq-dev libmagickwand-dev libfreetype6-dev libjpeg62-turbo-dev libpng-dev libwebp-dev ffmpeg libreoffice-writer unzip git \
     && docker-php-ext-configure gd --with-freetype --with-jpeg --with-webp \
     && docker-php-ext-install pdo_pgsql pgsql gd exif \
     && pecl install redis imagick && docker-php-ext-enable redis imagick \
