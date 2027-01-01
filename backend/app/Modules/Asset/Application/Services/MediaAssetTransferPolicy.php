@@ -4,27 +4,24 @@ declare(strict_types=1);
 
 namespace Modules\Asset\Application\Services;
 
-use DomainException;
+use Modules\Asset\Domain\Media\MediaAssetTransferPolicy as DomainMediaAssetTransferPolicy;
 
 final class MediaAssetTransferPolicy
 {
+    private DomainMediaAssetTransferPolicy $policy;
+
+    public function __construct()
+    {
+        $this->policy = new DomainMediaAssetTransferPolicy;
+    }
+
     public function assertMoveAllowed(int $usageCount): void
     {
-        if ($usageCount < 0) {
-            throw new DomainException('Media usage count cannot be negative.');
-        }
-
-        if ($usageCount > 0) {
-            throw new DomainException('A media asset with active site references can only be copied.');
-        }
+        $this->policy->assertMoveAllowed($usageCount);
     }
 
     public function operationForUsageCount(int $usageCount): string
     {
-        if ($usageCount < 0) {
-            throw new DomainException('Media usage count cannot be negative.');
-        }
-
-        return $usageCount === 0 ? 'move' : 'copy';
+        return $this->policy->operationForUsageCount($usageCount);
     }
 }
