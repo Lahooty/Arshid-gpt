@@ -15,5 +15,7 @@ final readonly class IntegrationEventPublished
         public string $eventType,
         public int $schemaVersion,
         public array $payload,
+        public ?string $correlationId = null,
+        public ?string $causationId = null,
     ) {}
 }
