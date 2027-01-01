@@ -20,11 +20,11 @@ final class TenantUrlTrailingSlashResolutionTest extends TestCase
      * requests impossible to exercise through get() unless the raw path is
      * preserved before Symfony creates the request.
      *
-     * @param  string|\\Illuminate\\Support\\Uri  $uri
+     * @param  string|\Illuminate\Support\Uri  $uri
      */
     protected function prepareUrlForRequest($uri)
     {
-        $uri = $uri instanceof \\Illuminate\\Support\\Uri ? $uri->value() : $uri;
+        $uri = $uri instanceof \Illuminate\Support\Uri ? $uri->value() : $uri;
 
         if (is_string($uri) && str_starts_with($uri, '/')) {
             return rtrim(url('/'), '/').$uri;
