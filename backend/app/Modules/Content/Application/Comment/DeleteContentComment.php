@@ -47,6 +47,7 @@ final readonly class DeleteContentComment
                     'attachment_asset_ids_snapshot' => json_encode($this->mediaUsages->listCommentAssetIds((int) $child->id), JSON_THROW_ON_ERROR),
                     'created_at' => now(),
                 ]);
+                $this->mediaUsages->removeComment((int) $child->id);
                 DB::table('content_comments')->where('id', $child->id)->update([
                     'deleted_at' => now(),
                     'updated_at' => now(),
@@ -65,6 +66,7 @@ final readonly class DeleteContentComment
                 'attachment_asset_ids_snapshot' => json_encode($this->mediaUsages->listCommentAssetIds($commentId), JSON_THROW_ON_ERROR),
                 'created_at' => now(),
             ]);
+            $this->mediaUsages->removeComment($commentId);
             DB::table('content_comments')->where('id', $commentId)->update([
                 'deleted_at' => now(),
                 'updated_at' => now(),
