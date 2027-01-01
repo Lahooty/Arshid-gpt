@@ -4,7 +4,8 @@ declare(strict_types=1);
 
 namespace Tests\Feature;
 
-use Illuminate\Foundation\Testing\RefreshDatabase;\nuse Illuminate\Support\Facades\DB;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Modules\Settings\Application\Url\SiteUrlSettingsRepository;
 use Modules\Settings\Domain\Url\UrlPatternKey;
 use Modules\Settings\Domain\Url\UrlSettings;
