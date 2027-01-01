@@ -27,6 +27,7 @@ final class PersonTest extends TestCase
         Person::create($countryCode);
     }
 
+    /** @return iterable<string, array{string}> */
     public static function invalidCountryCodes(): iterable
     {
         yield 'empty' => [''];
