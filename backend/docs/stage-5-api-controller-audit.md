@@ -74,11 +74,12 @@ Do not create generic placeholder CRUD endpoints for these domains.
 - [ ] Capture baseline CI and focused test results on this branch.
 
 ### Slice 1 — Asset MediaLibrary controller decomposition
-- [ ] Map every public method to its route(s), request validation, authorization, persistence writes, audit events, and tests.
-- [ ] Identify exact extraction groups and their shared collaborators.
-- [ ] Extract one cohesive group at a time with unchanged route contracts.
-- [ ] Run focused media security/feature tests, Pint, PHPStan, and full CI after each coherent extraction.
-- [ ] Verify Site/User library isolation, version history, active usage rules, malware scan, storage cleanup and audit preservation.
+- [x] Inventory all 31 public MediaLibraryController methods and confirm each has a route declaration; identify the three admin user-media read routes as the first extraction group.
+- [x] Identify the shared support surface; move the 27 shared private helpers to an abstract support base and expose them as protected without changing their bodies.
+- [x] Extract the three admin user-media read handlers to MediaAdminController; preserve their method bodies and existing route names, paths, constraints, and middleware.
+- [x] Run Pint, PHPStan, unit/feature tests, media conversion integration tests, and architecture boundary tests in CI run [#2924](https://github.com/Lahooty/Arshid-gpt/actions/runs/53204812185) — all successful on the PR head commit.
+- [ ] Continue extracting the remaining independent media API responsibilities into focused controllers.
+- [x] Existing media security, library isolation, versioning, transfer, malware-scan, and purge recovery suites passed in the full CI run; review new focused tests after each subsequent extraction.
 
 ### Slice 2 — Identity controller cohesion and authorization
 - [ ] Trace every Identity route to its handler and application service.
@@ -111,4 +112,4 @@ Stop the extraction and do not merge it if:
 - a migration is required but not reviewed for preservation and rollback;
 - CI/static analysis fails or required test evidence is unavailable.
 
-**Completion status:** Slice 0 inventory started. Stage 5 is not complete. No API/controller behavior has been changed by this audit document.
+**Current status:** Slice 0 inventory is recorded. Slice 1 has started: the admin user-media read endpoints are now served by a dedicated controller, and the shared media-library support is isolated in an abstract base. All CI jobs passed on the exact code commit in PR #10. Remaining MediaLibrary responsibilities, Identity controller cohesion, the full route audit, and missing business API vertical slices are still open. Stage 5 is not complete.
