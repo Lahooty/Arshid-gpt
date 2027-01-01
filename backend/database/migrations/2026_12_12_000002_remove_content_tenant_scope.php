@@ -42,7 +42,6 @@ return new class extends Migration
         });
 
         $this->convert('content_page_author_history', [
-            'content_page_author_history_tenant_id_author_user_id_index',
             'content_page_author_history_tenant_id_content_page_id_assigned_at_index',
         ], function (Blueprint $table): void {
             $table->index(['author_user_id']);
