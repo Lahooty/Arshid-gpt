@@ -2,10 +2,10 @@
 
 declare(strict_types=1);
 
-namespace Modules\\Identity\\Domain\\Person;
+namespace Modules\Identity\Domain\Person;
 
 use InvalidArgumentException;
-use Ramsey\\Uuid\\Uuid;
+use Ramsey\Uuid\Uuid;
 
 final readonly class Person
 {
