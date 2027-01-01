@@ -34,6 +34,13 @@ final class EloquentContentPageRepository implements ContentPageRepository
         return $this->findById($pageId);
     }
 
+    public function findForUpdateForTenant(string $tenantId, int $pageId): ?ContentPage
+    {
+        $model = StoredContentPage::query()->whereKey($pageId)->lockForUpdate()->first();
+
+        return $model === null ? null : $this->toDomain($model);
+    }
+
     public function save(ContentPage $page): ContentPage
     {
         $model = $page->id === null
@@ -56,6 +63,29 @@ final class EloquentContentPageRepository implements ContentPageRepository
         return $this->toDomain($model);
     }
 
+    public function updateLifecycleState(int $pageId, array $attributes): void
+    {
+        $model = StoredContentPage::query()->whereKey($pageId)->firstOrFail();
+        $model->forceFill($attributes)->save();
+    }
+
+    public function recordModerationTransition(
+        int $pageId,
+        int $actorUserId,
+        string $fromStatus,
+        string $toStatus,
+        ?string $note,
+    ): void {
+        DB::table('content_page_moderation_history')->insert([
+            'content_page_id' => $pageId,
+            'actor_user_id' => $actorUserId,
+            'from_status' => $fromStatus,
+            'to_status' => $toStatus,
+            'note' => $note,
+            'created_at' => now(),
+        ]);
+    }
+
     public function ownershipHistoryForPage(string $tenantId, int $pageId): ?array
     {
         $exists = StoredContentPage::withTrashed()->whereKey($pageId)->exists();
@@ -67,7 +97,6 @@ final class EloquentContentPageRepository implements ContentPageRepository
             ->leftJoin('users as previous_owner', 'previous_owner.id', '=', 'h.previous_owner_user_id')
             ->join('users as new_owner', 'new_owner.id', '=', 'h.new_owner_user_id')
             ->join('users as actor', 'actor.id', '=', 'h.transferred_by_user_id')
-
             ->where('h.content_page_id', $pageId)
             ->orderBy('h.transferred_at')
             ->orderBy('h.id')
