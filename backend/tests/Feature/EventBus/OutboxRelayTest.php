@@ -26,6 +26,7 @@ final class OutboxRelayTest extends TestCase
 
     public function test_writer_creates_independent_replication_and_notification_deliveries(): void
     {
+        Event::fake([IntegrationEventPublished::class]);
         $occurredAt = Carbon::parse('2026-11-05 10:00:00');
 
         DB::table('replication_policies')->insert([
