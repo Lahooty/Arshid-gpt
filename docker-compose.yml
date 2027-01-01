@@ -69,6 +69,7 @@ services:
       DB_HOST: postgres
       REDIS_HOST: redis
       MALWARE_SCAN_CLAMAV_SOCKET: tcp://clamav:3310
+      APP_URL: ${APP_URL:-http://localhost:8080}
     volumes:
       - ./backend:/var/www/html
       - backend-vendor:/var/www/html/vendor
