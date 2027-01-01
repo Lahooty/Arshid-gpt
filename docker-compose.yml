@@ -26,7 +26,7 @@ services:
       - artisan
       - queue:work
       - redis
-      - --queue=default
+      - --queue=automation,default
       - --sleep=1
       - --tries=3
       - --timeout=900
