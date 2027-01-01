@@ -446,28 +446,34 @@ final class PurgeMediaAsset implements ShouldQueue
         if (is_array($value)) {
             $decoded = $value;
         } elseif (is_string($value) && trim($value) !== '') {
-            $decoded = json_decode($value, true);
+            try {
+                $decoded = json_decode($value, true, 512, JSON_THROW_ON_ERROR);
+            } catch (\\JsonException $exception) {
+                throw new RuntimeException('The media purge path manifest contains invalid JSON.', previous: $exception);
+            }
         } else {
             $decoded = [];
         }
 
         if (! is_array($decoded)) {
-            return [];
+            throw new RuntimeException('The media purge path manifest must be an array.');
         }
 
         $paths = [];
         foreach ($decoded as $item) {
-            if (is_array($item)
-                && isset($item['disk'], $item['path'])
-                && is_string($item['disk'])
-                && is_string($item['path'])
-                && $item['disk'] !== ''
-                && $item['path'] !== '') {
-                $paths[$item['disk'].'|'.$item['path']] = [
-                    'disk' => $item['disk'],
-                    'path' => $item['path'],
-                ];
+            if (! is_array($item)
+                || ! isset($item['disk'], $item['path'])
+                || ! is_string($item['disk'])
+                || ! is_string($item['path'])
+                || $item['disk'] === ''
+                || $item['path'] === '') {
+                throw new RuntimeException('The media purge path manifest contains an invalid entry.');
             }
+
+            $paths[$item['disk'].'|'.$item['path']] = [
+                'disk' => $item['disk'],
+                'path' => $item['path'],
+            ];
         }
 
         return array_values($paths);
