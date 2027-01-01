@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Unit\Content;
 
+use InvalidArgumentException;
 use Modules\Content\Domain\Page\ContentPageLifecyclePolicy;
 use PHPUnit\Framework\TestCase;
 
@@ -34,12 +35,21 @@ final class ContentPageLifecyclePolicyTest extends TestCase
         self::assertTrue($this->policy->canSave('rejected', 'draft'));
     }
 
+    public function test_unknown_current_or_target_statuses_are_rejected(): void
+    {
+        self::assertFalse($this->policy->canSave('unknown', 'draft'));
+        self::assertFalse($this->policy->canSave('draft', 'unknown'));
+        self::assertFalse($this->policy->canSave(null, 'waiting'));
+        self::assertFalse($this->policy->canSave('published', 'waiting'));
+    }
+
     public function test_only_draft_can_be_submitted(): void
     {
         self::assertTrue($this->policy->canSubmit('draft'));
         self::assertFalse($this->policy->canSubmit('waiting'));
         self::assertFalse($this->policy->canSubmit('published'));
         self::assertFalse($this->policy->canSubmit('rejected'));
+        self::assertFalse($this->policy->canSubmit('unknown'));
     }
 
     public function test_only_waiting_content_can_be_reviewed(): void
@@ -48,6 +58,7 @@ final class ContentPageLifecyclePolicyTest extends TestCase
         self::assertFalse($this->policy->canReview('draft'));
         self::assertFalse($this->policy->canReview('published'));
         self::assertFalse($this->policy->canReview('rejected'));
+        self::assertFalse($this->policy->canReview('unknown'));
     }
 
     public function test_review_decision_and_rejection_reason_are_validated(): void
@@ -60,5 +71,12 @@ final class ContentPageLifecyclePolicyTest extends TestCase
         self::assertFalse($this->policy->hasRejectionReason('   '));
         self::assertSame('published', $this->policy->statusForDecision('approve'));
         self::assertSame('rejected', $this->policy->statusForDecision('reject'));
+    }
+
+    public function test_unknown_review_decision_cannot_become_a_rejection(): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+
+        $this->policy->statusForDecision('publish');
     }
 }
