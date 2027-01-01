@@ -6,10 +6,14 @@ namespace Modules\Content\Application\Comment;
 
 use Illuminate\Support\Facades\DB;
 use Modules\Asset\Integration\Contracts\ContentCommentMediaUsageManager;
+use Modules\Identity\Integration\Contracts\UserIdentityLookup;
 
 final readonly class ReviewContentComment
 {
-    public function __construct(private ContentCommentMediaUsageManager $mediaUsages) {}
+    public function __construct(
+        private ContentCommentMediaUsageManager $mediaUsages,
+        private UserIdentityLookup $users,
+    ) {}
 
     /** @return array<string, mixed> */
     public function execute(string $tenantId, int $commentId, int $actorUserId, string $decision, ?string $note): array
@@ -29,7 +33,7 @@ final readonly class ReviewContentComment
 
             $normalizedNote = $note === null ? null : trim($note);
             $status = $decision === 'approve' ? 'published' : 'rejected';
-            $actorName = DB::table('users')->where('id', $actorUserId)->value('name');
+            $actorName = $this->users->findName($actorUserId);
             $now = now();
 
             DB::table('content_comments')->where('id', $commentId)->update([
