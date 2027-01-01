@@ -128,7 +128,7 @@ Before migrations:
 Start a supervised queue worker:
 
 ~~~bash
-php artisan queue:work redis --sleep=1 --tries=3 --timeout=900
+php artisan queue:work redis --queue=automation,default --sleep=1 --tries=3 --timeout=900 --max-time=3600
 ~~~
 
 The Redis queue configuration currently defaults to a 960-second retry window, which is longer than the 900-second site migration job timeout. Keep that ordering if either value is changed. The worker must be restarted after deployments that change code or configuration.
