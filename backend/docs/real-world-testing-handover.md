@@ -52,6 +52,7 @@ Use an isolated staging installation and a dedicated database. Do not point the 
 Required baseline:
 
 - PHP 8.4 with pdo_pgsql, pgsql, redis, gd, fileinfo, exif, and imagick.
+- ClamAV 1.5 `clamd` with current signature databases; the scanner fails closed when the daemon is unavailable.
 - PostgreSQL 16.
 - Redis 7.
 - FFmpeg and FFprobe.
@@ -89,6 +90,7 @@ REDIS_PORT=6379
 REDIS_PASSWORD=<redis-secret>
 
 REDIS_QUEUE_RETRY_AFTER=960
+MALWARE_SCAN_CLAMAV_SOCKET=tcp://<private-clamav-host>:3310
 SESSION_SECURE_COOKIE=true
 SESSION_HTTP_ONLY=true
 SESSION_SAME_SITE=lax
@@ -138,7 +140,7 @@ php artisan migrate:status
 php artisan queue:failed
 ~~~
 
-Also confirm that the worker is running, Redis is reachable, PostgreSQL accepts connections, storage is writable, and application logs are being collected.
+Also confirm that the worker is running, Redis is reachable, PostgreSQL accepts connections, storage is writable, and application logs are being collected. The ClamAV TCP endpoint must remain on a private, trusted network: clamd TCP connections are not authenticated or encrypted. Reserve sufficient memory for ClamAV (the upstream Docker guidance recommends 4 GB).
 
 ## 6. Controlled real-world test plan
 
