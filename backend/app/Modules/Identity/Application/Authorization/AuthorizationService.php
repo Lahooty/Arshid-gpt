@@ -104,6 +104,7 @@ final class AuthorizationService
                     $assignment['constraints'],
                     $userId,
                     $context,
+                    now()->toDateTimeImmutable(),
                 )) {
                     continue;
                 }
