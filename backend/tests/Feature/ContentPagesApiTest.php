@@ -178,7 +178,6 @@ final class ContentPagesApiTest extends TestCase
                 ->where('channel', 'replication')
                 ->value('id'),
             messageId: (string) $message->id,
-            tenantId: $tenantId,
             channel: 'replication',
             eventType: 'content.page.published',
             schemaVersion: 1,
