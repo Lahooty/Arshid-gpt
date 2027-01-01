@@ -448,7 +448,7 @@ final class PurgeMediaAsset implements ShouldQueue
         } elseif (is_string($value) && trim($value) !== '') {
             try {
                 $decoded = json_decode($value, true, 512, JSON_THROW_ON_ERROR);
-            } catch (\\JsonException $exception) {
+            } catch (\JsonException $exception) {
                 throw new RuntimeException('The media purge path manifest contains invalid JSON.', previous: $exception);
             }
         } else {
