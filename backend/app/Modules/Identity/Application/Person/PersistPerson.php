@@ -18,7 +18,7 @@ final class PersistPerson
 
         DB::table('persons')->insert([
             'id' => $person->id,
-            'country_code' => $person->countryCode->value,
+            'country_code' => $person->countryCode,
             'created_at' => now(),
             'updated_at' => now(),
         ]);
