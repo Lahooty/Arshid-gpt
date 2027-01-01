@@ -37,6 +37,8 @@ final class SiteUrlSettingsTest extends TestCase
             'homepage_path' => '/', 'patterns' => [UrlPatternKey::BLOG->value => '/mag', UrlPatternKey::BLOG_POST->value => '/mag/{slug}'],
             'trailing_slash_policy' => 'always', 'lowercase_slugs' => false, 'redirect_on_slug_change' => false,
         ]));
+        self::assertDatabaseHas('url_settings', ['id' => 1]);
+        self::assertSame(1, DB::table('url_settings')->count());
         $settings = $urls->get();
         self::assertSame('/mag', $settings->patterns[UrlPatternKey::BLOG->value]);
         self::assertSame('/mag/{slug}', $settings->patterns[UrlPatternKey::BLOG_POST->value]);
