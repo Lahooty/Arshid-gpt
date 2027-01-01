@@ -6,7 +6,7 @@
 
 ## 1. What this handover certifies
 
-This handover closes the identified remaining work from architecture stages 1 and 2:
+This handover closes the identified remaining work from architecture stages 1, 2, and 3:
 
 ### Stage 1 — Identity and site ownership
 
@@ -212,10 +212,25 @@ Stop the test and preserve logs if any of the following occurs:
 
 Do not resolve these conditions by deleting history, disabling authorization, skipping migrations, or changing production data manually.
 
-## 8. Release boundary and remaining work
+## 8. Stage 3 — Application Layer audit
 
-This handover certifies the identified Stage 1 and Stage 2 findings against the stated backend commit and CI run. It does **not** certify the whole product as production-ready.
+The Application Layer audit is complete for the backend scope covered by this repository and branch.
 
-The broader Application Layer audit (Stage 3) is still in progress. The frontend repository/branch and end-to-end browser journeys also require their own verification. External mail/SMS providers, production secrets, backup automation, capacity/load behavior, and production deployment topology have not been certified by this CI run.
+- Cross-module Application dependencies now use explicit Integration contracts instead of depending directly on another module's Application implementation.
+- Content uses Asset integration contracts for page media, comment attachments, and user avatars.
+- Content uses Identity integration contracts for permission checks and user identity lookups. Content no longer joins or queries the Identity-owned users table directly for comment author status or ownership-history display data.
+- URL uses a Settings integration contract for URL configuration.
+- Content page Save, Submit, Review, and Delete operations use the ContentPageRepository. State-changing operations lock the page row within the transaction, and moderation and author history are persisted through the repository.
+- URL identity mutations use locked repository lookups. URL content tombstones are written through the URL repository.
+- Deleting a comment or its replies removes active media-usage rows while preserving attachment IDs in moderation-history snapshots.
+- Architecture tests enforce cross-module Application boundaries, Content-to-Identity lookup boundaries, and repository access for page lifecycle use cases.
 
-The recommended next step is a controlled staging/UAT cycle using this document, followed by completion of Stage 3 and frontend end-to-end verification before any production release.
+The full CI run [#2840](https://github.com/Lahooty/Arshid-gpt/actions/runs/53167262554) completed successfully on commit `9dcd4d0`: PostgreSQL 16 migrations, Redis checks, Pint, PHPStan, Unit and Feature tests, real media conversion integration tests, and architecture boundary tests. The only subsequent code commit, `57b2d18`, was produced by Pint and contains formatting changes only.
+
+## 9. Release boundary and remaining work
+
+Stages 1, 2, and 3 of the backend architecture audit are complete. This does **not** certify the whole product as production-ready.
+
+The frontend repository/branch and end-to-end browser journeys still require their own verification. External mail/SMS providers, production secrets, backup automation, capacity/load behavior, and production deployment topology have not been certified by the backend CI run.
+
+The next step is controlled staging/UAT using this document. Production release should wait until frontend end-to-end verification, provider integration checks, backup/restore validation, and operational capacity checks are complete.
