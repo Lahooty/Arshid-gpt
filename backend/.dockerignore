@@ -1,0 +1,12 @@
+.git
+.github
+.env*
+vendor
+node_modules
+tests
+coverage
+.phpunit.cache
+bootstrap/cache/*.php
+storage/logs/*
+*.log
+.DS_Store
