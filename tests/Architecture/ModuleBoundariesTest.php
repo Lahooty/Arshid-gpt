@@ -337,7 +337,7 @@ final class ModuleBoundariesTest extends TestCase
 
             $source = file_get_contents($path);
             self::assertNotFalse($source);
-            if (str_contains($source, 'Modules\\\\Content\\\\Application\\\\')
+            if (str_contains($source, 'Modules\\Content\\Application\\')
                 || preg_match('/\\bcontent_(?:pages|comments)\\b/', $source) === 1) {
                 $violations[] = $this->relativePath($path).' reaches into Content implementation or persistence';
             }
