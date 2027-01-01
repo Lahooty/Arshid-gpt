@@ -71,7 +71,7 @@ final class AutomationCampaignApiTest extends TestCase
         $owner = app(BootstrapOwner::class)->execute('Atomicity Owner', 'automation-atomicity@example.test', 'password', SiteCountryCode::AZ);
 
         DB::listen(static function (\Illuminate\Database\Events\QueryExecuted $query): void {
-            if (str_contains(strtolower($query->sql), 'automation_campaign_audit_events')) {
+            if (str_starts_with(strtolower(ltrim($query->sql)), 'insert into') && str_contains(strtolower($query->sql), 'automation_campaign_audit_events')) {
                 throw new \RuntimeException('Simulated audit persistence failure.');
             }
         });
