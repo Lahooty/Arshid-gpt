@@ -4,43 +4,15 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers\Asset;
 
-use App\Http\Controllers\Controller;
-use App\Infrastructure\EventBus\EventBus;
-use App\Jobs\PurgeMediaAsset;
-use DomainException;
 use Illuminate\Database\Eloquent\Builder as EloquentBuilder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use Illuminate\Http\Response;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Log;
-use Illuminate\Support\Facades\Storage;
-use Illuminate\Support\Str;
-use Intervention\Image\Drivers\Gd\Driver;
-use Intervention\Image\ImageManager;
-use Modules\Asset\Application\Services\ConvertMediaFile;
-use Modules\Asset\Application\Services\DeleteMediaAssetVersion;
-use Modules\Asset\Application\Services\GenerateMediaDerivatives;
-use Modules\Asset\Application\Services\MediaCropRatioPolicy;
-use Modules\Asset\Application\Services\MediaProcessingPolicyResolver;
-use Modules\Asset\Application\Services\MediaUsageAltService;
-use Modules\Asset\Application\Services\TransferSiteMediaAssetToUser;
-use Modules\Asset\Application\Services\TransferUserMediaAssetToSite;
-use Modules\Asset\Infrastructure\Persistence\Models\SiteMediaAsset;
-use Modules\Asset\Infrastructure\Persistence\Models\SiteMediaFolder;
-use Modules\Asset\Infrastructure\Persistence\Models\SiteMediaUsage;
 use Modules\Asset\Infrastructure\Persistence\Models\UserMediaAsset;
-use Modules\Asset\Infrastructure\Persistence\Models\UserMediaFolder;
-use Modules\Asset\Integration\Events\UserMediaBulkOperationCompleted;
 use Modules\Identity\Application\Account\CurrentAccount;
-use Modules\Identity\Application\Authorization\AuthorizationService;
-use Modules\MalwareScan\Application\MalwareScanService;
-use Symfony\Component\HttpFoundation\StreamedResponse;
-use Throwable;
 
 final class MediaAdminController extends AbstractMediaLibraryController
 {
-
     public function adminUserMediaOwners(Request $request, string $library, CurrentAccount $accounts): JsonResponse
     {
         $this->identity($request, $accounts);
@@ -48,7 +20,6 @@ final class MediaAdminController extends AbstractMediaLibraryController
 
         return $this->mediaOwners($request, 'user');
     }
-
 
     public function adminUserMediaIndex(Request $request, string $library, CurrentAccount $accounts): JsonResponse
     {
@@ -172,7 +143,6 @@ final class MediaAdminController extends AbstractMediaLibraryController
 
         return response()->json(['message' => 'فهرست مرکزی فایل‌های کاربران دریافت شد.', 'assets' => $assets]);
     }
-
 
     public function adminUserMediaShow(
         Request $request,

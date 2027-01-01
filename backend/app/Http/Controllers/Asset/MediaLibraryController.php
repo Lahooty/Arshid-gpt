@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers\Asset;
 
-use App\Infrastructure\EventBus\EventBus;
 use App\Jobs\PurgeMediaAsset;
 use Illuminate\Database\Eloquent\Builder as EloquentBuilder;
 use Illuminate\Http\JsonResponse;
@@ -29,7 +28,7 @@ use Throwable;
 
 final class MediaLibraryController extends AbstractMediaLibraryController
 {
-public function index(Request $request, CurrentAccount $accounts): JsonResponse
+    public function index(Request $request, CurrentAccount $accounts): JsonResponse
     {
         $userId = $this->identity($request, $accounts);
         $library = $this->library($request);
@@ -783,10 +782,6 @@ public function index(Request $request, CurrentAccount $accounts): JsonResponse
         ], $result['duplicate'] ? 200 : 201);
     }
 
-
-
-
-
     public function download(Request $request, string $library, int|string $assetId, CurrentAccount $accounts): StreamedResponse|JsonResponse
     {
         $assetId = (int) $assetId;
@@ -1005,16 +1000,6 @@ public function index(Request $request, CurrentAccount $accounts): JsonResponse
         return $this->mediaOwners($request, 'site');
     }
 
-
-
-
-
-
-
-
-
-
-
     public function update(Request $request, string $library, int|string $assetId, CurrentAccount $accounts): JsonResponse
     {
         $assetId = (int) $assetId;
@@ -1064,10 +1049,6 @@ public function index(Request $request, CurrentAccount $accounts): JsonResponse
 
         return response()->json(['message' => 'تغییرات فایل با موفقیت ذخیره شد.', 'asset' => $this->assetPayload($asset, $library)]);
     }
-
-
-
-
 
     public function destroy(Request $request, string $library, int|string $assetId, CurrentAccount $accounts): JsonResponse
     {
@@ -1295,11 +1276,4 @@ public function index(Request $request, CurrentAccount $accounts): JsonResponse
     /**
      * Verify every stored object required by an asset before restoring it.
      */
-
-
-
-
-
-
-
 }

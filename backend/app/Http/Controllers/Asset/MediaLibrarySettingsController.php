@@ -75,53 +75,31 @@ final class MediaLibrarySettingsController extends AbstractMediaLibraryControlle
 
     /** @return array<string, mixed> */
 
-
     /** @return list<string> */
 
-
-
-
     /** @return array{0: float, 1: float} */
 
-
     /** @return array{0: float, 1: float} */
-
-
-
-
 
     /** @return EloquentBuilder<SiteMediaAsset>|EloquentBuilder<UserMediaAsset> */
-
-
-
 
     /**
      * @return array{0: string, 1: int, 2: int}
      */
 
-
-
-
-
     /** @return array{owner_user_id?: int} */
-
 
     /**
      * @param array{owner_user_id?: int|null, owner_name?: string|null, usage_count?: int, usage_status?: string} $ownership
      * @return array<string, mixed>
      */
 
-
-
     /**
      * @param array<int, SiteMediaAsset|UserMediaAsset> $assets
      * @return array<int, array{owner_user_id: int|null, owner_name: string|null, usage_count: int, usage_status: string}>
      */
 
-
     /** @param array<string, mixed> $metadata */
-
-
 
     /** @param array<string, mixed> $details */
 }
