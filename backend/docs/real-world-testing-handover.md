@@ -1,6 +1,6 @@
 # Arshida Backend — Controlled Real-World Testing Handover
 
-**Baseline commit:** \`fb7c571499c70cca204781f2ce278784d49aafbb\`  
+**Baseline commit:** fb7c571499c70cca204781f2ce278784d49aafbb  
 **CI run:** [#2785](https://github.com/Lahooty/Arshid-gpt/actions/runs/53163263925)  
 **CI result:** Success on the exact baseline commit.
 
@@ -14,7 +14,7 @@ This handover closes the identified remaining work from architecture stages 1 an
 - A request that races with another site type change is rejected with HTTP 409 rather than creating a second migration from stale state.
 - The database's unique active migration lock remains the final integrity guard.
 - Site identity partial updates now merge against the latest locked database row inside a transaction. Concurrent updates to different fields no longer overwrite each other's changes.
-- Site identity requires non-empty name and title and accepts only the supported \`active\` and \`maintenance\` states.
+- Site identity requires non-empty name and title and accepts only the supported active and maintenance states.
 - Existing site type migration history, owner permissions, and user authorization data are retained.
 
 ### Stage 2 — Domain layer
@@ -51,11 +51,11 @@ Use an isolated staging installation and a dedicated database. Do not point the 
 
 Required baseline:
 
-- PHP 8.4 with \`pdo_pgsql\`, \`pgsql\`, \`redis\`, \`gd\`, \`fileinfo\`, \`exif\`, and \`imagick\`.
+- PHP 8.4 with pdo_pgsql, pgsql, redis, gd, fileinfo, exif, and imagick.
 - PostgreSQL 16.
 - Redis 7.
 - FFmpeg and FFprobe.
-- LibreOffice Writer / \`soffice\` for document conversion.
+- LibreOffice Writer / soffice for document conversion.
 - A process supervisor for Laravel queue workers.
 - HTTPS termination and a persistent writable storage volume.
 
@@ -63,11 +63,11 @@ The CI workflow is the source of truth for the currently verified PHP extensions
 
 ## 4. Staging environment configuration
 
-Create the environment file from \`.env.example\`, then set values appropriate to the staging host. Never commit the real \`.env\` file or credentials.
+Create the environment file from .env.example, then set values appropriate to the staging host. Never commit the real .env file or credentials.
 
 Recommended staging values:
 
-\`\`\`dotenv
+~~~dotenv
 APP_ENV=staging
 APP_DEBUG=false
 APP_URL=https://<staging-host>
@@ -96,7 +96,7 @@ SESSION_SAME_SITE=lax
 LOG_CHANNEL=stack
 LOG_LEVEL=info
 FILESYSTEM_DISK=local
-\`\`\`
+~~~
 
 Configure a real mail transport only after confirming the staging sender and recipient policy. Keep SMS, OTP, webhook, and external integration credentials separate from production credentials. If S3 is used, create a dedicated staging bucket and restrict its access.
 
@@ -106,14 +106,14 @@ Generate the application key once for this installation. Do not regenerate it du
 
 Run from the backend directory:
 
-\`\`\`bash
+~~~bash
 composer install --no-dev --prefer-dist --optimize-autoloader
 php artisan about
 php artisan migrate:status
 php artisan migrate --force
 php artisan config:cache
 php artisan storage:link
-\`\`\`
+~~~
 
 Before migrations:
 
@@ -124,19 +124,19 @@ Before migrations:
 
 Start a supervised queue worker:
 
-\`\`\`bash
+~~~bash
 php artisan queue:work redis --sleep=1 --tries=3 --timeout=900
-\`\`\`
+~~~
 
 The Redis queue configuration currently defaults to a 960-second retry window, which is longer than the 900-second site migration job timeout. Keep that ordering if either value is changed. The worker must be restarted after deployments that change code or configuration.
 
 After deployment, verify:
 
-\`\`\`bash
+~~~bash
 php artisan about
 php artisan migrate:status
 php artisan queue:failed
-\`\`\`
+~~~
 
 Also confirm that the worker is running, Redis is reachable, PostgreSQL accepts connections, storage is writable, and application logs are being collected.
 
