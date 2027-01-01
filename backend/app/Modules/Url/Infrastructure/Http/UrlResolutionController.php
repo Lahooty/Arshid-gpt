@@ -2,12 +2,13 @@
 
 declare(strict_types=1);
 
-namespace Modules\Url\Infrastructure\Http;
+namespace Modules\\Url\\Infrastructure\\Http;
 
-use Illuminate\Support\Facades\DB;
-use Modules\Url\Domain\Redirect\RedirectRepository;
-use Modules\Url\Domain\Url\UrlIdentityRepository;
-use Symfony\Component\HttpFoundation\Response;
+use Illuminate\\Support\\Facades\\DB;
+use Modules\\Url\\Domain\\Redirect\\RedirectRepository;
+use Modules\\Url\\Domain\\Url\\UrlIdentity;
+use Modules\\Url\\Domain\\Url\\UrlIdentityRepository;
+use Symfony\\Component\\HttpFoundation\\Response;
 
 final readonly class UrlResolutionController
 {
@@ -15,12 +16,19 @@ final readonly class UrlResolutionController
 
     public function canonical(string $contentType, string $slug, string $publicId): Response
     {
-        // Preserve the original trailing slash; route path normalization can erase it.
+        // REQUEST_URI retains the trailing slash that route path helpers may normalize away.
         $requestUri = (string) request()->server->get('REQUEST_URI', '');
         $requestPath = parse_url($requestUri, PHP_URL_PATH);
         $path = is_string($requestPath) && $requestPath !== ''
             ? rawurldecode($requestPath)
             : sprintf('/%s/%s/%s', $contentType, $slug, $publicId);
+
+        // Resolve canonical routes by their immutable public identity first. The stored
+        // canonical_path is an index, not the authority for whether this identity exists.
+        $identity = $this->identities->findByPublicId($contentType, $publicId);
+        if ($identity !== null && $path === $identity->canonicalPath()) {
+            return $this->renderIdentity($identity);
+        }
 
         return $this->resolvePath($path);
     }
@@ -51,15 +59,8 @@ final readonly class UrlResolutionController
             $alternateIdentity = $this->identities->findByCanonicalPath($alternatePath);
             if ($alternateIdentity !== null) return redirect($alternateIdentity->canonicalPath(), 301);
         }
-        if ($identity !== null) {
-            $deleted = DB::table('url_content_tombstones')->where('content_type', $identity->contentType)->where('content_id', $identity->contentId)->exists();
-            if ($deleted) return response()->json(['error' => 'content_gone'], 410);
-            return response()->json([
-                'canonical_url' => $identity->canonicalPath(), 'public_id' => $identity->publicId,
-                'content_type' => $identity->contentType, 'indexable' => $identity->isIndexable,
-                'seo' => ['title' => $identity->seoTitle, 'description' => $identity->metaDescription, 'robots' => $identity->robots, 'og_title' => $identity->ogTitle, 'og_description' => $identity->ogDescription, 'schema' => $identity->schema],
-            ]);
-        }
+        if ($identity !== null) return $this->renderIdentity($identity);
+
         $redirect = $this->redirects->findBySourcePath($path);
         if ($redirect !== null) return redirect($redirect->destinationPath, $redirect->statusCode);
         $segments = array_values(array_filter(explode('/', trim($path, '/'))));
@@ -69,5 +70,29 @@ final readonly class UrlResolutionController
             if ($identity !== null && $path !== $identity->canonicalPath()) return redirect($identity->canonicalPath(), 301);
         }
         abort(404);
+    }
+
+    private function renderIdentity(UrlIdentity $identity): Response
+    {
+        $deleted = DB::table('url_content_tombstones')
+            ->where('content_type', $identity->contentType)
+            ->where('content_id', $identity->contentId)
+            ->exists();
+        if ($deleted) return response()->json(['error' => 'content_gone'], 410);
+
+        return response()->json([
+            'canonical_url' => $identity->canonicalPath(),
+            'public_id' => $identity->publicId,
+            'content_type' => $identity->contentType,
+            'indexable' => $identity->isIndexable,
+            'seo' => [
+                'title' => $identity->seoTitle,
+                'description' => $identity->metaDescription,
+                'robots' => $identity->robots,
+                'og_title' => $identity->ogTitle,
+                'og_description' => $identity->ogDescription,
+                'schema' => $identity->schema,
+            ],
+        ]);
     }
 }
