@@ -323,4 +323,34 @@ final class ModuleBoundariesTest extends TestCase
         );
     }
 
+
+    #[Test]
+    public function identity_does_not_query_content_owned_data_or_depend_on_content_application_services(): void
+    {
+        $root = dirname(__DIR__, 2);
+        $violations = [];
+
+        foreach ($this->modulePhpFiles() as $path) {
+            if (! str_contains($path, DIRECTORY_SEPARATOR.'Modules'.DIRECTORY_SEPARATOR.'Identity'.DIRECTORY_SEPARATOR.'Application'.DIRECTORY_SEPARATOR)) {
+                continue;
+            }
+
+            $source = file_get_contents($path);
+            self::assertNotFalse($source);
+            if (str_contains($source, 'Modules\\\\Content\\\\Application\\\\')
+                || preg_match('/\\bcontent_(?:pages|comments)\\b/', $source) === 1) {
+                $violations[] = $this->relativePath($path).' reaches into Content implementation or persistence';
+            }
+        }
+
+        $controllerPath = $root.DIRECTORY_SEPARATOR.'backend'.DIRECTORY_SEPARATOR.'app'.DIRECTORY_SEPARATOR.'Http'.DIRECTORY_SEPARATOR.'Controllers'.DIRECTORY_SEPARATOR.'Identity'.DIRECTORY_SEPARATOR.'UserManagementController.php';
+        $controller = file_get_contents($controllerPath);
+        self::assertNotFalse($controller);
+        if (preg_match('/\\bcontent_(?:pages|comments)\\b/', $controller) === 1) {
+            $violations[] = 'UserManagementController queries Content-owned tables directly';
+        }
+
+        self::assertSame([], $violations, 'Identity must use Content integration contracts: '.implode('; ', $violations));
+    }
+
 }
