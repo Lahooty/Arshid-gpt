@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers\Asset;
 
-use App\Http\Controllers\Controller;
 use App\Infrastructure\EventBus\EventBus;
 use App\Jobs\PurgeMediaAsset;
 use DomainException;
@@ -2599,13 +2598,6 @@ final class MediaLibraryController extends AbstractMediaLibraryController
 
         return $this->bulkOperation($request, $library, $accounts, $authorization, 'move');
     }
-
-    /**
-     * @param array<int, array<string, mixed>> $results
-     * @param array<string, int> $summary
-     */
-
-
 
     public function destroy(Request $request, string $library, int|string $assetId, CurrentAccount $accounts): JsonResponse
     {
