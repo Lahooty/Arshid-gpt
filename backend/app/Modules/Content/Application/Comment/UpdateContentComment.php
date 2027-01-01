@@ -12,6 +12,7 @@ final readonly class UpdateContentComment
     public function __construct(private SyncContentCommentMediaUsages $mediaUsages) {}
 
     /** @param list<int> $attachmentAssetIds */
+    /** @return array<string, mixed> */
     public function execute(string $tenantId, int $commentId, int $actorUserId, string $body, ?array $attachmentAssetIds): array
     {
         return DB::transaction(function () use ($tenantId, $commentId, $actorUserId, $body, $attachmentAssetIds): array {

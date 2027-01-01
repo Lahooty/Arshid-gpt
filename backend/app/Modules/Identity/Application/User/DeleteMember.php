@@ -13,6 +13,7 @@ final readonly class DeleteMember
 {
     public function __construct(private TransferContentOwnershipForDepartingMember $contentOwnership) {}
 
+    /** @return array<string, mixed> */
     public function execute(string $installationKey, int $actorUserId, int $targetUserId, int $expectedTransferredContentCount, int $expectedAnonymizedCommentCount, ?string $reason, ?string $ipAddress, ?string $userAgent): array
     {
         return DB::transaction(function () use ($installationKey, $actorUserId, $targetUserId, $expectedTransferredContentCount, $expectedAnonymizedCommentCount, $reason, $ipAddress, $userAgent): array {

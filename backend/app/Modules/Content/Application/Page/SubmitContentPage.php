@@ -10,6 +10,7 @@ final readonly class SubmitContentPage
 {
     public function __construct() {}
 
+    /** @return array<string, mixed> */
     public function execute(string $tenantId, int $pageId, int $actorUserId): array
     {
         return DB::transaction(function () use ($tenantId, $pageId, $actorUserId): array {

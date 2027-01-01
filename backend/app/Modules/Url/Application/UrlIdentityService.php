@@ -25,7 +25,10 @@ final readonly class UrlIdentityService
         private SiteUrlSettingsRepository $urlSettings,
     ) {}
 
-    /** @param array<string, mixed>|null $schema @param array<string, string> $components */
+    /**
+     * @param array<string, mixed>|null $schema
+     * @param array<string, string> $components
+     */
     public function register(string $contentType, string $contentId, string $slug, bool $isIndexable = true, ?string $seoTitle = null, ?string $metaDescription = null, ?string $robots = null, ?string $ogTitle = null, ?string $ogDescription = null, ?array $schema = null, ?string $urlPattern = null, array $components = [], bool $lowercaseSlug = true): UrlIdentity
     {
         if ($this->identities->findByContentIdentity($contentType, $contentId) !== null) {

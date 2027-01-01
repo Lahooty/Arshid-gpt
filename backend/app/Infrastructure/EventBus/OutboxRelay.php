@@ -105,7 +105,10 @@ final class OutboxRelay
         }, 'manual');
     }
 
-    /** @param callable(Builder): void $eligibility @return array<int, object> */
+    /**
+     * @param callable(Builder): void $eligibility
+     * @return array<int, object>
+     */
     private function claim(int $limit, callable $eligibility, string $triggerSource): array
     {
         return DB::transaction(function () use ($limit, $eligibility, $triggerSource): array {

@@ -16,6 +16,7 @@ final readonly class CreateContentComment
     ) {}
 
     /** @param list<int> $attachmentAssetIds */
+    /** @return array<string, mixed> */
     public function execute(
         string $tenantId,
         int $pageId,

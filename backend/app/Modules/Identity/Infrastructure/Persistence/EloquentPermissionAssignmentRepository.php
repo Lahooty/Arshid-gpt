@@ -15,6 +15,7 @@ final class EloquentPermissionAssignmentRepository implements PermissionAssignme
         return DB::table('identity_permissions')->where('key', $permissionKey)->exists();
     }
 
+    /** @return array<string, PermissionDecision> */
     public function roleDecisions(int $userId): array
     {
         $directRoleIds = DB::table('identity_user_roles')
@@ -45,6 +46,7 @@ final class EloquentPermissionAssignmentRepository implements PermissionAssignme
         }
         return $decisions;
     }
+    /** @return list<array{key: string, effect: string, scope: array<string, mixed>, constraints: array<string, mixed>}> */
     public function responsibilityAssignments(int $userId): array
     {
         return DB::table('identity_responsibility_permissions')
@@ -58,6 +60,7 @@ final class EloquentPermissionAssignmentRepository implements PermissionAssignme
                     'scope' => self::decodePolicy($row->scope), 'constraints' => self::decodePolicy($row->constraints)];
             })->all();
     }
+    /** @return array<string, PermissionDecision> */
     public function userOverrides(int $userId): array
     {
         return DB::table('identity_user_permission_overrides')
@@ -66,6 +69,21 @@ final class EloquentPermissionAssignmentRepository implements PermissionAssignme
             ->pluck('identity_user_permission_overrides.effect', 'identity_permissions.key')
             ->map(fn (string $effect): PermissionDecision => PermissionDecision::from($effect))
             ->all();
+    }
+
+    private static function decodePolicy(mixed $value): array
+    {
+        if (is_array($value)) {
+            return $value;
+        }
+
+        if (! is_string($value) || trim($value) === '') {
+            return [];
+        }
+
+        $decoded = json_decode($value, true);
+
+        return is_array($decoded) ? $decoded : [];
     }
 
     public function roleGrantsAllPermissions(int $userId): bool

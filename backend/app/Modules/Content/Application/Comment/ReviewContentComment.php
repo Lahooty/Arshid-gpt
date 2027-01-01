@@ -11,6 +11,7 @@ final readonly class ReviewContentComment
 {
     public function __construct(private SyncContentCommentMediaUsages $mediaUsages) {}
 
+    /** @return array<string, mixed> */
     public function execute(string $tenantId, int $commentId, int $actorUserId, string $decision, ?string $note): array
     {
         return DB::transaction(function () use ($tenantId, $commentId, $actorUserId, $decision, $note): array {

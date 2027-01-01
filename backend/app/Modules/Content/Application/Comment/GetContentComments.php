@@ -84,7 +84,10 @@ final readonly class GetContentComments
         return $row === null ? null : $this->serialize($row, $this->mediaUsages->listCommentAssetIds($commentId));
     }
 
-    /** @return array<string, mixed> */
+    /**
+     * @param list<int> $attachmentAssetIds
+     * @return array<string, mixed>
+     */
     private function serialize(object $row, array $attachmentAssetIds): array
     {
         $isDeletedAuthor = $row->author_user_id === null || $row->live_author_status === 'deleted' || $row->live_author_deleted_at !== null;

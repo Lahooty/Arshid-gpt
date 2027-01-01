@@ -139,6 +139,7 @@ final class ManageResponsibilities
             return (array) DB::table('identity_user_responsibilities')->where('id', $id)->first();
         });
     }
+    /** @return array<string, mixed> */
     public function approve(int $approverUserId, int $assignmentId): array
     {
         return DB::transaction(function () use ($approverUserId, $assignmentId): array {
@@ -153,6 +154,7 @@ final class ManageResponsibilities
             return (array) DB::table('identity_user_responsibilities')->where('id', $assignmentId)->first();
         });
     }
+    /** @return array<string, mixed> */
     public function reject(int $reviewerUserId, int $assignmentId, ?string $reason = null): array
     {
         return DB::transaction(function () use ($reviewerUserId, $assignmentId, $reason): array {
@@ -165,6 +167,7 @@ final class ManageResponsibilities
             return (array) DB::table('identity_user_responsibilities')->where('id', $assignmentId)->first();
         });
     }
+    /** @return array<string, mixed> */
     public function revoke(int $actorUserId, int $assignmentId): array
     {
         return DB::transaction(function () use ($actorUserId, $assignmentId): array {
