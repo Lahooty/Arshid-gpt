@@ -122,7 +122,25 @@ final class ResponsibilityManagementTest extends TestCase
         self::assertFalse($evaluator->allows(['mode' => 'assigned'], [], 15, ['assigned_user_id' => 16]));
     }
 
-    public function test_audit_events_use_server_assigned_request_id_not_client_header(): void\n    {\n        $request = app('request');\n        $request->headers->set('X-Request-Id', 'client-controlled-id');\n        $request->attributes->set('request_id', 'server-generated-id');\n\n        app(ResponsibilityAuditLogger::class)->record(null, 'test.request_id');\n\n        $this->assertDatabaseHas('identity_responsibility_audit_events', [\n            'event_key' => 'test.request_id',\n            'request_id' => 'server-generated-id',\n        ]);\n        $this->assertDatabaseMissing('identity_responsibility_audit_events', [\n            'event_key' => 'test.request_id',\n            'request_id' => 'client-controlled-id',\n        ]);\n    }\n\n    public function test_responsibility_cannot_grant_owner_only_permission(): void
+    public function test_audit_events_use_server_assigned_request_id_not_client_header(): void
+    {
+        $request = app('request');
+        $request->headers->set('X-Request-Id', 'client-controlled-id');
+        $request->attributes->set('request_id', 'server-generated-id');
+
+        app(ResponsibilityAuditLogger::class)->record(null, 'test.request_id');
+
+        $this->assertDatabaseHas('identity_responsibility_audit_events', [
+            'event_key' => 'test.request_id',
+            'request_id' => 'server-generated-id',
+        ]);
+        $this->assertDatabaseMissing('identity_responsibility_audit_events', [
+            'event_key' => 'test.request_id',
+            'request_id' => 'client-controlled-id',
+        ]);
+    }
+
+    public function test_responsibility_cannot_grant_owner_only_permission(): void
     {
         $owner = app(BootstrapOwner::class)->execute('Owner', 'responsibility-owner-only@example.test', 'password', SiteCountryCode::AZ);
         $this->actingAs($owner)->postJson('/api/v1/identity/responsibilities', [
