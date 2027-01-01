@@ -71,6 +71,7 @@ final class EloquentPermissionAssignmentRepository implements PermissionAssignme
             ->all();
     }
 
+    /** @return array<string, mixed> */
     private static function decodePolicy(mixed $value): array
     {
         if (is_array($value)) {
