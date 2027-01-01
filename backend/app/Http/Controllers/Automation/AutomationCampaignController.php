@@ -30,60 +30,86 @@ final class AutomationCampaignController extends Controller
         $data = $this->validateCampaign($request);
         $id = (string) Str::uuid();
         $now = now();
-        DB::table('automation_campaigns')->insert([
-            'id' => $id, 'name' => $data['name'], 'description' => $data['description'] ?? null,
-            'trigger_type' => $data['trigger_type'], 'trigger_config' => json_encode($data['trigger_config'], JSON_THROW_ON_ERROR),
-            'audience_config' => json_encode($data['audience_config'], JSON_THROW_ON_ERROR),
-            'channels' => json_encode(array_values(array_unique($data['channels'])), JSON_THROW_ON_ERROR),
-            'template_snapshot' => json_encode($data['template_snapshot'], JSON_THROW_ON_ERROR), 'timezone' => $data['timezone'],
-            'starts_at' => $data['starts_at'] ?? null, 'ends_at' => $data['ends_at'] ?? null, 'status' => 'draft', 'version' => 1,
-            'created_by_user_id' => (int) $request->user()->getAuthIdentifier(), 'created_at' => $now, 'updated_at' => $now,
-        ]);
-        $this->audit($request, 'automation.campaign.created', $id);
+        $campaign = DB::transaction(function () use ($request, $data, $id, $now): object {
+            DB::table('automation_campaigns')->insert([
+                'id' => $id, 'name' => $data['name'], 'description' => $data['description'] ?? null,
+                'trigger_type' => $data['trigger_type'], 'trigger_config' => json_encode($data['trigger_config'], JSON_THROW_ON_ERROR),
+                'audience_config' => json_encode($data['audience_config'], JSON_THROW_ON_ERROR),
+                'channels' => json_encode(array_values(array_unique($data['channels'])), JSON_THROW_ON_ERROR),
+                'template_snapshot' => json_encode($data['template_snapshot'], JSON_THROW_ON_ERROR), 'timezone' => $data['timezone'],
+                'starts_at' => $data['starts_at'] ?? null, 'ends_at' => $data['ends_at'] ?? null, 'status' => 'draft', 'version' => 1,
+                'created_by_user_id' => (int) $request->user()->getAuthIdentifier(), 'created_at' => $now, 'updated_at' => $now,
+            ]);
+            $this->audit($request, 'automation.campaign.created', $id);
 
-        return response()->json(['campaign' => $this->present(DB::table('automation_campaigns')->where('id', $id)->first())], 201);
+            return DB::table('automation_campaigns')->where('id', $id)->firstOrFail();
+        });
+
+        return response()->json(['campaign' => $this->present($campaign)], 201);
     }
 
     public function update(Request $request, string $campaignId, CurrentAccount $accounts): JsonResponse
     {
         $this->authorizeManager($request, $accounts);
-        $campaign = DB::table('automation_campaigns')->where('id', $campaignId)->first();
-        abort_if($campaign === null, 404);
-        abort_if($campaign->status === 'active', 409, 'Pause an active campaign before editing it.');
         $data = $this->validateCampaign($request, false);
-        $updates = [
-            'name' => $data['name'] ?? $campaign->name, 'description' => $data['description'] ?? $campaign->description,
-            'trigger_type' => $data['trigger_type'] ?? $campaign->trigger_type, 'timezone' => $data['timezone'] ?? $campaign->timezone,
-            'starts_at' => array_key_exists('starts_at', $data) ? $data['starts_at'] : $campaign->starts_at,
-            'ends_at' => array_key_exists('ends_at', $data) ? $data['ends_at'] : $campaign->ends_at,
-            'version' => ((int) $campaign->version) + 1, 'updated_at' => now(),
-        ];
-        foreach (['trigger_config', 'audience_config', 'channels', 'template_snapshot'] as $field) {
-            if (array_key_exists($field, $data)) {
-                $value = $field === 'channels' ? array_values(array_unique($data[$field])) : $data[$field];
-                $updates[$field] = json_encode($value, JSON_THROW_ON_ERROR);
-            }
-        }
-        DB::table('automation_campaigns')->where('id', $campaignId)->update($updates);
-        $this->audit($request, 'automation.campaign.updated', $campaignId);
+        $campaign = DB::transaction(function () use ($request, $campaignId, $data): object {
+            $current = DB::table('automation_campaigns')->where('id', $campaignId)->lockForUpdate()->first();
+            abort_if($current === null, 404);
+            abort_if($current->status === 'active', 409, 'Pause an active campaign before editing it.');
 
-        return response()->json(['campaign' => $this->present(DB::table('automation_campaigns')->where('id', $campaignId)->first())]);
+            $updates = [
+                'name' => $data['name'] ?? $current->name, 'description' => $data['description'] ?? $current->description,
+                'trigger_type' => $data['trigger_type'] ?? $current->trigger_type, 'timezone' => $data['timezone'] ?? $current->timezone,
+                'starts_at' => array_key_exists('starts_at', $data) ? $data['starts_at'] : $current->starts_at,
+                'ends_at' => array_key_exists('ends_at', $data) ? $data['ends_at'] : $current->ends_at,
+                'version' => ((int) $current->version) + 1, 'updated_at' => now(),
+            ];
+            foreach (['trigger_config', 'audience_config', 'channels', 'template_snapshot'] as $field) {
+                if (array_key_exists($field, $data)) {
+                    $value = $field === 'channels' ? array_values(array_unique($data[$field])) : $data[$field];
+                    $updates[$field] = json_encode($value, JSON_THROW_ON_ERROR);
+                }
+            }
+
+            $updated = DB::table('automation_campaigns')
+                ->where('id', $campaignId)
+                ->where('version', (int) $current->version)
+                ->update($updates);
+            abort_unless($updated === 1, 409, 'Campaign changed while this request was being processed.');
+
+            $this->audit($request, 'automation.campaign.updated', $campaignId);
+
+            return DB::table('automation_campaigns')->where('id', $campaignId)->firstOrFail();
+        });
+
+        return response()->json(['campaign' => $this->present($campaign)]);
     }
 
     public function activate(Request $request, string $campaignId, CurrentAccount $accounts): JsonResponse
     {
         $this->authorizeManager($request, $accounts);
-        $campaign = DB::table('automation_campaigns')->where('id', $campaignId)->first();
-        abort_if($campaign === null, 404);
-        abort_unless(in_array($campaign->status, ['draft', 'paused'], true), 409);
-        foreach (['trigger_config', 'audience_config', 'channels', 'template_snapshot'] as $field) {
-            $value = json_decode((string) $campaign->{$field}, true);
-            abort_if(! is_array($value) || $value === [], 422, 'Campaign configuration is incomplete.');
-        }
-        DB::table('automation_campaigns')->where('id', $campaignId)->update(['status' => 'active', 'updated_at' => now()]);
-        $this->audit($request, 'automation.campaign.activated', $campaignId);
+        $campaign = DB::transaction(function () use ($request, $campaignId): object {
+            $current = DB::table('automation_campaigns')->where('id', $campaignId)->lockForUpdate()->first();
+            abort_if($current === null, 404);
+            abort_unless(in_array($current->status, ['draft', 'paused'], true), 409);
+            foreach (['trigger_config', 'audience_config', 'channels', 'template_snapshot'] as $field) {
+                $value = json_decode((string) $current->{$field}, true);
+                abort_if(! is_array($value) || $value === [], 422, 'Campaign configuration is incomplete.');
+            }
 
-        return response()->json(['campaign' => $this->present(DB::table('automation_campaigns')->where('id', $campaignId)->first())]);
+            $updated = DB::table('automation_campaigns')
+                ->where('id', $campaignId)
+                ->where('status', $current->status)
+                ->where('version', (int) $current->version)
+                ->update(['status' => 'active', 'updated_at' => now()]);
+            abort_unless($updated === 1, 409, 'Campaign changed while this request was being processed.');
+
+            $this->audit($request, 'automation.campaign.activated', $campaignId);
+
+            return DB::table('automation_campaigns')->where('id', $campaignId)->firstOrFail();
+        });
+
+        return response()->json(['campaign' => $this->present($campaign)]);
     }
 
     public function pause(Request $request, string $campaignId, CurrentAccount $accounts): JsonResponse
@@ -116,14 +142,24 @@ final class AutomationCampaignController extends Controller
     private function changeStatus(Request $request, string $campaignId, CurrentAccount $accounts, array $allowed, string $status): JsonResponse
     {
         $this->authorizeManager($request, $accounts);
-        $campaign = DB::table('automation_campaigns')->where('id', $campaignId)->first();
-        abort_if($campaign === null, 404);
-        abort_unless(in_array($campaign->status, $allowed, true), 409);
-        DB::table('automation_campaigns')->where('id', $campaignId)->update(['status' => $status, 'updated_at' => now()]);
+        $campaign = DB::transaction(function () use ($request, $campaignId, $allowed, $status): object {
+            $current = DB::table('automation_campaigns')->where('id', $campaignId)->lockForUpdate()->first();
+            abort_if($current === null, 404);
+            abort_unless(in_array($current->status, $allowed, true), 409);
 
-        $this->audit($request, 'automation.campaign.'.$status, $campaignId);
+            $updated = DB::table('automation_campaigns')
+                ->where('id', $campaignId)
+                ->where('status', $current->status)
+                ->where('version', (int) $current->version)
+                ->update(['status' => $status, 'updated_at' => now()]);
+            abort_unless($updated === 1, 409, 'Campaign changed while this request was being processed.');
 
-        return response()->json(['campaign' => $this->present(DB::table('automation_campaigns')->where('id', $campaignId)->first())]);
+            $this->audit($request, 'automation.campaign.'.$status, $campaignId);
+
+            return DB::table('automation_campaigns')->where('id', $campaignId)->firstOrFail();
+        });
+
+        return response()->json(['campaign' => $this->present($campaign)]);
     }
 
     private function authorizeManager(Request $request, CurrentAccount $accounts): void
