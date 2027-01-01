@@ -24,8 +24,10 @@ use Modules\Content\Integration\Contracts\ContentPageSummaryLookup;
 use Modules\Content\Integration\Contracts\DepartingMemberContent;
 use Modules\Identity\Application\Authorization\AuthorizationService;
 use Modules\Identity\Application\Authorization\PermissionAssignmentRepository;
+use Modules\Identity\Application\User\UserIdentityLookupService;
 use Modules\Identity\Domain\Authorization\PermissionReducer;
 use Modules\Identity\Integration\Contracts\PermissionAuthorizer;
+use Modules\Identity\Integration\Contracts\UserIdentityLookup;
 use Modules\Identity\Infrastructure\Persistence\EloquentPermissionAssignmentRepository;
 use Modules\MalwareScan\Domain\MalwareScanner;
 use Modules\MalwareScan\Infrastructure\ClamAvUnixSocketScanner;
@@ -74,6 +76,7 @@ class AppServiceProvider extends ServiceProvider
     {
         $this->app->bind(EventBus::class, DatabaseEventBus::class);
         $this->app->bind(PermissionAuthorizer::class, AuthorizationService::class);
+        $this->app->bind(UserIdentityLookup::class, UserIdentityLookupService::class);
         $this->app->bind(ContentCommentMediaUsageManager::class, SyncContentCommentMediaUsages::class);
         $this->app->bind(ContentPageMediaUsageManager::class, SyncContentPageMediaUsages::class);
         $this->app->bind(UserAvatarAssets::class, ResolveUserAvatar::class);
